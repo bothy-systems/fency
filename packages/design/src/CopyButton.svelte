@@ -8,6 +8,7 @@
 		compact = false,
 		duration = 2000,
 		ariaLabel,
+		onfailure,
 		class: className = ''
 	}: {
 		value: string;
@@ -17,6 +18,7 @@
 		compact?: boolean;
 		duration?: number;
 		ariaLabel?: string;
+		onfailure?: () => void;
 		class?: string;
 	} = $props();
 
@@ -38,6 +40,7 @@
 			}, duration);
 		} catch {
 			copied = false;
+			onfailure?.();
 		}
 	}
 </script>

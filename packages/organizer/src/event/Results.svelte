@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { searchText } from './roster.ts';
 	import type { Snippet } from 'svelte';
 	// Where everyone finished, or stands so far, and the ways to take it away: on paper, as a
 	// spreadsheet, and as the FIE's XML (which needs the whole event, so the page makes that).
@@ -65,6 +66,24 @@
 			(!!results &&
 				[...results.places, ...results.unplaced].some((row) => Boolean(row.fencer.rating)))
 	);
+	let field = $state<HTMLInputElement>();
+	let query = $state('');
+	const rows = $derived(results ? [...results.places, ...results.unplaced] : []);
+	const terms = $derived(searchText(query).trim().split(/\s+/).filter(Boolean));
+	const matches = $derived(
+		new Set(
+			rows
+				.filter(({ fencer }) => {
+					if (!terms.length) return true;
+					const text = searchText([fencer.name, fencer.club, fencer.nation].join(' '));
+					// “Club 3” must not pick up Club 13 or a 3 embedded in a name.
+					return terms.every((term) =>
+						/^\d+$/.test(term) ? text.split(/\s+/).includes(term) : text.includes(term)
+					);
+				})
+				.map((row) => row.fencer.id)
+		)
+	);
 </script>
 
 {#if results && (results.places.length || results.unplaced.length)}
@@ -82,72 +101,102 @@
 						</small>
 					{/if}
 				</h2>
-				{@render closeout?.()}
-			</div>
-			<div class="work-tools no-print">
-				<button class="button quiet" aria-label={t('print_the_results_e3f087')} onclick={print}>
-					{t('results_action_print')}
-				</button>
-				<ActionMenu label={t('results_export')}
-					><button
-						type="button"
-						aria-label={t('download_them_as_c3765d')}
-						onclick={() => csv(resultsCsv(results))}
-					>
-						{t('results_action_csv')}
-					</button>
-					{#if isGbr}
-						<button
-							type="button"
-							aria-label={t('download_for_sport80')}
-							onclick={() => sport80(sport80Csv(results))}
-						>
-							{t('results_action_sport80')}
-						</button>
-					{:else if isUsa && usfa}
-						<button
-							type="button"
-							aria-label={t('download_for_usfa')}
-							onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-						>
-							{t('results_action_usfa')}
-						</button>
+				<div class="result-tools no-print">
+					{#if rows.length > 4 || query}
+						<input
+							bind:this={field}
+							type="search"
+							aria-label={t('ux_search')}
+							placeholder={[
+								t('name_dcd1d5'),
+								t('club_72e81f'),
+								...(showNation ? [t('nation_114113')] : [])
+							].join(' · ')}
+							bind:value={query}
+						/>
 					{/if}
-					{#if xml}
-						<button type="button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
-							{t('results_action_fie_xml')}
+					<div class="work-tools">
+						<button class="button quiet" aria-label={t('print_the_results_e3f087')} onclick={print}>
+							{t('results_action_print')}
 						</button>
-					{/if}
-					{#if audit}
-						<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
-					{/if}
+						<ActionMenu label={t('results_export')}
+							><button
+								type="button"
+								aria-label={t('download_them_as_c3765d')}
+								onclick={() => csv(resultsCsv(results))}
+							>
+								{t('results_action_csv')}
+							</button>
+							{#if isGbr}
+								<button
+									type="button"
+									aria-label={t('download_for_sport80')}
+									onclick={() => sport80(sport80Csv(results))}
+								>
+									{t('results_action_sport80')}
+								</button>
+							{:else if isUsa && usfa}
+								<button
+									type="button"
+									aria-label={t('download_for_usfa')}
+									onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+								>
+									{t('results_action_usfa')}
+								</button>
+							{/if}
+							{#if xml}
+								<button type="button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
+									{t('results_action_fie_xml')}
+								</button>
+							{/if}
+							{#if audit}
+								<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
+							{/if}
 
-					{#if !isGbr || (!isUsa && usfa)}<small class="other"
-							>{t('results_other_federations')}</small
-						>{/if}
-					{#if !isGbr}
-						<button
-							type="button"
-							aria-label={t('download_for_sport80')}
-							onclick={() => sport80(sport80Csv(results))}
-						>
-							{t('download_for_sport80')}
-						</button>
-					{/if}
-					{#if !isUsa && usfa}
-						<button
-							type="button"
-							aria-label={t('download_for_usfa')}
-							onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-						>
-							{t('download_for_usfa')}
-						</button>
-					{/if}
-				</ActionMenu>
+							{#if !isGbr || (!isUsa && usfa)}<small class="other"
+									>{t('results_other_federations')}</small
+								>{/if}
+							{#if !isGbr}
+								<button
+									type="button"
+									aria-label={t('download_for_sport80')}
+									onclick={() => sport80(sport80Csv(results))}
+								>
+									{t('download_for_sport80')}
+								</button>
+							{/if}
+							{#if !isUsa && usfa}
+								<button
+									type="button"
+									aria-label={t('download_for_usfa')}
+									onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+								>
+									{t('download_for_usfa')}
+								</button>
+							{/if}
+						</ActionMenu>
+					</div>
+				</div>
+			</div>
+			<div class="meta no-print">
+				{@render closeout?.()}
+				{#if terms.length}
+					<span role="status">{matches.size} / {rows.length} · {t('results_full_output')}</span>
+				{/if}
 			</div>
 		</header>
 		{#if saved}<p class="hint no-print" aria-live="polite">{saved}</p>{/if}
-		<div class="scroll">
+		{#if !matches.size}<p class="hint no-print">
+				{t('find_fencer_none')}
+				<button
+					class="link-button"
+					onclick={() => {
+						query = '';
+						field?.focus();
+					}}>{t('import_clear')}</button
+				>
+			</p>{/if}
+		<div class="scroll" class:empty={!matches.size}>
 			<table class="browse-table">
 				<thead>
 					<tr>
@@ -159,11 +208,12 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each [...results.places, ...results.unplaced] as result (result.fencer.id)}
+					{#each rows as result (result.fencer.id)}
 						{@const place =
 							'place' in result && typeof result.place === 'number' ? result.place : null}
 						{@const earned = usfaEval?.earned.get(result.fencer.id)}
 						<tr
+							class:filtered={!matches.has(result.fencer.id)}
 							class:podium={place !== null && place <= 3}
 							class:gold={place === 1}
 							class:silver={place === 2}
@@ -207,6 +257,49 @@
 		flex-wrap: wrap;
 		margin-bottom: var(--space-2);
 	}
+	.result-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		align-items: center;
+		min-width: 0;
+		font-size: var(--text-sm);
+	}
+	.work-tools {
+		margin: 0;
+		min-width: 0;
+	}
+	input {
+		min-width: 0;
+		width: 15rem;
+		max-width: 100%;
+		flex: 1 1 auto;
+		min-height: var(--target);
+		font-size: inherit;
+	}
+	@media (max-width: 40rem) {
+		.result-tools {
+			width: 100%;
+		}
+		input {
+			flex-basis: 7rem;
+		}
+	}
+	.meta {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		justify-content: space-between;
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
+	}
+	@media screen {
+		.filtered,
+		.empty {
+			display: none;
+		}
+	}
 	h2 {
 		margin: 0;
 		display: flex;
@@ -215,23 +308,15 @@
 		gap: var(--space-2);
 	}
 	h2 small {
-		padding: 0.25em 0.6em;
-		border: 1px solid var(--sun-border);
-		border-radius: var(--radius-xs);
-		background: var(--sun-soft);
 		color: var(--sun-ink);
 		font: 600 var(--text-sm) / 1.3 var(--font-body);
 		white-space: nowrap;
 	}
 	h2 small.final {
-		background: var(--mint-soft);
 		color: var(--good);
-		border-color: var(--accent-border);
 	}
 	h2 small.usfa-rating {
-		background: var(--surface);
 		color: var(--ink);
-		border-color: var(--rule);
 	}
 	.other {
 		display: block;

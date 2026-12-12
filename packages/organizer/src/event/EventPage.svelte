@@ -263,6 +263,7 @@
 			{#snippet closeout()}
 				{#if ctrl.showing === 'results' && (ctrl.results?.final || organizer.account())}
 					<EventCloseout
+						eventId={data.event.id}
 						competition={data.competition}
 						{session}
 						{visibilityUrl}

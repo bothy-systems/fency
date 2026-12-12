@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CopyButton } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { useOrganizer, type Competition } from '../organizer.ts';
 	import type { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
@@ -6,6 +7,7 @@
 	const { t, locale, path } = useI18n();
 	const organizer = useOrganizer();
 	let {
+		eventId,
 		competition,
 		session,
 		visibilityUrl,
@@ -13,6 +15,7 @@
 		final,
 		revision
 	}: {
+		eventId: string;
 		competition: Competition;
 		session: CompetitionSessionStore;
 		visibilityUrl: string;
@@ -25,7 +28,28 @@
 	const mode = $derived(lan?.competitionId === competition.id ? lan.mode : null);
 	const uplink = $derived(mode === 'host' ? organizer.uplink?.() : null);
 	const synced = $derived(mode === 'host' ? uplink?.lastSyncedAt : session.lastSyncedAt);
-	const local = $derived(!organizer.account() && mode !== 'client');
+	// A joined desk can confirm receipt by the local server only.
+	const shareable = $derived(
+		competition.published &&
+			competition.slug &&
+			organizer.account() &&
+			session.ready &&
+			session.connected &&
+			synced &&
+			!session.saving &&
+			!session.unsaved &&
+			!session.waiting &&
+			!session.unsent &&
+			!session.authExpired &&
+			!clashes &&
+			(!mode || (mode === 'host' && uplink?.status === 'online' && !uplink.pending))
+	);
+	// Stable even when two events have the same title.
+	const link = $derived(
+		(organizer.base || (typeof window !== 'undefined' ? window.location.origin : '')) +
+			path('/live/' + competition.slug + '/' + eventId) +
+			'#results'
+	);
 
 	const time = (date: Date) =>
 		date.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
@@ -35,6 +59,7 @@
 	);
 	const backups = $derived(path('/competitions/' + competition.id) + '#competition-backups');
 	let snapshot = $state<string | null>();
+	let manual = $state(false);
 	let retry = $state(0);
 	const eligible = $derived(
 		final && session.ready && !session.saving && !session.unsaved && !clashes
@@ -71,10 +96,23 @@
 	<a href={visibilityUrl} title={t('aud_review')} aria-label={t('aud_review') + ' · ' + publication}
 		>{publication}</a
 	>
+	{#if shareable}
+		<CopyButton
+			compact
+			value={link}
+			label={t('share_copy_link')}
+			copiedLabel={t('share_copied')}
+			onfailure={() => (manual = true)}
+		/>
+		{#if manual}<input
+				aria-label={t('live_results_8630f0')}
+				readonly
+				value={link}
+				onfocus={(e) => e.currentTarget.select()}
+			/>{/if}
+	{/if}
 	{#if final}
-		{#if local}
-			<span>{t('local_only')}</span>
-		{:else if !session.unsaved}
+		{#if !session.unsaved && (organizer.account() || mode === 'client')}
 			{#if synced}
 				<span
 					>{mode === 'client' ? t('local_server_title') : t('closeout_sync')} · {time(
@@ -100,7 +138,7 @@
 <style>
 	.closeout {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-1) var(--space-3);
 		flex-wrap: wrap;
 		font-size: var(--text-sm);
@@ -108,6 +146,10 @@
 		color: var(--ink-soft);
 
 		overflow-wrap: anywhere;
+	}
+	input {
+		max-width: 100%;
+		min-width: 0;
 	}
 	.issue {
 		font-weight: 700;
