@@ -1,7 +1,7 @@
 <script lang="ts">
 	// "Add one fencer" / edit fencer form extracted from Entries.svelte, with smart locale/event
 	// autocomplete for inline fencer lookup, club-to-region autofill, region/division, nation, and USA ratings.
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
 	import { Autocomplete, type AutocompleteOption } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
@@ -22,6 +22,9 @@
 	import FromCountry from './FromCountry.svelte';
 
 	let {
+		directory = $bindable(),
+		lookup,
+		onstart,
 		event,
 		gender,
 		bf,
@@ -37,6 +40,9 @@
 		ask,
 		oncancel
 	}: {
+		directory?: HTMLInputElement;
+		lookup: string;
+		onstart: () => void;
 		event: string;
 		gender: Gender;
 		bf: boolean;
@@ -81,6 +87,7 @@
 		licence: fencer?.licence ?? '',
 		rating: fencer?.rating ?? ''
 	});
+	let expanded = $state(false);
 	let draft = $state<Draft>(draftFrom());
 	// Sync may replace a fencer object while the organiser is typing.
 	const editingId = $derived(changing?.id);
@@ -233,6 +240,7 @@
 		if (picked.rating) draft.rating = picked.rating;
 		const region = picked.region || lookupClubRegion(picked.club, clubRegions);
 		if (region) draft.division = region;
+		if (draft.division || draft.rating || draft.homeNation) expanded = true;
 		inlineMatches = [];
 	}
 
@@ -241,6 +249,7 @@
 		const form = submitted.currentTarget as HTMLFormElement;
 		const fencer = readEntryForm(form, FIELDS, changing);
 		if (!fencer) return;
+		if (!changing) onstart();
 		void set([put('fencer', event, changing?.id ?? id(), fencer)]);
 		form.reset();
 		suppressLookupFor = '';
@@ -252,21 +261,46 @@
 </script>
 
 <!-- One place to add a fencer: found by name in a country's results, or typed in. -->
-<section class="work-section work-rule entry-form" aria-labelledby="adding">
-	<h3 id="adding">{changing?.name ?? t('import_add_one')}</h3>
+<section
+	oninput={() => {
+		if (!changing) onstart();
+	}}
+	class="work-section work-rule entry-form"
+	aria-labelledby="adding"
+>
+	<div class="form-title">
+		<h3 id="adding">{changing?.name ?? t('import_add_one')}</h3>
+		{#if !changing && entered.length}<button type="button" class="link-button" onclick={oncancel}
+				>{t('derive_close')}</button
+			>{/if}
+	</div>
 	{#if !changing}
 		<fieldset disabled={!ready} aria-label={t('add_from_country')}>
-			<FromCountry {event} {country} {bf} {entered} {set} {id} {ask} />
+			<FromCountry
+				bind:directory
+				{lookup}
+				{onstart}
+				{event}
+				{country}
+				{bf}
+				{entered}
+				{set}
+				{id}
+				{ask}
+			/>
 		</fieldset>
 	{/if}
 	<form id="fencer" onsubmit={add}>
-		<div class="entry-fields">
+		<div class="entry-fields" class:compact={!expanded && !changing}>
 			{#each FIELDS as [field, label, length] (field)}
 				{@const fieldDisabled =
 					!ready ||
 					(fixed &&
 						(field === 'club' || field === 'division' || field === 'rating' || ranked(field)))}
-				<div class="entry-field">
+				<div
+					class="entry-field"
+					class:extra={!['family', 'given', 'club', 'nation', 'licence'].includes(field)}
+				>
 					<label for={field}>{label}</label>
 					{#if field === 'family'}
 						<Autocomplete
@@ -368,6 +402,7 @@
 							maxlength={length}
 							autocomplete={fieldAutocomplete(field)}
 							inputmode={ranked(field) ? 'numeric' : undefined}
+							oninvalid={() => flushSync(() => (expanded = true))}
 							pattern={ranked(field) ? '[0-9]*' : undefined}
 							placeholder={fieldPlaceholder(field)}
 							value={changing?.[field] ?? ''}
@@ -398,7 +433,14 @@
 			<button class="button quiet" disabled={!ready}
 				>{changing ? t('save_the_change_d4566a') : t('add_this_fencer_858b00')}</button
 			>
-			{#if changing}
+			{#if !changing}
+				<button
+					type="button"
+					class="link-button"
+					aria-expanded={expanded}
+					onclick={() => (expanded = !expanded)}>{t('more_d47d7c')} {expanded ? '−' : '+'}</button
+				>
+			{:else}
 				<button type="button" class="link-button" onclick={oncancel}>
 					{t('leave_them_as_32512b')}
 				</button>
@@ -432,7 +474,13 @@
 	.entry-form {
 		display: grid;
 		gap: var(--space-2);
-		margin: 0;
+		margin: 0 0 var(--space-3);
+	}
+	.form-title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
 	}
 	.entry-form h3 {
 		font-size: var(--text);
@@ -447,6 +495,9 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
 		gap: var(--space-2);
 		margin-bottom: var(--space-2);
+	}
+	.compact .extra {
+		display: none;
 	}
 	.entry-field {
 		min-width: 0;

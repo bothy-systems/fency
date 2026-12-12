@@ -90,6 +90,7 @@
 			: null
 	);
 	const destination = $derived(ctrl.parts.find(([part]) => part === next?.part)?.[1]);
+	let roster = $state<ReturnType<typeof Entries>>();
 	const recommend = $derived(
 		next &&
 			destination &&
@@ -97,7 +98,7 @@
 			(ctrl.showing !== next.part ||
 				next.target === 'score' ||
 				next.target === 'barrage' ||
-				(next.target === 'check' && next.attention))
+				(next.target === 'check' && next.attention && (roster?.canReviewAbsence() ?? true)))
 	);
 	const needsBar = $derived(recommend || ctrl.changed || ctrl.clashes.length > 0);
 	const mac =
@@ -309,6 +310,7 @@
 			/>
 		{:else}
 			<Entries
+				bind:this={roster}
 				event={ctrl.eventId}
 				kind={data.event}
 				bf={data.bf}

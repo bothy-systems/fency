@@ -80,6 +80,7 @@
 	summary {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		gap: var(--space-1);
 		min-height: var(--target);
 		padding-inline: 0.75em;

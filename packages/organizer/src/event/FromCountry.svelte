@@ -2,6 +2,7 @@
 	// Adding a fencer without typing them in: by name or licence ID from every published result
 	// fency.events keeps (the competition's country first, or any country), and for Great Britain
 	// by British Fencing membership number too.
+	import { untrack } from 'svelte';
 	import { InputAction, NationSelect } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { names, put, type Fencer } from '@fency/rules/competition';
@@ -9,6 +10,9 @@
 	import { askBf, isBfCompetition, today } from './bf.ts';
 	const { t, nameOf, locale } = useI18n();
 	let {
+		directory = $bindable(),
+		lookup,
+		onstart,
 		event,
 		country,
 		bf,
@@ -17,6 +21,9 @@
 		id,
 		ask
 	}: {
+		directory?: HTMLInputElement;
+		lookup: string;
+		onstart: () => void;
 		event: string;
 		country: string;
 		bf: boolean;
@@ -45,7 +52,7 @@
 		expires?: string | null;
 		bf?: boolean;
 	};
-	let typed = $state('');
+	let typed = $state(untrack(() => lookup));
 	let found = $state<Found[]>([]);
 	let searching = $state(false);
 	let searched = $state(false);
@@ -169,6 +176,7 @@
 	};
 
 	function add(one: Found) {
+		onstart();
 		const { given, family } =
 			one.given !== undefined && one.family !== undefined
 				? { given: one.given, family: one.family }
@@ -219,6 +227,7 @@
 			/>
 			<input
 				type="search"
+				bind:this={directory}
 				aria-label={t('find_fencer_label')}
 				placeholder={t('find_fencer_label')}
 				bind:value={typed}

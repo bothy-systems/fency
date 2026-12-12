@@ -47,6 +47,7 @@
 		min-width: 0;
 	}
 	.list-toolbar {
+		margin-block: 0;
 		background: var(--paper);
 	}
 	@media screen and (min-width: 65rem) and (min-height: 40rem) {

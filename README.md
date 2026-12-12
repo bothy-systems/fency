@@ -13,7 +13,7 @@
 Import your own entries or use the sample draw below to check club separation, pool rankings and direct elimination seeding.
 
 1. [Create a competition](https://fency.events/competitions/new) and add an individual event. You can stay signed out.
-2. Copy the [sample CSV](https://raw.githubusercontent.com/bothy-systems/fency/main/examples/competition.csv), including the header. Choose **Import fencers → Paste a list**, import the 12 fencers and select **Everyone is here**.
+2. Copy the [sample CSV](https://raw.githubusercontent.com/bothy-systems/fency/main/examples/competition.csv), including the header. Choose **Import fencers → Paste a list**, import the 12 fencers and select **Check in · 12**.
 3. Open **Pools → Draw the pools**. With club separation on, each pool of six gets two fencers from each club.
 
 ![Pool 1 with all 15 bouts scored, two fencers per club and the final indicators](.github/pools.png)
