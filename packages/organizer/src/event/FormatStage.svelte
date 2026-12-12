@@ -213,7 +213,7 @@
 	</div>
 {:else}
 	<div
-		class="panel stage-card"
+		class="work-section stage-card"
 		class:is-pools={round.kind === 'pools'}
 		class:is-de={round.kind === 'de'}
 	>
@@ -403,7 +403,8 @@
 
 <style>
 	.stage-card {
-		border-left: 4px solid var(--control-border);
+		padding: var(--space-2) 0 var(--space-2) var(--space-2);
+		border-left: 3px solid var(--control-border);
 	}
 	.stage-card.is-pools {
 		border-left-color: var(--accent);
@@ -438,7 +439,7 @@
 		flex-shrink: 0;
 		width: 1.85rem;
 		height: 1.85rem;
-		border-radius: 50%;
+		border-radius: 0;
 		background: var(--paper);
 		border: 1px solid var(--control-border);
 		font-variant-numeric: tabular-nums;

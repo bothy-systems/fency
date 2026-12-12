@@ -44,8 +44,8 @@
 	}
 </script>
 
-<h2 id="cards" class="ranked">{t('cards_a52fcb')}</h2>
-<div class="panel discipline">
+<h2 id="cards" class="ranked tab-heading">{t('cards_a52fcb')}</h2>
+<div class="work-section discipline">
 	{#each given.filter((one) => one.colour === 'black' && !excluded.has(one.fencer)) as one (one.id)}
 		<div class="error">
 			<span role="alert">

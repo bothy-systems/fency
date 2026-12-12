@@ -39,7 +39,7 @@
 <main class="wrap column page-body">
 	<h1>{t('venue_add')}</h1>
 	{#if running}
-		<form class="panel" onsubmit={create}>
+		<form class="work-section" onsubmit={create}>
 			{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
 			<div class="field">
 				<label for="venue-name">{t('venue_name_label')}</label>

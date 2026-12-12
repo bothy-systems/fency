@@ -195,7 +195,7 @@
 <style>
 	.presets {
 		max-width: 56rem;
-		margin-block: var(--space-3);
+		margin-block: var(--space-2);
 	}
 	.presets-head {
 		display: flex;

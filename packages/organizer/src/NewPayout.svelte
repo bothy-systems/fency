@@ -67,7 +67,7 @@
 	<h1>{t('payout_add')}</h1>
 	<p class="intro">{t('payout_fee_summary')}</p>
 	{#if running}
-		<form class="panel" onsubmit={create}>
+		<form class="work-section" onsubmit={create}>
 			{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
 			<div class="field">
 				<label for="payout-name">{t('payout_name_label')}</label>

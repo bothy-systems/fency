@@ -82,7 +82,7 @@
 	const precedingPlayable = (at: number) => list.slice(0, at).findLast((one) => one.kind !== 'cut');
 </script>
 
-<h2 id="format">{t('format_2f3436')}</h2>
+<h2 class="tab-heading" id="format">{t('format_2f3436')}</h2>
 
 <FormatPresets {list} {team} {country} disabled={anyDrawn} apply={reshape} />
 

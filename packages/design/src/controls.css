@@ -377,6 +377,83 @@ main:is(.narrow, .column) {
 	text-decoration: underline;
 }
 
+/* A continuous workspace uses headings and one rule between related sections.
+   Reserve .panel for independent objects, previews and decisions. */
+.work-section {
+	min-width: 0;
+}
+.work-section > .progress {
+	margin-block: var(--space-1) var(--space-2);
+}
+.work-section > :is(h2, h3):first-child {
+	margin-block-start: 0;
+}
+.work-section :is(h2, h3, h4) a {
+	text-decoration: none;
+}
+.work-section :is(h2, h3, h4) a:hover {
+	text-decoration: underline;
+}
+@media screen {
+	.work-section + .work-section,
+	.work-rule {
+		border-block-start: 1px solid var(--rule);
+		padding-block-start: var(--space-2);
+	}
+	.work-fold {
+		min-width: 0;
+	}
+	.work-fold > summary {
+		padding-block: var(--space-1);
+		font-size: var(--text-sm);
+		line-height: 1.4;
+		font-weight: 600;
+		color: var(--ink-soft);
+		overflow-wrap: anywhere;
+	}
+	.work-fold > summary:hover,
+	.work-fold[open] > summary {
+		color: var(--ink);
+	}
+	/* The active tab supplies the visual title. Keep the heading for print and AT. */
+	.tab-heading {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		margin: 0;
+	}
+	.work-tools {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-2);
+		max-width: none;
+		margin-block: 0 var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.work-tools > .button,
+	.work-tools > .link-button {
+		font-size: inherit;
+		min-height: var(--target);
+	}
+	.work-tools > .link-button {
+		margin-inline-start: auto;
+	}
+	.work-tools > .button.quiet:not(:focus-visible) {
+		box-shadow: none;
+		background: transparent;
+		border-color: var(--rule);
+	}
+	.work-tools > .button.quiet:hover:not(:disabled, :focus-visible) {
+		background: var(--hover);
+	}
+	.work-tools > .button.quiet:active:not(:disabled) {
+		transform: none;
+	}
+}
 /* Action rows for event tools, downloads and section toolbars. */
 .tools {
 	display: flex;

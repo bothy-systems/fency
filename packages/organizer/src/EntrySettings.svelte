@@ -94,7 +94,7 @@
 		{#if ctrl.problem}<p class="error" role="alert">{say(ctrl.problem)}</p>{/if}
 
 		{#if data.events.length}
-			<section class="panel" aria-labelledby="entries-pricing-heading">
+			<section class="work-section" aria-labelledby="entries-pricing-heading">
 				<h2 id="entries-pricing-heading">{t('entries_event_pricing_heading')}</h2>
 
 				{#if data.events.length > 1 && ctrl.hasPaidEvent}
@@ -153,7 +153,7 @@
 				</div>
 			</section>
 		{/if}
-		<section class="panel" aria-labelledby="entries-heading">
+		<section class="work-section" aria-labelledby="entries-heading">
 			<h2 id="entries-heading">{t('entries_settings_heading')}</h2>
 
 			<form oninput={ctrl.clearSaved} onsubmit={ctrl.submit('settings')}>
@@ -261,7 +261,7 @@
 			</form>
 		</section>
 		{#if published && slug && status.available}
-			<section class="panel" aria-labelledby="share-entries-heading">
+			<section class="work-section" aria-labelledby="share-entries-heading">
 				<h2 id="share-entries-heading">{t('share_entries_heading')}</h2>
 				<p class="hint">{t('share_entries_help')}</p>
 				<ShareCompetition {slug} {name} {dateLine} kind="entries" />

@@ -72,7 +72,7 @@
 {/if}
 
 {#if open}
-	<section class="panel pods-panel" aria-labelledby="de-pods-heading-{table.id}">
+	<section class="work-section pods-panel" aria-labelledby="de-pods-heading-{table.id}">
 		<header class="pods-head">
 			<h3 id="de-pods-heading-{table.id}">
 				{workingRefs.length ? t('de_pods_heading_refs') : t('de_pods_heading')}

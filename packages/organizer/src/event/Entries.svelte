@@ -179,7 +179,7 @@
 	<ListViewport offset="calc(var(--pane-top, 0px) + var(--event-bar-height, 0px))">
 		{#snippet controls()}
 			{#if entered.length > 0 || anySeeded || (paper && entered.length)}
-				<div class="list-controls no-print">
+				<div class="list-controls work-tools no-print">
 					{#if entered.length > 0}
 						<label class="finding">
 							{t('find_822b2a')}
@@ -390,6 +390,8 @@
 		flex-wrap: wrap;
 	}
 	h2 {
+		margin: 0;
+		font-size: var(--text-sm);
 		align-items: baseline;
 		gap: var(--space-2);
 	}
@@ -495,7 +497,11 @@
 	.here {
 		background: var(--mint-soft);
 	}
+	.entries-list .scroll {
+		margin-block-start: var(--space-1);
+	}
 	.list-controls {
+		margin: 0;
 		width: 100%;
 		align-items: center;
 		gap: var(--space-1) var(--space-2);

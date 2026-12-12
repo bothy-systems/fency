@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ActionMenu } from '@fency/design/ui';
 	import { canStart } from './readiness.ts';
 	// The direct elimination: making the tableau from the pools' ranking (or from those here),
 	// its bouts and their scores, its papers, and throwing it away. The page keeps the log, and
@@ -158,7 +159,7 @@
 	);
 </script>
 
-<h2 id={ctrl.tabId} class="ranked" class:sr-only={queue}>
+<h2 id={ctrl.tabId} class="ranked" class:tab-heading={totalDe === 1 || queue}>
 	{totalDe > 1 ? t('de_round_name', { value1: stage.ordinal }) : t('direct_elimination_0df0c0')}
 </h2>
 {#if !ctrl.table && thrown}
@@ -209,58 +210,80 @@
 			}}
 		/>
 	{/if}
-	<p class="tools round-tools" class:muted={queue && !ctrl.asking}>
-		<button class="button quiet" onclick={() => paper(`tableau${ctrl.tag}`)}
-			>{t('print_the_tableau_527f30')}</button
-		>
-		{@render give(table.ready, t('give_the_ready_a23b7d'))}
-		<button
-			type="button"
-			class="button quiet"
-			aria-expanded={ctrl.podsOpen}
-			onclick={() => (ctrl.podsOpen = !ctrl.podsOpen)}
-		>
-			{workingRefs.length
-				? ctrl.autopilotOn
-					? t('de_pods_button_refs_active')
-					: t('de_pods_button_refs')
-				: ctrl.autopilotOn
-					? t('de_pods_button_active')
-					: t('de_pods_button')}
-		</button>
-		{#if onopenmatch}
+	<TableauControls
+		{log}
+		{event}
+		ordinal={stage.ordinal}
+		{table}
+		{onwrites}
+		confirming={ctrl.asking}
+		compact={queue && !ctrl.asking}
+	>
+		{#snippet tools()}
+			<ActionMenu label={t('results_action_print')}>
+				<button type="button" onclick={() => paper(`tableau${ctrl.tag}`)}
+					>{t('print_the_tableau_527f30')}</button
+				>
+				<button
+					type="button"
+					disabled={!table.ready.length}
+					onclick={() => paper(`slips${ctrl.tag}`)}
+				>
+					{t('print_value1_bout_02184a_plural', {
+						value1: table.ready.length,
+						count: table.ready.length
+					})}
+				</button>
+			</ActionMenu>
+			{@render give(table.ready, t('give_the_ready_a23b7d'))}
 			<button
 				type="button"
 				class="button quiet"
-				disabled={!table.ready.length}
-				onclick={ctrl.drawReadySides}
+				aria-expanded={ctrl.podsOpen}
+				onclick={() => (ctrl.podsOpen = !ctrl.podsOpen)}
 			>
-				{t('team_draw_sides_button')}
+				{workingRefs.length
+					? ctrl.autopilotOn
+						? t('de_pods_button_refs_active')
+						: t('de_pods_button_refs')
+					: ctrl.autopilotOn
+						? t('de_pods_button_active')
+						: t('de_pods_button')}
 			</button>
-		{/if}
-		<button
-			class="button quiet"
-			disabled={!table.ready.length}
-			onclick={() => paper(`slips${ctrl.tag}`)}
-		>
-			{t('print_value1_bout_02184a_plural', {
-				value1: table.ready.length,
-				count: table.ready.length
-			})}
-		</button>
-		{#if ctrl.asking}
-			<span class="error">
-				<span role="alert">{t('this_removes_the_ac2e4e')}</span>
-				<button class="button quiet" onclick={() => (discard(), (ctrl.asking = false))}>
-					{t('yes_throw_the_129fb5')}
-				</button>
-				<button class="link-button" onclick={() => (ctrl.asking = false)}
-					>{t('keep_it_fdce5d')}</button
+			{#if onopenmatch}
+				<button
+					type="button"
+					class="button quiet"
+					disabled={!table.ready.length}
+					onclick={ctrl.drawReadySides}
 				>
-			</span>
-		{:else}
+					{t('team_draw_sides_button')}
+				</button>
+			{/if}
+			{#if ctrl.asking}
+				<span class="error confirmation">
+					<span role="alert">{t('this_removes_the_ac2e4e')}</span>
+					<button class="button quiet" onclick={() => (discard(), (ctrl.asking = false))}>
+						{t('yes_throw_the_129fb5')}
+					</button>
+					<button class="link-button" onclick={() => (ctrl.asking = false)}
+						>{t('keep_it_fdce5d')}</button
+					>
+				</span>
+			{/if}
+			{#if onderive && (table.advancing.length > 0 || table.places.length >= 2)}
+				<button class="button quiet" onclick={onderive}>{t('derive_button')}</button>
+			{/if}
+			{#if ctrl.sidesDrawnCount > 0}
+				<span class="hint" role="status">
+					{t('team_sides_drawn_status', { value1: ctrl.sidesDrawnCount })}
+				</span>
+			{/if}
+		{/snippet}
+		{#snippet secondary()}
 			<button
-				class="link-button"
+				class="danger"
+				type="button"
 				onclick={() =>
 					tableauBouts(table).some((bout) => bout.winner && !bout.bye)
 						? (ctrl.asking = true)
@@ -268,18 +291,9 @@
 			>
 				{t('throw_this_tableau_e66e86')}
 			</button>
-		{/if}
-		{#if onderive && (table.advancing.length > 0 || table.places.length >= 2)}
-			<button class="button quiet" onclick={onderive}>{t('derive_button')}</button>
-		{/if}
-		{#if ctrl.sidesDrawnCount > 0}
-			<span class="hint" role="status">
-				{t('team_sides_drawn_status', { value1: ctrl.sidesDrawnCount })}
-			</span>
-		{/if}
-	</p>
+		{/snippet}
+	</TableauControls>
 	{@render derive?.()}
-	<TableauControls {log} {event} ordinal={stage.ordinal} {table} {onwrites} />
 	<DePistes
 		bind:this={dispatch}
 		{log}
@@ -307,11 +321,11 @@
 		/>
 	{/if}
 	{#if table.to > 1 && tableauRounds(table).length === 0}
-		<p class="panel">
+		<p class="work-section">
 			{t('de_advancing_all', { value1: table.advancing.length, value2: table.to })}
 		</p>
 	{:else if table.to > 1 && table.finished}
-		<p class="panel">{t('de_advancing_done', { value1: table.advancing.length })}</p>
+		<p class="work-section">{t('de_advancing_done', { value1: table.advancing.length })}</p>
 	{/if}
 	{#if tableauRounds(table).length > 0}
 		<div
@@ -357,7 +371,7 @@
 	{@const all = ctrl.upcoming.order.length}
 	{@const size = Math.max(2, 2 ** Math.ceil(Math.log2(all)))}
 	{@const joining = ctrl.upcoming.joining.length}
-	<form class="through panel" onsubmit={make}>
+	<form class="through work-section" onsubmit={make}>
 		{#if ctrl.before?.from === 'pools'}
 			{@const cut = cutKeep(ctrl.before.cut, ctrl.before.ranking.length)}
 			{@const going = ctrl.upcoming.throughCount}
@@ -449,16 +463,6 @@
 {/if}
 
 <style>
-	@media screen {
-		.muted,
-		.muted ~ :global(.tableau-controls:not(:has(.held-banner))) {
-			display: none;
-		}
-	}
-
-	.round-tools {
-		margin-bottom: var(--space-3);
-	}
 	.through {
 		max-width: 48rem;
 	}
@@ -468,7 +472,7 @@
 	.error {
 		margin-bottom: var(--space-2);
 	}
-	.round-tools .error {
+	.confirmation {
 		margin-bottom: 0;
 	}
 </style>

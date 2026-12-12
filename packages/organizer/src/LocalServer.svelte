@@ -87,7 +87,7 @@
 
 {#if ctrl.app}
 	<section
-		class="panel local-server"
+		class="work-section local-server"
 		class:stopped={!ctrl.hostingHere}
 		id="local-server"
 		tabindex="-1"

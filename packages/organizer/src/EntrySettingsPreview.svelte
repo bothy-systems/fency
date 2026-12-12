@@ -10,7 +10,7 @@
 	const organizer = useOrganizer();
 </script>
 
-<section class="panel preview" id="entries" aria-labelledby="entries-preview-heading">
+<section class="work-section preview" id="entries" aria-labelledby="entries-preview-heading">
 	<h2 id="entries-preview-heading">{t('entries_settings_heading')}</h2>
 	<p class="lede">{t('entries_preview_lede')}</p>
 	<ul class="highlights">

@@ -123,7 +123,7 @@
 {/snippet}
 
 <div class="staff-stack">
-	<section class="panel" id="organisers" aria-labelledby="organisers-title">
+	<section class="work-section" id="organisers" aria-labelledby="organisers-title">
 		<header class="section-head">
 			<h2>
 				<span id="organisers-title">{t('organisers_0faa27')}</span>
@@ -170,7 +170,7 @@
 		</form>
 	</section>
 
-	<section class="panel" id="referees" aria-labelledby="referees-title">
+	<section class="work-section" id="referees" aria-labelledby="referees-title">
 		<header class="section-head">
 			<h2>
 				<span id="referees-title">{t('referees_dde5e7')}</span>

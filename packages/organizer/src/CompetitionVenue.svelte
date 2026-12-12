@@ -60,7 +60,7 @@
 	}
 </script>
 
-<section class="panel venue-card" id="venue-link" aria-labelledby="venue-link-title">
+<section class="work-section venue-card" id="venue-link" aria-labelledby="venue-link-title">
 	<div class="venue-head">
 		<div class="venue-identity">
 			{#if linkedVenue}

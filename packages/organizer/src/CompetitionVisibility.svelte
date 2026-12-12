@@ -62,7 +62,7 @@
 </script>
 
 <section
-	class="panel"
+	class="work-section"
 	id="visibility"
 	aria-labelledby="visibility-title"
 	tabindex="-1"

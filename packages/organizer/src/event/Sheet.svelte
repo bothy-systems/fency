@@ -216,6 +216,10 @@
 {#if unread}<p class="error" role="alert">{unread}</p>{/if}
 
 <style>
+	.scroll {
+		margin-block-start: 0;
+	}
+
 	@container (min-width: 60rem) {
 		.sheet .name {
 			min-width: 14rem;
@@ -240,6 +244,7 @@
 	}
 
 	.sheet thead th {
+		white-space: nowrap;
 		color: var(--ink-soft);
 	}
 

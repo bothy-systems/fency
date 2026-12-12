@@ -558,7 +558,7 @@
 	}
 	section {
 		min-width: 0;
-		margin-top: var(--space-2);
+		margin-top: 0;
 	}
 	h1 {
 		margin-top: var(--space-2);

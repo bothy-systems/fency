@@ -193,7 +193,7 @@
 	}
 </script>
 
-<div class="import panel">
+<div class="import work-section work-rule">
 	<h3>{t('rankings_title')}</h3>
 	<p class="how">{t('rankings_how')}</p>
 	{#if rankings.length}

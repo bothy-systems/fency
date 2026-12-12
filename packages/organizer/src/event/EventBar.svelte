@@ -132,7 +132,7 @@
 		position: sticky;
 		top: var(--pane-top, 0px);
 		z-index: 2;
-		margin: var(--space-3) calc(-1 * var(--pane-edge, var(--space-5))) var(--space-3);
+		margin: var(--space-1) calc(-1 * var(--pane-edge, var(--space-5))) var(--space-2);
 		padding: var(--space-1) var(--pane-edge, var(--space-5)) 0;
 		background: var(--paper);
 	}

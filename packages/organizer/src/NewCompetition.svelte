@@ -167,7 +167,7 @@
 	</div>
 	{#if running}{#if failed}<p role="alert" class="error">{t('try_again_5b5ded')}</p>{/if}
 		<form
-			class="panel"
+			class="work-section"
 			onsubmit={setUp}
 			oninput={(e) => {
 				if (!(e.target instanceof HTMLInputElement)) return;

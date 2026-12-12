@@ -34,7 +34,7 @@
 	}
 </script>
 
-<details class="call-room panel" open>
+<details class="work-fold call-room work-section" open>
 	<summary>{t('call_room_heading')} ({entries.length})</summary>
 	{#if !entries.length}
 		<p class="hint">{t('call_room_empty')}</p>

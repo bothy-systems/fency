@@ -13,6 +13,7 @@ The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--ru
 
 ## Components (`@fency/design/ui`)
 
+- `ActionMenu` groups occasional actions under one native disclosure. Supply a translated label and plain buttons or links. Tab moves through actions. Escape returns to the trigger. Use inline disclosures for forms.
 - `Autocomplete`, `NationSelect`, `JurisdictionSelect`: native form selectors and grouped
   suggestions with keyboard navigation and zero router or translation dependencies.
 - `Badge`: semantic status tag or pill (`neutral`, `accent`, `good`, `warn`, `bad`), always
@@ -66,3 +67,7 @@ pills and `.penalty` for cards.
 `@fency/design/email` renders result cards and following links with escaped text, inline styles
 and presentation tables for mail clients, and exports `PALETTE` for email and SVG card renderers
 that cannot read CSS custom properties. The mailer supplies the surrounding frame and logo.
+
+## Organiser workspaces
+
+Use `work-section` on ordinary sections of the same page. Consecutive sections share one divider. Use `work-rule` when an intervening wrapper breaks that sequence. Reserve `panel` for independently selectable objects and previews. Use `work-fold` on a native details element to retain form state, and `work-tools no-print` for a wrapping row of actions. A `tab-heading` is visually hidden on screen only when the active tab already supplies the title. Distinct stage names and status text stay visible.

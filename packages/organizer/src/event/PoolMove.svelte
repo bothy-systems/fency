@@ -6,11 +6,13 @@
 	import type { DrawnPools } from '@fency/rules/competition';
 
 	let {
+		open = $bindable(false),
 		drawn,
 		tag,
 		refused,
 		onmove
 	}: {
+		open?: boolean;
 		drawn: DrawnPools;
 		tag: string;
 		refused?: string;
@@ -18,7 +20,7 @@
 	} = $props();
 </script>
 
-<details class="move panel" hidden={drawn.pools.length < 2}>
+<details bind:open class="work-fold move work-section" hidden={drawn.pools.length < 2 || !open}>
 	<summary>{t('move_a_fencer_22ddfe')}</summary>
 	<form onsubmit={(submitted) => onmove(submitted, drawn)}>
 		<div class="field">
@@ -80,7 +82,7 @@
 
 <style>
 	.move {
-		margin-top: var(--space-3);
+		margin-block: var(--space-1) var(--space-2);
 	}
 	.move form {
 		display: grid;

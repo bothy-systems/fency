@@ -64,7 +64,7 @@
 	}
 </script>
 
-<section class="panel usage-panel" id="referee-usage" aria-labelledby="referee-usage-title">
+<section class="work-section usage-panel" id="referee-usage" aria-labelledby="referee-usage-title">
 	<div class="panel-head">
 		<h2 id="referee-usage-title">{t('referee_usage_title')}</h2>
 		{#if rows.length}

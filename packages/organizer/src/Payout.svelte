@@ -99,7 +99,7 @@
 		{/if}
 		{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
 
-		<section class="panel" aria-labelledby="stripe-status-title">
+		<section class="work-section" aria-labelledby="stripe-status-title">
 			<h2 id="stripe-status-title">{t('payout_stripe_heading')}</h2>
 			<p class="status" class:ready={payout.stripeReady}>
 				{payout.stripeReady ? t('payout_status_ready') : t('payout_status_pending')}
@@ -129,7 +129,7 @@
 			{/if}
 		</section>
 
-		<details class="panel settings">
+		<details class="work-fold work-section settings">
 			<summary>{t('payout_rename_heading')}</summary>
 			<form onsubmit={act('rename')}>
 				<div class="field">
@@ -146,7 +146,7 @@
 			</form>
 		</details>
 
-		<details class="panel settings">
+		<details class="work-fold work-section settings">
 			<summary>{t('payout_delete_heading')}</summary>
 			<form onsubmit={act('delete')}>
 				<p>{t('payout_delete_help')}</p>

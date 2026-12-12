@@ -134,7 +134,7 @@
 	}
 </script>
 
-<details class="pool-schedule panel">
+<details class="work-fold pool-schedule work-section">
 	<summary>{t('pool_schedule_heading')}</summary>
 	<div class="schedule-fields">
 		<label>

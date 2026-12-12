@@ -248,7 +248,7 @@
 	{/if}
 {/snippet}
 
-<section class="import panel" aria-labelledby="import-heading">
+<section class="import work-section work-rule" aria-labelledby="import-heading">
 	{#if !entered.length}
 		<div class="import-head">
 			<h3 id="import-heading">{t('import_heading')}</h3>

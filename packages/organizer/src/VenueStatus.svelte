@@ -45,7 +45,7 @@
 	);
 </script>
 
-<section class="panel" aria-labelledby="venue-status-heading">
+<section class="work-section" aria-labelledby="venue-status-heading">
 	<h2 id="venue-status-heading">{t('readiness_heading')}</h2>
 	<StatusRow label={t('venue_records')}>
 		{#if session.unsaved}<strong class="bad">{t('this_laptop_couldnt_3f25c8')}</strong>

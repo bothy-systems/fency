@@ -29,7 +29,11 @@
 </script>
 
 <div class="tab-stack narrow-form">
-	<section class="panel settings-form" id="competition-details" aria-labelledby="details-title">
+	<section
+		class="work-section settings-form"
+		id="competition-details"
+		aria-labelledby="details-title"
+	>
 		<h2 id="details-title">{t('change_its_name_23f86c')}</h2>
 		<form onsubmit={act('change')}>
 			<Details details={changing ?? competition} {venues} />
@@ -45,7 +49,7 @@
 		{screens}
 	/>
 
-	<details class="panel settings-form danger">
+	<details class="work-fold work-section settings-form danger">
 		<summary>{t('delete_this_competition_70ab96')}</summary>
 		<form onsubmit={act('delete')}>
 			<p>{t('its_events_fencers_c0c9fe')}</p>

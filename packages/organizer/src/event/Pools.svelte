@@ -1,4 +1,13 @@
 <script lang="ts">
+	import { ActionMenu } from '@fency/design/ui';
+	import { tick } from 'svelte';
+	let moving = $state(false);
+	async function startMove() {
+		moving = true;
+		await tick();
+		document.getElementById('mover' + tag)?.focus();
+	}
+
 	import { canStart } from './readiness.ts';
 	import { InputAction } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
@@ -140,7 +149,9 @@
 	let view = $state('all');
 </script>
 
-<h2 id={tabId}>{total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}</h2>
+<h2 id={tabId} class:tab-heading={total === 1}>
+	{total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
+</h2>
 {@render children?.()}
 {#if stage.stage === 1 && drawn?.exempt.length}
 	<p>
@@ -218,8 +229,8 @@
 			})}
 		</p>
 	{/each}
-	<p
-		class="tools round-tools"
+	<div
+		class="work-tools no-print"
 		class:quietTools={incomplete && drawn.fenced < drawn.bouts && !asking}
 	>
 		<button class="button quiet" onclick={() => paper(`pools${tag}`)}
@@ -250,11 +261,21 @@
 				<button class="link-button" onclick={() => (asking = false)}>{t('keep_it_fdce5d')}</button>
 			</span>
 		{:else}
-			<button class="link-button" onclick={() => (drawn.fenced ? (asking = true) : discard(round))}>
-				{t('throw_this_draw_a31050')}
-			</button>
+			<ActionMenu label={t('more_d47d7c')} align="end">
+				{#if drawn.pools.length > 1}<button type="button" onclick={startMove}
+						>{t('move_a_fencer_22ddfe')}</button
+					>{/if}
+				<button
+					type="button"
+					class="danger"
+					onclick={() => (drawn.fenced ? (asking = true) : discard(round))}
+				>
+					{t('throw_this_draw_a31050')}
+				</button></ActionMenu
+			>
 		{/if}
-	</p>
+	</div>
+	<PoolMove bind:open={moving} {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
 	{@render schedule?.()}
 	<PoolIndex {drawn} {round} bind:view bind:incomplete />
 	<div data-view={view} class="pools-grid pools" class:incomplete data-part="pools{tag}">
@@ -356,7 +377,7 @@
 			</button>
 		</p>
 	{/each}
-	<PoolMove {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
+
 	{@const needed = drawn.pools.reduce((sum, pool) => sum + (pool.second ? 2 : 1), 0)}
 	{#if referees && referees < needed}
 		<p class="hint">
@@ -422,7 +443,7 @@
 			})}
 		</p>
 	{/if}
-	<div class="panel pool-options-card">
+	<div class="work-section pool-options-card">
 		<fieldset class="pool-options">
 			<legend>
 				{t('value1_fencers_value2_d90d06', {
@@ -510,7 +531,7 @@
 	.error {
 		margin-bottom: var(--space-2);
 	}
-	.round-tools .error {
+	.work-tools .error {
 		margin-bottom: 0;
 	}
 	.pool-pistes {

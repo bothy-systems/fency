@@ -215,7 +215,7 @@
 
 <article
 	id="pool-card-{round}-{number}"
-	class="panel pool"
+	class="work-section pool"
 	class:compact
 	class:complete={pool.scored.length === active}
 >

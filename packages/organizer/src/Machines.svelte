@@ -136,7 +136,7 @@
 	<GetTheApp title={t('machines_app_missing')} text={t('machines_app_how')} />
 
 	{#if ctrl.machineRows.length}
-		<section class="panel live-panel" aria-label={t('scoring_machines')}>
+		<section class="work-section live-panel" aria-label={t('scoring_machines')}>
 			<div class="scroll">
 				<table class="machines">
 					<colgroup
@@ -239,7 +239,7 @@
 		<p class="empty-note">{t('machines_none_yet')}</p>
 	{/if}
 	{#if ctrl.app}
-		<section class="panel setup" aria-labelledby="setup-title">
+		<section class="work-section setup" aria-labelledby="setup-title">
 			<div class="setup-head">
 				<h2 id="setup-title" class="setup-heading">
 					<button
@@ -351,7 +351,7 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.machines-page > .page-head,
-	.machines-page > .panel {
+	.machines-page > .work-section {
 		margin-block: 0;
 	}
 	.page-head {

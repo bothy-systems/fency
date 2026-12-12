@@ -252,7 +252,7 @@
 </script>
 
 <!-- One place to add a fencer: found by name in a country's results, or typed in. -->
-<section class="panel entry-form" aria-labelledby="adding">
+<section class="work-section work-rule entry-form" aria-labelledby="adding">
 	<h3 id="adding">{changing?.name ?? t('import_add_one')}</h3>
 	{#if !changing}
 		<fieldset disabled={!ready} aria-label={t('add_from_country')}>

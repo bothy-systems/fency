@@ -128,7 +128,7 @@
 			<p class="error" role="alert">{form.problem}</p>
 		{/if}
 
-		<section class="panel section" id="details" aria-labelledby="details-title">
+		<section class="work-section section" id="details" aria-labelledby="details-title">
 			<h2 id="details-title">{t('venue_details_heading')}</h2>
 			<form class="details-form" onsubmit={act('details')}>
 				<div class="meta-grid">
@@ -183,7 +183,7 @@
 			</form>
 		</section>
 
-		<section class="panel section" id="screens" aria-labelledby="screens-title">
+		<section class="work-section section" id="screens" aria-labelledby="screens-title">
 			<div class="section-head">
 				<div>
 					<h2 id="screens-title">{t('venue_screens_heading')}</h2>
@@ -306,7 +306,7 @@
 		</section>
 
 		{#if linkedCompetitions.length}
-			<section class="panel section" id="competitions" aria-labelledby="competitions-title">
+			<section class="work-section section" id="competitions" aria-labelledby="competitions-title">
 				<h2 id="competitions-title">{t('venue_competitions_heading')}</h2>
 				<ul class="comp-list">
 					{#each linkedCompetitions as competition (competition.id)}
@@ -328,7 +328,7 @@
 			</section>
 		{/if}
 
-		<details class="panel section danger">
+		<details class="work-fold work-section section danger">
 			<summary>{t('venue_delete_summary')}</summary>
 			<form onsubmit={act('delete')}>
 				<p>{t('venue_delete_help')}</p>

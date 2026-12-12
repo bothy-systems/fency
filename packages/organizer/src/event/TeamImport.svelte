@@ -254,7 +254,7 @@
 	{/if}
 {/snippet}
 
-<section class="panel team-import" aria-labelledby="team-import-heading">
+<section class="work-section work-rule team-import" aria-labelledby="team-import-heading">
 	{#if !teamList.length}
 		<h3 id="team-import-heading">{t('team_import_heading')}</h3>
 		{@render body()}

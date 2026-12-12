@@ -183,7 +183,7 @@
 						>{/if}
 				</p>{/if}
 			<div class="columns">
-				<section class="panel events" id="events" aria-labelledby="events-title">
+				<section class="work-section events" id="events" aria-labelledby="events-title">
 					<h2 id="events-title">
 						{t('events_8d14f6')} <span class="hint">({ctrl.data.events.length})</span>
 					</h2>
@@ -291,7 +291,7 @@
 				<aside class="management">
 					{#if (!organizer.desktop.available || showAccount) && !ctrl.signedIn && organizer.lan?.()?.mode !== 'client'}
 						<!-- On this device alone until someone signs in: other people come with an account. -->
-						<section class="panel" id="account" aria-labelledby="account-title">
+						<section class="work-section" id="account" aria-labelledby="account-title">
 							<h2 id="account-title">{t('local_only')}</h2>
 							<p>{t('local_competition_help')}</p>
 							{#if organizer.signIn}

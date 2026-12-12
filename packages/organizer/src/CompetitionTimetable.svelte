@@ -61,7 +61,7 @@
 </script>
 
 <section
-	class="panel timetable-panel"
+	class="work-section timetable-panel"
 	id="timetable"
 	aria-labelledby="timetable-title"
 	bind:this={sectionEl}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { type Snippet, tick } from 'svelte';
+	import { ActionMenu } from '@fency/design/ui';
 	// Bout-committee tableau controls: Hold/Release from public live results + logged manual swaps.
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
@@ -12,12 +14,20 @@
 	import type { State } from '@fency/rules/kept';
 
 	let {
+		tools,
+		secondary,
+		confirming,
+		compact,
 		log,
 		event,
 		ordinal,
 		table,
 		onwrites
 	}: {
+		tools: Snippet;
+		secondary: Snippet;
+		confirming: boolean;
+		compact: boolean;
 		log: State;
 		event: string;
 		ordinal: number;
@@ -65,91 +75,111 @@
 		const next = existing.filter((_, i) => i !== index);
 		void onwrites([put('swap', event, table.id, next.length ? next : null)], false);
 	}
+	let swapping = $state(false);
+	let swapForm = $state<HTMLFormElement>();
+	async function startSwap() {
+		swapping = true;
+		await tick();
+		swapForm?.querySelector('select')?.focus();
+	}
 </script>
 
-<div class="tableau-controls">
-	<div class="hold-row">
-		{#if table.held}
-			<p class="held-banner">
-				<span role="status">{t('tableau_held_banner')}</span>
-				<button type="button" class="button" onclick={() => toggleHeld(false)}>
-					{t('tableau_release_button')}
-				</button>
-			</p>
-		{:else}
-			<button type="button" class="button quiet" onclick={() => toggleHeld(true)}>
-				{t('tableau_hold_button')}
-			</button>
-		{/if}
+{#if !compact}
+	<div class="work-tools no-print">
+		{@render tools()}
+		{#if !confirming}<ActionMenu label={t('more_d47d7c')} align="end">
+				{#if !table.held}<button type="button" onclick={() => toggleHeld(true)}
+						>{t('tableau_hold_button')}</button
+					>{/if}
+				{#if swappable.length >= 2}<button type="button" onclick={startSwap}
+						>{t('tableau_swap_summary')}</button
+					>{/if}
+				{@render secondary()}
+			</ActionMenu>{/if}
 	</div>
-
-	{#if table.manualSwaps.length}
-		<ul class="swap-list">
-			{#each table.manualSwaps as swap (swap.index)}
-				<li>
-					<span>
-						{t('tableau_swap_record', {
-							value1: swap.pair[0].name,
-							value2: swap.seedA,
-							value3: swap.pair[1].name,
-							value4: swap.seedB,
-							value5: swap.reason ? ` (${swap.reason})` : ''
-						})}
-					</span>
-					{#if !swap.fenced}
-						<button type="button" class="link-button" onclick={() => undoSwap(swap.index)}>
-							{t('tableau_swap_undo')}
-						</button>
-					{/if}
-				</li>
-			{/each}
-		</ul>
+{/if}
+<div class="tableau-controls no-print">
+	{#if table.held}
+		<p class="held-banner">
+			<span role="status">{t('tableau_held_banner')}</span>
+			<button type="button" class="button" onclick={() => toggleHeld(false)}>
+				{t('tableau_release_button')}
+			</button>
+		</p>
 	{/if}
+	{#if !compact}
+		{#if table.manualSwaps.length}
+			<ul class="swap-list">
+				{#each table.manualSwaps as swap (swap.index)}
+					<li>
+						<span>
+							{t('tableau_swap_record', {
+								value1: swap.pair[0].name,
+								value2: swap.seedA,
+								value3: swap.pair[1].name,
+								value4: swap.seedB,
+								value5: swap.reason ? ` (${swap.reason})` : ''
+							})}
+						</span>
+						{#if !swap.fenced}
+							<button type="button" class="link-button" onclick={() => undoSwap(swap.index)}>
+								{t('tableau_swap_undo')}
+							</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 
-	{#if swappable.length >= 2}
-		<details class="swap-panel panel">
-			<summary>{t('tableau_swap_summary')}</summary>
-			<form class="swap-form" onsubmit={submitSwap}>
-				<label>
-					<span>{t('tableau_swap_first')}</span>
-					<select bind:value={firstId} required>
-						<option value=""></option>
-						{#each swappable as entry (entry.fencer.id)}
-							<option value={entry.fencer.id}>#{entry.seed} {entry.fencer.name}</option>
-						{/each}
-					</select>
-				</label>
-				<label>
-					<span>{t('tableau_swap_second')}</span>
-					<select bind:value={secondId} required>
-						<option value=""></option>
-						{#each swappable as entry (entry.fencer.id)}
-							<option value={entry.fencer.id} disabled={entry.fencer.id === firstId}
-								>#{entry.seed} {entry.fencer.name}</option
-							>
-						{/each}
-					</select>
-				</label>
-				<label>
-					<span>{t('tableau_swap_reason')}</span>
-					<input type="text" maxlength="200" bind:value={reason} />
-				</label>
-				<button
-					type="submit"
-					class="button quiet"
-					disabled={!firstId || !secondId || firstId === secondId}
-				>
-					{t('tableau_swap_apply')}
-				</button>
-			</form>
-			{#if swapError}
-				<p class="error" role="alert">{swapError}</p>
-			{/if}
-		</details>
+		{#if swappable.length >= 2}
+			<details bind:open={swapping} class="work-fold swap-panel work-section">
+				<summary>{t('tableau_swap_summary')}</summary>
+				<form bind:this={swapForm} class="swap-form" onsubmit={submitSwap}>
+					<label>
+						<span>{t('tableau_swap_first')}</span>
+						<select bind:value={firstId} required>
+							<option value=""></option>
+							{#each swappable as entry (entry.fencer.id)}
+								<option value={entry.fencer.id}>#{entry.seed} {entry.fencer.name}</option>
+							{/each}
+						</select>
+					</label>
+					<label>
+						<span>{t('tableau_swap_second')}</span>
+						<select bind:value={secondId} required>
+							<option value=""></option>
+							{#each swappable as entry (entry.fencer.id)}
+								<option value={entry.fencer.id} disabled={entry.fencer.id === firstId}
+									>#{entry.seed} {entry.fencer.name}</option
+								>
+							{/each}
+						</select>
+					</label>
+					<label>
+						<span>{t('tableau_swap_reason')}</span>
+						<input type="text" maxlength="200" bind:value={reason} />
+					</label>
+					<button
+						type="submit"
+						class="button quiet"
+						disabled={!firstId || !secondId || firstId === secondId}
+					>
+						{t('tableau_swap_apply')}
+					</button>
+				</form>
+				{#if swapError}
+					<p class="error" role="alert">{swapError}</p>
+				{/if}
+			</details>
+		{/if}
 	{/if}
 </div>
 
 <style>
+	.tableau-controls:not(:has(> :not(.swap-panel), > .swap-panel[open])),
+	.swap-panel:not([open]) {
+		display: none;
+	}
 	.tableau-controls {
 		display: grid;
 		gap: var(--space-2);

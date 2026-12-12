@@ -50,7 +50,7 @@
 <section
 	use:focusBackups
 	tabindex="-1"
-	class="panel backups"
+	class="work-section backups"
 	id="competition-backups"
 	aria-labelledby="backups-title"
 >

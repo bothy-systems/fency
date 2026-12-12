@@ -176,7 +176,7 @@
 		font-size: var(--text-xl);
 		margin-block: 0 var(--space-1);
 	}
-	.pane :global(.panel h2) {
+	.pane :global(:is(.panel, .work-section) h2) {
 		font-size: var(--text-lg);
 	}
 	/* What a page is and its parts stay at the top as it scrolls, as a window's toolbar does. */
@@ -184,13 +184,13 @@
 		position: sticky;
 		top: var(--pane-top, 0px);
 		z-index: 2;
-		margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-edge, var(--space-5))) var(--space-4);
+		margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-edge, var(--space-5))) var(--space-2);
 		padding: var(--space-4) var(--pane-edge, var(--space-5)) 0;
 		background: var(--paper);
 		border-bottom: 1px solid var(--rule);
 	}
 	.pane :global(.toolbar nav) {
-		margin: var(--space-2) 0 0;
+		margin: var(--space-1) 0 0;
 	}
 	.pane :global(.toolbar .browse-tabs) {
 		border-bottom: 0;

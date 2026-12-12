@@ -62,7 +62,7 @@
 {#if ctrl.data}
 	{@const data = ctrl.data}
 	{#if ctrl.hasActivity}
-		<section class="panel" id="registrations" aria-labelledby="registrations-heading">
+		<section class="work-section" id="registrations" aria-labelledby="registrations-heading">
 			<div class="top-row">
 				<h2 id="registrations-heading">{t('org_reg_heading')}</h2>
 				<a

@@ -155,7 +155,7 @@
 	{id}
 />
 
-<form class="panel add-team" onsubmit={saveTeam}>
+<form class="work-section work-rule add-team" onsubmit={saveTeam}>
 	<h3>{ctrl.editing ? t('team_edit_heading') : t('team_add_heading')}</h3>
 	<div class="team-fields">
 		<label class="field">

@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	// Where everyone finished, or stands so far, and the ways to take it away: on paper, as a
 	// spreadsheet, and as the FIE's XML (which needs the whole event, so the page makes that).
-	import { Medal } from '@fency/design/ui';
+	import { ActionMenu, Medal } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { standings } from '@fency/rules/competition';
@@ -84,65 +84,66 @@
 				</h2>
 				{@render closeout?.()}
 			</div>
-			<div class="tools filter-actions">
+			<div class="work-tools no-print">
 				<button class="button quiet" aria-label={t('print_the_results_e3f087')} onclick={print}>
 					{t('results_action_print')}
 				</button>
-				<button
-					class="link-button"
-					aria-label={t('download_them_as_c3765d')}
-					onclick={() => csv(resultsCsv(results))}
-				>
-					{t('results_action_csv')}
-				</button>
-				{#if isGbr}
-					<button
-						class="link-button"
-						aria-label={t('download_for_sport80')}
-						onclick={() => sport80(sport80Csv(results))}
+				<ActionMenu label={t('results_export')}
+					><button
+						type="button"
+						aria-label={t('download_them_as_c3765d')}
+						onclick={() => csv(resultsCsv(results))}
 					>
-						{t('results_action_sport80')}
+						{t('results_action_csv')}
 					</button>
-				{:else if isUsa && usfa}
-					<button
-						class="link-button"
-						aria-label={t('download_for_usfa')}
-						onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-					>
-						{t('results_action_usfa')}
-					</button>
-				{/if}
-				{#if xml}
-					<button class="link-button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
-						{t('results_action_fie_xml')}
-					</button>
-				{/if}
-				{#if audit}
-					<button class="link-button" onclick={audit}>{t('results_dt_audit_report')}</button>
-				{/if}
-				<details class="more-exports">
-					<summary>{t('results_other_federations')}</summary>
-					<div class="more-export-list">
-						{#if !isGbr}
-							<button
-								class="link-button"
-								aria-label={t('download_for_sport80')}
-								onclick={() => sport80(sport80Csv(results))}
-							>
-								{t('download_for_sport80')}
-							</button>
-						{/if}
-						{#if !isUsa && usfa}
-							<button
-								class="link-button"
-								aria-label={t('download_for_usfa')}
-								onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-							>
-								{t('download_for_usfa')}
-							</button>
-						{/if}
-					</div>
-				</details>
+					{#if isGbr}
+						<button
+							type="button"
+							aria-label={t('download_for_sport80')}
+							onclick={() => sport80(sport80Csv(results))}
+						>
+							{t('results_action_sport80')}
+						</button>
+					{:else if isUsa && usfa}
+						<button
+							type="button"
+							aria-label={t('download_for_usfa')}
+							onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+						>
+							{t('results_action_usfa')}
+						</button>
+					{/if}
+					{#if xml}
+						<button type="button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
+							{t('results_action_fie_xml')}
+						</button>
+					{/if}
+					{#if audit}
+						<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
+					{/if}
+
+					{#if !isGbr || (!isUsa && usfa)}<small class="other"
+							>{t('results_other_federations')}</small
+						>{/if}
+					{#if !isGbr}
+						<button
+							type="button"
+							aria-label={t('download_for_sport80')}
+							onclick={() => sport80(sport80Csv(results))}
+						>
+							{t('download_for_sport80')}
+						</button>
+					{/if}
+					{#if !isUsa && usfa}
+						<button
+							type="button"
+							aria-label={t('download_for_usfa')}
+							onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+						>
+							{t('download_for_usfa')}
+						</button>
+					{/if}
+				</ActionMenu>
 			</div>
 		</header>
 		{#if saved}<p class="hint no-print" aria-live="polite">{saved}</p>{/if}
@@ -196,7 +197,7 @@
 		max-width: 68rem;
 	}
 	header {
-		margin-block: var(--space-4) var(--space-2);
+		margin-block: 0 var(--space-2);
 	}
 	.title-row {
 		display: flex;
@@ -232,21 +233,12 @@
 		color: var(--ink);
 		border-color: var(--rule);
 	}
-	.more-exports {
-		display: inline-flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-	}
-	.more-exports summary {
-		cursor: pointer;
-		font-size: var(--text-sm);
+	.other {
+		display: block;
+		font-size: var(--text-xs);
 		color: var(--ink-soft);
-	}
-	.more-export-list {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
+		border-top: 1px solid var(--rule);
+		padding: 0.5rem 0.75rem 0;
 	}
 	table {
 		table-layout: fixed;
@@ -298,7 +290,7 @@
 		header {
 			margin-block: var(--space-2);
 		}
-		.tools {
+		.work-tools {
 			display: none;
 		}
 	}

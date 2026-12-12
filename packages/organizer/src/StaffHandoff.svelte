@@ -89,7 +89,7 @@
 </script>
 
 {#if session.ready && (host || score || assignments.length || lineups.length)}
-	<section id="staff-handoff" class="panel" aria-label={t('comp_tab_staff')}>
+	<section id="staff-handoff" class="work-section" aria-label={t('comp_tab_staff')}>
 		{#if expected?.ref || missing || vacant || score}
 			<div class="summary">
 				{#if expected?.ref}
