@@ -27,7 +27,7 @@
 		{onclick}
 	>
 		<Icon name="undo" size={16} />
-		{label}
+		<span>{label}</span>
 		<kbd aria-hidden="true" dir="ltr">{mac ? '⌘Z' : 'Ctrl+Z'}</kbd>
 	</button>
 </div>
@@ -40,6 +40,8 @@
 		gap: var(--space-2);
 		min-width: 0;
 		container-type: inline-size;
+		font-size: var(--text-sm);
+		line-height: 1.25;
 	}
 	.subject {
 		min-width: 0;
@@ -47,13 +49,14 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		color: var(--ink-soft);
-		font-size: var(--text-sm);
 	}
 	.subject::first-letter {
 		text-transform: uppercase;
 	}
 	.button.compact {
 		flex: none;
+		font-size: inherit;
+		line-height: inherit;
 		white-space: nowrap;
 		min-height: var(--target);
 	}
@@ -61,7 +64,8 @@
 		border-inline-start: 1px solid var(--rule);
 		padding-inline-start: var(--space-1);
 		margin-inline-start: var(--space-0);
-		font: 500 var(--text-xs)/1.35 var(--font-body);
+		font: inherit;
+		font-weight: 500;
 		color: var(--ink-soft);
 	}
 	@container (max-width: 21rem) {

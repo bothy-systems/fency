@@ -139,6 +139,7 @@
 	.actions {
 		padding: 0.65rem var(--pane-edge, var(--space-5));
 		font-size: var(--text-sm);
+		line-height: 1.25;
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-2);
 		overflow-wrap: anywhere;
@@ -179,6 +180,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		font-size: inherit;
+		line-height: inherit;
 		min-height: var(--target);
 	}
 	.undo {
