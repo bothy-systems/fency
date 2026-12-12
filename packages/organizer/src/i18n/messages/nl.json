@@ -1742,5 +1742,12 @@
 	"tv_conflict": "Welk apparaat hoort bij piste {value1}?",
 	"tv_two_feeds": "Twee actieve bronnen.",
 	"tv_available": "Beschikbare pistenamen",
-	"tv_bouts": "Lopende partijen · {value1}/{value2} pistes"
+	"tv_bouts": "Lopende partijen · {value1}/{value2} pistes",
+	"ref_phone": "Op telefoon opgeslagen",
+	"ref_desk": "Ontvangen aan de tafel",
+	"ref_cloud": "Ontvangen door Fency",
+	"ref_review": "Controle nodig",
+	"ref_save_failed": "Opslaan mislukt. Geef deze score door aan de wedstrijdleiding.",
+	"sparring_again": "Revanche",
+	"sparring_reset": "Huidige score wissen en revanche starten?"
 }

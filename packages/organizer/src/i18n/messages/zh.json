@@ -1717,5 +1717,12 @@
 	"tv_conflict": "剑道 {value1} 应使用哪台设备？",
 	"tv_two_feeds": "两个信号源正在传输。",
 	"tv_available": "可用剑道名称",
-	"tv_bouts": "当前比赛 · {value1}/{value2} 条剑道"
+	"tv_bouts": "当前比赛 · {value1}/{value2} 条剑道",
+	"ref_phone": "已保存到手机",
+	"ref_desk": "记录台已收到",
+	"ref_cloud": "Fency 已收到",
+	"ref_review": "需要核对",
+	"ref_save_failed": "保存失败。请将比分告知记录台。",
+	"sparring_again": "再赛",
+	"sparring_reset": "清除当前比分并开始再赛？"
 }

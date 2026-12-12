@@ -1719,5 +1719,12 @@
 	"tv_conflict": "ピスト{value1}で使う端末はどれですか？",
 	"tv_two_feeds": "2つの信号を受信中です。",
 	"tv_available": "使用可能なピスト名",
-	"tv_bouts": "進行中の試合 · {value1}/{value2}ピスト"
+	"tv_bouts": "進行中の試合 · {value1}/{value2}ピスト",
+	"ref_phone": "端末に保存済み",
+	"ref_desk": "本部で受信済み",
+	"ref_cloud": "Fencyで受信済み",
+	"ref_review": "要確認",
+	"ref_save_failed": "保存できませんでした。得点を本部に伝えてください。",
+	"sparring_again": "再戦",
+	"sparring_reset": "現在の得点を消して再戦しますか？"
 }

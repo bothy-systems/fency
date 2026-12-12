@@ -1790,5 +1790,12 @@
 	"tv_conflict": "Które urządzenie należy do planszy {value1}?",
 	"tv_two_feeds": "Dwa aktywne źródła.",
 	"tv_available": "Dostępne nazwy plansz",
-	"tv_bouts": "Trwające walki · {value1}/{value2} plansz"
+	"tv_bouts": "Trwające walki · {value1}/{value2} plansz",
+	"ref_phone": "Zapisano w telefonie",
+	"ref_desk": "Odebrano przy stoliku",
+	"ref_cloud": "Odebrano w Fency",
+	"ref_review": "Do sprawdzenia",
+	"ref_save_failed": "Nie udało się zapisać. Przekaż wynik komisji.",
+	"sparring_again": "Rewanż",
+	"sparring_reset": "Wyczyścić bieżący wynik i rozpocząć rewanż?"
 }

@@ -62,10 +62,23 @@
 	const connected = $derived(session.connected);
 	const waiting = $derived(session.waiting);
 	const refused = $derived(session.refused);
+	const receipt = $derived(session.receipt);
+	function send(run: Run, hits: [number, number], winner: 0 | 1) {
+		const team = isTeamEvent(run.event);
+		const sides = team ? run.teamSides : run.sides;
+		const label = sides[0].name + ' ' + hits[0] + '–' + hits[1] + ' ' + sides[1].name;
+		return session.result(team ? run.sendTeam(hits, winner) : run.send(hits, winner), label);
+	}
 
 	const derivedView = $derived(refereeViewData(log, events, me, say, t));
 	const mine = $derived(derivedView.mine);
 	const jobs = $derived(derivedView.jobs);
+	const review = $derived(
+		refused > 0 ||
+			receipt?.state === 'review' ||
+			receipt?.state === 'failed' ||
+			jobs.some((job) => job.bouts.some((b) => b.asked))
+	);
 	const theirs = $derived(derivedView.theirs);
 	const some = $derived(mine.some((event) => event.pools.length || event.bouts.length));
 
@@ -129,10 +142,25 @@
 {#if !open && header}{@render header()}{/if}
 <main class="narrow" class:scoring={!!open}>
 	{#if !open}<h1>{competition.name}</h1>{/if}
-	{#if !(ready && connected && !waiting && open)}
-		<p class="status" class:pending={!connected || waiting > 0} role="status">
+	{#if !(ready && connected && !waiting && !review && open)}
+		<p class="status" class:pending={!connected || waiting > 0 || review} role="status">
 			{#if !ready}
 				{t('opening_this_phones_90c691')}
+			{:else if review}
+				<strong>{receipt?.state === 'failed' ? t('ref_save_failed') : t('ref_review')}</strong>
+				{#if receipt?.state === 'review' || receipt?.state === 'failed'}
+					· {receipt.label}{/if}
+			{:else if receipt?.state === 'saving'}
+				{t('saving_23e392')}
+			{:else if receipt?.state === 'saved'}
+				<strong>{t('ref_phone')}</strong> · {receipt.label}
+				{#if waiting > 1}{t('value1_to_send_b7e26a', { value1: waiting })}{/if}
+				{#if !connected}<br />{t('no_connection_82de3a')}{/if}
+			{:else if !waiting && receipt?.state === 'received'}
+				<strong>{devicePrefix ? t('ref_desk') : t('ref_cloud')}</strong> · {receipt.label}
+				{#if !connected}<br />{t('no_connection_82de3a')}{/if}
+			{:else if !connected && !waiting}
+				<strong>{t('no_connection_82de3a')}</strong>
 			{:else if connected && !waiting}
 				{desk ? t('desk_as') : t('refereeing_as_f74338')} <strong>{me.label}</strong>{t(
 					'everything_is_sent_842627'
@@ -170,7 +198,7 @@
 					epee={open.event.weapon === 'epee'}
 					{log}
 					onwrites={(writes) => session.write(writes)}
-					onresult={(hits, winner) => session.write([open.sendTeam(hits, winner)])}
+					onresult={(hits, winner) => send(open, hits, winner)}
 					onclose={() => show(null)}
 				/>
 			{:else}
@@ -184,7 +212,7 @@
 					kept={open.kept}
 					cards={open.given.filter((one) => one.at === open.at)}
 					storage="fency-bout-{open.id}"
-					onresult={(hits, winner) => session.write([open.send(hits, winner)])}
+					onresult={(hits, winner) => send(open, hits, winner)}
 					oncard={(id, fencer, colour) =>
 						session.write([
 							put('card', open.event.id, id, { fencer, colour, at: open.at, by: me.label })
@@ -306,7 +334,7 @@
 	.status.pending {
 		padding: var(--space-2);
 		border: 1px solid var(--sun-border);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius);
 		background: var(--sun-soft);
 		color: var(--sun-ink);
 	}

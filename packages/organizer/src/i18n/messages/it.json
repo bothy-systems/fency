@@ -1742,5 +1742,12 @@
 	"tv_conflict": "Quale dispositivo va sulla pedana {value1}?",
 	"tv_two_feeds": "Due flussi attivi.",
 	"tv_available": "Nomi di pedana disponibili",
-	"tv_bouts": "Assalti in corso · {value1}/{value2} pedane"
+	"tv_bouts": "Assalti in corso · {value1}/{value2} pedane",
+	"ref_phone": "Salvato sul telefono",
+	"ref_desk": "Ricevuto al tavolo",
+	"ref_cloud": "Ricevuto da Fency",
+	"ref_review": "Da verificare",
+	"ref_save_failed": "Salvataggio non riuscito. Comunica il risultato al tavolo.",
+	"sparring_again": "Rivincita",
+	"sparring_reset": "Azzerare il punteggio attuale e iniziare la rivincita?"
 }

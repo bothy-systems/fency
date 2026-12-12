@@ -57,6 +57,7 @@ function makeInMemorySession(entries: [string, unknown][] = []): CompetitionSess
 		sync: async () => undefined,
 		events: () => ['e1'],
 		authExpired: () => false,
+		delivery: () => 'pending' as const,
 		refused: () => 0,
 		waiting: () => 0
 	};

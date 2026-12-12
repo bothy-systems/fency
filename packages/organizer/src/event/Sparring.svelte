@@ -1,6 +1,8 @@
 <script lang="ts">
 	// Open sparring workspace: quick bout entry (with rematches, 5/15/custom touch targets, and
 	// priority tie-breaks), live standings, and a reverse-chronological bout log.
+	import { ConfirmChange, SegmentedTabs } from '@fency/design/ui';
+	import { tick } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { Fencer } from '@fency/rules/competition';
@@ -24,29 +26,53 @@
 
 	// Use checked-in fencers when at least two are present; otherwise allow everyone on the roster.
 	const pool = $derived(present.length >= 2 ? present : entered);
+	const eligibleIds = $derived(new Set(pool.map((f) => f.id)));
 	const orderedPool = $derived(pool.toSorted((a, b) => a.name.localeCompare(b.name)));
 
 	let fencerA = $state('');
 	let fencerB = $state('');
-	let hitsA = $state('');
-	let hitsB = $state('');
+	let hitsA = $state<number>();
+	let hitsB = $state<number>();
 	let targetMode = $state<'5' | '15' | 'custom'>('5');
-	let customTarget = $state('10');
+	let customTarget = $state<number | undefined>(10);
 	let sessionLabel = $state('');
 	let priorityWinner = $state<0 | 1>();
 	let problem = $state('');
-
-	const parsedA = $derived(hitsA === '' ? null : Number(hitsA));
-	const parsedB = $derived(hitsB === '' ? null : Number(hitsB));
-	const validHits = $derived(
-		parsedA !== null &&
-			parsedB !== null &&
-			Number.isInteger(parsedA) &&
-			Number.isInteger(parsedB) &&
-			parsedA >= 0 &&
-			parsedB >= 0
-	);
-	const tied = $derived(validHits && parsedA === parsedB);
+	let firstScore = $state<HTMLInputElement>();
+	let confirmChange: ConfirmChange;
+	const targets = $derived([
+		{ value: '5', label: '5' },
+		{ value: '15', label: '15' },
+		{ value: 'custom', label: t('sparring_target_custom') }
+	] as const);
+	const tied = $derived(hitsA !== undefined && hitsA === hitsB);
+	function clearResult() {
+		hitsA = undefined;
+		hitsB = undefined;
+		priorityWinner = undefined;
+		problem = '';
+	}
+	function eligible(bout: SparringBout) {
+		return eligibleIds.has(bout.a.id) && eligibleIds.has(bout.b.id);
+	}
+	async function rematch(bout: SparringBout) {
+		if (
+			(hitsA !== undefined || hitsB !== undefined) &&
+			!(await confirmChange.ask(t('sparring_reset'), [bout.a.name + ' · ' + bout.b.name]))
+		)
+			return;
+		if (!eligible(bout)) return;
+		clearResult();
+		fencerA = bout.a.id;
+		fencerB = bout.b.id;
+		if (bout.target) {
+			targetMode = bout.target === 5 ? '5' : bout.target === 15 ? '15' : 'custom';
+			if (targetMode === 'custom') customTarget = bout.target;
+		}
+		await tick();
+		firstScore?.focus({ preventScroll: true });
+		firstScore?.scrollIntoView({ block: 'nearest' });
+	}
 	const fencerAObj = $derived(orderedPool.find((f) => f.id === fencerA));
 	const fencerBObj = $derived(orderedPool.find((f) => f.id === fencerB));
 
@@ -59,35 +85,27 @@
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		problem = '';
-		if (!fencerA || !fencerB || fencerA === fencerB) {
+		if (!fencerAObj || !fencerBObj || fencerA === fencerB) {
 			problem = t('sparring_same_fencer');
 			return;
 		}
-		if (!validHits || parsedA === null || parsedB === null) return;
-		const winner = parsedA > parsedB ? 0 : parsedB > parsedA ? 1 : priorityWinner;
+		if (hitsA === undefined || hitsB === undefined) return;
+		const winner = hitsA > hitsB ? 0 : hitsB > hitsA ? 1 : priorityWinner;
 		if (winner === undefined) return;
-		const targetValue =
-			targetMode === '5'
-				? 5
-				: targetMode === '15'
-					? 15
-					: Number.isInteger(Number(customTarget)) && Number(customTarget) > 0
-						? Number(customTarget)
-						: undefined;
+		const targetValue = targetMode === 'custom' ? customTarget : Number(targetMode);
 		const round = sessionLabel.trim();
 		const record: SparringBoutRecord = {
 			a: fencerA,
 			b: fencerB,
-			hits: [parsedA, parsedB],
+			hits: [hitsA, hitsB],
 			winner,
 			at: new Date().toISOString(),
 			...(targetValue !== undefined && { target: targetValue }),
 			...(round ? { round } : {})
 		};
 		void onrecord(record);
-		hitsA = '';
-		hitsB = '';
-		priorityWinner = undefined;
+		clearResult();
+		firstScore?.focus();
 	}
 
 	const formatRatio = (ratio: number) => ratio.toFixed(2);
@@ -100,6 +118,11 @@
 	};
 </script>
 
+<ConfirmChange
+	bind:this={confirmChange}
+	cancel={t('warn_edit_cancel')}
+	confirm={t('sparring_again')}
+/>
 <h2 id="sparring" class="ranked">{t('sparring_heading')}</h2>
 
 {#if orderedPool.length < 2}
@@ -116,7 +139,7 @@
 						id="sparring-a"
 						name="fencerA"
 						required
-						onchange={() => (priorityWinner = undefined)}
+						onchange={clearResult}
 						bind:value={fencerA}
 					>
 						<option value=""></option>
@@ -133,12 +156,14 @@
 					>
 					<input
 						id="sparring-hits-a"
+						bind:this={firstScore}
 						name="hitsA"
 						type="number"
 						inputmode="numeric"
 						min="0"
 						max="99"
 						required
+						oninput={() => (priorityWinner = undefined)}
 						bind:value={hitsA}
 					/>
 				</div>
@@ -162,6 +187,7 @@
 						min="0"
 						max="99"
 						required
+						oninput={() => (priorityWinner = undefined)}
 						bind:value={hitsB}
 					/>
 				</div>
@@ -171,7 +197,7 @@
 						id="sparring-b"
 						name="fencerB"
 						required
-						onchange={() => (priorityWinner = undefined)}
+						onchange={clearResult}
 						bind:value={fencerB}
 					>
 						<option value=""></option>
@@ -199,31 +225,12 @@
 			<div class="meta">
 				<div class="field target-field">
 					<span class="field-label">{t('sparring_target')}</span>
-					<div class="pills" role="group" aria-label={t('sparring_target')}>
-						<button
-							type="button"
-							class="pill"
-							class:on={targetMode === '5'}
-							aria-pressed={targetMode === '5'}
-							onclick={() => (targetMode = '5')}>5</button
-						>
-						<button
-							type="button"
-							class="pill"
-							class:on={targetMode === '15'}
-							aria-pressed={targetMode === '15'}
-							onclick={() => (targetMode = '15')}>15</button
-						>
-						<button
-							type="button"
-							class="pill"
-							class:on={targetMode === 'custom'}
-							aria-pressed={targetMode === 'custom'}
-							onclick={() => (targetMode = 'custom')}>{t('sparring_target_custom')}</button
-						>
+					<div class="targets">
+						<SegmentedTabs items={targets} bind:value={targetMode} label={t('sparring_target')} />
 						{#if targetMode === 'custom'}
 							<input
 								class="custom-target"
+								required
 								type="number"
 								inputmode="numeric"
 								min="1"
@@ -307,16 +314,29 @@
 							<div class="bout-line">
 								<span class="names">
 									<span class:won={bout.winner === 0}>{bout.a.name}</span>
-									<strong class="hits">{bout.hits[0]} - {bout.hits[1]}</strong>
-									<span class:won={bout.winner === 1}>{bout.b.name}</span>
+									<strong class="hits">{bout.hits[0]}</strong>
+									<span class:won={bout.winner === 1}>{bout.b.name}</span><strong class="hits"
+										>{bout.hits[1]}</strong
+									>
 								</span>
 								<small>
 									{[bout.round, bout.piste, formatTime(bout.at)].filter(Boolean).join(' · ')}
 								</small>
 							</div>
-							<button type="button" class="link-button" onclick={() => onremove(bout.id)}
-								>{t('sparring_remove')}</button
-							>
+							<div class="bout-actions">
+								{#if eligible(bout)}
+									<button type="button" class="link-button" onclick={() => rematch(bout)}
+										>{t('sparring_again')}<span class="sr-only">
+											· {bout.a.name} · {bout.b.name}</span
+										></button
+									>
+								{/if}
+								<button type="button" class="link-button remove" onclick={() => onremove(bout.id)}
+									>{t('sparring_remove')}<span class="sr-only">
+										· {bout.a.name} · {bout.b.name}</span
+									></button
+								>
+							</div>
 						</li>
 					{/each}
 				</ul>
@@ -329,6 +349,7 @@
 
 <style>
 	.entry {
+		--entry-height: max(var(--target), 2.75rem);
 		display: grid;
 		gap: var(--space-3);
 	}
@@ -363,7 +384,7 @@
 	.field-label {
 		display: block;
 		font-weight: 600;
-		margin-bottom: var(--space-0);
+		margin-bottom: 0;
 	}
 	.score input {
 		text-align: center;
@@ -375,14 +396,14 @@
 		flex-wrap: wrap;
 		gap: var(--space-3);
 		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius);
 		padding: var(--space-2) var(--space-3);
 		margin: 0;
 	}
 	.priority legend {
 		font-size: var(--text-sm);
 		font-weight: 600;
-		padding-inline: var(--space-1);
+		text-align: end;
 	}
 	.priority label {
 		display: inline-flex;
@@ -396,28 +417,24 @@
 		gap: var(--space-3);
 		align-items: end;
 	}
-	.pills {
+	.targets,
+	.bout-actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.35rem;
 		align-items: center;
 	}
-	.pill {
-		min-height: var(--target);
-		padding: 0 0.75rem;
-		border: 1px solid var(--control-border);
-		border-radius: var(--radius-sm);
-		background: var(--paper);
-		color: var(--ink-soft);
-		font: inherit;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		cursor: pointer;
+	.bout-actions {
+		flex-direction: column;
+		align-items: end;
+		justify-content: center;
 	}
-	.pill.on {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--accent);
+	.bout-actions .remove {
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
+	}
+	.bout-actions button {
+		white-space: nowrap;
 	}
 	.custom-target {
 		width: 4.5rem;
@@ -426,6 +443,20 @@
 	.session {
 		flex: 1 1 12rem;
 		min-width: 0;
+	}
+	.targets :global(.fency-segmented) {
+		min-height: var(--entry-height);
+		align-items: stretch;
+	}
+	.entry input:not([type='radio']),
+	.entry select {
+		min-height: var(--entry-height);
+	}
+	.swap,
+	.record {
+		min-height: calc(var(--entry-height) - 2px);
+		margin-bottom: 2px;
+		align-self: end;
 	}
 	.record {
 		margin-inline-start: auto;
@@ -447,9 +478,12 @@
 	}
 	.standings th,
 	.standings td {
-		padding: var(--space-1) var(--space-2);
+		padding: var(--space-1);
 		border-bottom: 1px solid var(--rule);
 		text-align: left;
+	}
+	.standings .n {
+		text-align: end;
 	}
 	.standings th small {
 		display: block;
@@ -465,14 +499,15 @@
 		gap: var(--space-2);
 	}
 	.bout-log li {
-		display: flex;
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
 		gap: var(--space-2);
 		padding-bottom: var(--space-2);
 		border-bottom: 1px solid var(--rule);
 	}
 	.bout-line {
+		overflow-wrap: anywhere;
 		min-width: 0;
 	}
 	.bout-line small {
@@ -481,17 +516,20 @@
 		font-size: var(--text-xs);
 	}
 	.names {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 3ch;
 		align-items: baseline;
+		gap: 0.125rem var(--space-1);
+	}
+	.bout-line small {
+		margin-block-start: var(--space-0);
 	}
 	.won {
 		font-weight: 700;
 	}
 	.hits {
 		font-variant-numeric: tabular-nums;
-		padding-inline: var(--space-1);
+		text-align: end;
 	}
 	.empty {
 		color: var(--ink-soft);

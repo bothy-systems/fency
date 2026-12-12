@@ -1742,5 +1742,12 @@
 	"tv_conflict": "Qual é o dispositivo da pista {value1}?",
 	"tv_two_feeds": "Duas fontes ativas.",
 	"tv_available": "Nomes de pista disponíveis",
-	"tv_bouts": "Assaltos em curso · {value1}/{value2} pistas"
+	"tv_bouts": "Assaltos em curso · {value1}/{value2} pistas",
+	"ref_phone": "Guardado no telemóvel",
+	"ref_desk": "Recebido na mesa",
+	"ref_cloud": "Recebido pela Fency",
+	"ref_review": "Rever",
+	"ref_save_failed": "Não foi possível guardar. Comunique o resultado à mesa.",
+	"sparring_again": "Desforra",
+	"sparring_reset": "Apagar o resultado atual e iniciar a desforra?"
 }

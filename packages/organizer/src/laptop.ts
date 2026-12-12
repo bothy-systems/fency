@@ -155,6 +155,8 @@ export async function openCompetition(
 		/** True when the server returned 401/403 so the UI can prompt re-sign-in instead of claiming offline. */
 		authExpired: () => authExpired,
 		/** How many of this laptop's entries the server wouldn't take: a bout no longer theirs to score. */
+		delivery: (entryId: string): 'refused' | 'received' | 'pending' =>
+			refused.has(entryId) ? 'refused' : sent.has(entryId) ? 'received' : 'pending',
 		refused: () => [...log.read().values()].flat().filter((entry) => refused.has(entry.id)).length,
 		/** How many of this laptop's entries the server hasn't had. */
 		waiting: () => log.entries.filter(ours).length

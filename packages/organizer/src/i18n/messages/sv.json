@@ -1743,5 +1743,12 @@
 	"tv_conflict": "Vilken enhet hör till pist {value1}?",
 	"tv_two_feeds": "Två aktiva källor.",
 	"tv_available": "Lediga pistnamn",
-	"tv_bouts": "Pågående matcher · {value1}/{value2} pister"
+	"tv_bouts": "Pågående matcher · {value1}/{value2} pister",
+	"ref_phone": "Sparat på telefonen",
+	"ref_desk": "Mottaget av sekretariatet",
+	"ref_cloud": "Mottaget av Fency",
+	"ref_review": "Behöver granskas",
+	"ref_save_failed": "Kunde inte spara. Ge resultatet till sekretariatet.",
+	"sparring_again": "Returmatch",
+	"sparring_reset": "Rensa aktuell ställning och starta en returmatch?"
 }

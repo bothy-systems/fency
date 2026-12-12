@@ -1742,5 +1742,12 @@
 	"tv_conflict": "Hvilken enhet hører til på pist {value1}?",
 	"tv_two_feeds": "To aktive kilder.",
 	"tv_available": "Ledige pistnavn",
-	"tv_bouts": "Pågående kamper · {value1}/{value2} pister"
+	"tv_bouts": "Pågående kamper · {value1}/{value2} pister",
+	"ref_phone": "Lagret på telefonen",
+	"ref_desk": "Mottatt ved bordet",
+	"ref_cloud": "Mottatt av Fency",
+	"ref_review": "Må kontrolleres",
+	"ref_save_failed": "Kunne ikke lagre. Gi resultatet til stevneledelsen.",
+	"sparring_again": "Omkamp",
+	"sparring_reset": "Slette poengstillingen og starte omkamp?"
 }

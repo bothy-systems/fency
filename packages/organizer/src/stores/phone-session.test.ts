@@ -40,6 +40,7 @@ function makeSession(device = 'phone-1') {
 		write,
 		mergeLocal: () => false,
 		waiting: () => 0,
+		delivery: () => 'pending' as const,
 		refused: () => 0,
 		authExpired: () => false,
 		events: () => null
@@ -85,6 +86,57 @@ describe('PhoneSessionStore', () => {
 
 		stop();
 		expect(store.ready).toBe(false);
+		cleanup();
+	});
+
+	it('tracks the latest result by entry ID and withdraws the receipt when superseded', async () => {
+		const fake = makeSession();
+		const received = new Set<string>();
+		fake.session.delivery = (id) => (received.has(id) ? 'received' : 'pending');
+		openCompetitionSpy.mockResolvedValue(fake.session);
+		const { value: store, cleanup } = inRoot(
+			() => new PhoneSessionStore(() => ({ competitionId: 'c1', actor: 'ref', postLog: vi.fn() }))
+		);
+		const stop = store.connect();
+		await vi.waitFor(() => expect(store.ready).toBe(true));
+		await store.result(['first', 1], 'A');
+		expect(store.receipt?.state).toBe('saved');
+		received.add(store.receipt?.id ?? '');
+		await store.result(['second', 2], 'B');
+		expect(store.receipt).toMatchObject({ label: 'B', state: 'saved' });
+		received.add(store.receipt?.id ?? '');
+		await store.sync();
+		expect(store.receipt?.state).toBe('received');
+		fake.log.merge([new Log('other', []).write('second', 3)]);
+		await store.sync();
+		expect(store.receipt?.state).toBe('review');
+		fake.log.write('second', 4);
+		await store.sync();
+		expect(store.receipt).toBeUndefined();
+		fake.session.delivery = () => 'refused';
+		await store.result(['third', 3], 'C');
+		expect(store.receipt?.state).toBe('review');
+		stop();
+		cleanup();
+	});
+
+	it('never reports a failed device save as kept on the phone', async () => {
+		const fake = makeSession();
+		fake.write.mockImplementationOnce(async (sets) => {
+			for (const [key, value] of sets) fake.log.write(key, value);
+			throw new Error('storage full');
+		});
+		openCompetitionSpy.mockResolvedValue(fake.session);
+		const { value: store, cleanup } = inRoot(
+			() => new PhoneSessionStore(() => ({ competitionId: 'c1', actor: 'ref', postLog: vi.fn() }))
+		);
+		const stop = store.connect();
+		await vi.waitFor(() => expect(store.ready).toBe(true));
+		await store.result(['bout', 3], 'A');
+		expect(store.receipt?.state).toBe('failed');
+		await store.sync();
+		expect(store.receipt?.state).toBe('failed');
+		stop();
 		cleanup();
 	});
 

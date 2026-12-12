@@ -1743,5 +1743,12 @@
 	"tv_conflict": "Quel appareil doit rester sur la piste {value1} ?",
 	"tv_two_feeds": "Deux flux actifs.",
 	"tv_available": "Noms de pistes disponibles",
-	"tv_bouts": "Matchs en cours · {value1}/{value2} pistes"
+	"tv_bouts": "Matchs en cours · {value1}/{value2} pistes",
+	"ref_phone": "Enregistré sur le téléphone",
+	"ref_desk": "Reçu à la table",
+	"ref_cloud": "Reçu par Fency",
+	"ref_review": "À vérifier",
+	"ref_save_failed": "Échec de l’enregistrement. Communiquez ce score à la table.",
+	"sparring_again": "Revanche",
+	"sparring_reset": "Effacer le score actuel et commencer la revanche ?"
 }

@@ -1742,5 +1742,12 @@
 	"tv_conflict": "Welches Gerät gehört auf Bahn {value1}?",
 	"tv_two_feeds": "Zwei aktive Datenquellen.",
 	"tv_available": "Verfügbare Bahnnamen",
-	"tv_bouts": "Laufende Gefechte · {value1}/{value2} Bahnen"
+	"tv_bouts": "Laufende Gefechte · {value1}/{value2} Bahnen",
+	"ref_phone": "Auf dem Handy gespeichert",
+	"ref_desk": "Am Tisch empfangen",
+	"ref_cloud": "Bei Fency eingegangen",
+	"ref_review": "Prüfung nötig",
+	"ref_save_failed": "Speichern fehlgeschlagen. Ergebnis der Turnierleitung melden.",
+	"sparring_again": "Revanche",
+	"sparring_reset": "Aktuellen Stand löschen und Revanche starten?"
 }

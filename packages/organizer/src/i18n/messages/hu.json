@@ -1731,5 +1731,12 @@
 	"tv_conflict": "Melyik eszköz tartozik a(z) {value1}. pásthoz?",
 	"tv_two_feeds": "Két aktív forrás.",
 	"tv_available": "Szabad pástnevek",
-	"tv_bouts": "Folyamatban lévő asszók · {value1}/{value2} pást"
+	"tv_bouts": "Folyamatban lévő asszók · {value1}/{value2} pást",
+	"ref_phone": "Mentve a telefonon",
+	"ref_desk": "A versenyiroda megkapta",
+	"ref_cloud": "A Fency megkapta",
+	"ref_review": "Ellenőrzés szükséges",
+	"ref_save_failed": "Sikertelen mentés. Jelezze az eredményt a versenyirodának.",
+	"sparring_again": "Visszavágó",
+	"sparring_reset": "Törli az aktuális eredményt és elindítja a visszavágót?"
 }

@@ -1742,5 +1742,12 @@
 	"tv_conflict": "¿Qué dispositivo corresponde a la pista {value1}?",
 	"tv_two_feeds": "Dos fuentes activas.",
 	"tv_available": "Nombres de pista disponibles",
-	"tv_bouts": "Asaltos en curso · {value1}/{value2} pistas"
+	"tv_bouts": "Asaltos en curso · {value1}/{value2} pistas",
+	"ref_phone": "Guardado en el teléfono",
+	"ref_desk": "Recibido en la mesa",
+	"ref_cloud": "Recibido por Fency",
+	"ref_review": "Requiere revisión",
+	"ref_save_failed": "No se pudo guardar. Comunica el resultado a la mesa.",
+	"sparring_again": "Revancha",
+	"sparring_reset": "¿Borrar el marcador actual e iniciar la revancha?"
 }

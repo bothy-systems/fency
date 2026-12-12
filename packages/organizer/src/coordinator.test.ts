@@ -72,6 +72,7 @@ function makeSession(device = 'dev-a') {
 		sync: async () => undefined,
 		events: () => null,
 		authExpired: () => false,
+		delivery: () => 'pending' as const,
 		refused: () => 0,
 		waiting: () => 0
 	};

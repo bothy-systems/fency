@@ -1563,8 +1563,8 @@
 	"undo_sparring_bout": "sparring bout",
 	"next_sparring_enter": "Add at least two fencers to start recording bouts.",
 	"next_sparring_record": "Record open sparring bouts between the {value1} fencers.",
-	"next_sparring_running": "{value1} sparring bouts recorded. Keep logging bouts as they finish.",
-	"progress_sparring": "{value1} bouts recorded ({value2} fencers)",
+	"next_sparring_running": "Bouts recorded · {value1}",
+	"progress_sparring": "Bouts recorded · {value1} · Fencers · {value2}",
 	"a11y_skip_to_main": "Skip to main content",
 	"a11y_leg_completed": "completed",
 	"a11y_leg_current": "current",
@@ -1745,5 +1745,12 @@
 	"tv_conflict": "Which device belongs on piste {value1}?",
 	"tv_two_feeds": "Two feeds are active.",
 	"tv_available": "Available piste names",
-	"tv_bouts": "Current bouts · {value1}/{value2} pistes"
+	"tv_bouts": "Current bouts · {value1}/{value2} pistes",
+	"ref_phone": "Saved on phone",
+	"ref_desk": "Received at desk",
+	"ref_cloud": "Received by Fency",
+	"ref_review": "Needs review",
+	"ref_save_failed": "Couldn’t save. Tell the desk this score.",
+	"sparring_again": "Rematch",
+	"sparring_reset": "Clear the current score and start a rematch?"
 }

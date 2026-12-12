@@ -36,6 +36,7 @@ function makeFakeSession(device = 'dev-1') {
 		write: (sets) => writeImpl(sets),
 		mergeLocal: () => false,
 		waiting: () => waiting,
+		delivery: () => 'pending' as const,
 		refused: () => refused,
 		authExpired: () => authExpired,
 		events: () => serverEvents

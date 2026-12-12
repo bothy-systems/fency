@@ -1742,5 +1742,12 @@
 	"tv_conflict": "Hvilken enhed hører til på piste {value1}?",
 	"tv_two_feeds": "To aktive kilder.",
 	"tv_available": "Ledige pistenavne",
-	"tv_bouts": "Igangværende kampe · {value1}/{value2} pister"
+	"tv_bouts": "Igangværende kampe · {value1}/{value2} pister",
+	"ref_phone": "Gemt på telefonen",
+	"ref_desk": "Modtaget ved bordet",
+	"ref_cloud": "Modtaget af Fency",
+	"ref_review": "Skal tjekkes",
+	"ref_save_failed": "Kunne ikke gemme. Giv resultatet til stævneledelsen.",
+	"sparring_again": "Revanche",
+	"sparring_reset": "Ryd den aktuelle score og start en revanche?"
 }
