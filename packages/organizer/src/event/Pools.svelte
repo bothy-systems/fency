@@ -147,6 +147,9 @@
 	import PoolIndex from './PoolIndex.svelte';
 	let incomplete = $state(false);
 	let view = $state('all');
+	$effect(() => {
+		if (!drawn || drawn.fenced === drawn.bouts) incomplete = false;
+	});
 </script>
 
 <h2 id={tabId} class:tab-heading={total === 1}>
@@ -498,8 +501,31 @@
 {/if}
 
 <style>
+	@media screen and (hover: hover) and (pointer: fine) {
+		.pools :global(li:not(:hover, :focus-within) .bout-cards:has(> .trigger):not(:has(.given))) {
+			opacity: 0;
+		}
+	}
+	@container (min-width: 32rem) {
+		@media screen {
+			.pools :global(.compact li) {
+				position: relative;
+				padding-inline: min(16%, 7rem);
+			}
+			.pools :global(.compact li .bout-cards:has(> .trigger):not(:has(.given))) {
+				position: absolute;
+				inset: 0 0.4rem 0 auto;
+				max-width: 15%;
+				margin: 0;
+			}
+		}
+	}
 	@media screen {
-		.pools[data-view='sheet'] :global(.body > div:last-child),
+		.pools[data-view='sheet'] :global(.body > div:last-child:not(:has(.ask button))),
+		.pools[data-view='sheet']
+			:global(
+				.body > div:last-child :is(h4, h5, .with, li:not(:has(.ask button)), form, .bout-cards)
+			),
 		.pools[data-view='bouts'] :global(.body > div:first-child > .scroll) {
 			display: none;
 		}

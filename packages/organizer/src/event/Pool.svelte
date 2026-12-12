@@ -1,7 +1,8 @@
 <script lang="ts">
 	// One pool: its sheet, as referees know it (a row a fencer, V or D and their hits against each
 	// opponent), and its bouts in the order fenced, each with its score to type.
-	import { PrintSignatures, ScoreInput } from '@fency/design/ui';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { PriorityChoice, PrintSignatures, ScoreInput } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { checkScore } from '@fency/rules';
@@ -52,7 +53,7 @@
 
 	// A correction can change both halves. Don't review an intermediate score as
 	// the operator moves between boxes, or overwrite a result received mid-edit.
-	const editing = new Map<string, string>();
+	const editing = new SvelteMap<string, string>();
 	function restore(bout: Pool['bouts'][number], form: HTMLFormElement) {
 		form.right.value = String(bout.result?.hits[0] ?? '');
 		form.left.value = String(bout.result?.hits[1] ?? '');
@@ -105,11 +106,13 @@
 	{@const at = poolBoutAt({ t }, round, total, number, order + 1)}
 	<li
 		value={order + 1}
+		data-pool-bout={bout.key}
 		data-missing={!bout.annulled && !bout.result ? '' : undefined}
 		class:annulled={bout.annulled}
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
+			data-correcting={editing.has(bout.key) ? '' : undefined}
 			oninput={(input) => {
 				if (!bout.result && !editing.has(bout.key)) return typed(bout, input.currentTarget);
 				if (!editing.has(bout.key)) editing.set(bout.key, JSON.stringify(bout.result));
@@ -157,16 +160,14 @@
 			</label>
 		</form>
 		{#if level[bout.key]}
-			<p class="ask">
-				{t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
-				{#each [['right', bout.right], ['left', bout.left]] as const as [side, fencer] (side)}
-					<button
-						class="button quiet"
-						onclick={() => (onscore(bout, level[bout.key]!, side), delete level[bout.key])}
-						>{fencer.name}</button
-					>
-				{/each}
-			</p>
+			<PriorityChoice
+				prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
+				names={[bout.right.name, bout.left.name]}
+				onpick={(index) => {
+					onscore(bout, level[bout.key]!, index === 0 ? 'right' : 'left');
+					delete level[bout.key];
+				}}
+			/>
 		{:else if problems[bout.key]}
 			<p class="error" role="alert">{problems[bout.key]}</p>
 		{:else if bout.result && bout.result.hits[0] === bout.result.hits[1]}
@@ -438,7 +439,7 @@
 			margin: 0 auto;
 		}
 		.compact li {
-			padding-block: 1.5rem;
+			padding-block: 0.7rem;
 			border: 0;
 		}
 		.compact li[data-missing] ~ li[data-missing] {
@@ -468,13 +469,8 @@
 		li.scored:not(:hover, :focus-within) {
 			color: var(--ink-soft);
 		}
-		@media (hover: hover) and (pointer: fine) {
-			li.scored:not(:hover, :focus-within) :global(.bout-cards:has(> .trigger):not(:has(.given))) {
-				opacity: 0;
-			}
-		}
 	}
-	article:not(.compact) li:focus-within {
+	article li:focus-within {
 		background: var(--accent-soft);
 	}
 	li span {

@@ -128,6 +128,7 @@
 		onwrites: (writes, silent) => onwrites(writes, silent)
 	});
 	const panel = $props.id();
+	import { searchText } from './roster.ts';
 	import DeQueue from './DeQueue.svelte';
 	let dispatch = $state<ReturnType<typeof DePistes>>();
 	const resting = $derived(new Set(dispatch?.resting().map((item) => item.boutKey)));
@@ -135,24 +136,23 @@
 	let search = $state('');
 	const queue = $derived(focused && !!ctrl.table && !ctrl.table.finished);
 	const available = $derived(ctrl.table?.ready.filter((b) => !b.bye && !resting.has(b.key)) ?? []);
+	const terms = $derived(searchText(search).trim().split(/\s+/));
 	const matches = $derived(
 		new Set(
 			available
 				.filter((b) => {
-					const text = [
-						b.top?.fencer.name,
-						b.bottom?.fencer.name,
-						b.where.piste,
-						b.where.time,
-						b.where.referee
-					]
-						.join(' ')
-						.toLocaleLowerCase();
-					return search
-						.toLocaleLowerCase()
-						.trim()
-						.split(/\s+/)
-						.every((term) => text.includes(term));
+					const text = searchText(
+						[
+							b.top?.fencer.name,
+							b.bottom?.fencer.name,
+							b.where.piste,
+							b.where.time,
+							b.where.referee
+						].join(' ')
+					);
+					return terms.every((term) =>
+						term.startsWith('#') ? term === '#' + b.number : text.includes(term)
+					);
 				})
 				.map((b) => b.key)
 		)

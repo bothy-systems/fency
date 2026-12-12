@@ -84,7 +84,7 @@
 			{@const r = parseHit(val[0])}
 			{@const l = parseHit(val[1])}
 			{@const tied = r !== null && l !== null && r === l}
-			<div class="bout-row">
+			<div class="bout-row" data-missing={!bout.result ? '' : undefined}>
 				<span class="name right" class:won={bout.result?.winner === 'right'}>{bout.right.name}</span
 				>
 				<input
@@ -106,7 +106,12 @@
 				/>
 				<span class="name" class:won={bout.result?.winner === 'left'}>{bout.left.name}</span>
 				{#if tied}
-					<span class="priority" role="group" aria-label={t('sparring_priority_winner')}>
+					<span
+						class="priority"
+						tabindex="-1"
+						role="group"
+						aria-label={t('sparring_priority_winner')}
+					>
 						<button
 							type="button"
 							class="button quiet"

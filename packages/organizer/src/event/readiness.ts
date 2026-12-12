@@ -1,3 +1,4 @@
+import { nextScore } from './score-navigation.ts';
 import {
 	conflicts,
 	fencers,
@@ -147,17 +148,13 @@ export function focusTask(task: Readiness) {
 	const section = document.querySelector(
 		'main section:not(.away)[aria-labelledby="' + task.part + '"]'
 	);
-	const selector =
-		task.target === 'score'
-			? '[data-missing] input:not(:disabled), .bout.ready:not(.review) form input:not(:disabled)'
-			: task.target === 'draw'
-				? '[data-draw]'
-				: task.target === 'barrage'
-					? '.barrage input, .barrage button'
-					: '[data-check]';
-	const field = Array.from(section?.querySelectorAll<HTMLElement>(selector) ?? []).find(
-		(el) => el.getClientRects().length
-	);
+	const selector = task.target === 'draw' ? '[data-draw]' : '[data-check]';
+	const field =
+		(task.target === 'score' || task.target === 'barrage') && section
+			? nextScore(section)
+			: Array.from(section?.querySelectorAll<HTMLElement>(selector) ?? []).find(
+					(el) => el.getClientRects().length
+				);
 	const destination =
 		field ??
 		(task.target === 'score'

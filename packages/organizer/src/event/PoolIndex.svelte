@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { nextScore } from './score-navigation.ts';
 	import { ScoreToolbar } from '@fency/design/ui';
 	import type { DrawnPools } from '@fency/rules/competition';
 	import { useI18n } from '../i18n/index.ts';
@@ -30,19 +31,25 @@
 	const showJumps = $derived(
 		incomplete ? outstanding.filter(Boolean).length > 1 : drawn.pools.length > 1
 	);
+	function caption(i: number) {
+		const piste = drawn.pools[i]?.where.piste;
+		return [
+			t('pool_value1_29a55d', { value1: i + 1 }),
+			piste && t('piste_value1_53dc37', { value1: piste }),
+			outstanding[i] || '✓'
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
 	function jump(number: number) {
 		const el = document.getElementById('pool-card-' + round + '-' + number);
-		const field = Array.from(
-			el?.querySelectorAll<HTMLElement>(
-				'[data-missing] input:not(:disabled),[data-missing] button'
-			) ?? []
-		).find((input) => input.getClientRects().length);
+		const field = el && nextScore(el);
 		(field ?? el)?.scrollIntoView({ block: 'center' });
 		field?.focus({ preventScroll: true });
 	}
 </script>
 
-<ScoreToolbar scroll>
+<ScoreToolbar>
 	<select
 		aria-label={t('pools_ux_view')}
 		value={view}
@@ -54,21 +61,60 @@
 	</select>
 	{#if drawn.bouts > drawn.fenced || incomplete}
 		<label><input type="checkbox" bind:checked={incomplete} /> {t('ux_incomplete')}</label>
-	{/if}{#if showJumps}{#each drawn.pools as pool, i (i)}
-			{@const remaining = outstanding[i]}
-			{#if !incomplete || remaining}
-				<button type="button" class="jump" onclick={() => jump(i + 1)}
-					>{t('pool_value1_29a55d', { value1: i + 1 })}
-					{pool.where.piste} · {remaining || '✓'}</button
-				>
-			{/if}
-		{/each}
+	{/if}
+	{#if showJumps}
+		{@const many = outstanding.filter((n) => n || !incomplete).length > 4}
+		<select
+			class="picker"
+			class:many
+			aria-label={t('pools_d46fbd')}
+			onchange={(e) => {
+				const picker = e.currentTarget;
+				const n = Number(picker.value);
+				picker.value = '';
+				if (n) jump(n);
+			}}
+		>
+			<option value="">{t('pools_d46fbd')}</option>
+			{#each outstanding as count, i (i)}
+				{#if !incomplete || count}<option value={i + 1}>{caption(i)}</option>{/if}
+			{/each}
+		</select>
+		{#if !many}
+			{#each outstanding as count, i (i)}
+				{#if !incomplete || count}
+					<button type="button" class="jump" class:done={!count} onclick={() => jump(i + 1)}
+						>{caption(i)}</button
+					>
+				{/if}
+			{/each}
+		{/if}
 	{/if}
 </ScoreToolbar>
 
 <style>
+	.picker:not(.many) {
+		display: none;
+	}
+	.done {
+		color: var(--ink-soft);
+	}
+	@media (max-width: 64rem) {
+		.jump {
+			display: none;
+		}
+		.picker:not(.many) {
+			display: block;
+		}
+		.picker {
+			flex: 1;
+			min-width: 5rem;
+			max-width: 12rem;
+		}
+	}
 	select {
 		width: auto;
+		max-width: 100%;
 		min-width: 7rem;
 	}
 	label {

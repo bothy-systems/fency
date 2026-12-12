@@ -13,6 +13,7 @@ The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--ru
 
 ## Components (`@fency/design/ui`)
 
+- `PriorityChoice` presents two equal choices for a level score. Move focus to the group so the scorer must explicitly select the winner.
 - `ActionMenu` groups occasional actions under one native disclosure. Supply a translated label and plain buttons or links. Tab moves through actions. Escape returns to the trigger. Use inline disclosures for forms.
 - `Autocomplete`, `NationSelect`, `JurisdictionSelect`: native form selectors and grouped
   suggestions with keyboard navigation and zero router or translation dependencies.

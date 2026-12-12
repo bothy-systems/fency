@@ -5,7 +5,7 @@ import { get, put, type Card, type Fencer } from '@fency/rules/competition';
 import type { Entry } from '@fency/rules/log';
 import type { State } from '@fency/rules/kept';
 import { at } from '@fency/rules/sure';
-import { onward } from './tab.ts';
+import { onward } from './score-navigation.ts';
 
 export function splitPoolSizes(count: number, round: number, chosen: Record<number, string>) {
 	const options = splits(count);
@@ -120,7 +120,7 @@ export function handleEventKeydown(
 			}
 		}
 	}
-	onward(ev);
+	void onward(ev);
 }
 
 /** Listens for Smart Cmd/Ctrl+P (`fency-print`) and prints the active EventPage tab cleanly if its `[data-part]` exists. */

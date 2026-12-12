@@ -38,6 +38,7 @@
 	// D and their hits ("V" alone is a win at the target). A bout is scored once both its boxes are.
 	let halves = $state<Record<string, [Half | null, Half | null]>>({});
 	let unread = $state('');
+	let active = $state('');
 	const boutOf = (row: number, column: number) =>
 		pool.bouts.find(({ numbers }) => numbers.includes(row) && numbers.includes(column));
 
@@ -178,8 +179,11 @@
 					</th>
 					{#each pool.fencers as opponent, column (column)}
 						{@const result = shown(row + 1, column + 1)}
+						{@const bout = row === column ? undefined : boutOf(row + 1, column + 1)}
 						<td
 							class="box"
+							data-pair={bout?.key}
+							class:paired={!!active && active === bout?.key}
 							data-missing={row !== column && !result ? '' : undefined}
 							class:self={row === column}
 							class:won={row !== column && isWon(row + 1, column + 1)}
@@ -196,7 +200,9 @@
 									value={result}
 									maxlength="3"
 									autocomplete="off"
-									disabled={boutOf(row + 1, column + 1)?.annulled}
+									disabled={bout?.annulled}
+									onfocus={() => (active = bout?.key ?? '')}
+									onblur={() => (active = '')}
 									onchange={(change) => boxed(row + 1, column + 1, change.currentTarget)}
 								/>
 							{/if}
@@ -291,6 +297,20 @@
 	}
 	.written {
 		display: none;
+	}
+	@media screen {
+		.paired:not(:focus-within) {
+			box-shadow: inset 0 0 0 2px var(--accent);
+		}
+		tr:focus-within .name {
+			color: var(--accent);
+		}
+		:global(.incomplete) .box[data-missing]:has(input:enabled) {
+			background: var(--sun-soft);
+		}
+	}
+	.box input {
+		scroll-margin-block: min(23vh, 10rem);
 	}
 	.box input:focus-visible {
 		outline: 2px solid var(--ink);

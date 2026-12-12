@@ -55,22 +55,3 @@ export function upToTab(
 	const next = complete ? eventStages[last + 1] : undefined;
 	return stageTab(next ?? current);
 }
-
-/** Enter in a score box moves focus to the next score box in the active section. */
-export function onward(pressed: KeyboardEvent) {
-	const box = pressed.target;
-	if (pressed.key !== 'Enter' || !(box instanceof HTMLInputElement) || box.type !== 'number')
-		return;
-
-	const part = box.closest(
-		'section[aria-labelledby^="pools"], section[aria-labelledby^="elimination"]'
-	);
-	if (!part) return;
-	pressed.preventDefault();
-	const boxes = [
-		...part.querySelectorAll<HTMLInputElement>('input[type="number"]:not(:disabled)')
-	].filter((input) => input.getClientRects().length);
-	const next = boxes[boxes.indexOf(box) + 1];
-	if (next) next.focus();
-	else box.blur();
-}

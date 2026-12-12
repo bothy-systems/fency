@@ -3,7 +3,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const i18n = useI18n();
 	const { label: say, t } = i18n;
-	import { ScoreInput } from '@fency/design/ui';
+	import { PriorityChoice, ScoreInput } from '@fency/design/ui';
 	import './de-queue.css';
 	import { checkScore } from '@fency/rules';
 	import {
@@ -230,6 +230,7 @@
 									!resting.has(bout.key)}
 							>
 								<form
+									data-correcting={bout.winner && drafts[bout.key] ? '' : undefined}
 									oninput={(input) => typed(bout, input.currentTarget, input.target)}
 									onfocusout={(change) => {
 										if (
@@ -260,7 +261,7 @@
 									{/each}
 								</form>
 								{#if drafts[bout.key] && drafts[bout.key]?.source !== signature(bout)}
-									<p class="ask" role="alert">
+									<p class="ask" role="alert" tabindex="-1">
 										{t('de_received_change')}
 										{bout.hits?.join(' – ')}
 										<button type="button" class="link-button" onclick={() => clearDraft(bout.key)}
@@ -268,20 +269,14 @@
 										>
 									</p>
 								{:else if level[bout.key] && bout.top && bout.bottom}
-									<p class="ask">
-										{t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
-										{#each sides as side (side)}
-											<button
-												class="button quiet"
-												onclick={() => (
-													onscore(bout, level[bout.key]!, side),
-													clearDraft(bout.key)
-												)}
-											>
-												{bout[side]!.fencer.name}
-											</button>
-										{/each}
-									</p>
+									<PriorityChoice
+										prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
+										names={[bout.top.fencer.name, bout.bottom.fencer.name]}
+										onpick={(index) => {
+											onscore(bout, level[bout.key]!, sides[index]);
+											clearDraft(bout.key);
+										}}
+									/>
 								{:else if problems[bout.key]}
 									<p class="error" role="alert">{problems[bout.key]}</p>
 								{:else if bout.hits && bout.hits[0] === bout.hits[1] && bout.winner}

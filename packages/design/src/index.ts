@@ -31,6 +31,7 @@ export { default as PasswordInput } from './PasswordInput.svelte';
 export { default as PrintHeader } from './PrintHeader.svelte';
 export { default as PrintSignatures } from './PrintSignatures.svelte';
 export { default as QrCode } from './QrCode.svelte';
+export { default as PriorityChoice } from './PriorityChoice.svelte';
 export { default as ScoreInput } from './ScoreInput.svelte';
 export { default as ScoreToolbar } from './ScoreToolbar.svelte';
 export { default as ScreenFrame } from './ScreenFrame.svelte';

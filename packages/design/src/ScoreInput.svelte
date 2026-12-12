@@ -43,6 +43,7 @@
 	@media screen {
 		input.score-input {
 			appearance: textfield;
+			scroll-margin-block: min(23vh, 10rem);
 			border: 1px solid var(--control-border);
 		}
 		input::-webkit-inner-spin-button,
