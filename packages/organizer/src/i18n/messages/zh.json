@@ -1704,5 +1704,11 @@
 	"aud_hidden": "已隐藏",
 	"aud_review": "检查发布设置",
 	"aud_sync": "部分更改可能仍在同步。请在发布前检查姓名显示设置。",
-	"aud_stop": "停止发布将关闭公开页面和所有项目的在线报名。"
+	"aud_stop": "停止发布将关闭公开页面和所有项目的在线报名。",
+	"staff_last_score": "最近比分",
+	"staff_not_joined": "尚未加入本地网络",
+	"staff_recent": "过去90秒内活跃",
+	"staff_codes_warning": "旧的工作人员和电视代码将失效。已连接的设备将保持连接。",
+	"staff_host_warning": "本地同步将中断。请先确认各设备已发送更改。",
+	"staff_captain_warning": "当前代码和链接将失效。请将新代码分享给队长。"
 }

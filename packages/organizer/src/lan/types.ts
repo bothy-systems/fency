@@ -20,6 +20,8 @@ export type LocalServerPeerSession = {
 	role: LanRole;
 	label: string;
 	officialId: string | null;
+	teamEventId?: string | null;
+	teamId?: string | null;
 	devicePrefix: string;
 	createdAt: string;
 	lastSeenAt: string;

@@ -1732,5 +1732,11 @@
 	"aud_hidden": "Withheld",
 	"aud_review": "Review publication",
 	"aud_sync": "Some changes may still be syncing. Check name visibility before publishing.",
-	"aud_stop": "Stopping publication closes the public page and online entries for every event."
+	"aud_stop": "Stopping publication closes the public page and online entries for every event.",
+	"staff_last_score": "Last score",
+	"staff_not_joined": "Not joined locally",
+	"staff_recent": "Active in last 90s",
+	"staff_codes_warning": "Old staff and TV codes will stop working. Joined devices stay connected.",
+	"staff_host_warning": "This interrupts local sync. Check that devices have sent their changes first.",
+	"staff_captain_warning": "The current code and links will stop working. Share the new code with the captain."
 }

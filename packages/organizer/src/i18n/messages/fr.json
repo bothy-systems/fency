@@ -1730,5 +1730,11 @@
 	"aud_hidden": "Masqués",
 	"aud_review": "Vérifier la publication",
 	"aud_sync": "La synchronisation peut être en cours. Vérifiez les noms visibles avant de publier.",
-	"aud_stop": "Arrêter la publication ferme la page publique et les inscriptions en ligne de toutes les épreuves."
+	"aud_stop": "Arrêter la publication ferme la page publique et les inscriptions en ligne de toutes les épreuves.",
+	"staff_last_score": "Dernier score",
+	"staff_not_joined": "Non connecté en local",
+	"staff_recent": "Actif depuis moins de 90 s",
+	"staff_codes_warning": "Les anciens codes du personnel et des écrans ne fonctionneront plus. Les appareils connectés le resteront.",
+	"staff_host_warning": "La synchronisation locale sera interrompue. Vérifiez que les appareils ont envoyé leurs modifications.",
+	"staff_captain_warning": "Le code et les liens actuels ne fonctionneront plus. Communiquez le nouveau code au capitaine."
 }

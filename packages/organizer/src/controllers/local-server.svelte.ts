@@ -1,6 +1,7 @@
 // Reactive Svelte 5 controller for LocalServer.svelte ("fency.local" embedded venue LAN server).
 // Owns local-server status polling, Vault + Local Server metadata sync, join code/QR URL
 // derivations, and host lifecycle commands so LocalServer.svelte stays purely presentational.
+import { roleMessage } from '../venue-activity.ts';
 import { Log } from '@fency/rules/log';
 import { allCaptainPermissions, allRefereePermissions } from '@fency/rules/permissions';
 import type { VenueScreen } from '@fency/rules/pistes';
@@ -74,15 +75,7 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 	});
 
 	const roleLabel = (role: LocalServerStatus['sessions'][number]['role']): string =>
-		role === 'organizer'
-			? t('local_server_role_organizer')
-			: role === 'desk'
-				? t('local_server_role_desk')
-				: role === 'referee'
-					? t('local_server_role_referee')
-					: role === 'captain'
-						? t('local_server_role_captain')
-						: t('local_server_role_display');
+		t(roleMessage[role]);
 
 	let mutationSeq = 0;
 
@@ -174,9 +167,17 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 		busy = true;
 		problem = '';
 		try {
-			// If this desktop laptop was previously joined to another server (failover), leave client mode first.
-			if (joinedClient) organizer.leaveLan?.();
+			const previous = status;
+			const client = joinedClient;
 			const { meta, entries } = await buildMeta();
+			if (
+				meta.competitionId !== input.competition.id ||
+				client !== joinedClient ||
+				previous?.competitionId !== status?.competitionId ||
+				previous?.running !== status?.running
+			)
+				return;
+			if (client) organizer.leaveLan?.();
 			applyMutationStatus(
 				seq,
 				await desktop.localServer.start({
@@ -210,8 +211,16 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 
 	const rotate = async (): Promise<void> => {
 		const seq = ++mutationSeq;
-		const next = await desktop.localServer.rotateCodes('all').catch(() => null);
-		if (next) applyMutationStatus(seq, next);
+		busy = true;
+		problem = '';
+		try {
+			applyMutationStatus(seq, await desktop.localServer.rotateCodes('all'));
+			await organizer.refreshLocalServer?.();
+		} catch (err) {
+			problem = err instanceof Error ? err.message : String(err);
+		} finally {
+			busy = false;
+		}
 	};
 
 	const revoke = async (peerId: string): Promise<void> => {

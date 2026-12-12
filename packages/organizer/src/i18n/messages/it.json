@@ -1729,5 +1729,11 @@
 	"aud_hidden": "Nascosti",
 	"aud_review": "Verifica pubblicazione",
 	"aud_sync": "La sincronizzazione potrebbe essere in corso. Controlla i nomi visibili prima di pubblicare.",
-	"aud_stop": "Interrompendo la pubblicazione si chiudono la pagina pubblica e le iscrizioni online di tutte le gare."
+	"aud_stop": "Interrompendo la pubblicazione si chiudono la pagina pubblica e le iscrizioni online di tutte le gare.",
+	"staff_last_score": "Ultimo risultato",
+	"staff_not_joined": "Nessun accesso locale",
+	"staff_recent": "Attivo negli ultimi 90 s",
+	"staff_codes_warning": "I vecchi codici per staff e TV non funzioneranno più. I dispositivi connessi resteranno collegati.",
+	"staff_host_warning": "La sincronizzazione locale verrà interrotta. Verifica che i dispositivi abbiano inviato le modifiche.",
+	"staff_captain_warning": "Il codice e i link attuali non funzioneranno più. Comunica il nuovo codice al capitano."
 }

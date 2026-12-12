@@ -1777,5 +1777,11 @@
 	"aud_hidden": "Ukryte",
 	"aud_review": "Sprawdź publikację",
 	"aud_sync": "Synchronizacja może nadal trwać. Sprawdź widoczność nazwisk przed publikacją.",
-	"aud_stop": "Zakończenie publikacji zamyka stronę publiczną i zapisy online na wszystkie konkurencje."
+	"aud_stop": "Zakończenie publikacji zamyka stronę publiczną i zapisy online na wszystkie konkurencje.",
+	"staff_last_score": "Ostatni wynik",
+	"staff_not_joined": "Brak lokalnego połączenia",
+	"staff_recent": "Aktywność w ciągu 90 s",
+	"staff_codes_warning": "Stare kody dla obsługi i ekranów wygasną. Połączone urządzenia pozostaną połączone.",
+	"staff_host_warning": "Synchronizacja lokalna zostanie przerwana. Sprawdź, czy urządzenia wysłały zmiany.",
+	"staff_captain_warning": "Obecny kod i linki wygasną. Przekaż nowy kod kapitanowi."
 }

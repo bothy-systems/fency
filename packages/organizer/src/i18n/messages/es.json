@@ -1729,5 +1729,11 @@
 	"aud_hidden": "Ocultos",
 	"aud_review": "Revisar publicación",
 	"aud_sync": "Puede haber cambios pendientes de sincronizar. Revisa los nombres visibles antes de publicar.",
-	"aud_stop": "Al dejar de publicar se cierran la página pública y las inscripciones en línea de todas las pruebas."
+	"aud_stop": "Al dejar de publicar se cierran la página pública y las inscripciones en línea de todas las pruebas.",
+	"staff_last_score": "Último resultado",
+	"staff_not_joined": "Sin conexión local registrada",
+	"staff_recent": "Actividad en los últimos 90 s",
+	"staff_codes_warning": "Los códigos anteriores del personal y las pantallas dejarán de funcionar. Los dispositivos conectados seguirán conectados.",
+	"staff_host_warning": "Se interrumpirá la sincronización local. Comprueba que los dispositivos hayan enviado sus cambios.",
+	"staff_captain_warning": "El código y los enlaces actuales dejarán de funcionar. Comparte el nuevo código con el capitán."
 }

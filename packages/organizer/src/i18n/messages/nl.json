@@ -1729,5 +1729,11 @@
 	"aud_hidden": "Verborgen",
 	"aud_review": "Publicatie controleren",
 	"aud_sync": "De synchronisatie loopt mogelijk nog. Controleer de zichtbare namen voor publicatie.",
-	"aud_stop": "Als je de publicatie stopt, sluiten de openbare pagina en de online inschrijving voor alle onderdelen."
+	"aud_stop": "Als je de publicatie stopt, sluiten de openbare pagina en de online inschrijving voor alle onderdelen.",
+	"staff_last_score": "Laatste score",
+	"staff_not_joined": "Lokaal niet aangemeld",
+	"staff_recent": "Actief in de afgelopen 90 s",
+	"staff_codes_warning": "Oude codes voor medewerkers en tv’s vervallen. Verbonden apparaten blijven verbonden.",
+	"staff_host_warning": "Lokale synchronisatie wordt onderbroken. Controleer eerst of de apparaten hun wijzigingen hebben verzonden.",
+	"staff_captain_warning": "De huidige code en links vervallen. Deel de nieuwe code met de aanvoerder."
 }

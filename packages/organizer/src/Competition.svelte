@@ -10,6 +10,7 @@
 	import AddEvent from './AddEvent.svelte';
 	import { keepCompetitionTab, progressLine } from './competition-tab.ts';
 	import CompetitionSettings from './CompetitionSettings.svelte';
+	import StaffHandoff from './StaffHandoff.svelte';
 	import CompetitionStaff from './CompetitionStaff.svelte';
 	import CompetitionTimetable from './CompetitionTimetable.svelte';
 	import CompetitionVenue from './CompetitionVenue.svelte';
@@ -68,6 +69,11 @@
 	$effect(() => ctrl.connectCompetition());
 	$effect(() => ctrl.connectVenues());
 	$effect(() => ctrl.connectLogIfNeeded());
+	let server = $state<LocalServer>();
+	function join(ref?: string) {
+		ctrl.openTab('venue');
+		void server?.showJoin(ref);
+	}
 </script>
 
 <svelte:head
@@ -324,6 +330,7 @@
 				onOpenEntries={() => ctrl.openTab('entries')}
 			/>
 		{:else if ctrl.tab === 'staff' && ctrl.signedIn}
+			<StaffHandoff data={ctrl.data} session={ctrl.session} {join} />
 			<CompetitionStaff
 				{competition}
 				organisers={ctrl.data.organisers}
@@ -349,6 +356,11 @@
 		{#if ctrl.hasLocalServer || ctrl.tab === 'venue'}
 			<div class="tab-stack venue-stack" hidden={ctrl.tab !== 'venue'}>
 				{#if ctrl.tab === 'venue'}
+					{#if !ctrl.signedIn && ctrl.hasLocalServer}<StaffHandoff
+							data={ctrl.data}
+							session={ctrl.session}
+							{join}
+						/>{/if}
 					<CompetitionVenue {competition} venues={ctrl.venues} act={ctrl.act} />
 					{#if organizer.desktop.available}
 						<VenueStatus
@@ -370,6 +382,7 @@
 
 				{#if ctrl.hasLocalServer}
 					<LocalServer
+						bind:this={server}
 						{competition}
 						events={ctrl.data.events}
 						organisers={ctrl.data.organisers}

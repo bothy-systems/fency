@@ -1729,5 +1729,11 @@
 	"aud_hidden": "Verborgen",
 	"aud_review": "Veröffentlichung prüfen",
 	"aud_sync": "Die Synchronisierung läuft eventuell noch. Vor der Veröffentlichung die sichtbaren Namen prüfen.",
-	"aud_stop": "Das Beenden schließt die öffentliche Seite und die Online-Meldung für alle Wettbewerbe."
+	"aud_stop": "Das Beenden schließt die öffentliche Seite und die Online-Meldung für alle Wettbewerbe.",
+	"staff_last_score": "Letztes Ergebnis",
+	"staff_not_joined": "Lokal nicht beigetreten",
+	"staff_recent": "In den letzten 90 s aktiv",
+	"staff_codes_warning": "Alte Personal- und TV-Codes werden ungültig. Verbundene Geräte bleiben verbunden.",
+	"staff_host_warning": "Die lokale Synchronisierung wird unterbrochen. Prüfen Sie zuerst, ob alle Geräte ihre Änderungen gesendet haben.",
+	"staff_captain_warning": "Der bisherige Code und die Links werden ungültig. Geben Sie den neuen Code an die Teamleitung weiter."
 }

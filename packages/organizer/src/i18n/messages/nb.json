@@ -1729,5 +1729,11 @@
 	"aud_hidden": "Skjult",
 	"aud_review": "Se over publisering",
 	"aud_sync": "Synkronisering kan fortsatt pågå. Kontroller synlige navn før publisering.",
-	"aud_stop": "Hvis du stopper publiseringen, stenges den offentlige siden og nettpåmelding for alle øvelser."
+	"aud_stop": "Hvis du stopper publiseringen, stenges den offentlige siden og nettpåmelding for alle øvelser.",
+	"staff_last_score": "Siste resultat",
+	"staff_not_joined": "Ikke tilkoblet lokalt",
+	"staff_recent": "Aktiv siste 90 s",
+	"staff_codes_warning": "Gamle koder for ansatte og TV slutter å virke. Tilkoblede enheter forblir tilkoblet.",
+	"staff_host_warning": "Lokal synkronisering avbrytes. Kontroller først at enhetene har sendt endringene sine.",
+	"staff_captain_warning": "Gjeldende kode og lenker slutter å virke. Del den nye koden med lagkapteinen."
 }

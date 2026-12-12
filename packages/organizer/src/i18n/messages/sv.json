@@ -1730,5 +1730,11 @@
 	"aud_hidden": "Dolda",
 	"aud_review": "Granska publicering",
 	"aud_sync": "Synkroniseringen kan pågå. Kontrollera synliga namn före publicering.",
-	"aud_stop": "Om du stoppar publiceringen stängs den offentliga sidan och onlineanmälan till alla klasser."
+	"aud_stop": "Om du stoppar publiceringen stängs den offentliga sidan och onlineanmälan till alla klasser.",
+	"staff_last_score": "Senaste resultat",
+	"staff_not_joined": "Inte ansluten lokalt",
+	"staff_recent": "Aktiv de senaste 90 s",
+	"staff_codes_warning": "Gamla koder för personal och TV slutar fungera. Anslutna enheter förblir anslutna.",
+	"staff_host_warning": "Lokal synkronisering avbryts. Kontrollera först att enheterna har skickat sina ändringar.",
+	"staff_captain_warning": "Nuvarande kod och länkar slutar fungera. Dela den nya koden med lagkaptenen."
 }

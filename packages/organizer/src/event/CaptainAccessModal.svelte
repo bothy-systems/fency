@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ConfirmChange } from '@fency/design/ui';
 	// Organiser Captain Access dialog: one venue QR + printable cut-out captain cards + all-team
 	// 4-char codes, fullscreen table-readable QR view, email invite, and instant code rotation.
 	import { tick } from 'svelte';
@@ -64,6 +65,14 @@
 
 	let portalUrl = $state('');
 	let linksByTeam = $state<CaptainLinksMap>({});
+	const currentLinks = $derived(
+		Object.fromEntries(
+			teams.flatMap((team) => {
+				const link = linksByTeam[team.id];
+				return link && link.code === team.captainCode ? [[team.id, link] as const] : [];
+			})
+		)
+	);
 	let loading = $state(false);
 	let loadError = $state('');
 	let focusedTeamId = $state<string | null>(null);
@@ -81,6 +90,10 @@
 		focusedTeamId ? (teams.find((one) => one.id === focusedTeamId) ?? null) : null
 	);
 
+	function withCode(team: Team, captainCode: string) {
+		const { id, present: _present, ...details } = team;
+		return put('team', event, id, { ...details, captainCode });
+	}
 	// Backfill 4-char codes for any legacy teams missing one, in one atomic CRDT write.
 	$effect(() => {
 		const missing = teams.filter((one) => !one.captainCode);
@@ -89,16 +102,7 @@
 		const writes: [string, unknown][] = missing.map((team) => {
 			const captainCode = generateCaptainCode(used);
 			used.add(captainCode);
-			return put('team', event, team.id, {
-				name: team.name,
-				club: team.club,
-				nation: team.nation,
-				rank: team.rank,
-				captainCode,
-				...(team.captainMemberId ? { captainMemberId: team.captainMemberId } : {}),
-				...(team.captainAccountId ? { captainAccountId: team.captainAccountId } : {}),
-				...(team.hidden ? { hidden: true } : {})
-			});
+			return withCode(team, captainCode);
 		});
 		void set(writes);
 	});
@@ -138,6 +142,7 @@
 			if (localOrigin) applyLocalLinks(localOrigin);
 			return;
 		}
+		if (!teams.some((team) => team.id === teamId && team.captainCode === code)) return;
 		if (body.portalUrl) portalUrl = body.portalUrl;
 		if (body.url) {
 			linksByTeam = { ...linksByTeam, [teamId]: { url: body.url, code: body.code ?? code } };
@@ -160,24 +165,22 @@
 		}
 	});
 
-	function rotateCode(team: Team) {
+	let confirmChange: ConfirmChange;
+	async function rotateCode(team: Team) {
+		const original = event;
+		const code = team.captainCode;
+		if (
+			!(await confirmChange.ask(t('team_captain_rotate_code') + ' · ' + team.name, [
+				t('staff_captain_warning')
+			]))
+		)
+			return;
+		const current = teams.find((one) => one.id === team.id);
+		if (original !== event || !current || current.captainCode !== code) return;
 		const used = new Set(teams.map((one) => one.captainCode).filter((c): c is string => !!c));
 		const nextCode = generateCaptainCode(used);
-		void set([
-			put('team', event, team.id, {
-				name: team.name,
-				club: team.club,
-				nation: team.nation,
-				rank: team.rank,
-				captainCode: nextCode,
-				...(team.captainMemberId ? { captainMemberId: team.captainMemberId } : {}),
-				...(team.captainAccountId ? { captainAccountId: team.captainAccountId } : {}),
-				...(team.hidden ? { hidden: true } : {})
-			})
-		]);
-		void refreshOneLink(team.id, nextCode);
+		await set([withCode(current, nextCode)]);
 	}
-
 	async function sendInviteEmail(team: Team, to: string): Promise<boolean> {
 		emailSending = true;
 		emailStatus = null;
@@ -220,6 +223,11 @@
 	}
 </script>
 
+<ConfirmChange
+	bind:this={confirmChange}
+	cancel={t('warn_edit_cancel')}
+	confirm={t('team_captain_rotate_code')}
+/>
 <Modal
 	titleId="captain-access-title"
 	title={focusedTeam
@@ -243,7 +251,7 @@
 	{/if}
 
 	{#if focusedTeam}
-		{@const link = linksByTeam[focusedTeam.id]?.url || portalUrl}
+		{@const link = currentLinks[focusedTeam.id]?.url || portalUrl}
 		<CaptainFocusQr
 			team={focusedTeam}
 			{link}
@@ -296,7 +304,7 @@
 					</thead>
 					<tbody>
 						{#each teams as team (team.id)}
-							{@const link = linksByTeam[team.id]?.url || portalUrl}
+							{@const link = currentLinks[team.id]?.url || portalUrl}
 							<tr>
 								<td>
 									<strong>{team.name}</strong>
@@ -387,7 +395,7 @@
 	{eventTitle}
 	{portalUrl}
 	{teams}
-	{linksByTeam}
+	linksByTeam={currentLinks}
 	mode={printMode}
 	bind:cardsEl
 	bind:posterEl

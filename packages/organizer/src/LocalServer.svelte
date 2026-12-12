@@ -2,7 +2,8 @@
 	// Embedded Local Venue LAN Sync ("fency.local") control panel on Competition.svelte.
 	// Shown inside the desktop app (@fency/desktop) so the DT laptop can host secondary laptops,
 	// check-in desks, referee phones, and venue TVs over the venue router with zero internet.
-	import { CopyButton, QrCode, SegmentedTabs } from '@fency/design/ui';
+	import { tick } from 'svelte';
+	import { ConfirmChange, CopyButton, QrCode, SegmentedTabs } from '@fency/design/ui';
 	import { screenQuery, type VenueScreen } from '@fency/rules/pistes';
 	import { createLocalServerController } from './controllers/local-server.svelte.ts';
 	import { useI18n } from './i18n/index.ts';
@@ -36,13 +37,60 @@
 	$effect(() => ctrl.connect());
 	$effect(() => ctrl.syncPickedRef());
 	$effect(() => ctrl.syncMeta());
+
+	let confirmChange: ConfirmChange;
+	export async function showJoin(ref?: string) {
+		if (!ctrl.hostingHere) return;
+		if (ref && !referees.some((r) => r.id === ref)) return;
+		if (ref) ctrl.pickedRef = ref;
+		ctrl.tab = ref ? 'referee' : 'desk';
+		await tick();
+		const target = document.getElementById(ref ? 'local-server-ref-pick' : 'local-server');
+		target?.focus({ preventScroll: true });
+		target?.scrollIntoView({ block: 'center' });
+	}
+	async function change(action: 'startHere' | 'stop' | 'rotate') {
+		const status = ctrl.status;
+		if (!status || ctrl.busy) return;
+		const client = ctrl.joinedClient;
+		const id = competition.id;
+		const label =
+			action === 'rotate'
+				? t('local_server_rotate_codes')
+				: action === 'stop'
+					? t('local_server_stop')
+					: client
+						? t('local_server_take_over')
+						: t('local_server_switch_here');
+		if (action !== 'startHere' || status.running || client) {
+			const lines = [action === 'rotate' ? t('staff_codes_warning') : t('staff_host_warning')];
+			if (status.running && status.competitionName)
+				lines.unshift(t('local_server_running_other', { value1: status.competitionName }));
+			if (!(await confirmChange.ask(label + ' · ' + competition.name, lines))) return;
+		}
+		if (
+			!ctrl.busy &&
+			id === competition.id &&
+			ctrl.joinedClient === client &&
+			ctrl.status?.running === status.running &&
+			ctrl.status?.competitionId === status.competitionId
+		)
+			await ctrl[action]();
+	}
 </script>
+
+<ConfirmChange
+	bind:this={confirmChange}
+	cancel={t('warn_edit_cancel')}
+	confirm={t('warn_edit_confirm')}
+/>
 
 {#if ctrl.app}
 	<section
 		class="panel local-server"
 		class:stopped={!ctrl.hostingHere}
 		id="local-server"
+		tabindex="-1"
 		aria-labelledby="local-server-title"
 	>
 		<div class="head-row">
@@ -57,15 +105,30 @@
 				{/if}
 			</div>
 			{#if ctrl.hostingHere}
-				<button type="button" class="button quiet compact" disabled={ctrl.busy} onclick={ctrl.stop}>
+				<button
+					type="button"
+					class="button quiet compact"
+					disabled={ctrl.busy || !ctrl.status}
+					onclick={() => change('stop')}
+				>
 					{t('local_server_stop')}
 				</button>
 			{:else if ctrl.joinedClient}
-				<button type="button" class="button compact" disabled={ctrl.busy} onclick={ctrl.startHere}>
+				<button
+					type="button"
+					class="button compact"
+					disabled={ctrl.busy || !ctrl.status}
+					onclick={() => change('startHere')}
+				>
 					{ctrl.busy ? t('local_server_starting') : t('local_server_take_over')}
 				</button>
 			{:else}
-				<button type="button" class="button compact" disabled={ctrl.busy} onclick={ctrl.startHere}>
+				<button
+					type="button"
+					class="button compact"
+					disabled={ctrl.busy || !ctrl.status}
+					onclick={() => change('startHere')}
+				>
 					{ctrl.busy
 						? t('local_server_starting')
 						: ctrl.hostingOther
@@ -201,7 +264,12 @@
 				<div class="devices-body">
 					<div class="devices-head">
 						<span class="devices-label">{t('venue_joined')}</span>
-						<button type="button" class="link-button" onclick={ctrl.rotate}>
+						<button
+							type="button"
+							class="link-button"
+							disabled={ctrl.busy}
+							onclick={() => change('rotate')}
+						>
 							{t('local_server_rotate_codes')}
 						</button>
 					</div>

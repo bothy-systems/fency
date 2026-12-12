@@ -1718,5 +1718,11 @@
 	"aud_hidden": "Rejtett",
 	"aud_review": "Közzététel ellenőrzése",
 	"aud_sync": "A szinkronizálás még folyamatban lehet. Közzététel előtt ellenőrizze a nevek láthatóságát.",
-	"aud_stop": "A közzététel leállítása lezárja a nyilvános oldalt és az online nevezést minden versenyszámra."
+	"aud_stop": "A közzététel leállítása lezárja a nyilvános oldalt és az online nevezést minden versenyszámra.",
+	"staff_last_score": "Utolsó eredmény",
+	"staff_not_joined": "Nincs helyi csatlakozás",
+	"staff_recent": "Aktív az elmúlt 90 mp-ben",
+	"staff_codes_warning": "A korábbi személyzeti és tévékódok érvényüket vesztik. A csatlakoztatott eszközök kapcsolata megmarad.",
+	"staff_host_warning": "A helyi szinkronizálás megszakad. Ellenőrizze, hogy az eszközök elküldték-e a módosításokat.",
+	"staff_captain_warning": "A jelenlegi kód és hivatkozások érvényüket vesztik. Ossza meg az új kódot a kapitánnyal."
 }

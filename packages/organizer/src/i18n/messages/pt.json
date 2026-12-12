@@ -1729,5 +1729,11 @@
 	"aud_hidden": "Ocultos",
 	"aud_review": "Rever publicação",
 	"aud_sync": "A sincronização pode estar em curso. Verifique os nomes visíveis antes de publicar.",
-	"aud_stop": "Parar a publicação fecha a página pública e as inscrições online de todas as provas."
+	"aud_stop": "Parar a publicação fecha a página pública e as inscrições online de todas as provas.",
+	"staff_last_score": "Último resultado",
+	"staff_not_joined": "Sem acesso local",
+	"staff_recent": "Ativo nos últimos 90 s",
+	"staff_codes_warning": "Os códigos anteriores do pessoal e das TVs deixarão de funcionar. Os dispositivos ligados continuarão ligados.",
+	"staff_host_warning": "A sincronização local será interrompida. Confirme que os dispositivos enviaram as alterações.",
+	"staff_captain_warning": "O código e os links atuais deixarão de funcionar. Partilhe o novo código com o capitão."
 }

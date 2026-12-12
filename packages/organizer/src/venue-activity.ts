@@ -44,3 +44,11 @@ export function pisteActivity(
 			};
 		});
 }
+
+export const roleMessage = {
+	organizer: 'local_server_role_organizer',
+	desk: 'local_server_role_desk',
+	referee: 'local_server_role_referee',
+	display: 'local_server_role_display',
+	captain: 'local_server_role_captain'
+} as const;
