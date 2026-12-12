@@ -10,6 +10,7 @@ export class CompetitionSessionStore {
 	device = $state<string | undefined>(undefined);
 	ready = $state(false);
 	connected = $state(true);
+	lastSyncedAt = $state<number | null>(null);
 	authExpired = $state(false);
 	waiting = $state(0);
 	unsent = $state(0);
@@ -58,6 +59,7 @@ export class CompetitionSessionStore {
 		const detach = attachCompetition(this.organizer, this.competitionId, {
 			onOpen: (opened) => {
 				this.session = opened;
+				this.lastSyncedAt = null;
 				this.device = opened.log.device;
 				this.log = opened.log.read();
 				this.ready = true;
@@ -96,6 +98,8 @@ export class CompetitionSessionStore {
 		this.waiting = current.waiting();
 		this.unsent = current.refused();
 		this.authExpired = current.authExpired();
+		if (this.connected && !this.waiting && !this.unsent && !this.authExpired && !this.unsaved)
+			this.lastSyncedAt = Date.now();
 		this.log = current.log.read();
 		this.serverEvents = current.events() ?? null;
 	}

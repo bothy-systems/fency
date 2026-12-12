@@ -38,6 +38,7 @@ export function tabFromHash(raw: string): CompetitionTab | null {
 		case 'machines':
 			return 'venue';
 		case 'settings':
+		case 'competition-backups':
 		case 'competition-details':
 		case 'delete':
 			return 'settings';

@@ -1752,5 +1752,13 @@
 	"review_cleared": "Resultater der slettes · {value1}",
 	"review_published": "De offentliggjorte resultater opdateres.",
 	"review_pending": "Afventer",
-	"review_changed": "Konkurrencen er ændret. Se de seneste resultater, og prøv igen."
+	"review_changed": "Konkurrencen er ændret. Se de seneste resultater, og prøv igen.",
+	"closeout_sync": "Seneste synkronisering",
+	"closeout_failed": "Kopiering mislykkedes",
+	"closeout_download": "Download startet",
+	"recovery_unreadable": "Kopien kan ikke læses for dette stævne.",
+	"recovery_same": "Data svarer allerede til kopien.",
+	"recovery_impact": "Konkurrencer i kopien · {value1}. Berørt · {value2}. Ændringer der fortrydes · {value3}, heraf {value4} resultater. Stævneoplysninger er uændrede.",
+	"recovery_unsafe": "Sikkerhedskopien kunne ikke gemmes. Intet blev gendannet.",
+	"recovery_post_failed": "Gendannet, men den nye kopi mislykkedes. Gem en kopi nu."
 }

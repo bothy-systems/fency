@@ -1,7 +1,8 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	// Results section + file exports (CSV, Sport:80, USA Fencing, FIE XML, DT audit) for EventPage.
 	import { useI18n } from '../i18n/index.ts';
-	const { title } = useI18n();
+	const { title, t } = useI18n();
 	import type {
 		Card,
 		DeStage,
@@ -12,13 +13,15 @@
 	} from '@fency/rules/competition';
 	import { slug, title as canonicalTitle } from '@fency/rules/events';
 	import type { State } from '@fency/rules/kept';
-	import { save } from '../save.ts';
+	import { saveWithReceipt } from '../save.ts';
 	import type { EventData } from './Event.svelte';
 	import Results from './Results.svelte';
 	import { buildEventAudit, buildEventXml } from './team-export.ts';
 
 	let {
+		closeout,
 		data,
+		revision,
 		log,
 		isTeam,
 		isSparring,
@@ -31,7 +34,9 @@
 		entered,
 		paper
 	}: {
+		closeout?: Snippet;
 		data: EventData;
+		revision: string;
 		log: State;
 		isTeam: boolean;
 		isSparring: boolean;
@@ -45,11 +50,47 @@
 		paper: (part: string) => unknown;
 	} = $props();
 
-	const download = (ending: string, type: string, text: string, sep = '.') =>
-		save(`${slug(canonicalTitle(data.event))}${sep}${ending}`, type, text);
+	const labels = $derived(
+		new Map([
+			['csv', t('results_action_csv')],
+			['sport80.csv', t('results_action_sport80')],
+			['usafencing.csv', t('results_action_usfa')],
+			['xml', t('results_action_fie_xml')],
+			['dt-audit.txt', t('results_dt_audit_report')]
+		])
+	);
+	type Receipt = { revision: string; state: 'saved' | 'requested' };
+	let files = $state<Record<string, Receipt>>({});
+	const saved = $derived.by(() => {
+		const current = Object.entries(files).filter(([, receipt]) => receipt.revision === revision);
+		const list = (state: Receipt['state']) =>
+			current
+				.filter(([, receipt]) => receipt.state === state)
+				.map(([ending]) => labels.get(ending))
+				.join(', ');
+		const disk = list('saved');
+		const browser = list('requested');
+		return [
+			disk && t('offer_saved') + ' · ' + disk,
+			browser && t('closeout_download') + ' · ' + browser
+		]
+			.filter(Boolean)
+			.join(' · ');
+	});
+	async function download(ending: string, type: string, text: string, sep = '.') {
+		const version = revision;
+		const state = await saveWithReceipt(
+			slug(canonicalTitle(data.event)) + sep + ending,
+			type,
+			text
+		);
+		if (state && version === revision) files[ending] = { revision: version, state };
+	}
 </script>
 
 <Results
+	{closeout}
+	{saved}
 	{results}
 	country={data.competition.country ?? ''}
 	starts={data.competition.starts}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ConfirmChange, PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
-	import { formatBackupTime } from '../controllers/backups.svelte.ts';
+	import EventCloseout from './EventCloseout.svelte';
+	import { eventRevision } from './closeout.ts';
 	import { keys, type DrawnPools } from '@fency/rules/competition';
 	import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
 	import { tick } from 'svelte';
@@ -104,22 +105,9 @@
 			paper
 		)
 	);
-	let backup = $state('');
-	$effect(() => {
-		if (!organizer.desktop.available || ctrl.showing !== 'results' || !ctrl.results?.final) return;
-		const id = data.competition.id;
-		let active = true;
-		backup = '';
-		void organizer.desktop.vault
-			.status(id)
-			.then((status) => {
-				if (active && status?.lastSnapshotAt) backup = formatBackupTime(status.lastSnapshotAt);
-			})
-			.catch(() => {});
-		return () => {
-			active = false;
-		};
-	});
+	const revision = $derived(
+		ctrl.showing === 'results' ? eventRevision(session.log, data.event.id) : ''
+	);
 </script>
 
 <svelte:head><title>{title(data.event)} · {data.competition.name}</title></svelte:head>
@@ -214,26 +202,21 @@
 	{/if}
 	{#snippet outcome()}
 		<section aria-labelledby="results" class:away={ctrl.away('results')}>
-			{#if ctrl.results?.final || organizer.account()}
-				<p class="closeout no-print">
-					<a href={visibilityUrl}
-						>{t('aud_review')} · {data.competition.published
-							? t('published_2ef42e')
-							: t('not_published_c65200')}{data.competition.test
-							? ' · ' + t('competition_test')
-							: ''}</a
-					>
-					{#if ctrl.clashes.length}<a href="#settle"
-							>{t('value1_to_settle_99b84c', { value1: ctrl.clashes.length })}</a
-						>{/if}
-					{#if ctrl.results?.final}<a
-							href={pagePath('/competitions/' + data.competition.id) + '#settings'}
-							>{backup ? t('backups_last_snapshot', { value1: backup }) : t('backups_title')}</a
-						>
-					{/if}
-				</p>
-			{/if}
+			{#snippet closeout()}
+				{#if ctrl.showing === 'results' && (ctrl.results?.final || organizer.account())}
+					<EventCloseout
+						competition={data.competition}
+						{session}
+						{visibilityUrl}
+						clashes={ctrl.clashes.length}
+						final={!!ctrl.results?.final}
+						{revision}
+					/>
+				{/if}
+			{/snippet}
 			<EventResults
+				{closeout}
+				{revision}
 				{data}
 				log={session.log}
 				isTeam={ctrl.isTeam}
@@ -505,12 +488,6 @@
 {/if}
 
 <style>
-	.closeout {
-		display: flex;
-		gap: 1rem;
-		flex-wrap: wrap;
-		font-size: var(--text-sm);
-	}
 	main {
 		--wide: 104rem;
 		padding-block: var(--space-4) var(--space-6);

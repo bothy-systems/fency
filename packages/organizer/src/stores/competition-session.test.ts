@@ -99,10 +99,16 @@ describe('CompetitionSessionStore', () => {
 		expect(store.connected).toBe(true);
 		expect(store.waiting).toBe(3);
 		expect(store.unsent).toBe(1);
+		expect(store.lastSyncedAt).toBeNull();
 		expect(store.authExpired).toBe(true);
 		expect(store.isEventRemoved('e1')).toBe(false);
 		expect(store.isEventRemoved('e2')).toBe(true);
 
+		fake.setAuthExpired(false);
+		fake.setWaiting(0);
+		fake.setRefused(0);
+		await store.sync(true);
+		expect(store.lastSyncedAt).toEqual(expect.any(Number));
 		fake.log.write('e1/status', 'pools');
 		fake.setWaiting(4);
 		capturedHandlers?.onLocalMerge?.();

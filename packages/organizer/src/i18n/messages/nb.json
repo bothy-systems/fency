@@ -1752,5 +1752,13 @@
 	"review_cleared": "Resultater som slettes · {value1}",
 	"review_published": "De publiserte resultatene oppdateres.",
 	"review_pending": "Venter",
-	"review_changed": "Øvelsen er endret. Sjekk de siste resultatene og prøv igjen."
+	"review_changed": "Øvelsen er endret. Sjekk de siste resultatene og prøv igjen.",
+	"closeout_sync": "Siste synkronisering",
+	"closeout_failed": "Kopiering mislyktes",
+	"closeout_download": "Nedlasting startet",
+	"recovery_unreadable": "Kan ikke lese denne kopien for stevnet.",
+	"recovery_same": "Dataene samsvarer allerede med kopien.",
+	"recovery_impact": "Øvelser i kopien · {value1}. Berørte øvelser · {value2}. Endringer som angres · {value3}, inkludert {value4} resultater. Stevnedetaljene endres ikke.",
+	"recovery_unsafe": "Kunne ikke lagre sikkerhetskopi. Ingenting ble gjenopprettet.",
+	"recovery_post_failed": "Gjenopprettet, men den nye kopien mislyktes. Lagre en kopi nå."
 }

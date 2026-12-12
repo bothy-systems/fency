@@ -2,6 +2,7 @@
 // Owns Vault status, snapshot list, dead-letter meta ops, manual backups, exports, and CRDT
 // point-in-time rollback so CompetitionBackups.svelte stays a pure presentation panel.
 import { createBackupArchive, planRollbackEntries } from '@fency/rules/backup';
+import { kindOf } from '@fency/rules/kept';
 import { slug } from '@fency/rules/events';
 import { randomId } from '@fency/rules/id';
 import type { VenueScreen } from '@fency/rules/pistes';
@@ -30,6 +31,15 @@ export function formatBackupTime(iso: string | null | undefined): string {
 	return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
+export function snapshotAge(iso: string, locale: string, now = Date.now()): string {
+	const minutes = Math.round((Date.parse(iso) - now) / 60000);
+	if (!Number.isFinite(minutes)) return '';
+	const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+	if (Math.abs(minutes) < 60) return relative.format(minutes, 'minute');
+	if (Math.abs(minutes) < 1440) return relative.format(Math.trunc(minutes / 60), 'hour');
+	return relative.format(Math.trunc(minutes / 1440), 'day');
+}
+
 export function formatBackupBytes(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;
 	if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -53,7 +63,7 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 	let busy = $state(false);
 	let notice = $state('');
 	let problem = $state('');
-	let restoring = $state<string | null>(null);
+
 	let refreshSeq = 0;
 
 	const refresh = async (targetId = competitionId): Promise<void> => {
@@ -92,7 +102,7 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 		notice = '';
 		try {
 			const snap = await desktop.vault.snapshotNow(competition.id, 'manual');
-			if (!snap) throw new Error('Could not save snapshot');
+			if (!snap) throw new Error(t('closeout_failed'));
 			await refresh(competition.id);
 			notice = t('backups_exported');
 		} catch (err) {
@@ -182,16 +192,19 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 		}
 	};
 
-	const restoreSnapshot = async (snap: SnapshotInfo): Promise<void> => {
+	const restoreSnapshot = async (
+		snap: SnapshotInfo,
+		review: (title: string, lines: string[]) => Promise<boolean>
+	): Promise<void> => {
+		if (busy) return;
 		const { competition } = getInput();
 		busy = true;
 		problem = '';
 		notice = '';
 		try {
 			const archive = await desktop.vault.readSnapshot(competition.id, snap.filename);
-			if (!archive) throw new Error('Snapshot could not be read');
-			// Always preserve current state before writing superseding rollback entries.
-			await desktop.vault.snapshotNow(competition.id, 'pre-restore');
+			if (!archive || archive.competitionId !== competition.id)
+				throw new Error(t('recovery_unreadable'));
 			const store = await open(`competition-${competition.id}`);
 			const currentEntries = await store.all();
 			const lan = organizer.lan?.();
@@ -201,14 +214,49 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 					? `${lan.devicePrefix}-restore-${randomId().slice(0, 6)}`
 					: `${actor}.restore-${randomId().slice(0, 6)}`;
 			const rollback = planRollbackEntries(currentEntries, archive.entries, restoreDevice);
-			if (rollback.length) {
-				await store.add(rollback, restoreDevice);
+			if (!rollback.length) {
+				notice = t('recovery_same');
+				return;
 			}
-			await desktop.vault.snapshotNow(competition.id, 'post-restore');
-			restoring = null;
+			const changes = rollback.map((entry) => kindOf(entry.key));
+			const affected = new Set(changes.map((change) => change?.event).filter(Boolean));
+			const scores = changes.filter(
+				(change) => change && ['bout', 'de', 'sparring', 'leg'].includes(change.kind)
+			).length;
+			const saved = formatBackupTime(archive.createdAt);
+			const age = snapshotAge(archive.createdAt, organizer.i18n.locale);
+			const lines = [
+				t('backups_restore_confirm', { value1: [saved, age].filter(Boolean).join(' · ') }),
+				t('recovery_impact', {
+					value1: archive.meta.events.length,
+					value2: affected.size,
+					value3: rollback.length,
+					value4: scores
+				})
+			];
+			if (!(await review(competition.name, lines)) || getInput().competition.id !== competition.id)
+				return;
+
+			// Entry ids are immutable. Check the exact log again after saving the safety copy.
+			const safety = await desktop.vault.snapshotNow(competition.id, 'pre-restore');
+			if (!safety) throw new Error(t('recovery_unsafe'));
+			const latest = await store.all();
+			const reviewed = new Set(currentEntries.map((entry) => entry.id));
+			if (
+				getInput().competition.id !== competition.id ||
+				safety.entryCount !== latest.length ||
+				latest.length !== reviewed.size ||
+				latest.some((entry) => !reviewed.has(entry.id))
+			) {
+				problem = t('review_changed');
+				return;
+			}
+			await store.add(rollback, restoreDevice);
+			const savedAfter = await desktop.vault.snapshotNow(competition.id, 'post-restore');
+			if (!savedAfter) problem = t('recovery_post_failed');
 			await refresh(competition.id);
 			notifyChanged(organizer);
-			notice = t('backups_restored', { value1: formatBackupTime(snap.createdAt) });
+			notice = t('backups_restored', { value1: saved });
 		} catch (err) {
 			problem = err instanceof Error ? err.message : String(err);
 		} finally {
@@ -235,12 +283,6 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 		},
 		get problem() {
 			return problem;
-		},
-		get restoring() {
-			return restoring;
-		},
-		set restoring(value: string | null) {
-			restoring = value;
 		},
 		connect,
 		refresh,

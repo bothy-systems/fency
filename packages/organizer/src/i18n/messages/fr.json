@@ -1753,5 +1753,13 @@
 	"review_cleared": "Scores à effacer · {value1}",
 	"review_published": "Les résultats publiés seront mis à jour.",
 	"review_pending": "En attente",
-	"review_changed": "L’épreuve a changé. Vérifiez les derniers résultats et réessayez."
+	"review_changed": "L’épreuve a changé. Vérifiez les derniers résultats et réessayez.",
+	"closeout_sync": "Dernière synchro",
+	"closeout_failed": "Échec de l’instantané",
+	"closeout_download": "Téléchargement lancé",
+	"recovery_unreadable": "Impossible de lire cet instantané pour cette compétition.",
+	"recovery_same": "Les données correspondent déjà à cet instantané.",
+	"recovery_impact": "Épreuves enregistrées · {value1}. Épreuves touchées · {value2}. Modifications à annuler · {value3}, dont {value4} scores. Les détails de la compétition restent inchangés.",
+	"recovery_unsafe": "Copie de sécurité impossible. Aucune restauration.",
+	"recovery_post_failed": "Restauration effectuée. Le nouvel instantané a échoué. Enregistrez-en un maintenant."
 }

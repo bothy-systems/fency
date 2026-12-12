@@ -1752,5 +1752,13 @@
 	"review_cleared": "Zu löschende Ergebnisse · {value1}",
 	"review_published": "Die veröffentlichten Ergebnisse werden aktualisiert.",
 	"review_pending": "Offen",
-	"review_changed": "Der Wettbewerb hat sich geändert. Prüfe die aktuellen Ergebnisse und versuche es erneut."
+	"review_changed": "Der Wettbewerb hat sich geändert. Prüfe die aktuellen Ergebnisse und versuche es erneut.",
+	"closeout_sync": "Letzte Synchronisierung",
+	"closeout_failed": "Sicherung fehlgeschlagen",
+	"closeout_download": "Download gestartet",
+	"recovery_unreadable": "Diese Sicherung kann für dieses Turnier nicht gelesen werden.",
+	"recovery_same": "Die Daten entsprechen bereits dieser Sicherung.",
+	"recovery_impact": "Wettbewerbe in der Sicherung · {value1}. Betroffen · {value2}. Änderungen zum Rückgängigmachen · {value3}, davon {value4} Ergebnisse. Turnierdetails bleiben unverändert.",
+	"recovery_unsafe": "Keine Sicherheitskopie möglich. Nichts wurde wiederhergestellt.",
+	"recovery_post_failed": "Wiederhergestellt, aber die neue Sicherung ist fehlgeschlagen. Jetzt sichern."
 }

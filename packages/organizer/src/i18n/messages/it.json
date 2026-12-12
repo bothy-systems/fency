@@ -1752,5 +1752,13 @@
 	"review_cleared": "Punteggi da cancellare · {value1}",
 	"review_published": "I risultati pubblicati saranno aggiornati.",
 	"review_pending": "In attesa",
-	"review_changed": "La gara è cambiata. Controlla gli ultimi risultati e riprova."
+	"review_changed": "La gara è cambiata. Controlla gli ultimi risultati e riprova.",
+	"closeout_sync": "Ultima sincronizzazione",
+	"closeout_failed": "Copia non riuscita",
+	"closeout_download": "Download avviato",
+	"recovery_unreadable": "Impossibile leggere questa copia per la competizione.",
+	"recovery_same": "I dati corrispondono già alla copia.",
+	"recovery_impact": "Gare nella copia · {value1}. Gare interessate · {value2}. Modifiche da annullare · {value3}, inclusi {value4} punteggi. I dettagli della competizione restano invariati.",
+	"recovery_unsafe": "Copia di sicurezza non riuscita. Nessun ripristino.",
+	"recovery_post_failed": "Ripristino completato, ma la nuova copia non è riuscita. Salva una copia ora."
 }

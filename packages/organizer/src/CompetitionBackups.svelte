@@ -4,7 +4,7 @@
 	//   point-in-time CRDT rollback, and a shortcut to global App settings (USB mirror,
 	//   Tournament Lock, updates, diagnostics).
 	// - Web: offers 1-click verified `.fency` backup export so any competition can move offline.
-	import { Notice } from '@fency/design/ui';
+	import { ConfirmChange, Notice } from '@fency/design/ui';
 	import type { VenueScreen } from '@fency/rules/pistes';
 	import {
 		createBackupsController,
@@ -29,6 +29,7 @@
 		screens?: VenueScreen[];
 	} = $props();
 
+	let confirmChange: ConfirmChange;
 	const organizer = useOrganizer();
 	const ctrl = createBackupsController(
 		() => ({ competition, events, organisers, referees, screens }),
@@ -36,9 +37,23 @@
 	);
 
 	$effect(() => ctrl.connect());
+	function focusBackups(node: HTMLElement) {
+		if (location.hash !== '#competition-backups') return;
+		const frame = requestAnimationFrame(() => {
+			node.focus({ preventScroll: true });
+			node.scrollIntoView({ block: 'start' });
+		});
+		return { destroy: () => cancelAnimationFrame(frame) };
+	}
 </script>
 
-<section class="panel backups" id="competition-backups" aria-labelledby="backups-title">
+<section
+	use:focusBackups
+	tabindex="-1"
+	class="panel backups"
+	id="competition-backups"
+	aria-labelledby="backups-title"
+>
 	<h2 id="backups-title">{t('backups_title')}</h2>
 
 	{#if ctrl.app && ctrl.status}
@@ -128,42 +143,15 @@
 								<strong>{formatBackupTime(snap.createdAt)}</strong>
 								<small>{snap.reason} · {snap.entryCount} · {formatBackupBytes(snap.bytes)}</small>
 							</span>
-							{#if ctrl.restoring === snap.filename}
-								<div class="confirm-row">
-									<p class="hint">
-										{t('backups_restore_confirm', { value1: formatBackupTime(snap.createdAt) })}
-										{#if ctrl.status}<strong>{ctrl.status.entryCount} → {snap.entryCount}</strong
-											>{/if}
-									</p>
-									<div class="actions">
-										<button
-											type="button"
-											class="button"
-											disabled={ctrl.busy}
-											onclick={() => ctrl.restoreSnapshot(snap)}
-										>
-											{t('backups_restore_point')}
-										</button>
-										<button
-											type="button"
-											class="link-button"
-											disabled={ctrl.busy}
-											onclick={() => (ctrl.restoring = null)}
-										>
-											{t('backups_import_cancel')}
-										</button>
-									</div>
-								</div>
-							{:else}
-								<button
-									type="button"
-									class="link-button"
-									disabled={ctrl.busy}
-									onclick={() => (ctrl.restoring = snap.filename)}
-								>
-									{t('backups_restore_point')}
-								</button>
-							{/if}
+							<button
+								type="button"
+								class="link-button"
+								disabled={ctrl.busy}
+								onclick={() =>
+									ctrl.restoreSnapshot(snap, (heading, lines) => confirmChange.ask(heading, lines))}
+							>
+								{t('backups_restore_point')}
+							</button>
 						</li>
 					{/each}
 				</ul>
@@ -182,6 +170,12 @@
 		</div>
 	{/if}
 </section>
+<ConfirmChange
+	bind:this={confirmChange}
+	eyebrow={t('backups_title')}
+	confirm={t('backups_restore_point')}
+	cancel={t('backups_import_cancel')}
+/>
 
 <style>
 	.backups {
@@ -258,14 +252,5 @@
 	}
 	.snapshots li small {
 		color: var(--ink-soft);
-	}
-	.confirm-row {
-		flex-basis: 100%;
-		display: grid;
-		gap: var(--space-2);
-		padding: var(--space-2);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
-		border: 1px solid var(--rule);
 	}
 </style>

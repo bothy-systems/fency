@@ -1755,5 +1755,13 @@
 	"review_cleared": "Scores to clear · {value1}",
 	"review_published": "This will update the published results.",
 	"review_pending": "Pending",
-	"review_changed": "The event changed. Review the latest results and try again."
+	"review_changed": "The event changed. Review the latest results and try again.",
+	"closeout_sync": "Last sync",
+	"closeout_failed": "Snapshot failed",
+	"closeout_download": "Download started",
+	"recovery_unreadable": "Cannot read this snapshot for this competition.",
+	"recovery_same": "The current data already matches this snapshot.",
+	"recovery_impact": "Events in snapshot · {value1}. Events affected · {value2}. Changes to undo · {value3}, including {value4} scores. Competition details stay as they are.",
+	"recovery_unsafe": "Could not save a safety copy. Nothing was restored.",
+	"recovery_post_failed": "Restored, but the new snapshot failed. Save a snapshot now."
 }

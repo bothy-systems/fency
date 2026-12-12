@@ -1741,5 +1741,13 @@
 	"review_cleared": "Törlendő eredmények · {value1}",
 	"review_published": "A közzétett eredmények frissülnek.",
 	"review_pending": "Függőben",
-	"review_changed": "A versenyszám megváltozott. Ellenőrizd a legfrissebb eredményeket, és próbáld újra."
+	"review_changed": "A versenyszám megváltozott. Ellenőrizd a legfrissebb eredményeket, és próbáld újra.",
+	"closeout_sync": "Utolsó szinkronizálás",
+	"closeout_failed": "Sikertelen mentés",
+	"closeout_download": "Letöltés elindítva",
+	"recovery_unreadable": "A versenyhez tartozó mentés nem olvasható.",
+	"recovery_same": "Az adatok már egyeznek a mentéssel.",
+	"recovery_impact": "Mentett versenyszámok · {value1}. Érintett versenyszámok · {value2}. Visszavonandó módosítások · {value3}, ebből eredmény · {value4}. A verseny adatai nem változnak.",
+	"recovery_unsafe": "A biztonsági mentés sikertelen. Nem történt visszaállítás.",
+	"recovery_post_failed": "A visszaállítás sikerült, de az új mentés nem. Ments most."
 }

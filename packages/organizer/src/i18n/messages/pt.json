@@ -1752,5 +1752,13 @@
 	"review_cleared": "Resultados a apagar · {value1}",
 	"review_published": "Os resultados publicados serão atualizados.",
 	"review_pending": "Pendente",
-	"review_changed": "A prova mudou. Verifique os resultados mais recentes e tente novamente."
+	"review_changed": "A prova mudou. Verifique os resultados mais recentes e tente novamente.",
+	"closeout_sync": "Última sincronização",
+	"closeout_failed": "Falha na cópia",
+	"closeout_download": "Transferência iniciada",
+	"recovery_unreadable": "Não foi possível ler esta cópia para a competição.",
+	"recovery_same": "Os dados já correspondem a esta cópia.",
+	"recovery_impact": "Provas na cópia · {value1}. Provas afetadas · {value2}. Alterações a anular · {value3}, incluindo {value4} resultados. Os detalhes da competição mantêm-se.",
+	"recovery_unsafe": "Falha ao guardar a cópia de segurança. Nada foi restaurado.",
+	"recovery_post_failed": "Restauro concluído, mas a nova cópia falhou. Guarde uma cópia agora."
 }

@@ -1753,5 +1753,13 @@
 	"review_cleared": "Resultat som raderas · {value1}",
 	"review_published": "De publicerade resultaten uppdateras.",
 	"review_pending": "Väntar",
-	"review_changed": "Tävlingen har ändrats. Kontrollera de senaste resultaten och försök igen."
+	"review_changed": "Tävlingen har ändrats. Kontrollera de senaste resultaten och försök igen.",
+	"closeout_sync": "Senaste synkronisering",
+	"closeout_failed": "Kopiering misslyckades",
+	"closeout_download": "Hämtningen har startat",
+	"recovery_unreadable": "Kopian kan inte läsas för denna tävling.",
+	"recovery_same": "Uppgifterna stämmer redan med kopian.",
+	"recovery_impact": "Klasser i kopian · {value1}. Berörda klasser · {value2}. Ändringar att ångra · {value3}, varav {value4} resultat. Tävlingsuppgifterna ändras inte.",
+	"recovery_unsafe": "Kunde inte spara säkerhetskopian. Inget återställdes.",
+	"recovery_post_failed": "Återställt, men den nya kopian misslyckades. Spara en kopia nu."
 }

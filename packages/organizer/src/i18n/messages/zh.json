@@ -1727,5 +1727,13 @@
 	"review_cleared": "将清除的比分 · {value1}",
 	"review_published": "已发布的成绩将会更新。",
 	"review_pending": "待定",
-	"review_changed": "项目已更改。请查看最新成绩后重试。"
+	"review_changed": "项目已更改。请查看最新成绩后重试。",
+	"closeout_sync": "上次同步",
+	"closeout_failed": "快照保存失败",
+	"closeout_download": "已开始下载",
+	"recovery_unreadable": "无法读取本次比赛的快照。",
+	"recovery_same": "当前数据已与此快照一致。",
+	"recovery_impact": "快照含 {value1} 个项目，影响 {value2} 个项目。将撤销 {value3} 项更改，包括 {value4} 个比分。比赛详情保持不变。",
+	"recovery_unsafe": "无法保存安全副本，未进行恢复。",
+	"recovery_post_failed": "恢复成功，但新快照保存失败。请立即保存快照。"
 }

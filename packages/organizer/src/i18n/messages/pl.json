@@ -1800,5 +1800,13 @@
 	"review_cleared": "Wyniki do usunięcia · {value1}",
 	"review_published": "Opublikowane wyniki zostaną zaktualizowane.",
 	"review_pending": "Oczekuje",
-	"review_changed": "Konkurencja się zmieniła. Sprawdź najnowsze wyniki i spróbuj ponownie."
+	"review_changed": "Konkurencja się zmieniła. Sprawdź najnowsze wyniki i spróbuj ponownie.",
+	"closeout_sync": "Ostatnia synchronizacja",
+	"closeout_failed": "Błąd kopii",
+	"closeout_download": "Rozpoczęto pobieranie",
+	"recovery_unreadable": "Nie można odczytać tej kopii dla tych zawodów.",
+	"recovery_same": "Dane są już zgodne z kopią.",
+	"recovery_impact": "Konkurencje w kopii · {value1}. Objęte zmianami · {value2}. Zmiany do cofnięcia · {value3}, w tym wyniki · {value4}. Dane zawodów pozostaną bez zmian.",
+	"recovery_unsafe": "Nie udało się zapisać kopii zabezpieczającej. Niczego nie przywrócono.",
+	"recovery_post_failed": "Przywrócono dane, ale zapis nowej kopii się nie udał. Zapisz kopię teraz."
 }

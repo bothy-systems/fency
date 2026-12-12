@@ -1752,5 +1752,13 @@
 	"review_cleared": "Te wissen scores · {value1}",
 	"review_published": "De gepubliceerde resultaten worden bijgewerkt.",
 	"review_pending": "Open",
-	"review_changed": "Het onderdeel is gewijzigd. Controleer de laatste resultaten en probeer het opnieuw."
+	"review_changed": "Het onderdeel is gewijzigd. Controleer de laatste resultaten en probeer het opnieuw.",
+	"closeout_sync": "Laatste synchronisatie",
+	"closeout_failed": "Momentopname mislukt",
+	"closeout_download": "Download gestart",
+	"recovery_unreadable": "Deze momentopname kan niet worden gelezen voor dit toernooi.",
+	"recovery_same": "De gegevens komen al overeen met deze momentopname.",
+	"recovery_impact": "Onderdelen in de momentopname · {value1}. Betrokken onderdelen · {value2}. Terug te draaien wijzigingen · {value3}, waaronder {value4} scores. Toernooigegevens blijven gelijk.",
+	"recovery_unsafe": "Geen veiligheidskopie opgeslagen. Niets hersteld.",
+	"recovery_post_failed": "Hersteld, maar de nieuwe momentopname is mislukt. Sla er nu een op."
 }

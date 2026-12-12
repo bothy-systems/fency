@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	// Where everyone finished, or stands so far, and the ways to take it away: on paper, as a
 	// spreadsheet, and as the FIE's XML (which needs the whole event, so the page makes that).
 	import { Medal } from '@fency/design/ui';
@@ -9,7 +10,9 @@
 	import { evaluateUsfaEvent } from '@fency/rules/usfa';
 
 	let {
+		closeout,
 		results,
+		saved = '',
 		country = '',
 		starts = '',
 		category = '',
@@ -20,6 +23,8 @@
 		xml,
 		audit
 	}: {
+		closeout?: Snippet;
+		saved?: string;
 		results: ReturnType<typeof standings>;
 		country?: string;
 		starts?: string;
@@ -65,17 +70,20 @@
 {#if results && (results.places.length || results.unplaced.length)}
 	<div data-part="results">
 		<header>
-			<h2 id="results">
-				{t('results_219c4a')}
-				<small class:final={results.final}
-					>{results.final ? t('final_244363') : t('so_far_4e93f1')}</small
-				>
-				{#if usfaEval}
-					<small class="usfa-rating" title={t('results_usfa_unofficial_note')}>
-						{t('results_usfa_event_rating', { value1: usfaEval.actual })}
-					</small>
-				{/if}
-			</h2>
+			<div class="title-row">
+				<h2 id="results">
+					{t('results_219c4a')}
+					<small class:final={results.final}
+						>{results.final ? t('final_244363') : t('so_far_4e93f1')}</small
+					>
+					{#if usfaEval}
+						<small class="usfa-rating" title={t('results_usfa_unofficial_note')}>
+							{t('results_usfa_event_rating', { value1: usfaEval.actual })}
+						</small>
+					{/if}
+				</h2>
+				{@render closeout?.()}
+			</div>
 			<div class="tools filter-actions">
 				<button class="button quiet" aria-label={t('print_the_results_e3f087')} onclick={print}>
 					{t('results_action_print')}
@@ -137,6 +145,7 @@
 				</details>
 			</div>
 		</header>
+		{#if saved}<p class="hint no-print" aria-live="polite">{saved}</p>{/if}
 		<div class="scroll">
 			<table class="browse-table">
 				<thead>
@@ -189,7 +198,16 @@
 	header {
 		margin-block: var(--space-4) var(--space-2);
 	}
+	.title-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-3);
+		flex-wrap: wrap;
+		margin-bottom: var(--space-2);
+	}
 	h2 {
+		margin: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

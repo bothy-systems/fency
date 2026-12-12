@@ -1729,5 +1729,13 @@
 	"review_cleared": "消去されるスコア · {value1}",
 	"review_published": "公開済みの結果が更新されます。",
 	"review_pending": "未確定",
-	"review_changed": "種目の情報が変更されました。最新の結果を確認して、もう一度お試しください。"
+	"review_changed": "種目の情報が変更されました。最新の結果を確認して、もう一度お試しください。",
+	"closeout_sync": "最終同期",
+	"closeout_failed": "保存に失敗しました",
+	"closeout_download": "ダウンロード開始",
+	"recovery_unreadable": "この大会のスナップショットを読み込めません。",
+	"recovery_same": "現在のデータはこのスナップショットと一致しています。",
+	"recovery_impact": "保存された種目数は{value1}、対象は{value2}種目です。{value4}件のスコアを含む{value3}件の変更を取り消します。大会情報は変更されません。",
+	"recovery_unsafe": "安全用コピーを保存できなかったため、復元を中止しました。",
+	"recovery_post_failed": "復元しましたが、新しい保存に失敗しました。今すぐ保存してください。"
 }
