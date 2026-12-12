@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "Intercambiados {value1} (#{value2}) y {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Deshacer intercambio",
 	"tableau_swap_fenced_error": "No se puede intercambiar un tirador que ya tiene un asalto registrado.",
-	"warn_edit_pool_downstream": "Ya hay una ronda posterior sorteada. Cambiar {value1} contra {value2} la dejara desactualizada.",
-	"warn_edit_de_downstream": "Hay asaltos posteriores con marcador. Cambiar {value1} contra {value2} borrara los resultados dependientes.",
 	"warn_edit_confirm": "Confirmar cambio",
 	"warn_edit_cancel": "Cancelar",
 	"cut_barrage_label": "Corte exacto (desempate)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Requiere revisión",
 	"ref_save_failed": "No se pudo guardar. Comunica el resultado a la mesa.",
 	"sparring_again": "Revancha",
-	"sparring_reset": "¿Borrar el marcador actual e iniciar la revancha?"
+	"sparring_reset": "¿Borrar el marcador actual e iniciar la revancha?",
+	"review_redraw": "Nuevo sorteo necesario · {value1}",
+	"review_cleared": "Marcadores que se borrarán · {value1}",
+	"review_published": "Se actualizarán los resultados publicados.",
+	"review_pending": "Pendiente",
+	"review_changed": "La prueba ha cambiado. Revisa los últimos resultados e inténtalo de nuevo."
 }

@@ -22,7 +22,6 @@
 	import type { PoolSheetHeader } from './PoolHeader.svelte';
 	import PoolMove from './PoolMove.svelte';
 	import PoolRanking from './PoolRanking.svelte';
-	import ScoreConfirm from './ScoreConfirm.svelte';
 	type Sheet = DrawnPools['pools'][number];
 	let {
 		stage,
@@ -130,24 +129,6 @@
 	const upcoming = $derived(stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding));
 	let asking = $state(false);
 	let shuffleSheet = $state(false);
-	let pending = $state<{ message: string; apply: () => void } | null>(null);
-	function guardedScore(
-		draws: string,
-		bout: Sheet['bouts'][number],
-		hits: [number, number] | null,
-		winner?: 'right' | 'left'
-	) {
-		const apply = () => void score(draws, bout, hits, winner);
-		if (laterDrawn && bout.result) {
-			pending = {
-				message: t('warn_edit_pool_downstream', {
-					value1: bout.right.name,
-					value2: bout.left.name
-				}),
-				apply
-			};
-		} else apply();
-	}
 	const namesFor = (ids: string[]) =>
 		entered
 			.filter((fencer) => ids.includes(fencer.id))
@@ -275,13 +256,6 @@
 		{/if}
 	</p>
 	{@render schedule?.()}
-	{#if pending}
-		<ScoreConfirm
-			message={pending.message}
-			onconfirm={() => (pending?.apply(), (pending = null))}
-			oncancel={() => (pending = null)}
-		/>
-	{/if}
 	<PoolIndex {drawn} {round} bind:view bind:incomplete />
 	<div data-view={view} class="pools-grid pools" class:incomplete data-part="pools{tag}">
 		{#each drawn.pools as pool, number (number)}
@@ -294,7 +268,7 @@
 				{target}
 				{cards}
 				{sheetHeader}
-				onscore={(bout, hits, winner) => guardedScore(drawn.draw, bout, hits, winner)}
+				onscore={(bout, hits, winner) => score(drawn.draw, bout, hits, winner)}
 				onstatus={(fencer, to) => status(drawn.draw, fencer.id, to)}
 				onwhere={(place, at) => where(place, at)}
 				{oncard}

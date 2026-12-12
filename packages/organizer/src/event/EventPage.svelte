@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
+	import { ConfirmChange, PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
 	import { formatBackupTime } from '../controllers/backups.svelte.ts';
 	import { keys, type DrawnPools } from '@fency/rules/competition';
 	import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
@@ -50,10 +50,12 @@
 		)
 	);
 	setReservations(() => reserved);
+	let confirmChange: ConfirmChange;
 	const ctrl = createEventController(
 		() => data,
 		organizer,
-		() => session
+		() => session,
+		(heading, lines) => confirmChange.ask(heading, lines)
 	);
 
 	$effect(() => session.connect());
@@ -482,11 +484,19 @@
 		/>
 	{/if}
 </main>
+<ConfirmChange
+	bind:this={confirmChange}
+	eyebrow={title(data.event)}
+	cancel={t('warn_edit_cancel')}
+	confirm={t('warn_edit_confirm')}
+/>
 {#if session.ready && !ctrl.removed}
 	<EventActions
 		parts={ctrl.parts}
 		showing={ctrl.showing}
 		undoing={ctrl.undoing}
+		eventTitle={title(data.event)}
+		changed={ctrl.changed}
 		next={readiness(session.log, ctrl.eventId, ctrl.isSparring, t, ctrl.eventStages)}
 		clashes={ctrl.clashes.length}
 		onopen={ctrl.open}

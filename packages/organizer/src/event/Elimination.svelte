@@ -24,7 +24,6 @@
 	import CallRoom from './CallRoom.svelte';
 	import DePistes from './DePistes.svelte';
 	import { createEliminationController, type EliminationBout } from './elimination.svelte.ts';
-	import ScoreConfirm from './ScoreConfirm.svelte';
 	import Tableau from './Tableau.svelte';
 	import TableauControls from './TableauControls.svelte';
 
@@ -281,16 +280,6 @@
 	</p>
 	{@render derive?.()}
 	<TableauControls {log} {event} ordinal={stage.ordinal} {table} {onwrites} />
-	{#if ctrl.pendingScore}
-		<ScoreConfirm
-			message={t('warn_edit_de_downstream', {
-				value1: ctrl.pendingScore.bout.top?.fencer.name ?? '',
-				value2: ctrl.pendingScore.bout.bottom?.fencer.name ?? ''
-			})}
-			onconfirm={ctrl.confirmPendingScore}
-			oncancel={() => (ctrl.pendingScore = null)}
-		/>
-	{/if}
 	<DePistes
 		bind:this={dispatch}
 		{log}
@@ -344,7 +333,7 @@
 				{cards}
 				onwhere={where}
 				{onbranch}
-				onscore={ctrl.guardedScore}
+				onscore={ctrl.score}
 				{oncard}
 				{onback}
 				onopenmatch={onopenmatch

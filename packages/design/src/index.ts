@@ -4,7 +4,7 @@ export { default as BrandMark } from './BrandMark.svelte';
 export { default as ChartTooltip } from './ChartTooltip.svelte';
 export { default as ChoiceMatrix } from './ChoiceMatrix.svelte';
 export { default as ChoiceTable } from './ChoiceTable.svelte';
-export { default as ConfirmChange } from './ConfirmChange.svelte';
+export { default as ConfirmChange, type ChangeLine } from './ConfirmChange.svelte';
 export { default as Disclosure } from './Disclosure.svelte';
 export { default as ListViewport } from './ListViewport.svelte';
 export { default as CopyButton } from './CopyButton.svelte';

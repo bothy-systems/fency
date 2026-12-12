@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "Trocados {value1} (#{value2}) e {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Desfazer troca",
 	"tableau_swap_fenced_error": "Nao e possivel trocar um atirador que ja tem combate registado.",
-	"warn_edit_pool_downstream": "Uma ronda seguinte ja foi sorteada. Alterar {value1} contra {value2} ira desatualiza-la.",
-	"warn_edit_de_downstream": "Combates seguintes ja tem resultado. Alterar {value1} contra {value2} ira limpar resultados dependentes.",
 	"warn_edit_confirm": "Confirmar alteracao",
 	"warn_edit_cancel": "Cancelar",
 	"cut_barrage_label": "Corte exato (desempate)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Rever",
 	"ref_save_failed": "Não foi possível guardar. Comunique o resultado à mesa.",
 	"sparring_again": "Desforra",
-	"sparring_reset": "Apagar o resultado atual e iniciar a desforra?"
+	"sparring_reset": "Apagar o resultado atual e iniciar a desforra?",
+	"review_redraw": "Novo sorteio necessário · {value1}",
+	"review_cleared": "Resultados a apagar · {value1}",
+	"review_published": "Os resultados publicados serão atualizados.",
+	"review_pending": "Pendente",
+	"review_changed": "A prova mudou. Verifique os resultados mais recentes e tente novamente."
 }

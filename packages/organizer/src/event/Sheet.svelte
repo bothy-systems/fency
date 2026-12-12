@@ -89,7 +89,10 @@
 		if (!right && !left) {
 			delete halves[bout.key];
 			onlevel(bout.key, null);
-			if (done) onscore(bout, null);
+			if (done) {
+				input.value = cell(row, column);
+				onscore(bout, null);
+			}
 			return;
 		}
 		if (!right || !left) {
@@ -109,6 +112,7 @@
 		} else {
 			delete halves[bout.key];
 			onlevel(bout.key, null);
+			if (done) input.value = cell(row, column);
 			onscore(bout, resolved.hits, resolved.winner);
 		}
 	}

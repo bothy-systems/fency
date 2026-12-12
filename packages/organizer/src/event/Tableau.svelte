@@ -108,14 +108,29 @@
 		delete level[key];
 		delete problems[key];
 	}
-	function typed(bout: Bout, form: HTMLFormElement) {
+	function typed(bout: Bout, form: HTMLFormElement, input?: EventTarget | null) {
 		const [top, bottom] = [form.top.value, form.bottom.value];
 		const source = drafts[bout.key]?.source ?? signature(bout);
 		clearDraft(bout.key);
 		drafts[bout.key] = { source, values: [top, bottom] };
 		if (source !== signature(bout)) return;
 		if (!top && !bottom) delete drafts[bout.key];
-		if (top === '' && bottom === '') return bout.winner && onscore(bout, null);
+		function restore() {
+			if (!bout.winner) return;
+			form.top.value = String(bout.hits?.[0] ?? '');
+			form.bottom.value = String(bout.hits?.[1] ?? '');
+		}
+		if (top === '' && bottom === '') {
+			restore();
+			return bout.winner && onscore(bout, null);
+		}
+		// A leading 1 may still become 10–15. Commit it on change if it stays a single digit.
+		if (
+			input instanceof HTMLInputElement &&
+			Number(input.value) > 0 &&
+			Number(input.value) * 10 <= target
+		)
+			return;
 		if (top === '' || bottom === '') return;
 		const hits: [number, number] = [Number(top), Number(bottom)];
 		const problem = checkScore(hits, hits[0] >= hits[1] ? 'left' : 'right', target);
@@ -123,6 +138,7 @@
 		else if (hits[0] === hits[1]) level[bout.key] = hits;
 		else {
 			delete drafts[bout.key];
+			restore();
 			onscore(bout, hits, hits[0] > hits[1] ? 'top' : 'bottom');
 		}
 	}
@@ -214,7 +230,10 @@
 									!resting.has(bout.key)}
 							>
 								<form
-									oninput={(input) => typed(bout, input.currentTarget)}
+									oninput={(input) => typed(bout, input.currentTarget, input.target)}
+									onchange={(change) => {
+										if (drafts[bout.key] && !level[bout.key]) typed(bout, change.currentTarget);
+									}}
 									onsubmit={(submit) => submit.preventDefault()}
 								>
 									{#each sides as side, index (side)}

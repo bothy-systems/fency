@@ -1,8 +1,10 @@
 // Shared naming for stage tabs and bout locations (`at` on recorded cards), matching the
 // referee phone view so cards recorded on either screen appear against the same bout.
+import { kindOf, readAs } from '@fency/rules/kept';
 import type { useI18n } from '../i18n/index.ts';
 import {
 	arrange,
+	written,
 	deriveFromStage,
 	exemptCount,
 	parseEntries,
@@ -187,31 +189,124 @@ const WHAT: [RegExp, Parameters<I18n['t']>[0]][] = [
 	[/\/(targets|format|rounds)$/, 'undo_setting']
 ];
 
-/** Human label for the most recent undoable batch of log writes. */
-export function undoLabel(
-	t: I18n['t'],
-	last: [string, unknown][] | undefined,
-	people: { id: string; name: string }[] = [],
-	stages: EventStage[] = []
-): string {
-	const first = last?.[0];
-	if (!last?.length || !first) return '';
-	const key = WHAT.find(([pattern]) => pattern.test(first[0]))?.[1] ?? 'undo_change';
-	if (key === 'undo_tableau_score' && last.length === 1) {
-		for (const stage of stages) {
-			if (stage.kind !== 'de' || !stage.table) continue;
+/** Keep the score in the same order as the names on the sheet, even for mirrored log keys. */
+export function scoreSubject(
+	i18n: I18n,
+	key: string,
+	stages: EventStage[],
+	sparring: SparringBout[]
+) {
+	const friendly = sparring.find((b) => b.key === key);
+	if (friendly)
+		return {
+			label: friendly.a.name + ' v ' + friendly.b.name,
+			hits: friendly.hits,
+			winner: friendly.winner === 0 ? friendly.a.name : friendly.b.name
+		};
+	for (const stage of stages) {
+		if (stage.kind === 'pools' && stage.drawn) {
+			for (const [index, pool] of stage.drawn.pools.entries()) {
+				const bout = pool.bouts.find((b) => b.key === key);
+				if (!bout) continue;
+				const at = poolName(
+					i18n,
+					stage.ordinal,
+					stages.filter((s) => s.kind === 'pools').length,
+					index + 1
+				);
+				return {
+					label: at + ' · ' + bout.right.name + ' v ' + bout.left.name,
+					hits: bout.result?.hits,
+					winner: bout.result && bout[bout.result.winner].name
+				};
+			}
+		}
+		if (stage.kind === 'de' && stage.table) {
 			const table = stage.table;
-			const bout = tableauBouts(table).find((b) =>
-				first[0].endsWith('/de/' + table.id + '/' + b.key)
-			);
-			if (bout?.top && bout.bottom)
-				return [t(key, { count: 1 }), bout.top.fencer.name, bout.bottom.fencer.name].join(' · ');
+			const bout = tableauBouts(table).find((b) => key.endsWith('/de/' + table.id + '/' + b.key));
+			if (!bout?.top || !bout.bottom) continue;
+			const at = deBoutAt(i18n, bout, stage.ordinal, stages.filter((s) => s.kind === 'de').length);
+			return {
+				label: at + ' · ' + bout.top.fencer.name + ' v ' + bout.bottom.fencer.name,
+				hits: bout.hits,
+				winner: bout.winner && bout[bout.winner]?.fencer.name
+			};
 		}
 	}
-	const ids = first[0].split('/').at(-1)?.split(':') ?? [];
-	const names =
-		last.length === 1 ? people.filter((p) => ids.includes(p.id)).map((p) => p.name) : [];
-	return [t(key, { count: last.length }), ...names].join(' · ');
+}
+
+/** A short visible subject, plus the full operation for assistive text and review. */
+export function undoLabel(
+	i18n: I18n,
+	last: [string, unknown][] | undefined,
+	people: Fencer[],
+	stages: EventStage[],
+	sparring: SparringBout[],
+	cards: { id: string; name: string }[] = []
+) {
+	const first = last?.[0];
+	if (!first || !last) return null;
+	const { t } = i18n;
+	const key = first[0];
+	const kind = kindOf(key)?.kind;
+	const saved = readAs(key, first[1]);
+	const prior = saved && typeof saved === 'object' ? saved : null;
+	const person = (id: string) => people.find((p) => p.id === id)?.name ?? '';
+	const action = t(WHAT.find(([pattern]) => pattern.test(key))?.[1] ?? 'undo_change', {
+		count: last.length
+	});
+	let subject = '';
+	if (last.length === 1) {
+		if (kind === 'bout' || kind === 'de' || kind === 'sparring') {
+			subject = scoreSubject(i18n, key, stages, sparring)?.label ?? '';
+			if (
+				!subject &&
+				prior &&
+				'a' in prior &&
+				'b' in prior &&
+				typeof prior.a === 'string' &&
+				typeof prior.b === 'string'
+			)
+				subject = [person(prior.a), person(prior.b)].filter(Boolean).join(' v ');
+		} else if (kind === 'format' || kind === 'rounds') subject = t('event_format_label');
+		else if (kind === 'targets') subject = t('team_col_target');
+		else if (kind === 'seeding') subject = t('sort_by_seeding');
+		else if (kind === 'rankings') subject = t('rankings_title');
+		else if (kind === 'card') {
+			const name =
+				cards.find((card) => card.id === key.split('/').at(-1))?.name ??
+				(prior && 'fencer' in prior && typeof prior.fencer === 'string'
+					? person(prior.fencer)
+					: '');
+			subject = [t('card_be3702'), name].filter(Boolean).join(' · ');
+		} else if (kind === 'where') {
+			for (const stage of stages) {
+				if (stage.kind === 'pools') {
+					const index =
+						stage.drawn?.pools.findIndex((p) => key.endsWith('/where/' + p.place)) ?? -1;
+					if (index >= 0)
+						subject = poolName(
+							i18n,
+							stage.ordinal,
+							stages.filter((s) => s.kind === 'pools').length,
+							index + 1
+						);
+				}
+			}
+		} else {
+			subject = person(key.split('/').at(-1) ?? '');
+			if (!subject && kind === 'fencer' && prior && 'family' in prior && 'given' in prior)
+				subject = written(prior);
+		}
+	}
+	const detail = subject ? action + ' · ' + subject : action;
+	const showAction =
+		kind === 'present' ||
+		kind === 'move' ||
+		kind === 'out' ||
+		kind === 'where' ||
+		kind === 'fencer';
+	return { detail, short: showAction ? detail : subject || action };
 }
 
 /** Log entries to populate a newly created derived event from a parent stage. */

@@ -6,6 +6,8 @@
 	import { tick } from 'svelte';
 	let {
 		undoing,
+		eventTitle,
+		changed,
 		clashes,
 		onundo,
 		next,
@@ -13,7 +15,9 @@
 		showing,
 		onopen
 	}: {
-		undoing: string | null;
+		undoing: { detail: string; short: string } | null;
+		eventTitle: string;
+		changed: boolean;
 		clashes: number;
 		onundo: () => void;
 		next: Readiness;
@@ -38,7 +42,7 @@
 		typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 </script>
 
-{#if clashes || recommend || undoing}
+{#if clashes || recommend || undoing || changed}
 	<aside class="event-actions no-print" aria-label={t('next_label')}>
 		<div class="actions">
 			{#if clashes}
@@ -94,19 +98,22 @@
 					{/if}
 				</div>
 			{/if}
+			{#if changed}<span role="alert">{t('review_changed')}</span>{/if}
 			{#if undoing}
 				<button
 					type="button"
 					class="undo"
-					title={t('undo_value1_77c6d6', { value1: undoing })}
-					aria-label={t('undo_value1_77c6d6', { value1: undoing })}
+					title={t('undo_value1_77c6d6', { value1: undoing.detail + ' · ' + eventTitle })}
+					aria-label={t('undo_value1_77c6d6', { value1: undoing.detail + ' · ' + eventTitle })}
 					onclick={onundo}
 					aria-keyshortcuts={mac ? 'Meta+Z' : 'Control+Z'}
 				>
 					<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"
 						><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2" /></svg
 					>
-					{t('undo_a8283a')}
+					<span class="undo-label"
+						>{t('undo_a8283a')}<span class="subject"> · {undoing.short}</span></span
+					>
 					<kbd aria-hidden="true">{mac ? '⌘Z' : 'Ctrl Z'}</kbd>
 				</button>
 			{/if}
@@ -178,12 +185,18 @@
 		font-size: inherit;
 		min-height: var(--target);
 	}
+	.undo-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.undo {
+		max-width: min(44%, 26rem);
 		margin-left: auto;
 		padding: 0.35rem 0.6rem;
 		min-height: var(--target);
 		border: 0;
-		border-radius: var(--radius-sm);
+
 		background: var(--paper);
 		color: var(--ink);
 		font: inherit;
@@ -204,6 +217,7 @@
 		padding: var(--space-1) var(--space-2);
 	}
 	@container (max-width: 42rem) {
+		.subject,
 		kbd,
 		.symbol {
 			display: none;

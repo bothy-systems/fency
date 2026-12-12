@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "Scambiati {value1} (#{value2}) e {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Annulla scambio",
 	"tableau_swap_fenced_error": "Impossibile scambiare un atleta che ha gia un assalto registrato.",
-	"warn_edit_pool_downstream": "Un turno successivo e gia sorteggiato. Modificare {value1} contro {value2} lo rendera obsoleto.",
-	"warn_edit_de_downstream": "Assalti successivi hanno gia un punteggio. Modificare {value1} contro {value2} cancellera i risultati dipendenti.",
 	"warn_edit_confirm": "Conferma modifica",
 	"warn_edit_cancel": "Annulla",
 	"cut_barrage_label": "Taglio esatto (spareggio)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Da verificare",
 	"ref_save_failed": "Salvataggio non riuscito. Comunica il risultato al tavolo.",
 	"sparring_again": "Rivincita",
-	"sparring_reset": "Azzerare il punteggio attuale e iniziare la rivincita?"
+	"sparring_reset": "Azzerare il punteggio attuale e iniziare la rivincita?",
+	"review_redraw": "Nuovo sorteggio necessario · {value1}",
+	"review_cleared": "Punteggi da cancellare · {value1}",
+	"review_published": "I risultati pubblicati saranno aggiornati.",
+	"review_pending": "In attesa",
+	"review_changed": "La gara è cambiata. Controlla gli ultimi risultati e riprova."
 }

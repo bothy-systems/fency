@@ -54,13 +54,25 @@
 		const [right, left] = [form.right.value, form.left.value];
 		delete level[bout.key];
 		delete problems[bout.key];
-		if (right === '' && left === '') return bout.result && onscore(bout, null);
+		// Keep the recorded score on the sheet while a correction is being reviewed.
+		function restore() {
+			if (!bout.result) return;
+			form.right.value = String(bout.result.hits[0]);
+			form.left.value = String(bout.result.hits[1]);
+		}
+		if (right === '' && left === '') {
+			restore();
+			return bout.result && onscore(bout, null);
+		}
 		if (right === '' || left === '') return;
 		const hits: [number, number] = [Number(right), Number(left)];
 		const problem = checkScore([hits[1], hits[0]], hits[0] >= hits[1] ? 'right' : 'left', target);
 		if (problem) problems[bout.key] = problem;
-		else if (hits[0] === hits[1]) level[bout.key] = hits;
-		else onscore(bout, hits, hits[0] > hits[1] ? 'right' : 'left');
+		else {
+			restore();
+			if (hits[0] === hits[1]) level[bout.key] = hits;
+			else onscore(bout, hits, hits[0] > hits[1] ? 'right' : 'left');
+		}
 	}
 
 	const active = $derived(pool.bouts.filter((bout) => !bout.annulled).length);

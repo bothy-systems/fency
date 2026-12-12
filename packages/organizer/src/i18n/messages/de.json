@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "{value1} (#{value2}) und {value3} (#{value4}) getauscht{value5}",
 	"tableau_swap_undo": "Tausch rueckgaengig",
 	"tableau_swap_fenced_error": "Ein Fechter mit bereits gewertetem KO-Gefecht kann nicht getauscht werden.",
-	"warn_edit_pool_downstream": "Eine folgende Runde ist bereits ausgelost. Eine Aenderung bei {value1} gegen {value2} macht sie veraltet.",
-	"warn_edit_de_downstream": "Folgende Gefechte haben bereits Ergebnisse. Eine Aenderung bei {value1} gegen {value2} loescht abhaengige Ergebnisse.",
 	"warn_edit_confirm": "Aenderung bestaetigen",
 	"warn_edit_cancel": "Abbrechen",
 	"cut_barrage_label": "Exakter Cut (Stichkampf bei Gleichstand)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Prüfung nötig",
 	"ref_save_failed": "Speichern fehlgeschlagen. Ergebnis der Turnierleitung melden.",
 	"sparring_again": "Revanche",
-	"sparring_reset": "Aktuellen Stand löschen und Revanche starten?"
+	"sparring_reset": "Aktuellen Stand löschen und Revanche starten?",
+	"review_redraw": "Neue Auslosung erforderlich · {value1}",
+	"review_cleared": "Zu löschende Ergebnisse · {value1}",
+	"review_published": "Die veröffentlichten Ergebnisse werden aktualisiert.",
+	"review_pending": "Offen",
+	"review_changed": "Der Wettbewerb hat sich geändert. Prüfe die aktuellen Ergebnisse und versuche es erneut."
 }

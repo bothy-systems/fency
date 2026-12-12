@@ -1,5 +1,4 @@
 import {
-	hasDownstreamScores,
 	put,
 	stageSeeds,
 	type DeStage,
@@ -12,14 +11,6 @@ import { get, type State } from '@fency/rules/kept';
 import { deTab } from './bouts.ts';
 
 export type EliminationBout = DrawnTableau['ready'][number];
-
-export type PendingDeScore = {
-	bout: EliminationBout;
-	pair: [string, string];
-	hits: [number, number] | null;
-	winner?: 'top' | 'bottom';
-	out?: Out;
-};
 
 export type EliminationControllerOptions = {
 	log: () => State;
@@ -43,7 +34,7 @@ export type EliminationControllerOptions = {
 
 /**
  * Controller for direct elimination tableau actions (`Elimination.svelte`):
- * guarded score overwrites (when downstream bouts already exist) and FIE o.99.3 team side draws.
+ * score entry and FIE o.99.3 team side draws.
  */
 export function createEliminationController(options: EliminationControllerOptions) {
 	const random = options.random ?? Math.random;
@@ -70,9 +61,7 @@ export function createEliminationController(options: EliminationControllerOption
 	let asking = $state(false);
 	let podsOpen = $state(false);
 	let sidesDrawnCount = $state(0);
-	let pendingScore = $state<PendingDeScore | null>(null);
-
-	function guardedScore(
+	function score(
 		bout: EliminationBout,
 		hits: [number, number] | null,
 		winner?: 'top' | 'bottom',
@@ -80,18 +69,7 @@ export function createEliminationController(options: EliminationControllerOption
 	) {
 		if (!table || !bout.top || !bout.bottom) return;
 		const pair: [string, string] = [bout.top.fencer.id, bout.bottom.fencer.id];
-		if (bout.winner && hasDownstreamScores(table, bout.key)) {
-			pendingScore = { bout, pair, hits, winner, out };
-		} else {
-			void options.score(bout.key, pair, hits, winner, out);
-		}
-	}
-
-	function confirmPendingScore() {
-		const pending = pendingScore;
-		if (!pending) return;
-		pendingScore = null;
-		void options.score(pending.bout.key, pending.pair, pending.hits, pending.winner, pending.out);
+		void options.score(bout.key, pair, hits, winner, out);
 	}
 
 	/** Coin-toss 1–2–3 vs 4–5–6 sides for every unstarted ready team match in the tableau (FIE o.99.3). */
@@ -158,14 +136,7 @@ export function createEliminationController(options: EliminationControllerOption
 		get sidesDrawnCount() {
 			return sidesDrawnCount;
 		},
-		get pendingScore() {
-			return pendingScore;
-		},
-		set pendingScore(v: PendingDeScore | null) {
-			pendingScore = v;
-		},
-		guardedScore,
-		confirmPendingScore,
+		score,
 		drawReadySides
 	};
 }

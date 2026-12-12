@@ -161,10 +161,17 @@ describe('CompetitionSessionStore', () => {
 		expect(store.lastChange).toEqual([['e1/score', 3]]);
 		expect(store.saving).toBe(0);
 
+		await store.write([['e1/score', 7]]);
+		store.undo();
+		expect(store.log.get('e1/score')?.[0]?.value).toBe(5);
 		store.undo();
 		await Promise.resolve();
 		expect(store.canUndo).toBe(false);
 		expect(store.log.get('e1/score')?.[0]?.value).toBe(3);
+		await store.write([['e1/score', 5]]);
+		fake.log.write('e1/score', 9);
+		store.undo();
+		expect(fake.log.read().get('e1/score')?.[0]?.value).toBe(9);
 
 		stop();
 		cleanup();

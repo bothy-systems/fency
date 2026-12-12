@@ -1376,8 +1376,6 @@
 	"tableau_swap_record": "已交换 {value1} (#{value2}) 与 {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "撤销交换",
 	"tableau_swap_fenced_error": "已有淘汰赛记录的选手不能交换位置。",
-	"warn_edit_pool_downstream": "后续轮次已抽签。修改 {value1} 对 {value2} 的比分会使后续抽签失效。",
-	"warn_edit_de_downstream": "后续场次已有比分。修改 {value1} 对 {value2} 的结果将清除后续关联比分。",
 	"warn_edit_confirm": "确认修改",
 	"warn_edit_cancel": "取消",
 	"cut_barrage_label": "精确淘汰 (平分加赛)",
@@ -1724,5 +1722,10 @@
 	"ref_review": "需要核对",
 	"ref_save_failed": "保存失败。请将比分告知记录台。",
 	"sparring_again": "再赛",
-	"sparring_reset": "清除当前比分并开始再赛？"
+	"sparring_reset": "清除当前比分并开始再赛？",
+	"review_redraw": "需要重新抽签 · {value1}",
+	"review_cleared": "将清除的比分 · {value1}",
+	"review_published": "已发布的成绩将会更新。",
+	"review_pending": "待定",
+	"review_changed": "项目已更改。请查看最新成绩后重试。"
 }

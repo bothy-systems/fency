@@ -144,7 +144,14 @@
 		{#if bout.top && bout.bottom}
 			<label>
 				{t('no_bout_a79777')}
-				<select value={lost} onchange={(change) => onleft(bout, change.currentTarget.value)}>
+				<select
+					value={lost}
+					onchange={(change) => {
+						const choice = change.currentTarget.value;
+						change.currentTarget.value = lost;
+						onleft(bout, choice);
+					}}
+				>
 					<option value="">{t('its_fenced_4f5e23')}</option>
 					{#each sides as side (side)}
 						<option value="{side} withdrew"

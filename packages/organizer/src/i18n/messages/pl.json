@@ -1449,8 +1449,6 @@
 	"tableau_swap_record": "Zamieniono {value1} (#{value2}) i {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Cofnij zamiane",
 	"tableau_swap_fenced_error": "Nie mozna zamienic zawodnika, ktory ma juz zapisana walke DE.",
-	"warn_edit_pool_downstream": "Kolejna runda zostala juz rozlosowana. Zmiana {value1} z {value2} sprawi, ze bedzie nieaktualna.",
-	"warn_edit_de_downstream": "Pozniejsze walki maja juz wyniki. Zmiana {value1} z {value2} wyczysci zalezne wyniki.",
 	"warn_edit_confirm": "Potwierdz zmiane",
 	"warn_edit_cancel": "Anuluj",
 	"cut_barrage_label": "Dokladne ciecie (baraz przy remisie)",
@@ -1797,5 +1795,10 @@
 	"ref_review": "Do sprawdzenia",
 	"ref_save_failed": "Nie udało się zapisać. Przekaż wynik komisji.",
 	"sparring_again": "Rewanż",
-	"sparring_reset": "Wyczyścić bieżący wynik i rozpocząć rewanż?"
+	"sparring_reset": "Wyczyścić bieżący wynik i rozpocząć rewanż?",
+	"review_redraw": "Wymagane ponowne losowanie · {value1}",
+	"review_cleared": "Wyniki do usunięcia · {value1}",
+	"review_published": "Opublikowane wyniki zostaną zaktualizowane.",
+	"review_pending": "Oczekuje",
+	"review_changed": "Konkurencja się zmieniła. Sprawdź najnowsze wyniki i spróbuj ponownie."
 }

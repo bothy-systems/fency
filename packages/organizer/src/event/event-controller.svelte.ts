@@ -1,3 +1,4 @@
+import type { ChangeLine } from '@fency/design/ui';
 // Reactive Svelte 5 controller for one event inside EventPage.
 // Owns all @fency/rules domain projections ($derived), event-scoped UI session state, and typed
 // CRDT write commands so EventPage.svelte stays a thin, declarative view shell.
@@ -48,6 +49,7 @@ import {
 	tableauMakeWrite,
 	undoLabel
 } from './bouts.ts';
+import { changePreview } from './change-preview.ts';
 import { cardWrite, missingFromFirstPool, splitPoolSizes, thrownValue } from './event-helpers.ts';
 import type { EventData } from './Event.svelte';
 import { giveReferees, type Place } from './give.ts';
@@ -59,7 +61,8 @@ const newId = (): string => randomId().slice(0, 8);
 export function createEventController(
 	getData: () => EventData,
 	organizer: Provided,
-	getSession: () => CompetitionSessionStore
+	getSession: () => CompetitionSessionStore,
+	review?: (title: string, lines: ChangeLine[]) => Promise<boolean>
 ) {
 	const data = $derived(getData());
 	const session = $derived(getSession());
@@ -112,7 +115,9 @@ export function createEventController(
 	const absent = $derived(data.referees.filter((referee) => !referee.here));
 	const clashes = $derived(conflicts(session.log, eventId));
 	const removed = $derived(session.isEventRemoved(eventId));
-	const undoing = $derived(undoLabel(organizer.i18n.t, session.lastChange, entered, eventStages));
+	const undoing = $derived(
+		undoLabel(organizer.i18n, session.lastChange, entered, eventStages, sparringList, given)
+	);
 	const parts = $derived(
 		eventParts(
 			organizer.i18n.t,
@@ -144,11 +149,59 @@ export function createEventController(
 		tab = name;
 	};
 	const away = (name: string): boolean => showing !== name;
-	const write = (sets: [string, unknown][], undone = false): Promise<void> =>
-		session.write(sets, undone);
-	const undo = (): void => {
-		session.undo();
+	const write = (sets: [string, unknown][], undone = false): Promise<void> => {
+		if (!undone) changed = false;
+		return session.write(sets, undone);
 	};
+	const { t } = organizer.i18n;
+	let changed = $state(false);
+	const preview = (sets: [string, unknown][]) =>
+		changePreview(
+			organizer.i18n,
+			session.log,
+			eventId,
+			sets,
+			data.competition.published,
+			isSparring
+		);
+	async function reviewed(sets: [string, unknown][], heading: string, lines: ChangeLine[]) {
+		const versions = () =>
+			JSON.stringify(sets.map(([key]) => session.log.get(key)?.map((entry) => entry.id)));
+		const ids = versions();
+		if (!review || !(await review(heading, lines))) return false;
+		if (versions() !== ids || JSON.stringify(preview(sets)) !== JSON.stringify(lines)) {
+			changed = true;
+			return false;
+		}
+		return true;
+	}
+	async function undo() {
+		changed = false;
+		const sets = session.lastChange;
+		if (!sets || !undoing) return;
+		const lines = preview(sets);
+		if (
+			lines.length &&
+			!(await reviewed(sets, t('undo_value1_77c6d6', { value1: undoing.short }), lines))
+		)
+			return;
+		if (session.lastChange === sets) session.undo();
+		else changed = true;
+	}
+	async function recordScore(sets: [string, unknown][]) {
+		changed = false;
+		const key = sets[0]?.[0];
+		if (!key) return;
+		const original = session.log.get(key)?.[0]?.value;
+		if (original != null) {
+			if (JSON.stringify(original) === JSON.stringify(sets[0]?.[1])) return;
+			const lines = preview(sets);
+			const heading =
+				undoLabel(organizer.i18n, sets, entered, eventStages, sparringList)?.short ?? t('ux_score');
+			if (lines.length && !(await reviewed(sets, heading, lines))) return;
+		}
+		return write(sets);
+	}
 	const official = (where: Where): Where => ({
 		...where,
 		official: data.referees.find((referee) => referee.label === where.referee)?.id ?? ''
@@ -352,6 +405,9 @@ export function createEventController(
 		get removed() {
 			return removed;
 		},
+		get changed() {
+			return changed;
+		},
 		get undoing() {
 			return undoing;
 		},
@@ -443,7 +499,7 @@ export function createEventController(
 			hits: [number, number] | null | undefined,
 			winner: 'right' | 'left' | null | undefined
 		) {
-			return write([
+			return recordScore([
 				hits && winner
 					? score(eventId, draws, bout.right.id, bout.left.id, hits, winner)
 					: [bout.key, null]
@@ -479,7 +535,7 @@ export function createEventController(
 			out?: Parameters<typeof tableScore>[6]
 		) {
 			if (!stage.table) return;
-			void write([
+			void recordScore([
 				winner
 					? tableScore(eventId, stage.table.id, key, pair, hits, winner, out)
 					: put('de', eventId, stage.table.id, key, null)

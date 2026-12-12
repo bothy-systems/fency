@@ -1,3 +1,4 @@
+import type { ChangeLine } from '@fency/design/ui';
 import { put } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { flushSync } from 'svelte';
@@ -69,6 +70,7 @@ describe('createEventController', () => {
 	});
 
 	it('projects entered/present fencers, draws pools with pre-pool snapshot, scores bouts, and undoes', async () => {
+		const review = vi.fn(async (_title: string, _lines: ChangeLine[]) => true);
 		const snapshotNow = vi.fn(async () => null);
 		const desktop = {
 			...createDesktopGateway(false),
@@ -86,7 +88,8 @@ describe('createEventController', () => {
 			const ctrl = createEventController(
 				() => data,
 				organizer,
-				() => session
+				() => session,
+				review
 			);
 			return { session, ctrl };
 		});
@@ -155,10 +158,30 @@ describe('createEventController', () => {
 		expect(value.ctrl.poolStages[0]?.drawn?.pools[0]?.bouts[0]?.result?.hits).toEqual([5, 2]);
 		expect(value.session.canUndo).toBe(true);
 
-		value.ctrl.undo();
-		await Promise.resolve();
+		expect(review).not.toHaveBeenCalled();
+		expect(value.ctrl.undoing?.short).toContain('Pool 1');
+		review.mockResolvedValueOnce(false);
+		await value.ctrl.undo();
+		expect(review.mock.calls[0]?.[0]).toContain('Pool 1');
+		expect(JSON.stringify(review.mock.calls[0]?.[1])).toContain('5–2');
+		expect(value.session.canUndo).toBe(true);
+		data.competition.published = true;
+		review.mockResolvedValueOnce(false);
+		await value.ctrl.scorePoolBout(drawn.draw, firstBout, [2, 5], 'left');
+		expect(review.mock.calls[1]?.[1].join(' ')).toContain('published results');
+		expect(value.ctrl.poolStages[0]?.drawn?.pools[0]?.bouts[0]?.result?.hits).toEqual([5, 2]);
+		await value.ctrl.undo();
 		flushSync();
 		expect(value.ctrl.poolStages[0]?.drawn?.pools[0]?.bouts[0]?.result).toBeNull();
+		await value.ctrl.scorePoolBout(drawn.draw, firstBout, [5, 2], 'right');
+		review.mockImplementationOnce(async () => {
+			await value.session.write([[firstBout.key, { hits: [5, 4], winner: 0 }]], true);
+			return true;
+		});
+		await value.ctrl.undo();
+		flushSync();
+		expect(value.ctrl.changed).toBe(true);
+		expect(value.session.log.get(firstBout.key)?.[0]?.value).toEqual({ hits: [5, 4], winner: 0 });
 
 		stop();
 		cleanup();
@@ -199,12 +222,14 @@ describe('createEventController', () => {
 		flushSync();
 		expect(value.ctrl.given).toHaveLength(1);
 		expect(value.ctrl.given[0]?.colour).toBe('yellow');
+		expect(value.ctrl.undoing?.short).toContain('Alpha');
 
 		const cardId = value.ctrl.given[0]?.id;
 		if (!cardId) throw new Error('Expected card id');
 		await value.ctrl.removeCard(cardId);
 		flushSync();
 		expect(value.ctrl.given).toHaveLength(0);
+		expect(value.ctrl.undoing?.short).toContain('Alpha');
 
 		expect(value.ctrl.dismissOverlay()).toBe(false);
 		value.ctrl.deriving = 'pools';

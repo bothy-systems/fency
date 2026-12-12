@@ -1378,8 +1378,6 @@
 	"tableau_swap_record": "{value1} (#{value2}) と {value3} (#{value4}) を入れ替え{value5}",
 	"tableau_swap_undo": "入れ替えを取消",
 	"tableau_swap_fenced_error": "すでにDE試合が記録されている選手は入れ替えできません。",
-	"warn_edit_pool_downstream": "次のラウンドが既に編成されています。{value1} 対 {value2} を変更すると編成が古くなります。",
-	"warn_edit_de_downstream": "後続の試合に既にスコアがあります。{value1} 対 {value2} を変更すると後続スコアがクリアされます。",
 	"warn_edit_confirm": "変更を確定",
 	"warn_edit_cancel": "キャンセル",
 	"cut_barrage_label": "厳密カット (同順位はバラージュ)",
@@ -1726,5 +1724,10 @@
 	"ref_review": "要確認",
 	"ref_save_failed": "保存できませんでした。得点を本部に伝えてください。",
 	"sparring_again": "再戦",
-	"sparring_reset": "現在の得点を消して再戦しますか？"
+	"sparring_reset": "現在の得点を消して再戦しますか？",
+	"review_redraw": "再抽選が必要です · {value1}",
+	"review_cleared": "消去されるスコア · {value1}",
+	"review_published": "公開済みの結果が更新されます。",
+	"review_pending": "未確定",
+	"review_changed": "種目の情報が変更されました。最新の結果を確認して、もう一度お試しください。"
 }

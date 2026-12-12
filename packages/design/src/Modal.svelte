@@ -22,6 +22,7 @@
 		eyebrow = '',
 		subtitle = '',
 		closeLabel,
+		showClose = true,
 		maxWidth = '54rem',
 		zIndex = 50,
 		hideOnPrint = false,
@@ -36,6 +37,7 @@
 		eyebrow?: string;
 		subtitle?: string;
 		closeLabel: string;
+		showClose?: boolean;
 		maxWidth?: string;
 		zIndex?: number;
 		hideOnPrint?: boolean;
@@ -135,14 +137,14 @@
 						<p class="hint modal-subtitle">{subtitle}</p>
 					{/if}
 				</div>
-				<div class="modal-controls">
-					{#if headerExtra}
-						{@render headerExtra()}
-					{/if}
-					<button type="button" class="link-button modal-close" onclick={onclose}
-						>{closeLabel}</button
-					>
-				</div>
+				{#if headerExtra || showClose}<div class="modal-controls">
+						{#if headerExtra}
+							{@render headerExtra()}
+						{/if}
+						{#if showClose}<button type="button" class="link-button modal-close" onclick={onclose}
+								>{closeLabel}</button
+							>{/if}
+					</div>{/if}
 			</header>{/if}
 		{@render children()}
 	</div>

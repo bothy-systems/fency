@@ -1402,8 +1402,6 @@
 	"tableau_swap_record": "Echange {value1} (#{value2}) et {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Annuler l'echange",
 	"tableau_swap_fenced_error": "Impossible d'echanger un tireur ayant deja un match enregistre.",
-	"warn_edit_pool_downstream": "Un tour suivant est deja tire. Modifier {value1} contre {value2} le rendra obsolete.",
-	"warn_edit_de_downstream": "Des matchs suivants ont deja des scores. Modifier {value1} contre {value2} effacera les resultats dependants.",
 	"warn_edit_confirm": "Confirmer la modification",
 	"warn_edit_cancel": "Annuler",
 	"cut_barrage_label": "Coupe exacte (barrage en cas d'egalite)",
@@ -1750,5 +1748,10 @@
 	"ref_review": "À vérifier",
 	"ref_save_failed": "Échec de l’enregistrement. Communiquez ce score à la table.",
 	"sparring_again": "Revanche",
-	"sparring_reset": "Effacer le score actuel et commencer la revanche ?"
+	"sparring_reset": "Effacer le score actuel et commencer la revanche ?",
+	"review_redraw": "Nouveau tirage nécessaire · {value1}",
+	"review_cleared": "Scores à effacer · {value1}",
+	"review_published": "Les résultats publiés seront mis à jour.",
+	"review_pending": "En attente",
+	"review_changed": "L’épreuve a changé. Vérifiez les derniers résultats et réessayez."
 }

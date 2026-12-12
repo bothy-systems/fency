@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "Byttet {value1} (#{value2}) og {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Angre bytte",
 	"tableau_swap_fenced_error": "Kan ikke bytte en fekter som allerede har en registrert DE-kamp.",
-	"warn_edit_pool_downstream": "En senere runde er allerede trukket. Å endre {value1} mot {value2} vil gjøre den utdatert.",
-	"warn_edit_de_downstream": "Senere kamper har allerede resultater. Å endre {value1} mot {value2} vil slette avhengige resultater.",
 	"warn_edit_confirm": "Bekreft endring",
 	"warn_edit_cancel": "Avbryt",
 	"cut_barrage_label": "Nøyaktig utsiling (omkamp ved likt)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Må kontrolleres",
 	"ref_save_failed": "Kunne ikke lagre. Gi resultatet til stevneledelsen.",
 	"sparring_again": "Omkamp",
-	"sparring_reset": "Slette poengstillingen og starte omkamp?"
+	"sparring_reset": "Slette poengstillingen og starte omkamp?",
+	"review_redraw": "Ny trekning kreves · {value1}",
+	"review_cleared": "Resultater som slettes · {value1}",
+	"review_published": "De publiserte resultatene oppdateres.",
+	"review_pending": "Venter",
+	"review_changed": "Øvelsen er endret. Sjekk de siste resultatene og prøv igjen."
 }

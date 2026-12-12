@@ -1390,8 +1390,6 @@
 	"tableau_swap_record": "Cserelve: {value1} (#{value2}) es {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Csere visszavonasa",
 	"tableau_swap_fenced_error": "Nem cserelheto olyan vivo, akinek mar van rogzitett DE asszoja.",
-	"warn_edit_pool_downstream": "A kovetkezo fordulo mar kisorsolva. {value1} es {value2} eredmenyenek modositasa elavultta teszi.",
-	"warn_edit_de_downstream": "Kesobbi asszoknak mar van eredmenye. {value1} es {value2} modositasa torli a fuggo eredmenyeket.",
 	"warn_edit_confirm": "Modositas megerositese",
 	"warn_edit_cancel": "Megse",
 	"cut_barrage_label": "Pontos vagas (barazs holtversenyben)",
@@ -1738,5 +1736,10 @@
 	"ref_review": "Ellenőrzés szükséges",
 	"ref_save_failed": "Sikertelen mentés. Jelezze az eredményt a versenyirodának.",
 	"sparring_again": "Visszavágó",
-	"sparring_reset": "Törli az aktuális eredményt és elindítja a visszavágót?"
+	"sparring_reset": "Törli az aktuális eredményt és elindítja a visszavágót?",
+	"review_redraw": "Új sorsolás szükséges · {value1}",
+	"review_cleared": "Törlendő eredmények · {value1}",
+	"review_published": "A közzétett eredmények frissülnek.",
+	"review_pending": "Függőben",
+	"review_changed": "A versenyszám megváltozott. Ellenőrizd a legfrissebb eredményeket, és próbáld újra."
 }

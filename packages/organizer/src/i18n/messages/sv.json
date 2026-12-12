@@ -1402,8 +1402,6 @@
 	"tableau_swap_record": "Bytte plats på {value1} (#{value2}) och {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Ångra byte",
 	"tableau_swap_fenced_error": "Kan inte byta plats på en fäktare som redan har en registrerad DE-match.",
-	"warn_edit_pool_downstream": "En senare omgång är redan lottad. Att ändra {value1} mot {value2} gör den inaktuell.",
-	"warn_edit_de_downstream": "Senare matcher har redan resultat. Att ändra {value1} mot {value2} rensar beroende resultat.",
 	"warn_edit_confirm": "Bekräfta ändring",
 	"warn_edit_cancel": "Avbryt",
 	"cut_barrage_label": "Exakt utslagning (omfäktning vid lika)",
@@ -1750,5 +1748,10 @@
 	"ref_review": "Behöver granskas",
 	"ref_save_failed": "Kunde inte spara. Ge resultatet till sekretariatet.",
 	"sparring_again": "Returmatch",
-	"sparring_reset": "Rensa aktuell ställning och starta en returmatch?"
+	"sparring_reset": "Rensa aktuell ställning och starta en returmatch?",
+	"review_redraw": "Ny lottning krävs · {value1}",
+	"review_cleared": "Resultat som raderas · {value1}",
+	"review_published": "De publicerade resultaten uppdateras.",
+	"review_pending": "Väntar",
+	"review_changed": "Tävlingen har ändrats. Kontrollera de senaste resultaten och försök igen."
 }

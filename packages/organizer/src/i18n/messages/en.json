@@ -1404,8 +1404,6 @@
 	"tableau_swap_record": "Swapped {value1} (#{value2}) and {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Undo swap",
 	"tableau_swap_fenced_error": "Cannot swap a fencer who already has a recorded DE bout.",
-	"warn_edit_pool_downstream": "A later round is already drawn. Changing {value1} vs {value2} will make it stale.",
-	"warn_edit_de_downstream": "Later bouts already have scores. Changing {value1} vs {value2} will clear dependent scores.",
 	"warn_edit_confirm": "Confirm change",
 	"warn_edit_cancel": "Cancel",
 	"cut_barrage_label": "Exact cut (barrage on ties)",
@@ -1752,5 +1750,10 @@
 	"ref_review": "Needs review",
 	"ref_save_failed": "Couldn’t save. Tell the desk this score.",
 	"sparring_again": "Rematch",
-	"sparring_reset": "Clear the current score and start a rematch?"
+	"sparring_reset": "Clear the current score and start a rematch?",
+	"review_redraw": "Redraw required · {value1}",
+	"review_cleared": "Scores to clear · {value1}",
+	"review_published": "This will update the published results.",
+	"review_pending": "Pending",
+	"review_changed": "The event changed. Review the latest results and try again."
 }

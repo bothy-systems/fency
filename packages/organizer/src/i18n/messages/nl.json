@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "{value1} (#{value2}) en {value3} (#{value4}) gewisseld{value5}",
 	"tableau_swap_undo": "Wissel ongedaan maken",
 	"tableau_swap_fenced_error": "Kan geen schermer wisselen die al een DE-partij heeft geschermd.",
-	"warn_edit_pool_downstream": "Een volgende ronde is al geloot. Wijzigen van {value1} tegen {value2} maakt die verouderd.",
-	"warn_edit_de_downstream": "Latere partijen hebben al uitslagen. Wijzigen van {value1} tegen {value2} wist afhankelijke uitslagen.",
 	"warn_edit_confirm": "Wijziging bevestigen",
 	"warn_edit_cancel": "Annuleren",
 	"cut_barrage_label": "Exacte cut (barrage bij gelijke stand)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Controle nodig",
 	"ref_save_failed": "Opslaan mislukt. Geef deze score door aan de wedstrijdleiding.",
 	"sparring_again": "Revanche",
-	"sparring_reset": "Huidige score wissen en revanche starten?"
+	"sparring_reset": "Huidige score wissen en revanche starten?",
+	"review_redraw": "Nieuwe loting nodig · {value1}",
+	"review_cleared": "Te wissen scores · {value1}",
+	"review_published": "De gepubliceerde resultaten worden bijgewerkt.",
+	"review_pending": "Open",
+	"review_changed": "Het onderdeel is gewijzigd. Controleer de laatste resultaten en probeer het opnieuw."
 }

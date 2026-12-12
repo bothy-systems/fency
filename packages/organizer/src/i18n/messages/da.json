@@ -1401,8 +1401,6 @@
 	"tableau_swap_record": "Byttede {value1} (#{value2}) og {value3} (#{value4}){value5}",
 	"tableau_swap_undo": "Fortryd bytning",
 	"tableau_swap_fenced_error": "Kan ikke bytte en fægter, der allerede har en registreret DE-kamp.",
-	"warn_edit_pool_downstream": "En senere runde er allerede trukket. Ændring af {value1} mod {value2} vil gøre den forældet.",
-	"warn_edit_de_downstream": "Senere kampe har allerede resultater. Ændring af {value1} mod {value2} vil nulstille afhængige resultater.",
 	"warn_edit_confirm": "Bekræft ændring",
 	"warn_edit_cancel": "Annuller",
 	"cut_barrage_label": "Præcist cut (omkamp ved lighed)",
@@ -1749,5 +1747,10 @@
 	"ref_review": "Skal tjekkes",
 	"ref_save_failed": "Kunne ikke gemme. Giv resultatet til stævneledelsen.",
 	"sparring_again": "Revanche",
-	"sparring_reset": "Ryd den aktuelle score og start en revanche?"
+	"sparring_reset": "Ryd den aktuelle score og start en revanche?",
+	"review_redraw": "Ny lodtrækning nødvendig · {value1}",
+	"review_cleared": "Resultater der slettes · {value1}",
+	"review_published": "De offentliggjorte resultater opdateres.",
+	"review_pending": "Afventer",
+	"review_changed": "Konkurrencen er ændret. Se de seneste resultater, og prøv igen."
 }
