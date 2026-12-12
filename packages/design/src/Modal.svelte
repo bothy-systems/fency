@@ -25,6 +25,7 @@
 		maxWidth = '54rem',
 		zIndex = 50,
 		hideOnPrint = false,
+		fullBleed = false,
 		onclose,
 		titleContent,
 		headerExtra,
@@ -38,6 +39,8 @@
 		maxWidth?: string;
 		zIndex?: number;
 		hideOnPrint?: boolean;
+		/** Child provides its own visible title and close button. */
+		fullBleed?: boolean;
 		onclose: () => void;
 		titleContent?: Snippet;
 		headerExtra?: Snippet;
@@ -103,42 +106,44 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="modal-backdrop" class:no-print={hideOnPrint} style:z-index={zIndex}>
+<div class="modal-backdrop" class:fullBleed class:no-print={hideOnPrint} style:z-index={zIndex}>
 	<button type="button" class="modal-scrim" tabindex="-1" aria-hidden="true" onclick={onclose}
 	></button>
 	<div
 		bind:this={dialogEl}
 		class="panel modal-dialog"
-		style:max-width={maxWidth}
+		style:max-width={fullBleed ? 'none' : maxWidth}
 		role="dialog"
 		aria-modal="true"
-		aria-labelledby={resolvedTitleId}
+		aria-labelledby={fullBleed ? undefined : resolvedTitleId}
+		aria-label={fullBleed ? title : undefined}
 		tabindex="-1"
 	>
-		<header class="modal-head">
-			<div class="modal-title-col">
-				{#if eyebrow}
-					<p class="eyebrow">{eyebrow}</p>
-				{/if}
-				<h2 id={resolvedTitleId}>
-					{#if titleContent}
-						{@render titleContent()}
-					{:else}
-						{title}
+		{#if !fullBleed}<header class="modal-head">
+				<div class="modal-title-col">
+					{#if eyebrow}
+						<p class="eyebrow">{eyebrow}</p>
 					{/if}
-				</h2>
-				{#if subtitle}
-					<p class="hint modal-subtitle">{subtitle}</p>
-				{/if}
-			</div>
-			<div class="modal-controls">
-				{#if headerExtra}
-					{@render headerExtra()}
-				{/if}
-				<button type="button" class="link-button modal-close" onclick={onclose}>{closeLabel}</button
-				>
-			</div>
-		</header>
+					<h2 id={resolvedTitleId}>
+						{#if titleContent}
+							{@render titleContent()}
+						{:else}
+							{title}
+						{/if}
+					</h2>
+					{#if subtitle}
+						<p class="hint modal-subtitle">{subtitle}</p>
+					{/if}
+				</div>
+				<div class="modal-controls">
+					{#if headerExtra}
+						{@render headerExtra()}
+					{/if}
+					<button type="button" class="link-button modal-close" onclick={onclose}
+						>{closeLabel}</button
+					>
+				</div>
+			</header>{/if}
 		{@render children()}
 	</div>
 </div>
@@ -168,6 +173,13 @@
 		overflow-y: auto;
 		padding: var(--space-3);
 		background: var(--paper);
+	}
+	.modal-backdrop.fullBleed,
+	.fullBleed .modal-dialog {
+		padding: 0;
+		max-height: 100dvh;
+		border: 0;
+		border-radius: 0;
 	}
 	.modal-dialog:focus:not(:focus-visible) {
 		outline: none;

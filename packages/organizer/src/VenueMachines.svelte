@@ -58,7 +58,12 @@
 {#if resource.failed && !data}<Unreachable onretry={() => void resource.refresh()} />{/if}
 {#if data}
 	{@const venue = data.venue}
-	<Machines id={activeCompetitionId} venuePistes={venue.pistes} venueHallUrl={permanentBase}>
+	<Machines
+		id={activeCompetitionId}
+		venuePistes={venue.pistes}
+		screens={venue.screens}
+		venueHallUrl={permanentBase}
+	>
 		{#snippet top()}
 			<div class="venue-bar">
 				<p class="crumb">

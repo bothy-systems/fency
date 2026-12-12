@@ -620,7 +620,6 @@
 	"machine_no_bouts": "No pool or bout is on piste {value1}",
 	"machines_cable": "by cable",
 	"machines_wifi": "by wifi",
-	"machine_heard": "Last heard",
 	"pistes_label": "Pistes",
 	"pistes_saved": "Saved.",
 	"pistes_need_venue": "Give the competition its venue first, under its name and dates.",
@@ -1489,7 +1488,6 @@
 	"opp2_connected": "Connected to {value1}:{value2}",
 	"opp2_connecting": "Connecting to {value1}:{value2}…",
 	"opp2_disconnected": "Not connected to an OpenPiste broker.",
-	"machine_protocol": "Protocol",
 	"home_nation_field": "Home nation",
 	"region_or_home_nation": "Home nation or region",
 	"competition_region_hint": "Optional: home nation, region, or division.",
@@ -1738,5 +1736,14 @@
 	"staff_recent": "Active in last 90s",
 	"staff_codes_warning": "Old staff and TV codes will stop working. Joined devices stay connected.",
 	"staff_host_warning": "This interrupts local sync. Check that devices have sent their changes first.",
-	"staff_captain_warning": "The current code and links will stop working. Share the new code with the captain."
+	"staff_captain_warning": "The current code and links will stop working. Share the new code with the captain.",
+	"tv_test": "Test display",
+	"tv_end_test": "End test",
+	"tv_destinations": "Saved screens",
+	"tv_schedule": "From the draw",
+	"tv_stale": "No recent signal",
+	"tv_conflict": "Which device belongs on piste {value1}?",
+	"tv_two_feeds": "Two feeds are active.",
+	"tv_available": "Available piste names",
+	"tv_bouts": "Current bouts · {value1}/{value2} pistes"
 }

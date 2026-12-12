@@ -617,7 +617,6 @@
 	"machine_no_bouts": "Nessun girone o assalto sulla pedana {value1}",
 	"machines_cable": "via cavo",
 	"machines_wifi": "via wifi",
-	"machine_heard": "Ultimo segnale",
 	"pistes_label": "Pedane",
 	"pistes_saved": "Salvato.",
 	"pistes_need_venue": "Indicate prima la sede della gara, con nome e date.",
@@ -1486,7 +1485,6 @@
 	"opp2_connected": "Connesso a {value1}:{value2}",
 	"opp2_connecting": "Connessione a {value1}:{value2}…",
 	"opp2_disconnected": "Non connesso a un broker OpenPiste.",
-	"machine_protocol": "Protocollo",
 	"home_nation_field": "Nazione costitutiva",
 	"region_or_home_nation": "Regione o nazione costitutiva",
 	"competition_region_hint": "Facoltativo: comitato regionale, regione o divisione.",
@@ -1735,5 +1733,14 @@
 	"staff_recent": "Attivo negli ultimi 90 s",
 	"staff_codes_warning": "I vecchi codici per staff e TV non funzioneranno più. I dispositivi connessi resteranno collegati.",
 	"staff_host_warning": "La sincronizzazione locale verrà interrotta. Verifica che i dispositivi abbiano inviato le modifiche.",
-	"staff_captain_warning": "Il codice e i link attuali non funzioneranno più. Comunica il nuovo codice al capitano."
+	"staff_captain_warning": "Il codice e i link attuali non funzioneranno più. Comunica il nuovo codice al capitano.",
+	"tv_test": "Prova schermo",
+	"tv_end_test": "Termina prova",
+	"tv_destinations": "Schermi salvati",
+	"tv_schedule": "Dal sorteggio",
+	"tv_stale": "Nessun segnale recente",
+	"tv_conflict": "Quale dispositivo va sulla pedana {value1}?",
+	"tv_two_feeds": "Due flussi attivi.",
+	"tv_available": "Nomi di pedana disponibili",
+	"tv_bouts": "Assalti in corso · {value1}/{value2} pedane"
 }

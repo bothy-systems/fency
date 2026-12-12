@@ -618,7 +618,6 @@
 	"machine_no_bouts": "Aucune poule ni aucun match sur la piste {value1}",
 	"machines_cable": "par câble",
 	"machines_wifi": "par wifi",
-	"machine_heard": "Dernier message",
 	"pistes_label": "Pistes",
 	"pistes_saved": "Enregistré.",
 	"pistes_need_venue": "Indiquez d’abord le lieu de la compétition, avec son nom et ses dates.",
@@ -1487,7 +1486,6 @@
 	"opp2_connected": "Connecté à {value1}:{value2}",
 	"opp2_connecting": "Connexion à {value1}:{value2}…",
 	"opp2_disconnected": "Non connecté à un broker OpenPiste.",
-	"machine_protocol": "Protocole",
 	"home_nation_field": "Nation constitutive",
 	"region_or_home_nation": "Région ou nation constitutive",
 	"competition_region_hint": "Facultatif : comité régional, région ou division.",
@@ -1736,5 +1734,14 @@
 	"staff_recent": "Actif depuis moins de 90 s",
 	"staff_codes_warning": "Les anciens codes du personnel et des écrans ne fonctionneront plus. Les appareils connectés le resteront.",
 	"staff_host_warning": "La synchronisation locale sera interrompue. Vérifiez que les appareils ont envoyé leurs modifications.",
-	"staff_captain_warning": "Le code et les liens actuels ne fonctionneront plus. Communiquez le nouveau code au capitaine."
+	"staff_captain_warning": "Le code et les liens actuels ne fonctionneront plus. Communiquez le nouveau code au capitaine.",
+	"tv_test": "Tester l’écran",
+	"tv_end_test": "Fin du test",
+	"tv_destinations": "Écrans enregistrés",
+	"tv_schedule": "Selon le tirage",
+	"tv_stale": "Aucun signal récent",
+	"tv_conflict": "Quel appareil doit rester sur la piste {value1} ?",
+	"tv_two_feeds": "Deux flux actifs.",
+	"tv_available": "Noms de pistes disponibles",
+	"tv_bouts": "Matchs en cours · {value1}/{value2} pistes"
 }

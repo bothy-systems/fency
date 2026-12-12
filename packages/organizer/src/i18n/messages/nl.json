@@ -617,7 +617,6 @@
 	"machine_no_bouts": "Geen poule of partij op loper {value1}",
 	"machines_cable": "via kabel",
 	"machines_wifi": "via wifi",
-	"machine_heard": "Laatst gehoord",
 	"pistes_label": "Lopers",
 	"pistes_saved": "Bewaard.",
 	"pistes_need_venue": "Geef eerst de locatie van het toernooi op, bij naam en data.",
@@ -1486,7 +1485,6 @@
 	"opp2_connected": "Verbonden met {value1}:{value2}",
 	"opp2_connecting": "Verbinden met {value1}:{value2}…",
 	"opp2_disconnected": "Niet verbonden met een OpenPiste-broker.",
-	"machine_protocol": "Protocol",
 	"home_nation_field": "Deelstaat / Home Nation",
 	"region_or_home_nation": "Regio of deelstaat",
 	"competition_region_hint": "Optioneel: regio, divisie of deelstaat.",
@@ -1735,5 +1733,14 @@
 	"staff_recent": "Actief in de afgelopen 90 s",
 	"staff_codes_warning": "Oude codes voor medewerkers en tv’s vervallen. Verbonden apparaten blijven verbonden.",
 	"staff_host_warning": "Lokale synchronisatie wordt onderbroken. Controleer eerst of de apparaten hun wijzigingen hebben verzonden.",
-	"staff_captain_warning": "De huidige code en links vervallen. Deel de nieuwe code met de aanvoerder."
+	"staff_captain_warning": "De huidige code en links vervallen. Deel de nieuwe code met de aanvoerder.",
+	"tv_test": "Scherm testen",
+	"tv_end_test": "Test stoppen",
+	"tv_destinations": "Opgeslagen schermen",
+	"tv_schedule": "Volgens de loting",
+	"tv_stale": "Geen recent signaal",
+	"tv_conflict": "Welk apparaat hoort bij piste {value1}?",
+	"tv_two_feeds": "Twee actieve bronnen.",
+	"tv_available": "Beschikbare pistenamen",
+	"tv_bouts": "Lopende partijen · {value1}/{value2} pistes"
 }

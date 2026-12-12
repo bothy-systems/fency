@@ -1,26 +1,23 @@
 // Reactive Svelte 5 controller for Machines.svelte (Cyrano UDP + OpenPiste OPP2 live scoring).
 // Owns bridge subscription, web metadata fallback, local-server display URL resolution, merged
 // live piste rows, and native strip-display window launch so Machines.svelte stays declarative.
-import { fromMessage } from '@fency/cyrano/live';
-import { mergeLive, type LivePiste } from '@fency/piste/live';
+import {
+	monitor,
+	displaySources,
+	tvContacts,
+	CYRANO_LABEL,
+	OPENPISTE_LABEL
+} from '../piste-monitor.ts';
+import type { VenueScreen } from '@fency/rules/pistes';
+import { mergeLive } from '@fency/piste/live';
 import { primaryLocalServerOrigin, type LocalServerStatus } from '../lan.ts';
 import type { MachinesBridge, MachinesCompetition, MachinesSnapshot } from '../machines.ts';
-import type { Provided } from '../organizer.ts';
-
-export const CYRANO_LABEL = 'Cyrano';
-export const OPENPISTE_LABEL = 'OpenPiste';
-
-export type MachineRow = {
-	piste: string;
-	protocol: string;
-	machine: LivePiste;
-	heard: number;
-	warning: string;
-};
+import type { Provided, Venue } from '../organizer.ts';
 
 export type MachinesInput = {
 	id: string;
 	venuePistes: string[];
+	screens?: VenueScreen[];
 	venueHallUrl: string;
 };
 
@@ -78,11 +75,6 @@ export function createMachinesController(
 	const data = $derived(bridge ? snapshot.data : webData);
 	const status = $derived(snapshot.status);
 	const opp2Status = $derived(snapshot.opp2Status);
-	const live = $derived(snapshot.live);
-	const heardAt = $derived(snapshot.heardAt);
-	const opp2Live = $derived(snapshot.opp2Live);
-	const opp2HeardAt = $derived(snapshot.opp2HeardAt);
-	const opp2Warnings = $derived(snapshot.opp2Warnings);
 	const idle = $derived(snapshot.idle);
 	const displayPistes = $derived(snapshot.pistes.length ? snapshot.pistes : input.venuePistes);
 	const activeCompId = $derived(input.id || snapshot.competitionId || data?.competition.id || '');
@@ -90,36 +82,31 @@ export function createMachinesController(
 		status?.addresses?.length ? status.addresses : (opp2Status?.addresses ?? [])
 	);
 
-	const machineRows = $derived.by(() => {
-		const byPiste = new Map<string, MachineRow>();
-		for (const [piste, message] of Object.entries(live)) {
-			const at = heardAt[piste] ?? now;
-			byPiste.set(piste, {
-				piste,
-				protocol: CYRANO_LABEL,
-				machine: fromMessage(message, at),
-				heard: at,
-				warning: ''
-			});
-		}
-		for (const [piste, snap] of Object.entries(opp2Live)) {
-			const at = opp2HeardAt[piste] ?? snap.updatedAt;
-			const existing = byPiste.get(piste);
-			if (!existing || at >= existing.heard) {
-				byPiste.set(piste, {
-					piste,
-					protocol: OPENPISTE_LABEL,
-					machine: snap,
-					heard: at,
-					warning: opp2Warnings[piste] ?? ''
-				});
+	let linked = $state<Venue>();
+	const screens = $derived(
+		input.screens ?? (linked?.id === data?.competition.place ? linked?.screens : undefined) ?? []
+	);
+	const connectVenue = () => {
+		const place = data?.competition.place;
+		if (!place || input.screens) return;
+		let disposed = false;
+		void organizer.api.venues.get(place).then(
+			(result) => {
+				if (!disposed) linked = result.venue;
+			},
+			() => {
+				if (!disposed) linked = undefined;
 			}
-		}
-		return [...byPiste.values()].toSorted((a, b) =>
-			a.piste.localeCompare(b.piste, undefined, { numeric: true })
 		);
-	});
-
+		return () => {
+			disposed = true;
+		};
+	};
+	const saved = $derived(
+		input.venuePistes.length ? input.venuePistes : (data?.competition.pistes ?? [])
+	);
+	const machineRows = $derived(monitor(snapshot, saved, screens, Math.max(now, Date.now())));
+	const tvs = $derived(tvContacts(localServer, activeCompId, Math.max(now, Date.now())));
 	const setupOpen = $derived(
 		userToggledSetup !== null
 			? userToggledSetup
@@ -129,11 +116,7 @@ export function createMachinesController(
 	);
 
 	const boardPistes = $derived(
-		mergeLive(
-			machineRows.map((row) => row.machine),
-			snapshot.logBoard,
-			now
-		)
+		mergeLive(displaySources(snapshot, Math.max(now, Date.now())), snapshot.logBoard, now)
 	);
 
 	const lanHallUrl = $derived.by(() => {
@@ -216,8 +199,10 @@ export function createMachinesController(
 		};
 		refresh();
 		const stop = desktop.localServer.onChanged(refresh);
+		const timer = setInterval(refresh, 15000);
 		return () => {
 			lsSeq++;
+			clearInterval(timer);
 			stop();
 		};
 	};
@@ -270,6 +255,15 @@ export function createMachinesController(
 		get addresses() {
 			return addresses;
 		},
+		get tvs() {
+			return tvs;
+		},
+		get screens() {
+			return screens;
+		},
+		get saved() {
+			return saved;
+		},
 		get machineRows() {
 			return machineRows;
 		},
@@ -294,6 +288,7 @@ export function createMachinesController(
 		set protocolTab(value: 'cyrano' | 'opp2') {
 			protocolTab = value;
 		},
+		connectVenue,
 		connectBridge,
 		connectLocalServer,
 		toggleSetup,

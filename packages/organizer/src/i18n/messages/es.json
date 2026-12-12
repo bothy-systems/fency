@@ -617,7 +617,6 @@
 	"machine_no_bouts": "Ninguna poule ni asalto en la pista {value1}",
 	"machines_cable": "por cable",
 	"machines_wifi": "por wifi",
-	"machine_heard": "Último mensaje",
 	"pistes_label": "Pistas",
 	"pistes_saved": "Guardado.",
 	"pistes_need_venue": "Indique primero la sede de la competición, junto a su nombre y fechas.",
@@ -1486,7 +1485,6 @@
 	"opp2_connected": "Conectado a {value1}:{value2}",
 	"opp2_connecting": "Conectando a {value1}:{value2}…",
 	"opp2_disconnected": "No conectado a un broker OpenPiste.",
-	"machine_protocol": "Protocolo",
 	"home_nation_field": "Nación constituyente",
 	"region_or_home_nation": "Región o nación constituyente",
 	"competition_region_hint": "Opcional: región, federación autonómica o división.",
@@ -1735,5 +1733,14 @@
 	"staff_recent": "Actividad en los últimos 90 s",
 	"staff_codes_warning": "Los códigos anteriores del personal y las pantallas dejarán de funcionar. Los dispositivos conectados seguirán conectados.",
 	"staff_host_warning": "Se interrumpirá la sincronización local. Comprueba que los dispositivos hayan enviado sus cambios.",
-	"staff_captain_warning": "El código y los enlaces actuales dejarán de funcionar. Comparte el nuevo código con el capitán."
+	"staff_captain_warning": "El código y los enlaces actuales dejarán de funcionar. Comparte el nuevo código con el capitán.",
+	"tv_test": "Probar pantalla",
+	"tv_end_test": "Finalizar prueba",
+	"tv_destinations": "Pantallas guardadas",
+	"tv_schedule": "Según el sorteo",
+	"tv_stale": "Sin señal reciente",
+	"tv_conflict": "¿Qué dispositivo corresponde a la pista {value1}?",
+	"tv_two_feeds": "Dos fuentes activas.",
+	"tv_available": "Nombres de pista disponibles",
+	"tv_bouts": "Asaltos en curso · {value1}/{value2} pistas"
 }

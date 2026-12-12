@@ -606,7 +606,6 @@
 	"machine_no_bouts": "Nincs csoport vagy asszó a(z) {value1} páston",
 	"machines_cable": "kábelen",
 	"machines_wifi": "wifin",
-	"machine_heard": "Utoljára jelzett",
 	"pistes_label": "Pástok",
 	"pistes_saved": "Mentve.",
 	"pistes_need_venue": "Először adja meg a verseny helyszínét, a neve és dátuma mellett.",
@@ -1475,7 +1474,6 @@
 	"opp2_connected": "Csatlakozva: {value1}:{value2}",
 	"opp2_connecting": "Csatlakozás: {value1}:{value2}…",
 	"opp2_disconnected": "Nincs csatlakozva OpenPiste brókerhez.",
-	"machine_protocol": "Protokoll",
 	"home_nation_field": "Tagország",
 	"region_or_home_nation": "Régió vagy tagország",
 	"competition_region_hint": "Opcionális: régió, körzet vagy tagország.",
@@ -1724,5 +1722,14 @@
 	"staff_recent": "Aktív az elmúlt 90 mp-ben",
 	"staff_codes_warning": "A korábbi személyzeti és tévékódok érvényüket vesztik. A csatlakoztatott eszközök kapcsolata megmarad.",
 	"staff_host_warning": "A helyi szinkronizálás megszakad. Ellenőrizze, hogy az eszközök elküldték-e a módosításokat.",
-	"staff_captain_warning": "A jelenlegi kód és hivatkozások érvényüket vesztik. Ossza meg az új kódot a kapitánnyal."
+	"staff_captain_warning": "A jelenlegi kód és hivatkozások érvényüket vesztik. Ossza meg az új kódot a kapitánnyal.",
+	"tv_test": "Kijelző tesztelése",
+	"tv_end_test": "Teszt vége",
+	"tv_destinations": "Mentett kijelzők",
+	"tv_schedule": "Sorsolás szerint",
+	"tv_stale": "Nincs friss jel",
+	"tv_conflict": "Melyik eszköz tartozik a(z) {value1}. pásthoz?",
+	"tv_two_feeds": "Két aktív forrás.",
+	"tv_available": "Szabad pástnevek",
+	"tv_bouts": "Folyamatban lévő asszók · {value1}/{value2} pást"
 }

@@ -617,7 +617,6 @@
 	"machine_no_bouts": "Keine Runde und kein Gefecht auf Bahn {value1}",
 	"machines_cable": "per Kabel",
 	"machines_wifi": "per WLAN",
-	"machine_heard": "Zuletzt gehört",
 	"pistes_label": "Bahnen",
 	"pistes_saved": "Gespeichert.",
 	"pistes_need_venue": "Geben Sie zuerst den Ort des Turniers an, bei Name und Datum.",
@@ -1486,7 +1485,6 @@
 	"opp2_connected": "Verbunden mit {value1}:{value2}",
 	"opp2_connecting": "Verbinde mit {value1}:{value2}…",
 	"opp2_disconnected": "Nicht mit einem OpenPiste-Broker verbunden.",
-	"machine_protocol": "Protokoll",
 	"home_nation_field": "Landesverband / Home Nation",
 	"region_or_home_nation": "Region oder Landesteil",
 	"competition_region_hint": "Optional: Region, Landesverband oder Landesteil.",
@@ -1735,5 +1733,14 @@
 	"staff_recent": "In den letzten 90 s aktiv",
 	"staff_codes_warning": "Alte Personal- und TV-Codes werden ungültig. Verbundene Geräte bleiben verbunden.",
 	"staff_host_warning": "Die lokale Synchronisierung wird unterbrochen. Prüfen Sie zuerst, ob alle Geräte ihre Änderungen gesendet haben.",
-	"staff_captain_warning": "Der bisherige Code und die Links werden ungültig. Geben Sie den neuen Code an die Teamleitung weiter."
+	"staff_captain_warning": "Der bisherige Code und die Links werden ungültig. Geben Sie den neuen Code an die Teamleitung weiter.",
+	"tv_test": "Anzeige testen",
+	"tv_end_test": "Test beenden",
+	"tv_destinations": "Gespeicherte Anzeigen",
+	"tv_schedule": "Laut Auslosung",
+	"tv_stale": "Kein aktuelles Signal",
+	"tv_conflict": "Welches Gerät gehört auf Bahn {value1}?",
+	"tv_two_feeds": "Zwei aktive Datenquellen.",
+	"tv_available": "Verfügbare Bahnnamen",
+	"tv_bouts": "Laufende Gefechte · {value1}/{value2} Bahnen"
 }

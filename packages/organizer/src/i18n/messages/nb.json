@@ -617,7 +617,6 @@
 	"machine_no_bouts": "Ingen pulje eller kamp er på piste {value1}",
 	"machines_cable": "med kabel",
 	"machines_wifi": "over Wi-Fi",
-	"machine_heard": "Sist hørt",
 	"pistes_label": "Pister",
 	"pistes_saved": "Lagret.",
 	"pistes_need_venue": "Oppgi stevnestedet først under navn og datoer.",
@@ -1486,7 +1485,6 @@
 	"opp2_connected": "Koblet til {value1}:{value2}",
 	"opp2_connecting": "Kobler til {value1}:{value2}…",
 	"opp2_disconnected": "Ikke koblet til noen OpenPiste-broker.",
-	"machine_protocol": "Protokoll",
 	"home_nation_field": "Landsdel",
 	"region_or_home_nation": "Region eller krets",
 	"competition_region_hint": "Valgfritt: krets, region eller divisjon.",
@@ -1735,5 +1733,14 @@
 	"staff_recent": "Aktiv siste 90 s",
 	"staff_codes_warning": "Gamle koder for ansatte og TV slutter å virke. Tilkoblede enheter forblir tilkoblet.",
 	"staff_host_warning": "Lokal synkronisering avbrytes. Kontroller først at enhetene har sendt endringene sine.",
-	"staff_captain_warning": "Gjeldende kode og lenker slutter å virke. Del den nye koden med lagkapteinen."
+	"staff_captain_warning": "Gjeldende kode og lenker slutter å virke. Del den nye koden med lagkapteinen.",
+	"tv_test": "Test skjerm",
+	"tv_end_test": "Avslutt test",
+	"tv_destinations": "Lagrede skjermer",
+	"tv_schedule": "Fra trekningen",
+	"tv_stale": "Ingen nylige signaler",
+	"tv_conflict": "Hvilken enhet hører til på pist {value1}?",
+	"tv_two_feeds": "To aktive kilder.",
+	"tv_available": "Ledige pistnavn",
+	"tv_bouts": "Pågående kamper · {value1}/{value2} pister"
 }

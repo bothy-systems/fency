@@ -653,7 +653,6 @@
 	"machine_no_bouts": "Brak grup ani walk na planszy {value1}",
 	"machines_cable": "przez kabel",
 	"machines_wifi": "przez Wi-Fi",
-	"machine_heard": "Ostatni sygnał",
 	"pistes_label": "Plansze",
 	"pistes_saved": "Zapisano.",
 	"pistes_need_venue": "Najpierw wpisz miejsce zawodów pod ich nazwą i datami.",
@@ -1534,7 +1533,6 @@
 	"opp2_connected": "Połączono z {value1}:{value2}",
 	"opp2_connecting": "Łączenie z {value1}:{value2}…",
 	"opp2_disconnected": "Nie połączono z brokerem OpenPiste.",
-	"machine_protocol": "Protokół",
 	"home_nation_field": "Kraj składowy",
 	"region_or_home_nation": "Region lub kraj składowy",
 	"competition_region_hint": "Opcjonalnie: region, okręg lub kraj składowy.",
@@ -1783,5 +1781,14 @@
 	"staff_recent": "Aktywność w ciągu 90 s",
 	"staff_codes_warning": "Stare kody dla obsługi i ekranów wygasną. Połączone urządzenia pozostaną połączone.",
 	"staff_host_warning": "Synchronizacja lokalna zostanie przerwana. Sprawdź, czy urządzenia wysłały zmiany.",
-	"staff_captain_warning": "Obecny kod i linki wygasną. Przekaż nowy kod kapitanowi."
+	"staff_captain_warning": "Obecny kod i linki wygasną. Przekaż nowy kod kapitanowi.",
+	"tv_test": "Test ekranu",
+	"tv_end_test": "Zakończ test",
+	"tv_destinations": "Zapisane ekrany",
+	"tv_schedule": "Według losowania",
+	"tv_stale": "Brak świeżego sygnału",
+	"tv_conflict": "Które urządzenie należy do planszy {value1}?",
+	"tv_two_feeds": "Dwa aktywne źródła.",
+	"tv_available": "Dostępne nazwy plansz",
+	"tv_bouts": "Trwające walki · {value1}/{value2} plansz"
 }

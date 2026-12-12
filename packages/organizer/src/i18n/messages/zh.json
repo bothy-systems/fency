@@ -598,7 +598,6 @@
 	"machine_no_bouts": "{value1}号剑道当前没有小组赛或比赛",
 	"machines_cable": "有线网络",
 	"machines_wifi": "Wi-Fi",
-	"machine_heard": "最后通信",
 	"pistes_label": "剑道",
 	"pistes_saved": "已保存。",
 	"pistes_need_venue": "请先在赛事名称和日期栏中填写比赛场馆。",
@@ -1461,7 +1460,6 @@
 	"opp2_connected": "已连接至 {value1}:{value2}",
 	"opp2_connecting": "正在连接 {value1}:{value2}…",
 	"opp2_disconnected": "未连接到 OpenPiste 代理。",
-	"machine_protocol": "协议",
 	"home_nation_field": "构成国",
 	"region_or_home_nation": "地区或构成国",
 	"competition_region_hint": "可选：地区、赛区或构成国。",
@@ -1710,5 +1708,14 @@
 	"staff_recent": "过去90秒内活跃",
 	"staff_codes_warning": "旧的工作人员和电视代码将失效。已连接的设备将保持连接。",
 	"staff_host_warning": "本地同步将中断。请先确认各设备已发送更改。",
-	"staff_captain_warning": "当前代码和链接将失效。请将新代码分享给队长。"
+	"staff_captain_warning": "当前代码和链接将失效。请将新代码分享给队长。",
+	"tv_test": "测试显示",
+	"tv_end_test": "结束测试",
+	"tv_destinations": "已保存的屏幕",
+	"tv_schedule": "来自对阵表",
+	"tv_stale": "近期无信号",
+	"tv_conflict": "剑道 {value1} 应使用哪台设备？",
+	"tv_two_feeds": "两个信号源正在传输。",
+	"tv_available": "可用剑道名称",
+	"tv_bouts": "当前比赛 · {value1}/{value2} 条剑道"
 }

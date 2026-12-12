@@ -19,6 +19,7 @@
 		liveUrl = '',
 		onselect,
 		onmirror,
+		backLabel,
 		onback
 	}: {
 		title?: string;
@@ -31,6 +32,7 @@
 		liveUrl?: string;
 		onselect?: (next: string[]) => void;
 		onmirror?: (next: boolean) => void;
+		backLabel?: string;
 		onback?: () => void;
 	} = $props();
 
@@ -178,7 +180,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="board"
-	class:kiosk={kiosk || fullscreen}
+	class:kiosk={kiosk || (fullscreen && !backLabel)}
 	bind:this={board}
 	onpointerdown={revealBar}
 	onpointermove={revealBar}
@@ -186,7 +188,9 @@
 	<header class="bar" class:revealed={barRevealed}>
 		<div class="bar-left">
 			{#if onback}
-				<button type="button" class="chip" onclick={onback}>{t('strip_view_back')}</button>
+				<button type="button" class="chip" onclick={onback}
+					>{backLabel ?? t('strip_view_back')}</button
+				>
 			{/if}
 			{#if title}
 				<h1>{title}</h1>
@@ -357,7 +361,7 @@
 		min-height: 2rem;
 		padding: 0.35rem 0.7rem;
 		border: 1px solid #708299;
-		border-radius: 999px;
+		border-radius: var(--radius);
 		background: transparent;
 		color: var(--fg);
 		font: inherit;

@@ -138,7 +138,7 @@
 			</li>
 		{/each}
 	</ul>
-	{#if contacts.length}<details open={contacts.some((c) => !!c.warning || c.devices.length > 1)}>
+	{#if contacts.length}<details open={contacts.some((c) => !!c.warning || c.conflict)}>
 			<summary>{t('scoring_machines')} · {contacts.length}</summary>
 			<ul class="list">
 				{#each contacts as contact (contact.piste)}
@@ -150,7 +150,7 @@
 							{/if}{t('venue_seen')}
 							{new Date(contact.latest).toLocaleTimeString()}</span
 						>
-						{#if contact.warning || contact.devices.length > 1}<Badge tone="warn"
+						{#if contact.warning || contact.conflict}<Badge tone="warn"
 								>{contact.warning || t('ux_attention')}</Badge
 							>{/if}
 					</li>

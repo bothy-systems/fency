@@ -86,6 +86,7 @@ pub struct Opp2ClientInfo {
     pub client_id: String,
     pub ip: String,
     pub piste: Option<String>,
+    pub apparatus: bool,
     pub device: Option<String>,
     pub fw_version: Option<String>,
     pub connected_at_ms: u64,
@@ -111,6 +112,7 @@ struct BrokerClient {
     client_id: String,
     ip: String,
     piste: Option<String>,
+    apparatus: bool,
     device: Option<String>,
     fw_version: Option<String>,
     connected_at_ms: u64,
@@ -177,6 +179,7 @@ impl BrokerRouter {
                 client_id: c.client_id.clone(),
                 ip: c.ip.clone(),
                 piste: c.piste.clone(),
+                apparatus: c.apparatus,
                 device: c.device.clone(),
                 fw_version: c.fw_version.clone(),
                 connected_at_ms: c.connected_at_ms,
@@ -219,6 +222,12 @@ impl BrokerRouter {
                         let capped_piste = cap_meta_str(piste);
                         if client.piste.as_deref() != Some(capped_piste.as_str()) {
                             client.piste = Some(capped_piste);
+                            client.apparatus = false;
+                            changed = true;
+                        }
+                        // A scoresheet may share a piste with its scoring machine.
+                        if role == Some("apparatus") && !client.apparatus {
+                            client.apparatus = true;
                             changed = true;
                         }
                         if kind == Some("connection")
@@ -309,6 +318,7 @@ impl BrokerRouter {
                     client_id,
                     ip,
                     piste: None,
+                    apparatus: false,
                     device: None,
                     fw_version: None,
                     connected_at_ms: now,
@@ -1371,6 +1381,7 @@ mod tests {
             .iter()
             .find(|c| c.client_id == "esp32-piste-4")
             .expect("esp32 client in snapshot");
+        assert!(esp_info.apparatus);
         assert_eq!(esp_info.ip, "127.0.0.1");
         assert_eq!(esp_info.piste.as_deref(), Some("4"));
         assert_eq!(esp_info.device.as_deref(), Some("OpenPiste ESP32"));

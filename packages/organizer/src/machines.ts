@@ -2,7 +2,7 @@
 // runs once in Shell.svelte so scoring machines stay answered (NEXT, PREV, END, HELLO, live
 // piste feeds) even while the organiser navigates to Pools, DE, Entries, Venues, or other screens.
 import { getContext, setContext } from 'svelte';
-import { fromMessage as cyranoFromMessage } from '@fency/cyrano/live';
+import { displaySources } from './piste-monitor.ts';
 import { answer as cyranoAnswer } from '@fency/cyrano/piste';
 import { hello as cyranoHello, parse as parseCyrano, type Message } from '@fency/cyrano/protocol';
 import {
@@ -43,6 +43,7 @@ export type Opp2Mode = 'broker' | 'client';
 
 export type Opp2ClientInfo = {
 	connId: number;
+	apparatus?: boolean;
 	clientId: string;
 	ip: string;
 	piste: string | null;
@@ -295,25 +296,15 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			)
 		);
 
-	function allMachineSnapshots(now = Date.now()): LivePiste[] {
-		const byPiste = new Map<string, LivePiste>();
-		for (const [piste, message] of Object.entries(live)) {
-			byPiste.set(piste, cyranoFromMessage(message, heardAt[piste] ?? now));
-		}
-		for (const [piste, snap] of Object.entries(opp2Live)) {
-			const existing = byPiste.get(piste);
-			if (!existing || snap.updatedAt >= existing.updatedAt) {
-				byPiste.set(piste, snap);
-			}
-		}
-		return [...byPiste.values()];
+	function allMachineSnapshots() {
+		return displaySources(snapshot(), Date.now());
 	}
 
 	function pushLocalServerPistes() {
 		if (!competitionId) return;
 		const now = Date.now();
 		const title = data?.competition.name ?? '';
-		const board = mergeLive(allMachineSnapshots(now), logBoard, now);
+		const board = mergeLive(allMachineSnapshots(), logBoard, now);
 		void desktopPushStripPistes(competitionId, title, board);
 		const lan = organizer.lan?.();
 		if (lan?.mode !== 'host' || lan.competitionId !== competitionId) return;
@@ -359,7 +350,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		const publish = () => {
 			lastPush = Date.now();
 			pushTimer = undefined;
-			const snapshots = allMachineSnapshots(Date.now());
+			const snapshots = allMachineSnapshots();
 			if (!snapshots.length) return;
 			void call(organizer, `/competitions/${activeId}/machines`, {
 				method: 'POST',
@@ -379,7 +370,11 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	// A machine that speaks both protocols is served over OpenPiste alone: over both, every press
 	// was taken twice. It's no longer greeted, and gives Cyrano up within the minute.
 	const onOpenPiste = (piste: string) =>
-		isOpp2Ready(opp2Status) && Boolean(opp2.getPiste(piste)?.online);
+		// Announcing the software creates an online session for every scheduled piste.
+		// Only an incoming apparatus packet establishes ownership of this piste.
+		isOpp2Ready(opp2Status) &&
+		Object.hasOwn(opp2Live, piste) &&
+		Boolean(opp2.getPiste(piste)?.online);
 
 	async function heardCyrano(piste: string, text: string) {
 		if (stopped || onOpenPiste(piste)) return;
@@ -443,9 +438,21 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 
 		const piste = res.piste;
 		const pisteState = opp2.getPiste(piste);
-		if (pisteState) {
+		if (pisteState && !retained && parsed.publisher === 'apparatus') {
 			opp2HeardAt = { ...opp2HeardAt, [piste]: now };
-			opp2Live = { ...opp2Live, [piste]: opp2ToLivePiste(pisteState) };
+			// A dual-protocol machine has just handed over. Its earlier INFO isn't a second device.
+			if (pisteState.online && infoAt[piste]) infoAt = { ...infoAt, [piste]: 0 };
+			// Connection packets and retained replay are not evidence of a live bout.
+			const last = opp2Live[piste]?.updatedAt ?? 0;
+			const at =
+				parsed.type === 'connection'
+					? pisteState.online
+						? last
+						: 0
+					: ['score', 'clock', 'state', 'lights'].includes(parsed.type)
+						? now
+						: last;
+			opp2Live = { ...opp2Live, [piste]: { ...opp2ToLivePiste(pisteState), updatedAt: at } };
 			if (laptop) idle = { ...idle, [piste]: !bouts.length };
 		}
 		if (res.mismatchWarning) {
@@ -508,6 +515,9 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		laptop = undefined;
 
 		if (changedCompetition) {
+			live = {};
+			infoAt = {};
+			opp2Live = {};
 			data = undefined;
 			pistes = [];
 			idle = {};

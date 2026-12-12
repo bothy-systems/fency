@@ -1,6 +1,9 @@
 <script lang="ts">
 	// One saved venue: its identity, pistes, permanent TV screen presets, and linked competitions.
 	// Mounted at /venues/[id] on both the web app and desktop app.
+	import TestDisplay from './TestDisplay.svelte';
+	import type { VenueScreen } from '@fency/rules/pistes';
+	let testing = $state<VenueScreen>();
 	import { tick } from 'svelte';
 	import { CopyButton, JurisdictionSelect, NationSelect } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
@@ -93,6 +96,9 @@
 </svelte:head>
 
 {#if resource.failed && !data}<Unreachable onretry={() => void resource.refresh()} />{/if}
+{#if data && testing}
+	<TestDisplay names={data.venue.pistes} screen={testing} onback={() => (testing = undefined)} />
+{/if}
 {#if data}
 	{@const venue = data.venue}
 	<main class="wrap page-body venue-page">
@@ -230,6 +236,11 @@
 								</p>
 							</div>
 							<div class="actions">
+								<button
+									type="button"
+									class="button quiet compact"
+									onclick={() => (testing = screen)}>{t('tv_test')}</button
+								>
 								{#if screenUrl}
 									<a
 										class="button quiet compact"

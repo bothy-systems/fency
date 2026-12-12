@@ -136,7 +136,7 @@ export function createStatusBarController(
 	);
 	const activity = $derived(pisteActivity(machines, now));
 	const activePisteCount = $derived(activity.filter((p) => p.active).length);
-	const stalePiste = $derived(activity.some((p) => p.scoreAt > 0 && !p.active));
+	const stalePiste = $derived(activity.some((p) => p.conflict || (p.scoreAt > 0 && !p.active)));
 	const machinesOk = $derived(
 		Boolean(
 			machines?.status?.listening ||
