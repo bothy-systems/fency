@@ -64,6 +64,38 @@ export function validatePriceTiers(
 	return { ok: true, tiers };
 }
 
+/** Builds the same replacement tiers for the organiser review and the bulk date update. */
+export function datedPriceTiers(
+	event: { priceTiers: PriceTier[] | null; entryFee: number | null },
+	earlyDate: Date | null,
+	standardDate: Date | null
+): PriceTier[] | null {
+	if (!earlyDate && !standardDate) return null;
+	const existing = event.priceTiers ?? [];
+	const baseAmount =
+		existing.find((tier) => tier.kind === 'standard')?.amount ??
+		event.entryFee ??
+		existing[0]?.amount;
+	if (baseAmount === undefined || baseAmount === null) return null;
+	const earlyAmount = existing.find((tier) => tier.kind === 'early')?.amount ?? baseAmount;
+	const lateAmount = existing.find((tier) => tier.kind === 'late')?.amount ?? baseAmount;
+
+	const tiers: PriceTier[] = [];
+	if (earlyDate) {
+		tiers.push({ kind: 'early', amount: earlyAmount, until: earlyDate.toISOString() });
+	}
+	if (standardDate) {
+		tiers.push(
+			{ kind: 'standard', amount: baseAmount, until: standardDate.toISOString() },
+			{ kind: 'late', amount: lateAmount, until: null }
+		);
+	} else {
+		tiers.push({ kind: 'standard', amount: baseAmount, until: null });
+	}
+
+	return tiers;
+}
+
 export type ActivePrice = {
 	amount: number;
 	tier: PriceTierKind | '';

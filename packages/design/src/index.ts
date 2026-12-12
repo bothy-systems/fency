@@ -4,6 +4,7 @@ export { default as BrandMark } from './BrandMark.svelte';
 export { default as ChartTooltip } from './ChartTooltip.svelte';
 export { default as ChoiceMatrix } from './ChoiceMatrix.svelte';
 export { default as ChoiceTable } from './ChoiceTable.svelte';
+export { default as ConfirmChange } from './ConfirmChange.svelte';
 export { default as CopyButton } from './CopyButton.svelte';
 export { default as EloBrand } from './EloBrand.svelte';
 export { default as EloTrend } from './EloTrend.svelte';

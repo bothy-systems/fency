@@ -310,6 +310,7 @@
 			</div>
 		{:else if ctrl.tab === 'registrations' && ctrl.showEntries}
 			<RegistrationsPanel
+				starts={competition.starts}
 				{id}
 				published={competition.published}
 				slug={competition.slug}

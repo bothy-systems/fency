@@ -1,3 +1,4 @@
+import { access } from '../entry-offer.ts';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EntrySettingsData, RegistrationsData } from '../data/api.ts';
@@ -129,15 +130,23 @@ describe('createEntrySettingsController', () => {
 			}
 		});
 		const submitWith = makeFormHelpers();
+		const review = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
 
 		const { value: ctrl, cleanup } = inRoot(() =>
-			createEntrySettingsController(() => 'comp-1', organizer)
+			createEntrySettingsController(() => 'comp-1', organizer, review)
 		);
 		const stop = ctrl.connect();
 		try {
 			await tickAsync();
 
 			ctrl.syncFromLoaded();
+			const now = new Date('2026-06-08T12:00:00Z');
+			const free = { ...payload.events[1]!, entryFee: 0 };
+			const mixed = { ...payload, attachedPayout: null, events: [payload.events[0]!, free] };
+			expect(access(mixed, '2026-06-21', now).available).toBe(false);
+			expect(access({ ...mixed, events: [free] }, '2026-06-21', now).available).toBe(true);
+			expect(access(payload, '2026-06-21', now).available).toBe(true);
+			expect(access(payload, '2026-06-21', new Date('2026-05-01')).available).toBe(false);
 			expect(ctrl.currency).toBe('gbp');
 			expect(ctrl.hasPaidEvent).toBe(true);
 			expect(ctrl.hasEnabledEvent).toBe(true);
@@ -155,6 +164,10 @@ describe('createEntrySettingsController', () => {
 			ctrl.setWaitlist('e2', true);
 			expect(ctrl.waitlistOn.e2).toBe(true);
 
+			await ctrl.submit('event', { eventId: 'e1' })(submitWith({ entryFee: '0' }));
+			expect(review).toHaveBeenCalledOnce();
+			expect(post).not.toHaveBeenCalled();
+			expect(ctrl.busy).toBe(false);
 			// Submit an event save: verifies FormData fields, records savedEventId + done, clears busy.
 			await ctrl.submit('event', { eventId: 'e1' })(submitWith({ entryFee: '25.00' }));
 			expect(post).toHaveBeenCalledWith('/competitions/comp-1/entries', expect.any(FormData), [
@@ -273,9 +286,10 @@ describe('createRegistrationsController', () => {
 			transport: { read, post }
 		});
 		const submitWith = makeFormHelpers();
+		const review = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
 
 		const { value: ctrl, cleanup } = inRoot(() =>
-			createRegistrationsController(() => 'comp-1', organizer)
+			createRegistrationsController(() => 'comp-1', organizer, review)
 		);
 		const stop = ctrl.connect();
 		try {
@@ -300,7 +314,15 @@ describe('createRegistrationsController', () => {
 			expect(ctrl.problem).toBe(organizer.i18n.t('refund_error_invalid_amount'));
 			expect(post).not.toHaveBeenCalled();
 
-			await ctrl.submit('refund', { amountField: 'partial' })(submitWith({ partial: '10.50' }));
+			await ctrl.submit('refund', { amountField: 'partial' })(
+				submitWith({ partial: '10.50', registrationId: 'r1' })
+			);
+			expect(review).toHaveBeenCalledOnce();
+			expect(post).not.toHaveBeenCalled();
+			expect(ctrl.busy).toBe(false);
+			await ctrl.submit('refund', { amountField: 'partial' })(
+				submitWith({ partial: '10.50', registrationId: 'r1' })
+			);
 			expect(post).toHaveBeenCalledWith(
 				'/competitions/comp-1/registrations',
 				expect.any(FormData),

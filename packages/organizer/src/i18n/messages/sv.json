@@ -906,7 +906,6 @@
 	"entries_price_simple": "Enhetlig anmälningsavgift",
 	"entries_price_tiered": "Tidig / ordinarie / sen avgift",
 	"entries_fee_label": "Anmälningsavgift ({currency})",
-	"entries_fee_help": "Lämna tomt för att inaktivera onlineanmälan för denna klass, eller ange 0 för kostnadsfri anmälan.",
 	"entries_tier_kind_label": "Prisnivå",
 	"entries_tier_until_label": "Slutar",
 	"entries_tier_until_close": "Tills anmälan stänger",
@@ -1582,10 +1581,8 @@
 	"screen_next": "Nästa",
 	"screen_scan_live": "Följ live i telefonen",
 	"strip_view_standby_hint": "Pågående matcher visas här automatiskt när stötapparater ansluts.",
-	"entries_payout_free_hint": "Behövs endast för betalda anmälningar; hoppa över för kostnadsfria (£0) anmälningar.",
 	"entries_stripe_pending_notice": "Betalda anmälningar förblir dolda tills Stripe-konfigurationen är slutförd för {name}.",
 	"entries_stripe_finish_link": "Slutför Stripe-konfiguration",
-	"entries_stripe_missing_notice": "Betalda anmälningar förblir dolda tills du kopplar ett Stripe-klart arrangörskonto.",
 	"fency_clubs_status_all": "Alla",
 	"fency_clubs_wheelchair": "Rullstol",
 	"app_settings_title": "Appinställningar",
@@ -1720,5 +1717,10 @@
 	"setup_many": "Flera grenar",
 	"setup_one": "En gren",
 	"setup_exists": "Finns",
-	"setup_add": "Lägg till grenar ({value1})"
+	"setup_add": "Lägg till grenar ({value1})",
+	"offer_saved": "Sparat",
+	"offer_invalid": "Kontrollera avgifter och datum.",
+	"offer_blocked": "Utan ett aktivt utbetalningskonto döljer en avgiftsbelagd klass hela anmälningssidan, även för gratisklasser.",
+	"offer_full": "Fullt",
+	"offer_closed": "Anmälan stängd"
 }

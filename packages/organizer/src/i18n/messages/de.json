@@ -905,7 +905,6 @@
 	"entries_price_simple": "Einheitliches Meldegeld",
 	"entries_price_tiered": "Frühbucher / Normal / Spätmeldung",
 	"entries_fee_label": "Meldegeld ({currency})",
-	"entries_fee_help": "Leer lassen, um Online-Meldungen zu deaktivieren, oder 0 für kostenlose Meldungen eingeben.",
 	"entries_tier_kind_label": "Stufe",
 	"entries_tier_until_label": "Bis",
 	"entries_tier_until_close": "Bis Meldeschluss",
@@ -1581,10 +1580,8 @@
 	"screen_next": "Weiter",
 	"screen_scan_live": "Live auf dem Handy verfolgen",
 	"strip_view_standby_hint": "Laufende Gefechte erscheinen hier automatisch, sobald Melder verbunden sind.",
-	"entries_payout_free_hint": "Only needed for paid entries; skip for free (£0) entries.",
 	"entries_stripe_pending_notice": "Paid entries stay hidden until Stripe setup is finished for {name}.",
 	"entries_stripe_finish_link": "Finish Stripe setup",
-	"entries_stripe_missing_notice": "Paid entries stay hidden until you attach a Stripe-ready organiser payout account.",
 	"fency_clubs_status_all": "Alle",
 	"fency_clubs_wheelchair": "Rollstuhlfechten",
 	"app_settings_title": "App-Einstellungen",
@@ -1719,5 +1716,10 @@
 	"setup_many": "Mehrere Wettbewerbe",
 	"setup_one": "Ein Wettbewerb",
 	"setup_exists": "Vorhanden",
-	"setup_add": "Wettbewerbe hinzufügen ({value1})"
+	"setup_add": "Wettbewerbe hinzufügen ({value1})",
+	"offer_saved": "Gespeichert",
+	"offer_invalid": "Gebühren und Tarifdaten prüfen.",
+	"offer_blocked": "Ohne aktives Auszahlungskonto wird bei einem kostenpflichtigen Wettbewerb die gesamte Meldeseite ausgeblendet, auch für kostenlose Wettbewerbe.",
+	"offer_full": "Ausgebucht",
+	"offer_closed": "Meldung geschlossen"
 }

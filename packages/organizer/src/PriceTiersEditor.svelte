@@ -1,24 +1,27 @@
 <script lang="ts">
-	// Edits an event's pricing: either a single fee (blank disables online entries, 0 = free)
+	// Edits an event's pricing: either a positive single fee
 	// or an early / standard / late pricing schedule. Writes hidden `entryFee` and `priceTiers`
 	// inputs in minor units so the surrounding form posts plain FormData.
 	import { untrack } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
-	const { t, locale } = useI18n();
-	import type { PriceTier, PriceTierKind } from '@fency/rules/entry-pricing';
+	const { t } = useI18n();
+	import type { Price } from './entry-offer.ts';
 	import {
-		isoToLocalInput,
-		localInputToIso,
-		localTimezoneLabel
-	} from '@fency/rules/local-datetime';
+		validatePriceTiers,
+		type PriceTier,
+		type PriceTierKind
+	} from '@fency/rules/entry-pricing';
+	import { isoToLocalInput, localInputToIso } from '@fency/rules/local-datetime';
 	import { decimalMoney, minorUnitsOf } from '@fency/organizer/money';
 
 	let {
+		draft = $bindable(null),
 		idPrefix,
 		currency,
 		initialFee = null,
 		initialTiers = null
 	}: {
+		draft: Price | null;
 		idPrefix: string;
 		currency: string;
 		initialFee?: number | null;
@@ -66,13 +69,13 @@
 
 	const step = $derived(minorUnitsOf(currency) === 0 ? '1' : '0.01');
 	const code = $derived(currency.toUpperCase());
-	const tzLabel = $derived(localTimezoneLabel(locale));
+	const tzLabel = $derived(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 	const serializedTiers = $derived.by(() => {
 		if (mode !== 'tiered') return '';
 		const built = tiers.map((tier, index) => ({
 			kind: tier.kind,
-			amount: toMinor(tier.major, currency) ?? 0,
+			amount: toMinor(tier.major, currency),
 			until: index === tiers.length - 1 ? null : localInputToIso(tier.until)
 		}));
 		return JSON.stringify(built);
@@ -84,6 +87,15 @@
 		return minor === null ? '' : String(minor);
 	});
 
+	$effect(() => {
+		if (mode === 'simple') {
+			draft =
+				Number(serializedFee) > 0 ? { entryFee: Number(serializedFee), priceTiers: null } : null;
+			return;
+		}
+		const result = validatePriceTiers(JSON.parse(serializedTiers));
+		draft = result.ok ? { entryFee: null, priceTiers: result.tiers } : null;
+	});
 	const addTier = () => {
 		if (tiers.length >= 6) return;
 		const nextKind: PriceTierKind = tiers.some((one) => one.kind === 'standard')
@@ -119,12 +131,12 @@
 		<input
 			id={`${idPrefix}-fee`}
 			type="number"
-			min="0"
+			min={step}
+			required
 			{step}
 			value={simpleMajor}
 			oninput={(e) => (simpleMajor = e.currentTarget.value)}
 		/>
-		<small class="hint">{t('entries_fee_help')}</small>
 	</div>
 {:else}
 	<div class="tiers">
@@ -198,39 +210,72 @@
 		gap: var(--space-1);
 		font-weight: 500;
 	}
+	.tiers .hint {
+		margin: 0;
+	}
+	.tiers .button {
+		justify-self: start;
+	}
 	.tiers {
 		display: grid;
 		gap: var(--space-2);
-		margin-bottom: var(--space-2);
+		margin-bottom: 0;
 	}
 	.tier-row {
 		display: grid;
 		grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 0.9fr) minmax(13rem, 1.4fr) auto;
 		gap: var(--space-2);
 		align-items: end;
-		padding: var(--space-2);
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
+		padding: var(--space-2) 0 0;
+		border-top: 1px solid var(--rule);
 	}
 	.tier-row :global(.field) {
 		margin: 0;
 		min-width: 0;
 	}
-	@media (max-width: 66rem) {
+	@container (width > 44rem) {
+		.tier-row {
+			grid-template-rows: auto auto;
+			row-gap: var(--space-1);
+		}
+		.tier-row .field {
+			display: grid;
+			grid-template-rows: subgrid;
+			grid-row: span 2;
+			align-self: stretch;
+		}
+		.tier-row label,
+		.tier-row .label {
+			margin: 0;
+			align-self: end;
+		}
+		.tier-row input,
+		.tier-row select,
+		.tier-row .until-close {
+			height: 100%;
+			min-width: 0;
+		}
+		.tier-row .remove {
+			grid-row: 2;
+			grid-column: 4;
+			align-self: center;
+		}
+	}
+	@container (max-width: 44rem) {
 		.tier-row {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
-	@media (max-width: 36rem) {
+	@container (max-width: 31rem) {
 		.tier-row {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 	.label {
 		display: block;
-		font-size: var(--text-sm);
 		font-weight: 600;
 		margin-bottom: var(--space-1);
+		font-size: inherit;
 	}
 	.until-close {
 		display: flex;

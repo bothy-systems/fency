@@ -1,6 +1,7 @@
 // Reactive Svelte 5 controller for RegistrationsPanel.svelte.
 // Owns registrations Resource, search/event filters, refund amount validation, and registration
 // action mutations so RegistrationsPanel.svelte stays purely presentational.
+import type { ReviewChange } from '../entry-offer.ts';
 import { formatMoney, minorUnitsOf } from '@fency/organizer/money';
 import { formPayload, organizerScope, type RegistrationItem } from '../data/api.ts';
 import { Resource } from '../data/resource.svelte.ts';
@@ -15,7 +16,11 @@ export function parseMinorAmount(raw: FormDataEntryValue | null, currency: strin
 	return minor > 0 ? String(minor) : null;
 }
 
-export function createRegistrationsController(getId: () => string, organizer: Provided) {
+export function createRegistrationsController(
+	getId: () => string,
+	organizer: Provided,
+	review: ReviewChange
+) {
 	const { t, locale } = organizer.i18n;
 	const id = $derived(getId());
 
@@ -82,7 +87,7 @@ export function createRegistrationsController(getId: () => string, organizer: Pr
 	const submit =
 		(action: string, opts: { amountField?: string } = {}) =>
 		async (event: SubmitEvent) => {
-			if (!data) {
+			if (!data || busy) {
 				event.preventDefault();
 				return;
 			}
@@ -100,6 +105,36 @@ export function createRegistrationsController(getId: () => string, organizer: Pr
 			}
 			busy = true;
 			try {
+				if (action === 'refund' || action === 'approve_refund') {
+					const reg = [...data.registrations, ...data.refundRequests].find(
+						(r) => r.id === body.get('registrationId')
+					);
+					const item = data.events.find((e) => e.id === reg?.eventId);
+					const lines = [
+						reg ? reg.given + ' ' + reg.family : '',
+						item ? organizer.i18n.title(item) : '',
+						formatMoney(Number(extra.amount), data.currency, locale)
+					];
+					if (body.has('withdraw')) lines.push(t('org_reg_withdraw_entrant_checkbox'));
+					if (
+						!(await review(
+							action === 'refund'
+								? t('org_reg_issue_refund_button')
+								: t('org_reg_approve_refund_button'),
+							lines.filter(Boolean)
+						))
+					)
+						return;
+				}
+				if (action === 'cancel_event_refunds') {
+					const item = data.events.find((e) => e.id === body.get('eventId'));
+					if (
+						!item ||
+						!(await review(organizer.i18n.title(item), [t('org_reg_cancel_event_help')]))
+					)
+						return;
+				}
+				if (id !== currentId) return;
 				const { ok, answer } = await organizer.api.competitions.registrationAction(
 					currentId,
 					action,

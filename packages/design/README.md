@@ -17,6 +17,7 @@ The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--ru
   suggestions with keyboard navigation and zero router or translation dependencies.
 - `Badge`: semantic status tag or pill (`neutral`, `accent`, `good`, `warn`, `bad`), always
   labelled in words and paired with matching `.badge` classes in `controls.css`.
+- `ConfirmChange` uses the shared modal for a final review of a sensitive change. Dismissing it cancels the request.
 - `ChoiceMatrix` aligns checkboxes with row and column selectors. Unavailable combinations stay visible and are excluded from bulk selection. Optional previews share the header and each row, then stack below the matrix at narrow widths.
 - `ChoiceTable` pairs native radio rows with aligned numeric columns and an optional recommendation badge.
 - `CopyButton`: copy-to-clipboard action with timed confirmation, timer cleanup on unmount and

@@ -905,7 +905,6 @@
 	"entries_price_simple": "Quota unica",
 	"entries_price_tiered": "Tariffa anticipata / standard / tardiva",
 	"entries_fee_label": "Quota ({currency})",
-	"entries_fee_help": "Lascia vuoto per disattivare le iscrizioni online o inserisci 0 per iscrizione gratuita.",
 	"entries_tier_kind_label": "Fascia",
 	"entries_tier_until_label": "Fino al",
 	"entries_tier_until_close": "Fino alla chiusura",
@@ -1581,10 +1580,8 @@
 	"screen_next": "Successivo",
 	"screen_scan_live": "Segui in diretta sul telefono",
 	"strip_view_standby_hint": "Gli assalti dal vivo appaiono qui automaticamente quando gli apparecchi si collegano.",
-	"entries_payout_free_hint": "Only needed for paid entries; skip for free (£0) entries.",
 	"entries_stripe_pending_notice": "Paid entries stay hidden until Stripe setup is finished for {name}.",
 	"entries_stripe_finish_link": "Finish Stripe setup",
-	"entries_stripe_missing_notice": "Paid entries stay hidden until you attach a Stripe-ready organiser payout account.",
 	"fency_clubs_status_all": "Tutte",
 	"fency_clubs_wheelchair": "Paralimpica",
 	"app_settings_title": "Impostazioni app",
@@ -1719,5 +1716,10 @@
 	"setup_many": "Più gare",
 	"setup_one": "Una gara",
 	"setup_exists": "Esiste",
-	"setup_add": "Aggiungi gare ({value1})"
+	"setup_add": "Aggiungi gare ({value1})",
+	"offer_saved": "Salvato",
+	"offer_invalid": "Controlla le quote e le date.",
+	"offer_blocked": "Senza un conto attivo per gli accrediti, una gara a pagamento nasconde l’intera pagina delle iscrizioni, incluse le gare gratuite.",
+	"offer_full": "Al completo",
+	"offer_closed": "Iscrizioni chiuse"
 }

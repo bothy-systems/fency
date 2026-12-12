@@ -905,7 +905,6 @@
 	"entries_price_simple": "Enkelt tilmeldingsgebyr",
 	"entries_price_tiered": "Tidlig / standard / sen pris",
 	"entries_fee_label": "Tilmeldingsgebyr ({currency})",
-	"entries_fee_help": "Lad feltet stå tomt for at slå online tilmelding fra for denne række, eller indtast 0 for gratis tilmelding.",
 	"entries_tier_kind_label": "Pristrin",
 	"entries_tier_until_label": "Slutter",
 	"entries_tier_until_close": "Indtil tilmeldingen lukker",
@@ -1581,10 +1580,8 @@
 	"screen_next": "Næste",
 	"screen_scan_live": "Følg live på din telefon",
 	"strip_view_standby_hint": "Livekampe vises automatisk her, når meldeapparater forbindes.",
-	"entries_payout_free_hint": "Kun nødvendig ved betalte tilmeldinger; spring over ved gratis tilmeldinger (0 kr.).",
 	"entries_stripe_pending_notice": "Betalte tilmeldinger forbliver skjulte, indtil Stripe-opsætningen er færdig for {name}.",
 	"entries_stripe_finish_link": "Færdiggør Stripe-opsætning",
-	"entries_stripe_missing_notice": "Betalte tilmeldinger forbliver skjulte, indtil du tilknytter en arrangørkonto, der er klar med Stripe.",
 	"fency_clubs_status_all": "Alle",
 	"fency_clubs_wheelchair": "Kørestol",
 	"app_settings_title": "App-indstillinger",
@@ -1719,5 +1716,10 @@
 	"setup_many": "Flere discipliner",
 	"setup_one": "Én disciplin",
 	"setup_exists": "Findes",
-	"setup_add": "Tilføj discipliner ({value1})"
+	"setup_add": "Tilføj discipliner ({value1})",
+	"offer_saved": "Gemt",
+	"offer_invalid": "Kontrollér gebyrer og datoer.",
+	"offer_blocked": "Uden en aktiv udbetalingskonto skjuler en betalt disciplin hele tilmeldingssiden, også gratis discipliner.",
+	"offer_full": "Fuldt booket",
+	"offer_closed": "Tilmelding lukket"
 }

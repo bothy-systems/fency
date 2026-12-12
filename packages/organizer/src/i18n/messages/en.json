@@ -908,7 +908,6 @@
 	"entries_price_simple": "Single entry fee",
 	"entries_price_tiered": "Early / standard / late pricing",
 	"entries_fee_label": "Entry fee ({currency})",
-	"entries_fee_help": "Leave blank to disable online entry for this event, or enter 0 for a free entry.",
 	"entries_tier_kind_label": "Tier",
 	"entries_tier_until_label": "Ends",
 	"entries_tier_until_close": "Until entries close",
@@ -1584,10 +1583,8 @@
 	"screen_next": "Next",
 	"screen_scan_live": "Follow live on your phone",
 	"strip_view_standby_hint": "Live bouts appear here automatically as scoring machines connect.",
-	"entries_payout_free_hint": "Only needed for paid entries; skip for free (£0) entries.",
 	"entries_stripe_pending_notice": "Paid entries stay hidden until Stripe setup is finished for {name}.",
 	"entries_stripe_finish_link": "Finish Stripe setup",
-	"entries_stripe_missing_notice": "Paid entries stay hidden until you attach a Stripe-ready organiser payout account.",
 	"fency_clubs_status_all": "All",
 	"fency_clubs_wheelchair": "Wheelchair",
 	"app_settings_title": "App settings",
@@ -1722,5 +1719,10 @@
 	"setup_many": "Multiple events",
 	"setup_one": "Single event",
 	"setup_exists": "Exists",
-	"setup_add": "Add events ({value1})"
+	"setup_add": "Add events ({value1})",
+	"offer_saved": "Saved",
+	"offer_invalid": "Check fees and tier dates.",
+	"offer_blocked": "Without a ready payout account, a paid event hides the entire entry page, including free events.",
+	"offer_full": "Full",
+	"offer_closed": "Entries closed"
 }

@@ -883,7 +883,6 @@
 	"entries_price_simple": "Single entry fee",
 	"entries_price_tiered": "Early / standard / late pricing",
 	"entries_fee_label": "Entry fee ({currency})",
-	"entries_fee_help": "Leave blank to disable online entry for this event, or enter 0 for a free entry.",
 	"entries_tier_kind_label": "Tier",
 	"entries_tier_until_label": "Ends",
 	"entries_tier_until_close": "Until entries close",
@@ -1558,10 +1557,8 @@
 	"screen_next": "次へ",
 	"screen_scan_live": "スマートフォンで速報を見る",
 	"strip_view_standby_hint": "審判器が接続されると進行中の試合が自動で表示されます。",
-	"entries_payout_free_hint": "Only needed for paid entries; skip for free (£0) entries.",
 	"entries_stripe_pending_notice": "Paid entries stay hidden until Stripe setup is finished for {name}.",
 	"entries_stripe_finish_link": "Finish Stripe setup",
-	"entries_stripe_missing_notice": "Paid entries stay hidden until you attach a Stripe-ready organiser payout account.",
 	"fency_clubs_status_all": "すべて",
 	"fency_clubs_wheelchair": "車いす",
 	"app_settings_title": "アプリ設定",
@@ -1696,5 +1693,10 @@
 	"setup_many": "複数の種目",
 	"setup_one": "単一の種目",
 	"setup_exists": "登録済み",
-	"setup_add": "種目を追加 ({value1})"
+	"setup_add": "種目を追加 ({value1})",
+	"offer_saved": "保存済み",
+	"offer_invalid": "料金と適用日を確認してください。",
+	"offer_blocked": "入金口座の設定が完了していない場合、有料種目があると無料種目を含む申込ページ全体が非公開になります。",
+	"offer_full": "満員",
+	"offer_closed": "申込終了"
 }

@@ -905,7 +905,6 @@
 	"entries_price_simple": "Единна такса за участие",
 	"entries_price_tiered": "Ранна / стандартна / късна такса",
 	"entries_fee_label": "Такса за участие ({currency})",
-	"entries_fee_help": "Оставете празно, за да изключите онлайн записването за тази дисциплина, или въведете 0 за безплатно участие.",
 	"entries_tier_kind_label": "Етап",
 	"entries_tier_until_label": "Край",
 	"entries_tier_until_close": "До затваряне на заявките",
@@ -1581,10 +1580,8 @@
 	"screen_next": "Следващ",
 	"screen_scan_live": "Следете на живо на телефона си",
 	"strip_view_standby_hint": "Срещите на живо се появяват тук автоматично, щом се свържат апаратите.",
-	"entries_payout_free_hint": "Необходим е само за платени заявки; пропуснете за безплатни (£0) заявки.",
 	"entries_stripe_pending_notice": "Платените заявки остават скрити, докато настройката на Stripe за {name} не бъде завършена.",
 	"entries_stripe_finish_link": "Завърши настройката на Stripe",
-	"entries_stripe_missing_notice": "Платените заявки остават скрити, докато не свържете готов за Stripe акаунт на организатор.",
 	"fency_clubs_status_all": "Всички",
 	"fency_clubs_wheelchair": "В колички",
 	"app_settings_title": "Настройки на приложението",
@@ -1719,5 +1716,10 @@
 	"setup_many": "Няколко дисциплини",
 	"setup_one": "Една дисциплина",
 	"setup_exists": "Има я",
-	"setup_add": "Добавяне на дисциплини ({value1})"
+	"setup_add": "Добавяне на дисциплини ({value1})",
+	"offer_saved": "Запазено",
+	"offer_invalid": "Проверете таксите и датите.",
+	"offer_blocked": "Без активна сметка за изплащане платена дисциплина скрива цялата страница за записване, включително безплатните дисциплини.",
+	"offer_full": "Няма места",
+	"offer_closed": "Записването приключи"
 }

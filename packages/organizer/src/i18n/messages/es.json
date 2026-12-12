@@ -905,7 +905,6 @@
 	"entries_price_simple": "Tarifa única",
 	"entries_price_tiered": "Tarifa anticipada / estándar / tardía",
 	"entries_fee_label": "Cuota ({currency})",
-	"entries_fee_help": "Déjalo vacío para desactivar la inscripción online o escribe 0 para inscripción gratuita.",
 	"entries_tier_kind_label": "Tramo",
 	"entries_tier_until_label": "Hasta",
 	"entries_tier_until_close": "Hasta el cierre",
@@ -1581,10 +1580,8 @@
 	"screen_next": "Siguiente",
 	"screen_scan_live": "Sigue en directo desde tu móvil",
 	"strip_view_standby_hint": "Los asaltos en directo aparecen aquí automáticamente al conectar los aparatos.",
-	"entries_payout_free_hint": "Only needed for paid entries; skip for free (£0) entries.",
 	"entries_stripe_pending_notice": "Paid entries stay hidden until Stripe setup is finished for {name}.",
 	"entries_stripe_finish_link": "Finish Stripe setup",
-	"entries_stripe_missing_notice": "Paid entries stay hidden until you attach a Stripe-ready organiser payout account.",
 	"fency_clubs_status_all": "Todos",
 	"fency_clubs_wheelchair": "Silla de ruedas",
 	"app_settings_title": "Ajustes de la app",
@@ -1719,5 +1716,10 @@
 	"setup_many": "Varias pruebas",
 	"setup_one": "Una prueba",
 	"setup_exists": "Ya existe",
-	"setup_add": "Añadir pruebas ({value1})"
+	"setup_add": "Añadir pruebas ({value1})",
+	"offer_saved": "Guardado",
+	"offer_invalid": "Revisa las tarifas y las fechas.",
+	"offer_blocked": "Sin una cuenta de cobro activa, una prueba de pago oculta toda la página de inscripción, incluidas las pruebas gratuitas.",
+	"offer_full": "Completo",
+	"offer_closed": "Inscripciones cerradas"
 }

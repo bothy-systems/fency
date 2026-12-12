@@ -906,7 +906,6 @@
 	"entries_price_simple": "Tarif unique",
 	"entries_price_tiered": "Tarif préférentiel / normal / tardif",
 	"entries_fee_label": "Frais d’inscription ({currency})",
-	"entries_fee_help": "Laissez vide pour désactiver l’inscription en ligne, ou saisissez 0 pour une inscription gratuite.",
 	"entries_tier_kind_label": "Palier",
 	"entries_tier_until_label": "Jusqu’au",
 	"entries_tier_until_close": "Jusqu’à la clôture",
@@ -1582,10 +1581,8 @@
 	"screen_next": "Suivant",
 	"screen_scan_live": "Suivez en direct sur votre téléphone",
 	"strip_view_standby_hint": "Les matchs apparaissent ici automatiquement dès qu’un appareil de piste est connecté.",
-	"entries_payout_free_hint": "Only needed for paid entries; skip for free (£0) entries.",
 	"entries_stripe_pending_notice": "Paid entries stay hidden until Stripe setup is finished for {name}.",
 	"entries_stripe_finish_link": "Finish Stripe setup",
-	"entries_stripe_missing_notice": "Paid entries stay hidden until you attach a Stripe-ready organiser payout account.",
 	"fency_clubs_status_all": "Tous",
 	"fency_clubs_wheelchair": "Handisport fauteuil",
 	"app_settings_title": "Réglages de l’application",
@@ -1720,5 +1717,10 @@
 	"setup_many": "Plusieurs épreuves",
 	"setup_one": "Une épreuve",
 	"setup_exists": "Existe",
-	"setup_add": "Ajouter les épreuves ({value1})"
+	"setup_add": "Ajouter les épreuves ({value1})",
+	"offer_saved": "Enregistré",
+	"offer_invalid": "Vérifiez les tarifs et les dates.",
+	"offer_blocked": "Sans compte de versement actif, une épreuve payante masque toute la page d’inscription, même les épreuves gratuites.",
+	"offer_full": "Complet",
+	"offer_closed": "Inscriptions closes"
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ConfirmChange } from '@fency/design/ui';
+	let confirmChange: ConfirmChange;
 	// Organiser dashboard panel for online registrations, waiting lists, refund requests,
 	// discretionary/event-cancellation refunds, dispute alerts, and CSV export.
 	import { useI18n } from './i18n/index.ts';
@@ -8,11 +10,15 @@
 	import { useOrganizer } from './organizer.ts';
 	import RefundRequestsList from './RefundRequestsList.svelte';
 	import RegistrationsEmpty from './RegistrationsEmpty.svelte';
+	import { access } from './entry-offer.ts';
+	import { Resource } from './data/resource.svelte.ts';
+	import { organizerScope } from './data/api.ts';
 	import ShareCompetition from './ShareCompetition.svelte';
 	import WaitlistTable from './WaitlistTable.svelte';
 
 	let {
 		id,
+		starts,
 		published = false,
 		slug = '',
 		name = '',
@@ -20,6 +26,7 @@
 		onOpenEntries
 	}: {
 		id: string;
+		starts: string;
 		published?: boolean;
 		slug?: string;
 		name?: string;
@@ -27,10 +34,30 @@
 		onOpenEntries?: () => void;
 	} = $props();
 	const organizer = useOrganizer();
-	const ctrl = createRegistrationsController(() => id, organizer);
+	const ctrl = createRegistrationsController(
+		() => id,
+		organizer,
+		(heading, lines) => confirmChange.ask(heading, lines)
+	);
 
 	$effect(() => ctrl.connect());
+	let sharing = $state(false);
+	const entries = new Resource(
+		() => organizer.api.competitions.getEntries(id),
+		organizer.cache,
+		() => [`entries:${id}`, `competition:${id}`],
+		() => `${id}|${organizerScope(organizer)}`
+	);
+	$effect(() => {
+		if (sharing) return entries.connect();
+	});
 </script>
+
+<ConfirmChange
+	bind:this={confirmChange}
+	cancel={t('warn_edit_cancel')}
+	confirm={t('warn_edit_confirm')}
+/>
 
 {#if ctrl.data}
 	{@const data = ctrl.data}
@@ -48,10 +75,16 @@
 			</div>
 
 			{#if published && slug}
-				<details class="share-toggle">
+				<details class="share-toggle" bind:open={sharing}>
 					<summary>{t('share_entries_heading')}</summary>
 					<div class="share-inner">
-						<ShareCompetition {slug} {name} {dateLine} kind="entries" compact />
+						{#if sharing && entries.data && access(entries.data, starts, new Date()).available}
+							<ShareCompetition {slug} {name} {dateLine} kind="entries" compact />
+						{:else if onOpenEntries}
+							<button type="button" class="link-button" onclick={onOpenEntries}
+								>{t('entries_settings_heading')}</button
+							>
+						{/if}
 					</div>
 				</details>
 			{/if}
