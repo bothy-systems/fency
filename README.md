@@ -1,4 +1,4 @@
-# Fency
+# <img src="desktop/src-tauri/icons/128x128.png" width="36" height="36" alt="" /> Fency
 
 Free, open-source, offline-first fencing tournament software for **macOS, Windows, and Linux**.
 
