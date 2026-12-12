@@ -1,95 +1,51 @@
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/fency-events-dark.png">
-    <img src=".github/fency-events-light.png" alt="fency.events" width="224">
-  </picture>
-</h1>
+<p><a href="https://fency.events/run"><img src=".github/fency-events.png" alt="fency.events" width="252"></a></p>
 
-Free, open-source, offline-first fencing tournament software for **macOS, Windows, and Linux**.
+**Free, open-source fencing tournament software.** Run pools, direct elimination and team events on one laptop without an account or venue Wi-Fi.
 
-Run club nights, regional opens, and national championships without licences, per-event fees, or
-relying on venue Wi-Fi. Built with [Tauri 2](https://tauri.app), Rust, and Svelte 5.
+## Download the desktop app
 
-- **Website & installers:** [fency.events/run](https://fency.events/run)
-- **Hosted live results & online entries (optional):** [fency.events](https://fency.events)
+[![Download for Windows x64 (EXE)](.github/windows.svg)](https://fency.events/download/windows) [![Download for macOS, Apple silicon and Intel (DMG)](.github/mac.svg)](https://fency.events/download/mac) [![Download for Linux x64 (AppImage)](.github/linux.svg)](https://fency.events/download/linux)
 
-## Why Fency
+**[Try Fency in your browser](https://fency.events/competitions/new)** · [See the spectator view](https://fency.events/live/fency-demo-open) · [Event guide and fees](https://fency.events/run)
 
-- **Works 100% locally, no account required:** Run pools, direct elimination (DE), repechage, and
-  team events offline on macOS (Apple Silicon & Intel), Windows, and Linux.
-- **Always-on Vault & `.fency` USB backups:** Every competition is stored in a CRC32-framed
-  append-only journal on disk with atomic `.bak` state files, automatic 5-minute and pre-draw
-  SHA-256 verified `.fency` snapshots to a USB drive or folder, and one-click offline restore on a
-  spare laptop.
-- **Zero-internet venue LAN sync (`fency.local`):** An embedded pure-Rust HTTP + SSE server
-  (port `50180`, optional mDNS `fency.local`) lets backup DT laptops, check-in desks, referee
-  phones, and venue displays join over a local router via QR code with role-based permissions.
-- **Scoring machine integration:** Native FIE **Cyrano** (UDP `50100`) and **OpenPiste OPP2**
-  (MQTT `1883`) support, plus StripView displays.
-- **Auditable FIE rules engine:** Pure TypeScript rules package (`packages/rules`) with automated
-  FIE conformance tests (`pnpm run fie-report`).
-- **Optional cloud publishing:** Sign in to [fency.events](https://fency.events) if you want
-  one-click public live results, online entries, or federation rankings. Local tournament running
-  remains completely free and uncrippled without an account.
+## Run a club night in your browser
 
-## Repository layout
+1. [Create a competition](https://fency.events/competitions/new) and add an individual event. You can stay signed out.
+2. Copy the [sample CSV](https://raw.githubusercontent.com/bothy-systems/fency/main/examples/club-night.csv), including the header. Choose **Import fencers → Paste a list**, import the 12 fencers and select **Everyone is here**.
+3. Open **Pools → Draw the pools**. With club separation on, each pool of six gets two fencers from each club.
 
-| Path                  | Description                                                                                                          |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `desktop/`            | Tauri 2 desktop app (`src/` SvelteKit SPA + `src-tauri/` Rust Vault, `fency.local` LAN server, Cyrano & OPP2 actors) |
-| `packages/rules/`     | Pure TypeScript FIE tournament rules (pools, seeding, DE, repechage, teams, tiebreaks) and conformance suite         |
-| `packages/organizer/` | Shared organiser, referee, captain, and venue display UI                                                             |
-| `packages/piste/`     | Live piste state machine shared across scoring machine protocols                                                     |
-| `packages/cyrano/`    | FIE Cyrano UDP protocol parser and serializer                                                                        |
-| `packages/opp2/`      | OpenPiste Level 2 (OPP2) protocol parser and serializer                                                              |
-| `packages/design/`    | Fency design system tokens, styles, and Svelte components                                                            |
-| `packages/i18n/`      | Localised UI catalogues (16 languages)                                                                               |
+![Pool 1 with all 15 bouts scored, two fencers per club and the final indicators](.github/pools.png)
 
-## Building from source
+Try reversing a 5–3 score. Check how the victory totals and indicators change, then finish both pools and select **Direct elimination → Create tableau**.
 
-Prerequisites: Node.js 26+, pnpm 12+, Rust (stable), and the
-[Tauri 2 platform dependencies](https://v2.tauri.app/start/prerequisites/).
+![The 12-fencer draw with four byes, a 15–14 semi-final and the final ready to score](.github/tableau.png)
 
-```sh
-pnpm install
+Already have an entry list? Import CSV, FIE XML or Engarde `.fff` files. Export results as FIE XML, Sport:80 CSV or USA Fencing CSV.
 
-# Type-check all packages and the desktop frontend
-pnpm run check
+## At the venue
 
-# Run JS/TS unit tests (rules, Cyrano, OPP2)
-pnpm run test
+- **One laptop.** The desktop app journals changes to disk and takes automatic snapshots. You can also save backups to a USB drive.
+- **Referees and displays.** Start the local server on the laptop. Join phones, check-in desks and TVs by QR code on the same network. A router works without internet. Guest Wi-Fi that isolates devices will block local connections.
+- **Scoring machines.** The app supports [Cyrano](packages/cyrano) over UDP and [OpenPiste OPP2](packages/opp2) over MQTT. Test a complete bout with your box and firmware before the event.
 
-# Run Rust tests (Vault, crash recovery, fency.local HTTP + ACLs)
-pnpm run test:rust
+Local competitions have no licence fee or fencer limit. Sign in for optional online entries, sync and live publishing. Paid online entries incur a service fee and payment processing charges. See [fees and event-day support](https://fency.events/run).
 
-# Run the frontend alone in a browser (http://localhost:1420)
-pnpm run web:dev
+## Check the rules yourself
 
-# Run the full Tauri desktop app
-pnpm run dev
-```
+[Pool allocation](packages/rules/src/pools.ts), [ranking](packages/rules/src/ranking.ts) and [tableau construction](packages/rules/src/tableau.ts) are TypeScript. The [replay suite](packages/rules/src/fie-corpus.test.ts) runs 1,921 anonymised events across foil, épée and sabre. These tests check results against historical records. Fency does not have FIE World Cup homologation.
 
-To build a release installer for your current OS:
+## Explore the code
 
-```sh
-pnpm --filter @fency/desktop exec tauri build
-```
+The [Svelte UI](packages/organizer) runs in the browser and in the [Tauri 2 desktop app](desktop/src-tauri/src). The desktop app adds a [Rust backup store](desktop/src-tauri/src/vault) and a [local server](desktop/src-tauri/src/local_server). See [Contributing](CONTRIBUTING.md) to replay the historical events, run tests or build an installer.
 
-## Privacy & updates
+Found a draw or result you can't explain? [Open an issue](https://github.com/bothy-systems/fency/issues/new) with the format, anonymised inputs, expected result and what happened. Please leave out names, membership numbers and contact details.
 
-Fency Desktop includes **no usage analytics, tracking beacons, or device identifiers**. When online,
-it performs a standard signed update check (`fency.events/api/app/latest/<os>/<arch>/<version>`)
-sending only the OS, CPU architecture, and current app version. Automatic updates are paused
-whenever a competition is in progress.
+## Privacy and updates
 
-## Commercial services & support
+Local competitions stay on your laptop unless you share a backup, start the local server or enable online sync. The [desktop updater](desktop/src-tauri/tauri.conf.json) checks for signed updates using the OS, architecture and app version. You can run an event without a connection.
 
-The desktop software and tournament packages in this repository are free and open source under the
-**GNU Affero General Public License v3.0** (`LICENSE`).
+## Licence and contributions
 
-[Bothy Systems](https://bothy.systems) funds ongoing development through optional hosted services on
-[fency.events](https://fency.events) (online entries, live results hosting, club memberships,
-rankings, and tournament/federation support). For federation deployments, support contracts, or
-commercial licensing inquiries, email [hello@bothy.systems](mailto:hello@bothy.systems).
+[AGPL-3.0-only](LICENSE) · [Contributing](CONTRIBUTING.md) · [Trademark policy](TRADEMARK.md)
 
-See [TRADEMARK.md](TRADEMARK.md) for branding guidelines when distributing forks.
+[Bothy Systems](https://bothy.systems) maintains Fency. For support or commercial licensing, contact [hello@bothy.systems](mailto:hello@bothy.systems).

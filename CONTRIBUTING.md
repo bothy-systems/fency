@@ -1,50 +1,54 @@
 # Contributing to Fency
 
-Thank you for helping improve open-source fencing tournament software.
+[Try the competition UI online](https://fency.events/competitions/new) with the [sample entry list](examples/club-night.csv). You can run through a draw without signing in.
 
-## Development setup
+## Replay the rules with Node.js
 
-Requirements:
-
-- Node.js 26+ and pnpm 12+
-- Rust (stable) and platform Tauri 2 prerequisites (see the [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/))
-
-Install dependencies and run checks:
+Use Node.js 26. You can run the historical replay suite before installing any packages.
 
 ```sh
-pnpm install
+git clone https://github.com/bothy-systems/fency.git
+cd fency
+node --test packages/rules/src/fie-corpus.test.ts
+```
+
+For a rules change, add a regression test alongside the fix. Include anonymised inputs, the expected result and the relevant rule article or federation guidance.
+
+## Develop the UI
+
+From the repository root, use the pnpm 12 version pinned in [package.json](package.json).
+
+```sh
+pnpm install --frozen-lockfile
 pnpm run check
 pnpm run test
-pnpm run test:rust
-```
-
-Run the UI in a browser or inside the Tauri desktop shell:
-
-```sh
-pnpm run web:dev   # SvelteKit frontend at http://localhost:1420
-pnpm run dev       # Full Tauri desktop app
-```
-
-## FIE rules conformance
-
-The rules engine (`packages/rules`) carries an automated FIE conformance suite covering pools,
-seeding, DE tableaus, repechage, teams, and tiebreaks:
-
-```sh
 pnpm run fie-report
+pnpm run build:web
 ```
 
-If you fix a rules edge case or federation quirk, please include a failing unit test alongside
-the fix and cite the relevant rule article.
+Use `pnpm run web:dev` to serve the frontend at [localhost:1420](http://localhost:1420). In a browser this opens the join screen for devices on the local network. Use the desktop shell below to host a competition locally.
 
-## Terminology and style
+## Develop the desktop app
 
-- User-facing copy says **venue** (not "hall"), **local server** / **fency.local** (not "hub"), and
-  **up next** (not "on deck").
-- Keep code formatted with `pnpm run format` and warning-free under `pnpm run check` and
-  `cargo clippy --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings`.
+Install stable Rust and the [Tauri 2 prerequisites for your operating system](https://v2.tauri.app/start/prerequisites/). After building the UI above, run the desktop app with hot reload.
 
-## Licence
+```sh
+pnpm run dev
+```
 
-By submitting a pull request or patch, you agree that your contribution is licensed under the
-project's GNU Affero General Public License v3.0 (`LICENSE`).
+Stop the development server before building an installer.
+
+```sh
+pnpm run test:rust
+cargo clippy --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+pnpm --filter @fency/desktop exec tauri build
+```
+
+## Submit a change
+
+- Use **venue**, **local server**, **fency.local** and **up next** in user-facing copy.
+- Format changes with `pnpm run format` and run the checks for the code you touched.
+- Describe how to reproduce the problem and verify the fix. Use fictional names in fixtures and screenshots. Remove membership numbers and contact details.
+- We integrate accepted changes upstream and publish them here through an automated mirror.
+
+By submitting a pull request or patch, you agree to license your contribution under the project's [GNU Affero General Public License v3.0](LICENSE).

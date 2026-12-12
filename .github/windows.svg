@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="70" viewBox="0 0 220 70">
+  <title>Download for Windows (x64 · EXE)</title>
+  <rect width="220" height="64" rx="9" fill="#00703c"/>
+  <g fill="#fff">
+    <path transform="translate(11 17) scale(1.25)" fill-rule="evenodd" d="M4 4h7.3v7.3H4V4zm8.7 0H20v7.3h-7.3V4zM4 12.7h7.3V20H4v-7.3zm8.7 0H20V20h-7.3v-7.3z"/>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="50" y="29" font-size="18" font-weight="700">Windows</text>
+      <text x="50" y="47" font-size="11.5">x64 · EXE</text>
+    </g>
+  </g>
+  <path d="M196 23v12m-5-5 5 5 5-5m-12 6v4h14v-4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
