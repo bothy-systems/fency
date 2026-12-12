@@ -113,7 +113,7 @@
 		const source = drafts[bout.key]?.source ?? signature(bout);
 		clearDraft(bout.key);
 		drafts[bout.key] = { source, values: [top, bottom] };
-		if (source !== signature(bout)) return;
+		if (source !== signature(bout) || (input && bout.winner)) return;
 		if (!top && !bottom) delete drafts[bout.key];
 		function restore() {
 			if (!bout.winner) return;
@@ -231,7 +231,12 @@
 							>
 								<form
 									oninput={(input) => typed(bout, input.currentTarget, input.target)}
-									onchange={(change) => {
+									onfocusout={(change) => {
+										if (
+											change.relatedTarget instanceof Node &&
+											change.currentTarget.contains(change.relatedTarget)
+										)
+											return;
 										if (drafts[bout.key] && !level[bout.key]) typed(bout, change.currentTarget);
 									}}
 									onsubmit={(submit) => submit.preventDefault()}

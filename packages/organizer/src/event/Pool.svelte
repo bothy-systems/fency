@@ -50,18 +50,19 @@
 	let level = $state<Record<string, [number, number]>>({});
 	let problems = $state<Record<string, string>>({});
 
+	// A correction can change both halves. Don't review an intermediate score as
+	// the operator moves between boxes, or overwrite a result received mid-edit.
+	const editing = new Map<string, string>();
+	function restore(bout: Pool['bouts'][number], form: HTMLFormElement) {
+		form.right.value = String(bout.result?.hits[0] ?? '');
+		form.left.value = String(bout.result?.hits[1] ?? '');
+	}
 	function typed(bout: Pool['bouts'][number], form: HTMLFormElement) {
 		const [right, left] = [form.right.value, form.left.value];
 		delete level[bout.key];
 		delete problems[bout.key];
-		// Keep the recorded score on the sheet while a correction is being reviewed.
-		function restore() {
-			if (!bout.result) return;
-			form.right.value = String(bout.result.hits[0]);
-			form.left.value = String(bout.result.hits[1]);
-		}
 		if (right === '' && left === '') {
-			restore();
+			if (bout.result) restore(bout, form);
 			return bout.result && onscore(bout, null);
 		}
 		if (right === '' || left === '') return;
@@ -69,7 +70,7 @@
 		const problem = checkScore([hits[1], hits[0]], hits[0] >= hits[1] ? 'right' : 'left', target);
 		if (problem) problems[bout.key] = problem;
 		else {
-			restore();
+			if (bout.result) restore(bout, form);
 			if (hits[0] === hits[1]) level[bout.key] = hits;
 			else onscore(bout, hits, hits[0] > hits[1] ? 'right' : 'left');
 		}
@@ -109,7 +110,23 @@
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
-			oninput={(input) => typed(bout, input.currentTarget)}
+			oninput={(input) => {
+				if (!bout.result && !editing.has(bout.key)) return typed(bout, input.currentTarget);
+				if (!editing.has(bout.key)) editing.set(bout.key, JSON.stringify(bout.result));
+			}}
+			onfocusout={(out) => {
+				const form = out.currentTarget;
+				if (out.relatedTarget instanceof Node && form.contains(out.relatedTarget)) return;
+				const source = editing.get(bout.key);
+				if (!source) return;
+				editing.delete(bout.key);
+				if (source !== JSON.stringify(bout.result)) {
+					restore(bout, form);
+					problems[bout.key] = t('de_received_change');
+					return;
+				}
+				typed(bout, form);
+			}}
 			onsubmit={(submit) => submit.preventDefault()}
 		>
 			<label>

@@ -70,5 +70,7 @@ export function onward(pressed: KeyboardEvent) {
 	const boxes = [
 		...part.querySelectorAll<HTMLInputElement>('input[type="number"]:not(:disabled)')
 	].filter((input) => input.getClientRects().length);
-	boxes[boxes.indexOf(box) + 1]?.focus();
+	const next = boxes[boxes.indexOf(box) + 1];
+	if (next) next.focus();
+	else box.blur();
 }
