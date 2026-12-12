@@ -1,0 +1,587 @@
+<script lang="ts">
+	import { useI18n } from '../i18n/index.ts';
+	const { t } = useI18n();
+	import { tick, untrack } from 'svelte';
+	import type { BfMember } from '@fency/rules/bf';
+	import {
+		compareRank,
+		PLACES,
+		put,
+		type Fencer,
+		type SeedingConfig
+	} from '@fency/rules/competition';
+	import type { Gender, Weapon } from '@fency/rules/events';
+	import type { RankingSource } from '@fency/rules/rankings';
+	import { bfStatus, fetchBfBatch, isBfCompetition, isBfLicence } from './bf.ts';
+	import EntryForm from './EntryForm.svelte';
+	import Paste from './Paste.svelte';
+	import PaymentBadge, { type PaymentBadgeStatus } from './PaymentBadge.svelte';
+	import Rankings from './Rankings.svelte';
+	import { useOrganizer } from '../organizer.ts';
+	let {
+		event,
+		kind,
+		bf,
+		payments,
+		country,
+		rankings,
+		seeding,
+		entered,
+		present,
+		seeds,
+		ready,
+		drawnIn,
+		drawn,
+		sparring = false,
+		paper,
+		set,
+		id
+	}: {
+		event: string;
+		kind: { weapon: Weapon; gender: Gender; category: string };
+		bf: boolean;
+		payments?: Record<string, PaymentBadgeStatus>;
+		country: string;
+		rankings: RankingSource[];
+		seeding?: SeedingConfig;
+		entered: Fencer[];
+		present: Fencer[];
+		seeds: Map<string, number>;
+		ready: boolean;
+		drawnIn: Set<string>;
+		drawn: boolean;
+		sparring?: boolean;
+		paper?: (part: string) => unknown;
+		set: (sets: [string, unknown][]) => unknown;
+		id: () => string;
+	} = $props();
+	import ScoreConfirm from './ScoreConfirm.svelte';
+	let privacy = $state<boolean | null>(null);
+	let finding = $state('');
+	let filter = $state<'all' | 'here' | 'missing'>('all');
+	let search = $state<HTMLInputElement>();
+	const filtered = $derived(!!finding.trim() || filter !== 'all');
+	function review() {
+		finding = '';
+		filter = 'missing';
+		search?.focus();
+	}
+	function checkMatch(e: KeyboardEvent) {
+		if (e.key !== 'Enter' || e.isComposing || !finding.trim() || listed.length !== 1 || editing)
+			return;
+		e.preventDefault();
+		const only = checkable[0];
+		if (!only || only.present) return;
+		void set([put('present', event, only.id, true)]);
+		finding = '';
+	}
+	$effect(() => {
+		window.addEventListener('fency-review-absence', review);
+		return () => window.removeEventListener('fency-review-absence', review);
+	});
+
+	let sort = $state<'name' | 'seeding'>('name');
+	const anySeeded = $derived(seeds.size > 0);
+	const listed = $derived.by(() => {
+		const matching = entered.filter(
+			(fencer) =>
+				fencer.id === editing ||
+				((filter === 'all' || (filter === 'here') === (fencer.present || drawnIn.has(fencer.id))) &&
+					`${fencer.name} ${fencer.club} ${fencer.division ?? ''} ${fencer.licence} ${fencer.rating ?? ''}`
+						.toLowerCase()
+						.includes(finding.trim().toLowerCase()))
+		);
+		if (sort !== 'seeding' || !anySeeded) return matching;
+		return matching.toSorted(
+			(a, b) =>
+				(seeds.get(a.id) ?? Infinity) - (seeds.get(b.id) ?? Infinity) || compareRank(a, b, seeding)
+		);
+	});
+	// What the event looks up in fency.events' public records, for an event of its kind.
+	const organizer = useOrganizer();
+	const ask = (path: string) => organizer.api.lookup.query(path, kind);
+	// A box for each of the event's rankings, and for any a fencer has a place in already.
+	const shown = $derived(
+		Math.max(
+			1,
+			rankings.length,
+			...entered.map((fencer) => PLACES.findLastIndex((place) => fencer[place]) + 1)
+		)
+	);
+	let editing = $state<string | null>(null);
+	const changing = $derived(entered.find((fencer) => fencer.id === editing));
+	const fixed = $derived(!!changing && drawn);
+	/** A fencer's place in the first ranking, or in brackets the next they have one in. */
+	const rankOf = (fencer: Fencer) => {
+		const later = PLACES.slice(1).find((place) => fencer[place]);
+		return fencer.rank ?? (later ? `(${fencer[later]})` : fencer.rating || '\u2014');
+	};
+
+	async function change(fencer: string) {
+		editing = fencer;
+		await tick();
+		document.getElementById('family')?.focus();
+	}
+	/** Every name kept off the published pages, or every name on them: a youth event's, say. */
+	const naming = (hidden: boolean) => {
+		privacy = null;
+		return set(
+			entered
+				.filter((fencer) => !!fencer.hidden !== hidden)
+				.map(({ id: fencer, name, present: here, hidden: was, ...rest }) =>
+					put('fencer', event, fencer, hidden ? { ...rest, hidden } : rest)
+				)
+		);
+	};
+	const checkable = $derived(listed.filter((fencer) => !drawnIn.has(fencer.id)));
+	const anyRanked = $derived(
+		entered.some((fencer) => fencer.rank || fencer.rating || PLACES.some((place) => fencer[place]))
+	);
+	const everyone = (here: boolean) =>
+		set(
+			checkable
+				.filter((fencer) => fencer.present !== here)
+				.map((fencer) => put('present', event, fencer.id, here))
+		);
+	// Automatically check GBR licences against British Fencing for UK competitions only, max 4 at a time.
+	const checkBf = $derived(bf && isBfCompetition(country));
+	let bfRecords = $state<Record<string, BfMember | null | false | undefined>>({});
+	$effect(() => {
+		if (!checkBf || !ready) return;
+		const missing = [
+			...new Set(entered.filter(isBfLicence).map((fencer) => fencer.licence))
+		].filter((licence) => !untrack(() => licence in bfRecords));
+		if (!missing.length) return;
+		for (const licence of missing) bfRecords[licence] = undefined;
+		fetchBfBatch(missing, ask, (licence, record) => {
+			bfRecords[licence] = record;
+		});
+	});
+</script>
+
+<!-- The tab says what this is: the heading is for screen readers, the count for everyone. -->
+<h2 id="entries">
+	<span class="sr-only">{t('fencers_7be305')}</span>
+	<small
+		>{t('value1_here_of_915109', {
+			value1: present.length,
+			value2: entered.length
+		})}</small
+	>
+</h2>
+<svelte:element
+	this={drawn ? 'details' : 'div'}
+	class="entries-list"
+	open={drawn ? false : undefined}
+>
+	{#if drawn}<summary>{t('the_list_of_a8a260')}</summary>{/if}
+	{#if entered.length > 0 || anySeeded || (paper && entered.length)}
+		<div class="list-controls no-print">
+			{#if entered.length > 0}
+				<label class="finding">
+					{t('find_822b2a')}
+					<input
+						data-check
+						type="search"
+						bind:this={search}
+						onkeydown={checkMatch}
+						bind:value={finding}
+						placeholder={t('a_name_or_e3ac64')}
+					/>
+				</label>
+			{/if}
+			<select class="scope" aria-label={t('here_aa3b17')} bind:value={filter}>
+				<option value="all">{t('fency_overview_filter_all')} ({entered.length})</option>
+				<option value="here">{t('here_aa3b17')} ({present.length})</option>
+				<option value="missing"
+					>{t('ux_missing', { value1: entered.length - present.length })}</option
+				>
+			</select>
+			{#if anySeeded}
+				<label class="sorting">
+					{t('sort_by')}
+					<select bind:value={sort}>
+						<option value="name">{t('name_dcd1d5')}</option>
+						<option value="seeding">{t('sort_by_seeding')}</option>
+					</select>
+				</label>
+			{/if}
+			{#if paper && entered.length}
+				<button
+					type="button"
+					class="button quiet print-btn"
+					onclick={() => {
+						finding = '';
+						filter = 'all';
+						paper('entries');
+					}}
+				>
+					{t('desk_print')}
+				</button>
+			{/if}
+		</div>
+	{/if}
+	{#if filtered && !listed.length}<p role="status">
+			{t('fencers_7be305')} · 0
+			<button
+				class="link-button"
+				onclick={() => {
+					finding = '';
+					filter = 'all';
+				}}>{t('fency_overview_filter_all')}</button
+			>
+		</p>{/if}
+	{#if entered.length}
+		<div data-part="entries" class="scroll">
+			<table class="entries">
+				<thead>
+					<tr>
+						<th scope="col">{t('here_aa3b17')}</th>
+						{#if anySeeded}<th scope="col" class="rank">{t('seed_column')}</th>{/if}
+						<th scope="col">{t('fencer_464e1e')}</th>
+						{#if anyRanked}<th scope="col" class="rank">{t('ranking_2ef9d5')}</th>{/if}
+						<th scope="col" class="sig-col print-only">{t('print_signature_column')}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each listed as fencer (fencer.id)}
+						{@const flag = checkBf ? bfStatus(fencer, bfRecords[fencer.licence], t) : null}
+						<tr class:here={fencer.present || drawnIn.has(fencer.id)}>
+							<td>
+								<label class="attendance">
+									<input
+										type="checkbox"
+										checked={fencer.present || drawnIn.has(fencer.id)}
+										disabled={drawnIn.has(fencer.id)}
+										aria-label={t('value1_is_here_5c4f35', { value1: fencer.name })}
+										onchange={(change) =>
+											set([put('present', event, fencer.id, change.currentTarget.checked)])}
+									/>
+								</label>
+							</td>
+							{#if anySeeded}<td class="rank">{seeds.get(fencer.id) ?? '\u2014'}</td>{/if}
+							<td class="who">
+								<!-- The name changes them: the button says whose, as the row does. -->
+								<div class="who-head">
+									<button
+										class="name"
+										aria-label={t('change_value1_a6091e', { value1: fencer.name })}
+										onclick={() => change(fencer.id)}
+										><strong><span class="family">{fencer.family}</span> {fencer.given}</strong
+										></button
+									>
+									{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span>{/if}
+									{#if flag}
+										<span class="bf-flag {flag.tone}" title={flag.detail}>{flag.label}</span>
+									{/if}
+									<PaymentBadge status={payments?.[fencer.id]} />
+								</div>
+								<small>{[fencer.club, fencer.nation].filter(Boolean).join(' · ')}</small>
+								{#if flag && (flag.tone === 'bad' || flag.tone === 'warn')}
+									<small class="bf-note {flag.tone}">{flag.detail}</small>
+								{/if}
+								{#if fencer.hidden}<small>{t('name_not_published_c841d3')}</small>{/if}
+								{#if drawnIn.has(fencer.id)}<small>{t('in_the_draw_523a4c')}</small>{/if}
+							</td>
+							{#if anyRanked}<td class="rank">{rankOf(fencer)}</td>{/if}
+							<td class="sig-col print-only"></td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+	{#if fixed}
+		<p class="hint">{t('their_club_and_80a5d7')}</p>
+	{/if}
+	{#if entered.length}
+		<p class="bulk">
+			{#if checkable.some((fencer) => !fencer.present)}
+				<button class="link-button" onclick={() => everyone(true)}
+					>{filtered
+						? t('ux_check', { value1: checkable.filter((f) => !f.present).length })
+						: t('everyone_is_here_d33f87')}</button
+				>
+			{/if}
+			{#if checkable.some((fencer) => fencer.present)}
+				<button class="link-button" onclick={() => everyone(false)}
+					>{filtered
+						? t('ux_uncheck', { value1: checkable.filter((f) => f.present).length })
+						: t('nobody_is_here_f34c5a')}</button
+				>
+			{/if}
+		</p>
+		<!-- Publishing is an account's: before signing in, nothing is published to keep them off. -->
+		{#if organizer.account() && !filtered}
+			{#if privacy !== null}<ScoreConfirm
+					message={t(privacy ? 'names_hide_all' : 'names_show_all') + ' (' + entered.length + ')?'}
+					onconfirm={() => privacy !== null && naming(privacy)}
+					oncancel={() => (privacy = null)}
+				/>{:else}
+				<p class="bulk">
+					{#if entered.some((fencer) => !fencer.hidden)}
+						<button class="link-button" onclick={() => (privacy = true)}
+							>{t('names_hide_all')}</button
+						>
+					{:else}
+						<button class="link-button" onclick={() => (privacy = false)}
+							>{t('names_show_all')}</button
+						>
+					{/if}
+				</p>{/if}
+		{/if}
+		{#if drawnIn.size}
+			<p class="hint">{t('those_in_the_f0c6a9')}</p>
+		{/if}
+	{:else if ready}
+		<p>{t('no_fencers_yet_311cc2')}</p>
+	{/if}
+
+	<div class="intake" class:empty={!entered.length}>
+		<EntryForm
+			{event}
+			gender={kind.gender}
+			{bf}
+			{country}
+			{shown}
+			{entered}
+			{changing}
+			{fixed}
+			{ready}
+			{drawnIn}
+			{set}
+			{id}
+			{ask}
+			oncancel={() => (editing = null)}
+		/>
+
+		<fieldset class="import-slot" disabled={!ready} aria-label={t('import_heading')}>
+			<Paste {event} {kind} {entered} {present} {drawn} {set} {id} />
+		</fieldset>
+	</div>
+
+	{#if !sparring}
+		<fieldset disabled={!ready} aria-label={t('rankings_title')}>
+			<Rankings {event} {rankings} {seeding} {entered} {drawn} {ready} {set} {ask} />
+		</fieldset>
+	{/if}
+</svelte:element>
+
+<style>
+	.scope {
+		width: auto;
+		max-width: 100%;
+		min-height: var(--target);
+		font-size: var(--text-sm);
+	}
+	.list-controls {
+		background: var(--paper);
+		padding-block: var(--space-1);
+	}
+	@media screen and (min-width: 65rem) and (min-height: 40rem) {
+		.list-controls {
+			position: sticky;
+			top: calc(var(--pane-top, 0px) + 6rem);
+			z-index: 1;
+		}
+	}
+
+	.family {
+		text-transform: uppercase;
+	}
+	h2,
+	.who-head,
+	.bulk,
+	.list-controls {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	h2 {
+		align-items: baseline;
+		gap: var(--space-2);
+	}
+	.entries {
+		table-layout: fixed;
+	}
+	.entries td {
+		vertical-align: middle;
+	}
+	.entries th:first-child {
+		text-align: center;
+		width: 3rem;
+	}
+	.rank {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.entries th.rank {
+		width: 4.5rem;
+	}
+	.who {
+		overflow-wrap: anywhere;
+	}
+	.who-head {
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.bf-flag {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.1rem 0.45rem;
+		border: 0;
+		border-radius: var(--radius-xs);
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		line-height: 1.25;
+		white-space: nowrap;
+	}
+	.bf-flag.ok {
+		color: var(--good);
+		background: var(--mint-soft);
+	}
+	.bf-flag.warn,
+	.entries small.bf-note.warn {
+		color: var(--sun-ink);
+	}
+	.bf-flag.warn {
+		background: var(--sun-soft);
+	}
+	.bf-flag.bad,
+	.entries small.bf-note.bad {
+		color: var(--bad);
+		font-weight: 600;
+	}
+	.bf-flag.bad {
+		background: var(--bad-soft);
+	}
+	.bf-flag.muted {
+		color: var(--ink-soft);
+		background: var(--surface);
+	}
+	.bulk {
+		gap: var(--space-3);
+		margin-block: var(--space-2);
+	}
+	.bulk:empty {
+		display: none;
+	}
+	.name {
+		padding: 0.2rem 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.name:hover strong,
+	.name:focus-visible strong {
+		text-decoration: underline;
+	}
+	.entries small {
+		display: block;
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
+	}
+	.attendance {
+		display: grid;
+		place-items: center;
+		min-height: var(--target);
+		cursor: pointer;
+	}
+	.attendance input {
+		width: 1.125rem;
+		height: 1.125rem;
+		margin: 0;
+	}
+	.entries td:first-child {
+		padding: 0;
+	}
+	.here {
+		background: var(--mint-soft);
+	}
+	.list-controls {
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		margin-bottom: var(--space-2);
+	}
+	.finding,
+	.sorting {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+	.finding {
+		flex: 1 1 14rem;
+		min-width: 0;
+		max-width: 24rem;
+	}
+	.finding input {
+		min-width: 0;
+	}
+	.sorting select {
+		width: auto;
+		min-height: var(--target);
+	}
+	.intake .import-slot {
+		margin: 0;
+	}
+	.entries-list > summary {
+		margin-bottom: var(--space-2);
+	}
+	.intake {
+		display: grid;
+		gap: var(--space-3);
+		margin-block: var(--space-3);
+	}
+	.intake.empty .import-slot {
+		order: -1;
+	}
+	fieldset {
+		min-width: 0;
+		display: grid;
+		gap: var(--space-2);
+		margin: 0 0 var(--space-3);
+		padding: 0;
+		border: 0;
+	}
+	.print-btn {
+		margin-inline-start: auto;
+	}
+	@media (max-width: 40rem) {
+		.entries {
+			table-layout: auto;
+		}
+		.entries th.rank {
+			width: auto;
+		}
+	}
+	@media print {
+		.scroll {
+			overflow: visible;
+			background: none;
+		}
+		.entries {
+			font-size: 9.5pt;
+		}
+		.entries button {
+			min-height: 0;
+			padding: 0;
+		}
+		.sig-col {
+			display: table-cell;
+			width: 9rem;
+		}
+		.here {
+			background: none;
+		}
+		.attendance input[type='checkbox'] {
+			width: 0.9rem;
+			height: 0.9rem;
+		}
+	}
+</style>

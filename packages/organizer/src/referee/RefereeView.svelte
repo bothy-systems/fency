@@ -1,0 +1,416 @@
+<script module lang="ts">
+	export type { RefereeEvent } from './jobs.ts';
+</script>
+
+<script lang="ts">
+	// Shared referee & check-in desk phone view used both on fency.events (/referee/[id]) and
+	// served directly from the desktop app's offline fency.local (http://<host-ip>:50180/referee/[id]).
+	import type { Snippet } from 'svelte';
+	import { useI18n } from '../i18n/index.ts';
+	const { label: say, title, t } = useI18n();
+	import { printed, put } from '@fency/rules/competition';
+	import { isTeamEvent } from '@fency/rules/events';
+	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
+	import Bout from './Bout.svelte';
+	import Desk from './Desk.svelte';
+	import TeamBout from './TeamBout.svelte';
+	import { refereeViewData, type Job, type RefereeEvent, type Run } from './jobs.ts';
+
+	type PaymentStatus = 'paid' | 'free' | 'refunded' | 'disputed';
+
+	let {
+		competition,
+		events,
+		payments = {},
+		desk = false,
+		me,
+		postLog,
+		devicePrefix,
+		streamBase = '',
+		streamToken = '',
+		onrevoked,
+		header
+	}: {
+		competition: { id: string; name: string };
+		events: RefereeEvent[];
+		payments?: Record<string, PaymentStatus>;
+		desk?: boolean;
+		me: { id: string; label: string };
+		postLog: (init: RequestInit) => Promise<Response>;
+		devicePrefix?: string;
+		streamBase?: string;
+		streamToken?: string;
+		onrevoked?: () => void;
+		header?: Snippet;
+	} = $props();
+
+	const session = new PhoneSessionStore(() => ({
+		competitionId: competition.id,
+		actor: me.id,
+		postLog,
+		devicePrefix,
+		streamBase,
+		streamToken,
+		pollMs: 3000,
+		onRevoked: onrevoked
+	}));
+
+	$effect(() => session.connect());
+
+	const log = $derived(session.log);
+	const ready = $derived(session.ready);
+	const connected = $derived(session.connected);
+	const waiting = $derived(session.waiting);
+	const refused = $derived(session.refused);
+
+	const derivedView = $derived(refereeViewData(log, events, me, say, t));
+	const mine = $derived(derivedView.mine);
+	const jobs = $derived(derivedView.jobs);
+	const theirs = $derived(derivedView.theirs);
+	const some = $derived(mine.some((event) => event.pools.length || event.bouts.length));
+
+	const barred = (bout: Run) =>
+		bout.sides.find((side) =>
+			bout.given.some((card) => card.colour === 'black' && card.fencer === side.id)
+		);
+	let opened = $state<string | null>(null);
+	const OPEN = $derived(`fency-open-${competition.id}`);
+	let restored = false;
+	$effect(() => {
+		if (!ready || restored) return;
+		restored = true;
+		opened = sessionStorage.getItem(OPEN);
+	});
+	const show = (bout: string | null) => {
+		opened = bout;
+		if (bout) sessionStorage.setItem(OPEN, bout);
+		else sessionStorage.removeItem(OPEN);
+	};
+	const begun = $derived(
+		new Set(
+			ready && !opened
+				? jobs
+						.flatMap((job) => job.bouts)
+						.filter((bout) => (localStorage.getItem(`fency-bout-${bout.id}`) ?? '[]') !== '[]')
+						.map((bout) => bout.id)
+				: []
+		)
+	);
+	const open = $derived(jobs.flatMap((job) => job.bouts).find((bout) => bout.id === opened));
+
+	const gone = $derived.by(() => {
+		if (!ready || !opened || open) return null;
+		const [place, key] = opened.split('|');
+		const found = mine.flatMap((event) => event.every).find((one) => one.place === place);
+		const bout = found && 'bouts' in found && found.bouts.find((one) => one.key === key);
+		const out = bout && [bout.right, bout.left].find((fencer) => fencer.out);
+		if (out)
+			return t('value1_has_value2_d62abe', {
+				value1: out.name,
+				value2: out.out === 'excluded' ? t('been_excluded_3f47e6') : t('withdrawn_fd60c4')
+			});
+		const what = found && 'bouts' in found ? 'pool' : t('bout_3c9175');
+		const now = found && !theirs(found.where) && printed(found.where.referee);
+		return t('the_value1_you_a23a15', {
+			value1: what,
+			value2: now ? t('has_been_given_5473a8', { value1: now }) : t('is_no_longer_318bcb')
+		});
+	});
+</script>
+
+<svelte:head
+	><title
+		>{t(desk ? 'desk_title' : 'refereeing_value1_8b8c15', {
+			value1: competition.name
+		})}</title
+	></svelte:head
+>
+
+{#if !open && header}{@render header()}{/if}
+<main class="narrow" class:scoring={!!open}>
+	{#if !open}<h1>{competition.name}</h1>{/if}
+	{#if !(ready && connected && !waiting && open)}
+		<p class="status" class:pending={!connected || waiting > 0} role="status">
+			{#if !ready}
+				{t('opening_this_phones_90c691')}
+			{:else if connected && !waiting}
+				{desk ? t('desk_as') : t('refereeing_as_f74338')} <strong>{me.label}</strong>{t(
+					'everything_is_sent_842627'
+				)}
+			{:else}
+				{#if !connected}<strong>{t('no_connection_82de3a')}</strong>{/if}
+				{t('saved_on_this_ebe1cc', {
+					value1: waiting ? t('value1_to_send_b7e26a', { value1: waiting }) : ''
+				})}
+			{/if}
+		</p>
+	{/if}
+
+	{#if refused}
+		<p class="error" role="alert">{t('something_you_sent_61e2f3')}</p>
+	{/if}
+
+	{#if gone}
+		<p class="error">
+			<span role="alert">{gone}</span>
+			<button class="link-button" onclick={() => show(null)}>{t('ok_565339')}</button>
+		</p>
+	{/if}
+
+	{#if desk}
+		{#if ready}<Desk {log} {events} {payments} set={(writes) => session.write(writes)} />{/if}
+	{:else if open}
+		{#key open.id}
+			{#if isTeamEvent(open.event)}
+				<TeamBout
+					eventId={open.event.id}
+					matchId={open.matchId}
+					title={open.title}
+					sides={open.teamSides}
+					epee={open.event.weapon === 'epee'}
+					{log}
+					onwrites={(writes) => session.write(writes)}
+					onresult={(hits, winner) => session.write([open.sendTeam(hits, winner)])}
+					onclose={() => show(null)}
+				/>
+			{:else}
+				<Bout
+					title={open.title}
+					sides={open.sides}
+					target={open.target}
+					epee={open.event.weapon === 'epee'}
+					seeds={open.seeds}
+					ranks={open.ranks}
+					kept={open.kept}
+					cards={open.given.filter((one) => one.at === open.at)}
+					storage="fency-bout-{open.id}"
+					onresult={(hits, winner) => session.write([open.send(hits, winner)])}
+					oncard={(id, fencer, colour) =>
+						session.write([
+							put('card', open.event.id, id, { fencer, colour, at: open.at, by: me.label })
+						])}
+					onback={(id) => session.write([put('card', open.event.id, id, null)])}
+					onclose={() => show(null)}
+				/>
+			{/if}
+		{/key}
+	{:else}
+		{#if ready && !some}
+			<p class="panel">{t('you_havent_been_6603d8')}</p>
+		{/if}
+		{#snippet line(job: Job & { next?: Run; after?: Run }, bout: Run)}
+			<li class:next={bout === job.next}>
+				{#if bout === job.next}
+					<small>{begun.has(bout.id) ? t('in_progress_c1f88e') : t('next_on_the_c26259')}</small>
+				{/if}
+				<span class="who">
+					<span class:won={bout.kept?.winner === 1}>{bout.sides[1].name}</span>
+					<span class="result" class:kept={!!bout.kept}
+						>{bout.kept ? `${bout.kept.hits[1]}–${bout.kept.hits[0]}` : t('v_4c9448')}</span
+					>
+					<span class:won={bout.kept?.winner === 0}>{bout.sides[0].name}</span>
+				</span>
+				{#if bout === job.after}<small class="stopped">{t('get_ready_9d54d3')}</small>{/if}
+				{#if bout.asked}
+					<small class="stopped"> {t('two_different_scores_c2e525')} </small>
+				{/if}
+				{#if barred(bout) && !bout.kept}
+					<small class="stopped">
+						{t('value1_has_a_2ad96e', { value1: barred(bout)!.name })}
+					</small>
+					{#if bout.given.some((card) => card.colour === 'black' && card.at === bout.at)}
+						<button class="link-button" onclick={() => show(bout.id)}>
+							{t('open_the_bout_77418f')}
+						</button>
+					{/if}
+				{:else if bout === job.next}
+					<button class="button" onclick={() => show(bout.id)}>
+						{begun.has(bout.id) ? t('carry_on_with_c9e506') : t('start_the_bout_1c2463')}
+					</button>
+				{:else if bout.kept}
+					<button
+						class="link-button"
+						aria-label={t('correct_value1_against_5e1582', {
+							value1: bout.sides[1].name,
+							value2: bout.sides[0].name
+						})}
+						onclick={() => show(bout.id)}
+					>
+						{t('correct_aca01a')}
+					</button>
+				{/if}
+			</li>
+		{/snippet}
+		{#each jobs as job (job.id)}
+			{@const next = job.bouts.find((bout) => !bout.kept && !barred(bout))}
+			{@const after = job.bouts.find((bout) => !bout.kept && !barred(bout) && bout !== next)}
+			{@const now = job.bouts.filter(
+				(bout) => bout === next || bout === after || bout.asked || (!bout.kept && barred(bout))
+			)}
+			{@const fenced = job.bouts.filter((bout) => bout.kept && !now.includes(bout))}
+			{@const later = job.bouts.filter((bout) => !bout.kept && !now.includes(bout))}
+			<article class="panel" aria-label={job.name}>
+				<h2>{job.name}</h2>
+				<p class="about">
+					{title(job.event)}{job.bouts.length > 1
+						? t('value1_of_value2_8edf5b', {
+								value1: job.bouts.filter((bout) => bout.kept).length,
+								value2: job.bouts.length
+							})
+						: ''}
+				</p>
+				{#if job.bouts.length > 1}
+					<progress
+						value={job.bouts.filter((bout) => bout.kept).length}
+						max={job.bouts.length}
+						aria-label={job.name}
+					></progress>
+				{/if}
+				<ol>
+					{#each now as bout (bout.id)}{@render line({ ...job, next, after }, bout)}{/each}
+				</ol>
+				{#if later.length}
+					<details>
+						<summary>{t('value1_more_to_1017d9', { value1: later.length })}</summary>
+						<ol>
+							{#each later as bout (bout.id)}{@render line(job, bout)}{/each}
+						</ol>
+					</details>
+				{/if}
+				{#if fenced.length}
+					<details>
+						<summary>{t('value1_fenced_correct_4685a3', { value1: fenced.length })}</summary>
+						<ol>
+							{#each fenced as bout (bout.id)}{@render line(job, bout)}{/each}
+						</ol>
+					</details>
+				{/if}
+				{#if !next && job.bouts.length > 1}
+					<p>{t('every_bout_is_8c456e')}</p>
+				{/if}
+			</article>
+		{/each}
+	{/if}
+</main>
+
+<style>
+	.status {
+		padding-block: var(--space-2);
+		border-bottom: 1px solid var(--rule);
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
+	}
+	.status:empty {
+		display: none;
+	}
+	.status.pending {
+		padding: var(--space-2);
+		border: 1px solid var(--sun-border);
+		border-radius: var(--radius-sm);
+		background: var(--sun-soft);
+		color: var(--sun-ink);
+	}
+	progress {
+		display: block;
+		margin-bottom: var(--space-2);
+	}
+	.who {
+		flex: 1 1 11rem;
+		min-width: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.who > span {
+		overflow-wrap: anywhere;
+	}
+	.who > span:first-child {
+		text-align: right;
+	}
+	.result {
+		min-width: 5.2ch;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-soft);
+	}
+	.result.kept {
+		padding: var(--space-0) var(--space-1);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--ink);
+		font-weight: 700;
+		white-space: nowrap;
+	}
+	.next .who {
+		flex-basis: 100%;
+	}
+
+	article {
+		margin-top: var(--space-3);
+	}
+
+	.about {
+		font-size: var(--text-sm);
+		color: var(--ink-soft);
+	}
+
+	ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-2);
+		padding-block: var(--space-2);
+		border-top: 1px solid var(--rule);
+	}
+
+	li > .link-button {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
+
+	.next {
+		margin-block: var(--space-2);
+		padding: var(--space-2);
+		background: var(--mint-soft);
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-sm);
+	}
+
+	.next small {
+		flex-basis: 100%;
+	}
+
+	.next .button {
+		flex-basis: 100%;
+		min-height: 3.5rem;
+	}
+
+	small {
+		color: var(--ink-soft);
+	}
+
+	summary {
+		padding-block: var(--space-2);
+	}
+
+	.won {
+		font-weight: 700;
+	}
+
+	.stopped {
+		flex-basis: 100%;
+	}
+
+	main.scoring {
+		padding-block: var(--space-2) var(--space-4);
+	}
+</style>

@@ -1,0 +1,60 @@
+/* ELO uses Fency's existing type, panels and controls, with a restrained brand accent. */
+.elo-hero {
+	margin-block: var(--space-4);
+}
+.elo-eyebrow,
+.elo-hero > p.elo-wordmark {
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+	margin-bottom: var(--space-1);
+}
+.elo-link {
+	display: inline-block;
+	padding-block: var(--space-1);
+	font-size: var(--text-sm);
+	text-underline-offset: 0.2em;
+}
+.elo-score {
+	display: inline-block;
+	padding: 0.16em 0.55em;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-xs);
+	background: var(--surface);
+	color: var(--ink);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.elo-profile {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-2);
+	margin-top: var(--space-3);
+}
+.elo-profile strong {
+	font: 700 var(--text-xl) / 1.2 var(--font-display);
+}
+.elo-profile small {
+	color: var(--ink-soft);
+}
+.elo-population {
+	flex-basis: 100%;
+}
+
+.elo-history {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	margin-inline: var(--space-1);
+	font-size: var(--text-sm);
+}
+.elo-wordmark {
+	text-decoration: none;
+}
+
+.elo-context {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-2);
+	max-width: 100%;
+}

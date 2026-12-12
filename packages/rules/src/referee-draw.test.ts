@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { keys, pools, put, standings, tableau } from './competition.ts';
+import { fieXml, refereeUsageCsv } from './export.ts';
+import { Log } from './log.ts';
+import {
+	drawPoolReferees,
+	drawTableReferees,
+	parseReferees,
+	parseWeapons,
+	refereeUsage,
+	type FieReferee
+} from './referee-draw.ts';
+import { parseClock, schedulePools, scheduleTableau } from './schedule.ts';
+
+const event = 'ref-draw-event';
+
+function mulberry32(seed: number) {
+	let a = seed >>> 0;
+	return () => {
+		a |= 0;
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+test('drawTableReferees draws neutral-nationality referees across T256, T128, and T64 with zero compatriot or time-slot conflicts', () => {
+	const nations = [
+		'FRA',
+		'ITA',
+		'USA',
+		'JPN',
+		'KOR',
+		'HUN',
+		'GER',
+		'GBR',
+		'ESP',
+		'POL',
+		'CHN',
+		'EGY'
+	];
+	const referees: FieReferee[] = nations.flatMap((nation, idx) => [
+		{
+			id: `ref-a-${nation}`,
+			label: `RefA ${nation}`,
+			club: `ClubA ${nation}`,
+			nation,
+			licence: `FIE-R-${100 + idx}`,
+			category: idx < 6 ? 'A' : 'B',
+			weapons: ['E', 'F']
+		},
+		{
+			id: `ref-b-${nation}`,
+			label: `RefB ${nation}`,
+			club: `ClubB ${nation}`,
+			nation,
+			licence: `FIE-R-${200 + idx}`,
+			category: 'B',
+			weapons: ['E']
+		}
+	]);
+	// Add a sabre-only referee who must NEVER be drawn for an epee table.
+	referees.push({
+		id: 'ref-sabre-only',
+		label: 'Sabre Specialist',
+		club: 'Neutral Club',
+		nation: 'SUI',
+		category: 'A',
+		weapons: ['S']
+	});
+
+	for (const { count, to } of [
+		{ count: 160, to: 32 }, // Incomplete T256 (prelim DE)
+		{ count: 96, to: 1 }, // Complete T128
+		{ count: 64, to: 1 } // Complete T64
+	]) {
+		const desk = new Log('desk');
+		const ids = Array.from({ length: count }, (_, i) => `f${String(i + 1).padStart(3, '0')}`);
+		ids.forEach((id, i) => {
+			desk.write(keys.fencer(event, id), {
+				given: `F${i + 1}`,
+				family: `N${i + 1}`,
+				nation: nations[i % nations.length]!,
+				club: `Club ${i % 24}`,
+				rank: i + 1
+			});
+			desk.write(keys.present(event, id), true);
+		});
+		desk.write(keys.rounds(event), [
+			{ kind: 'de', hits: 15, third: false, ...(to > 1 ? { to } : {}) }
+		]);
+		desk.write(keys.tableau(event, 1), {
+			id: `t-${count}`,
+			pools: '',
+			seeds: ids,
+			...(to > 1 ? { to } : {})
+		});
+
+		// Schedule bouts first across 12 pistes so referee draw must also respect time slots.
+		const pistes = Array.from({ length: 12 }, (_, i) => String(i + 1));
+		const sched = scheduleTableau(tableau(desk.read(), event, 1)!, pistes, {
+			startTime: '10:00',
+			boutMinutes: 20,
+			restMinutes: 10
+		});
+		for (const w of sched) desk.write(...put('where', event, w.place, w.where));
+
+		const scheduledTable = tableau(desk.read(), event, 1)!;
+		const drawn = drawTableReferees(scheduledTable, referees, {
+			weapon: 'epee',
+			boutMinutes: 20,
+			random: mulberry32(42 + count)
+		});
+		assert.equal(drawn.conflicts.length, 0);
+		assert.equal(drawn.writes.length, sched.length);
+		assert.equal(drawn.audit.length, sched.length);
+
+		// Apply referee writes and verify all FIE invariants.
+		for (const w of drawn.writes) desk.write(...put('where', event, w.place, w.where));
+		const finalTable = tableau(desk.read(), event, 1)!;
+
+		const refIntervals = new Map<string, [number, number][]>();
+		for (const round of finalTable.tables) {
+			for (const bout of round.bouts) {
+				if (bout.bye) continue;
+				const ref = referees.find((r) => r.id === bout.where.official);
+				assert.ok(ref, `missing referee on ${bout.key}`);
+				assert.notEqual(ref.id, 'ref-sabre-only', 'sabre-only ref must not be assigned to epee');
+				// Strict nationality neutrality (FIE t.35 / o.80) for every known fencer.
+				if (bout.top) assert.notEqual(ref.nation, bout.top.fencer.nation);
+				if (bout.bottom) assert.notEqual(ref.nation, bout.bottom.fencer.nation);
+				// In QF/SF/Final (size <= 8), Category A referees are preferred when free.
+				if (round.size <= 8) assert.equal(ref.category, 'A');
+				// Zero overlapping time slots per referee.
+				const start = parseClock(bout.where.time!)!;
+				const end = start + 20;
+				const booked = refIntervals.get(ref.id) ?? [];
+				assert.equal(
+					booked.some(([s, e]) => start < e && end > s),
+					false,
+					`double-booked referee ${ref.id} at ${bout.where.time}`
+				);
+				booked.push([start, end]);
+				refIntervals.set(ref.id, booked);
+			}
+		}
+
+		// Verify FIE XML exports full <Arbitre> metadata and parseReferees round-trips it cleanly!
+		if (count === 64) {
+			const xml = fieXml(
+				{
+					competition: { name: 'FIE World Cup', venue: 'Paris', starts: '2026-12-06' },
+					event: { id: event, weapon: 'epee', gender: 'men', category: 'Senior' }
+				},
+				[],
+				finalTable,
+				standings(desk.read(), event)!,
+				undefined,
+				referees
+			);
+			const parsed = parseReferees(xml);
+			assert.ok(parsed.length > 0);
+			assert.ok(parsed.every((r) => r.nation.length === 3 && r.licence.startsWith('FIE-R-')));
+			assert.ok(parsed.some((r) => r.category === 'A'));
+		}
+	}
+
+	assert.deepEqual(parseWeapons('F, epee, S'), ['F', 'E', 'S']);
+});
+
+test('drawPoolReferees avoids compatriot/club conflicts and same-wave double-bookings, and refereeUsage sums hours', () => {
+	const desk = new Log('desk');
+	const ev = 'pool-ref-ev';
+	const fencerSpecs = [
+		// Pool 1: FRA + Salle A
+		{ id: 'f1', club: 'Salle A', nation: 'FRA' },
+		{ id: 'f2', club: 'Salle A', nation: 'FRA' },
+		{ id: 'f3', club: 'Salle B', nation: 'FRA' },
+		// Pool 2: ITA + Salle B
+		{ id: 'f4', club: 'Salle B', nation: 'ITA' },
+		{ id: 'f5', club: 'Salle B', nation: 'ITA' },
+		{ id: 'f6', club: 'Salle C', nation: 'ITA' },
+		// Pool 3: GBR + Salle C
+		{ id: 'f7', club: 'Salle C', nation: 'GBR' },
+		{ id: 'f8', club: 'Salle C', nation: 'GBR' },
+		{ id: 'f9', club: 'Salle A', nation: 'GBR' },
+		// Pool 4: GER + Salle D
+		{ id: 'f10', club: 'Salle D', nation: 'GER' },
+		{ id: 'f11', club: 'Salle D', nation: 'GER' },
+		{ id: 'f12', club: 'Salle D', nation: 'GER' }
+	];
+	fencerSpecs.forEach((f, i) => {
+		desk.write(keys.fencer(ev, f.id), {
+			given: `P${i + 1}`,
+			family: `F${i + 1}`,
+			club: f.club,
+			nation: f.nation,
+			rank: i + 1
+		});
+		desk.write(keys.present(ev, f.id), true);
+	});
+	desk.write(keys.pools(ev), {
+		id: 'dp1',
+		sizes: [3, 3, 3, 3],
+		order: fencerSpecs.map((f) => f.id),
+		made: {
+			pools: [
+				['f1', 'f2', 'f3'],
+				['f4', 'f5', 'f6'],
+				['f7', 'f8', 'f9'],
+				['f10', 'f11', 'f12']
+			],
+			moves: [],
+			clashes: []
+		}
+	});
+	// Schedule into 2 flights: Pools 1 & 2 at 09:00, Pools 3 & 4 at 10:30.
+	const initial = pools(desk.read(), ev)!;
+	for (const w of schedulePools(initial, ['1', '2'], {
+		startTime: '09:00',
+		waveMinutes: 90,
+		date: '2026-12-06'
+	})) {
+		desk.write(...put('where', ev, w.place, w.where));
+	}
+
+	const refs: FieReferee[] = [
+		{ id: 'r1', label: 'Ref FRA', club: 'Salle A', nation: 'FRA', category: 'A', weapons: ['F'] },
+		{ id: 'r2', label: 'Ref ITA', club: 'Salle B', nation: 'ITA', category: 'A', weapons: ['F'] },
+		{ id: 'r3', label: 'Ref GBR', club: 'Salle C', nation: 'GBR', category: 'B', weapons: ['F'] },
+		{ id: 'r4', label: 'Ref Sabre', club: '', nation: 'USA', category: 'A', weapons: ['S'] }
+	];
+
+	const scheduled = pools(desk.read(), ev)!;
+	const drawn = drawPoolReferees(scheduled, refs, {
+		weapon: 'foil',
+		waveMinutes: 90,
+		trials: 10,
+		random: mulberry32(42)
+	});
+	assert.equal(drawn.writes.length, 4);
+	assert.equal(drawn.conflicts.length, 0);
+	for (const w of drawn.writes) {
+		assert.notEqual(w.where.official, 'r4', 'sabre-only referee must be skipped for foil');
+		desk.write(...put('where', ev, w.place, w.where));
+	}
+
+	// Verify zero same-wave double-booking!
+	const after = pools(desk.read(), ev)!;
+	const byWave = new Map<string, Set<string>>();
+	for (const p of after.pools) {
+		const wave = p.where.time ?? '';
+		const set = byWave.get(wave) ?? new Set<string>();
+		assert.equal(set.has(p.where.official!), false, `ref double-booked in wave ${wave}`);
+		set.add(p.where.official!);
+		byWave.set(wave, set);
+	}
+
+	// Verify refereeUsage sums pools, poolBouts, and estimatedMinutes accurately and exports CSV.
+	const usage = refereeUsage(desk.read(), [{ id: ev, weapon: 'foil' }], refs, '2026-12-06');
+	assert.equal(
+		usage.reduce((s, r) => s + r.pools, 0),
+		4
+	);
+	assert.equal(
+		usage.reduce((s, r) => s + r.poolBouts, 0),
+		12
+	);
+	assert.ok(usage.every((r) => r.date === '2026-12-06' && r.estimatedMinutes >= 60));
+	const csv = refereeUsageCsv(usage);
+	assert.ok(csv.startsWith('Date,Referee,Nation,Club,Category,Pools,Pool bouts,DE bouts'));
+});

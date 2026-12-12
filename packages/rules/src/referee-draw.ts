@@ -1,0 +1,685 @@
+// FIE neutral-nationality referee draw for pools and DE tables (T256, T128, T64 -> Final),
+// competition-wide referee usage report, and FIE XML <Arbitres> parser (FIE t.35, o.80, XML v20180201).
+import {
+	clubKey,
+	nationKey,
+	printed,
+	stages,
+	tableauBouts,
+	type DrawnPools,
+	type DrawnTableau,
+	type Where
+} from './competition.ts';
+import { isTeamEvent, type EventFormat, type EventParticipants } from './events.ts';
+import type { State } from './kept.ts';
+import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
+import { defaultBoutMinutes, defaultPoolWaveMinutes, parseClock } from './schedule.ts';
+import { at } from './sure.ts';
+
+export type WeaponCode = 'F' | 'E' | 'S';
+const WEAPON_CODE: Record<string, WeaponCode> = {
+	foil: 'F',
+	epee: 'E',
+	sabre: 'S',
+	F: 'F',
+	E: 'E',
+	S: 'S'
+};
+
+export type FieReferee = WorkingReferee & {
+	/** FIE / IOC 3-letter country code (e.g. "FRA", "ITA", "GBR"). */
+	nation?: string;
+	/** FIE or national referee licence number. */
+	licence?: string;
+	/** Referee qualification category: FIE "A", "B", "P", or national "N" / "C". */
+	category?: string;
+	/** Qualified weapons (e.g. ['F', 'E'] or ['foil', 'epee']). Empty/omitted means any weapon. */
+	weapons?: string[];
+};
+
+export type ParsedXmlReferee = {
+	given: string;
+	family: string;
+	nation: string;
+	club: string;
+	licence: string;
+	category: string;
+};
+
+const ENTITIES: Record<string, string> = {
+	amp: '&',
+	lt: '<',
+	gt: '>',
+	quot: '"',
+	apos: "'"
+};
+
+function attributesOf(attributes: string): Record<string, string> {
+	const set: Record<string, string> = {};
+	for (const [, name, raw] of attributes.matchAll(/(\w+)\s*=\s*"([^"]*)"/g)) {
+		if (!name || raw === undefined) continue;
+		set[name] = raw
+			.replaceAll(/&#(x?)([0-9a-f]+);/gi, (_, hex, code) =>
+				String.fromCodePoint(parseInt(code, hex ? 16 : 10))
+			)
+			.replaceAll(/&(\w+);/g, (whole, entity) => ENTITIES[entity] ?? whole)
+			.replaceAll('\u00a0', ' ')
+			.trim();
+	}
+	return set;
+}
+
+/**
+ * Parses official FIE referee delegations from `<Arbitres><Arbitre .../></Arbitres>` in FIE XML.
+ */
+export function parseReferees(xml: string): ParsedXmlReferee[] {
+	const list = /<Arbitres[\s>][\s\S]*?<\/Arbitres>/.exec(xml)?.[0] ?? '';
+	return [...list.matchAll(/<Arbitre\s([^>]*)>/g)].flatMap(([, attributes]) => {
+		const set = attributesOf(attributes ?? '');
+		if (!set.Nom && !set.Prenom) return [];
+		return [
+			{
+				given: set.Prenom ?? '',
+				family: set.Nom ?? '',
+				nation: (set.Nation ?? '').toUpperCase(),
+				club: set.Club ?? '',
+				licence: set.Licence ?? '',
+				category: (set.Categorie ?? '').toUpperCase()
+			}
+		];
+	});
+}
+
+/** Parses comma/space-separated weapon codes (e.g. "F, E" or "foil,sabre") into normalized codes. */
+export function parseWeapons(raw: string | undefined): WeaponCode[] {
+	if (!raw) return [];
+	const codes = raw
+		.split(/[\s,;/]+/)
+		.map((part) => WEAPON_CODE[part.trim()] ?? WEAPON_CODE[part.trim().toLowerCase()])
+		.filter((code): code is WeaponCode => !!code);
+	return [...new Set(codes)];
+}
+
+/** Whether `ref` is qualified for `weapon` (unrestricted when `weapons` is empty). */
+export function qualifiedForWeapon(ref: FieReferee, weapon?: 'foil' | 'epee' | 'sabre'): boolean {
+	if (!weapon || !ref.weapons?.length) return true;
+	const needed = WEAPON_CODE[weapon];
+	return ref.weapons.some((w) => (WEAPON_CODE[w] ?? WEAPON_CODE[w.toLowerCase()]) === needed);
+}
+
+/** Category priority for finals/semis/QF (lower is higher priority: A=0, B=1, P/C=2, other=3). */
+function categoryTier(category: string | undefined): number {
+	const code = (category ?? '').trim().toUpperCase();
+	if (code === 'A' || code === 'FIE A') return 0;
+	if (code === 'B' || code === 'FIE B') return 1;
+	if (code === 'P' || code === 'C') return 2;
+	return 3;
+}
+
+/** Checks whether `ref` shares nationality (primary FIE rule t.35) or club with either fencer. */
+export function refereeConflict(
+	ref: FieReferee,
+	bout: DrawnBout
+): { fencerName: string; kind: 'nation' | 'club' } | null {
+	const rNation = ref.nation ? nationKey(ref.nation) : '';
+	const rClub = ref.club ? clubKey(ref.club) : '';
+	for (const side of [bout.top, bout.bottom]) {
+		if (!side) continue;
+		if (rNation && side.fencer.nation && nationKey(side.fencer.nation) === rNation) {
+			return { fencerName: side.fencer.name, kind: 'nation' };
+		}
+		if (rClub && side.fencer.club && clubKey(side.fencer.club) === rClub) {
+			return { fencerName: side.fencer.name, kind: 'club' };
+		}
+	}
+	return null;
+}
+
+export type RefereeRole = 'P' | 'V' | 'A';
+
+export type DrawTableRefereesOptions = {
+	/** Event weapon to filter qualified referees when referee weapons are recorded. */
+	weapon?: 'foil' | 'epee' | 'sabre';
+	/** Stop round size (e.g. 8 stops after QF; default 2 = draw through Final). */
+	through?: number;
+	/** Which referee slot role to draw: Principal ('P', default), Video ('V'), or Assistant ('A'). */
+	role?: RefereeRole;
+	/** Only draw rounds at or below this table size (e.g. videoFrom: 16 draws V only from T16 down). */
+	fromRound?: number;
+	/** Number of assistant referees to assign per bout when role === 'A' (default 2). */
+	assistantCount?: 1 | 2;
+	/** Only assign bouts that do not currently have a referee for the target role (default false). */
+	onlyUnassigned?: boolean;
+	/** Prefer FIE A/B category referees on QF, SF, and Final (default true). */
+	preferCategoryInFinals?: boolean;
+	/** Avoid booking the same referee onto overlapping scheduled `where.time` slots (default true). */
+	respectSchedule?: boolean;
+	/** Bout slot duration in minutes used to detect time-slot overlaps (default 20). */
+	boutMinutes?: number;
+	/** Injectable PRNG for deterministic testing and auditable lot draws (default Math.random). */
+	random?: () => number;
+};
+
+export type RefereeDrawEntry = {
+	boutKey: string;
+	roundSize: number;
+	role: RefereeRole;
+	refereeId: string;
+	refereeName: string;
+	nation: string;
+	category: string;
+};
+
+/**
+ * Performs an FIE neutral-nationality random referee draw across incomplete or complete DE
+ * tables (T256, T128, T64, ... Final, plus 3rd-place bout if present), supporting Principal (`P`),
+ * Video (`V`), and Assistant (`A`, up to 2 per bout) slots for full 4-referee crews.
+ *
+ * Enforces:
+ * - Pairwise-distinct officials across Principal, Video, and Assistants on every bout.
+ * - Strict nationality neutrality (`t.35` / `o.80`) and club neutrality against both fencers.
+ * - Weapon qualification filtering when referees declare weapons.
+ * - Zero overlapping scheduled time slots (`where.time`) across all roles when scheduled.
+ * - Balanced bout workload with unbiased random selection (`random()`) among tied candidates.
+ * - FIE Category A/B preference for Quarter-finals, Semi-finals, and Final.
+ */
+export function drawTableReferees(
+	table: DrawnTableau,
+	referees: FieReferee[],
+	options: DrawTableRefereesOptions = {}
+): {
+	writes: WhereWrite[];
+	conflicts: ConflictNotice[];
+	audit: RefereeDrawEntry[];
+} {
+	const through = options.through ?? 2;
+	const role: RefereeRole = options.role ?? 'P';
+	const fromRound = options.fromRound ?? Infinity;
+	const slotsPerBout = role === 'A' ? (options.assistantCount ?? 2) : 1;
+	const onlyUnassigned = options.onlyUnassigned ?? false;
+	const preferCategoryInFinals = options.preferCategoryInFinals ?? true;
+	const respectSchedule = options.respectSchedule ?? true;
+	const boutMinutes = Math.max(5, Math.round(options.boutMinutes ?? 20));
+	const random = options.random ?? Math.random;
+
+	const pool = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
+	if (!pool.length) return { writes: [], conflicts: [], audit: [] };
+
+	const load = new Map<string, number>(pool.map((r) => [r.id, 0]));
+	const busyIntervals = new Map<string, [number, number][]>(pool.map((r) => [r.id, []]));
+	const writes: WhereWrite[] = [];
+	const conflicts: ConflictNotice[] = [];
+	const audit: RefereeDrawEntry[] = [];
+
+	const overlaps = (refId: string, startMin: number | null): boolean => {
+		if (!respectSchedule || startMin === null) return false;
+		const endMin = startMin + boutMinutes;
+		const list = busyIntervals.get(refId) ?? [];
+		return list.some(([s, e]) => startMin < e && endMin > s);
+	};
+
+	const book = (refId: string, startMin: number | null) => {
+		if (!load.has(refId)) return;
+		load.set(refId, (load.get(refId) ?? 0) + 1);
+		if (startMin !== null) {
+			const list = busyIntervals.get(refId) ?? [];
+			list.push([startMin, startMin + boutMinutes]);
+			busyIntervals.set(refId, list);
+		}
+	};
+
+	// Seed busy intervals & loads from already-assigned officials we are keeping intact.
+	const allRounds = [
+		...table.tables.filter((r) => r.size >= through).map((r) => ({ size: r.size, bouts: r.bouts })),
+		...(table.third && through <= 4 ? [{ size: 4, bouts: [table.third] }] : [])
+	];
+
+	for (const round of allRounds) {
+		for (const bout of round.bouts) {
+			if (bout.bye || bout.winner) continue;
+			const startMin = bout.where.time ? parseClock(bout.where.time) : null;
+			const keepPrincipal = role !== 'P' || onlyUnassigned || round.size > fromRound;
+			if (keepPrincipal && bout.where.official) book(bout.where.official, startMin);
+			for (const a of bout.where.assistants ?? []) {
+				const keepAssistant = a.role !== role || onlyUnassigned || round.size > fromRound;
+				if (keepAssistant && a.official) book(a.official, startMin);
+			}
+		}
+	}
+
+	const pickOne = (
+		bout: DrawnTableau['tables'][number]['bouts'][number],
+		startMin: number | null,
+		isFinals: boolean,
+		exclude: Set<string>
+	): FieReferee | null => {
+		const timeFree = pool.filter((ref) => !exclude.has(ref.id) && !overlaps(ref.id, startMin));
+		const neutral = timeFree.filter((ref) => !refereeConflict(ref, bout));
+		const candidates = neutral.length ? neutral : timeFree;
+		if (!candidates.length) return null;
+		const tagged = candidates.map((ref) => ({
+			ref,
+			tier: isFinals ? categoryTier(ref.category) : 0,
+			count: load.get(ref.id) ?? 0,
+			lot: random()
+		}));
+		tagged.sort((a, b) => a.tier - b.tier || a.count - b.count || a.lot - b.lot);
+		return at(tagged, 0).ref;
+	};
+
+	for (const round of allRounds) {
+		if (round.size > fromRound) continue;
+		const isFinals = preferCategoryInFinals && round.size <= 8;
+		for (const bout of round.bouts) {
+			if (bout.bye || bout.winner) continue;
+			const startMin = bout.where.time ? parseClock(bout.where.time) : null;
+			const existingAssistants = bout.where.assistants ?? [];
+
+			if (role === 'P') {
+				if (onlyUnassigned && bout.where.referee.trim()) continue;
+				const exclude = new Set(
+					existingAssistants.map((a) => a.official).filter((id): id is string => Boolean(id))
+				);
+				const chosen = pickOne(bout, startMin, isFinals, exclude);
+				if (!chosen) continue;
+				const conflict = refereeConflict(chosen, bout);
+				if (conflict) {
+					conflicts.push({
+						boutKey: bout.key,
+						place: bout.place,
+						refereeName: chosen.label,
+						fencerName: conflict.fencerName,
+						piste: bout.where.piste
+					});
+				}
+				book(chosen.id, startMin);
+				const next: Where = {
+					...bout.where,
+					referee: chosen.label,
+					official: chosen.id
+				};
+				writes.push({ place: bout.place, where: next });
+				audit.push({
+					boutKey: bout.key,
+					roundSize: round.size,
+					role: 'P',
+					refereeId: chosen.id,
+					refereeName: chosen.label,
+					nation: chosen.nation ?? '',
+					category: chosen.category ?? ''
+				});
+				continue;
+			}
+
+			// Video ('V') or Assistant ('A') role draw: keep principal and other roles intact.
+			const kept = existingAssistants.filter((a) => a.role !== role);
+			const existingSame = onlyUnassigned ? existingAssistants.filter((a) => a.role === role) : [];
+			const needed = Math.max(0, slotsPerBout - existingSame.length);
+			if (needed === 0) continue;
+
+			const exclude = new Set<string>(
+				[
+					bout.where.official,
+					...kept.map((a) => a.official),
+					...existingSame.map((a) => a.official)
+				].filter((id): id is string => Boolean(id))
+			);
+			const added: NonNullable<Where['assistants']> = [];
+			for (let s = 0; s < needed; s++) {
+				const chosen = pickOne(bout, startMin, isFinals, exclude);
+				if (!chosen) break;
+				exclude.add(chosen.id);
+				book(chosen.id, startMin);
+				const conflict = refereeConflict(chosen, bout);
+				if (conflict) {
+					conflicts.push({
+						boutKey: bout.key,
+						place: bout.place,
+						refereeName: chosen.label,
+						fencerName: conflict.fencerName,
+						piste: bout.where.piste
+					});
+				}
+				added.push({ role, referee: chosen.label, official: chosen.id });
+				audit.push({
+					boutKey: bout.key,
+					roundSize: round.size,
+					role,
+					refereeId: chosen.id,
+					refereeName: chosen.label,
+					nation: chosen.nation ?? '',
+					category: chosen.category ?? ''
+				});
+			}
+			if (!added.length) continue;
+			const nextAssistants = [...kept, ...existingSame, ...added];
+			writes.push({
+				place: bout.place,
+				where: { ...bout.where, assistants: nextAssistants }
+			});
+		}
+	}
+
+	return { writes, conflicts, audit };
+}
+
+export type DrawPoolRefereesOptions = {
+	/** Event weapon to filter qualified referees when referee weapons are recorded. */
+	weapon?: 'foil' | 'epee' | 'sabre';
+	/** Only assign pools that do not currently have a referee (default true). */
+	onlyUnassigned?: boolean;
+	/** Avoid double-booking a referee onto two pools in the same scheduled wave (default true). */
+	respectSchedule?: boolean;
+	/** Pool wave length in minutes for time-slot overlap checks (default 90). */
+	waveMinutes?: number;
+	/** Number of randomised trials to run, keeping the lowest-conflict balanced draw (default 10). */
+	trials?: number;
+	/** Optional existing open loads per referee id from other stages in this event. */
+	existingLoad?: Record<string, number>;
+	/** Injectable PRNG for deterministic tests (default Math.random). */
+	random?: () => number;
+};
+
+type PoolSlot = {
+	poolNumber: number;
+	place: string;
+	where: Where;
+	fencers: { name: string; club: string; nation?: string }[];
+};
+
+function poolConflictDetails(ref: FieReferee, fencers: PoolSlot['fencers']) {
+	const rNation = ref.nation ? nationKey(ref.nation) : '';
+	const rClub = ref.club ? clubKey(ref.club) : '';
+	let nationMatches = 0;
+	let clubMatches = 0;
+	let firstMatch = '';
+	for (const f of fencers) {
+		if (rNation && f.nation && nationKey(f.nation) === rNation) {
+			nationMatches++;
+			if (!firstMatch) firstMatch = f.name;
+		}
+		if (rClub && f.club && clubKey(f.club) === rClub) {
+			clubMatches++;
+			if (!firstMatch) firstMatch = f.name;
+		}
+	}
+	return { nationMatches, clubMatches, firstMatch };
+}
+
+/**
+ * Wave-aware, multi-trial conflict-minimised referee draw for pool rounds (single-piste and
+ * two-piste wheelchair pools). Runs `trials` randomised passes (default 10) and keeps the
+ * assignment minimizing compatriot (`t.35`), clubmate, wave-overlap, and workload penalties.
+ */
+export function drawPoolReferees(
+	drawn: DrawnPools,
+	referees: FieReferee[],
+	options: DrawPoolRefereesOptions = {}
+): {
+	writes: WhereWrite[];
+	conflicts: ConflictNotice[];
+} {
+	const onlyUnassigned = options.onlyUnassigned ?? true;
+	const respectSchedule = options.respectSchedule ?? true;
+	const waveMinutes = Math.max(15, Math.round(options.waveMinutes ?? 90));
+	const trials = Math.max(1, Math.round(options.trials ?? 10));
+	const random = options.random ?? Math.random;
+
+	const eligible = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
+	if (!eligible.length) return { writes: [], conflicts: [] };
+
+	const allSlots: PoolSlot[] = drawn.pools.flatMap((pool, idx) => {
+		const base = { poolNumber: idx + 1, fencers: pool.fencers };
+		return pool.second
+			? [
+					{ ...base, place: pool.place, where: pool.where },
+					{ ...base, place: pool.second.place, where: pool.second.where }
+				]
+			: [{ ...base, place: pool.place, where: pool.where }];
+	});
+
+	const targets = onlyUnassigned ? allSlots.filter((slot) => !slot.where.referee.trim()) : allSlots;
+	if (!targets.length) return { writes: [], conflicts: [] };
+
+	const runTrial = () => {
+		const load = new Map<string, number>(
+			eligible.map((r) => [r.id, options.existingLoad?.[r.id] ?? 0])
+		);
+		const busy = new Map<string, [number, number][]>(eligible.map((r) => [r.id, []]));
+
+		const overlaps = (refId: string, startMin: number | null) => {
+			if (!respectSchedule || startMin === null) return false;
+			const endMin = startMin + waveMinutes;
+			return (busy.get(refId) ?? []).some(([s, e]) => startMin < e && endMin > s);
+		};
+		const book = (refId: string, startMin: number | null) => {
+			load.set(refId, (load.get(refId) ?? 0) + 1);
+			if (startMin !== null) {
+				const list = busy.get(refId) ?? [];
+				list.push([startMin, startMin + waveMinutes]);
+				busy.set(refId, list);
+			}
+		};
+
+		// Seed busy waves from already-assigned pools when keeping existing assignments.
+		if (onlyUnassigned) {
+			for (const slot of allSlots) {
+				if (!slot.where.official || !load.has(slot.where.official)) continue;
+				book(slot.where.official, slot.where.time ? parseClock(slot.where.time) : null);
+			}
+		}
+
+		// Randomise pool visit order per trial so harder conflict clusters get first pick.
+		const order = targets
+			.map((slot) => ({ slot, lot: random() }))
+			.toSorted((a, b) => a.lot - b.lot)
+			.map((item) => item.slot);
+
+		const writes: WhereWrite[] = [];
+		const conflicts: ConflictNotice[] = [];
+		let penalty = 0;
+
+		for (const slot of order) {
+			const startMin = slot.where.time ? parseClock(slot.where.time) : null;
+			const scored = eligible.map((ref) => {
+				const overlap = overlaps(ref.id, startMin) ? 1 : 0;
+				const { nationMatches, clubMatches, firstMatch } = poolConflictDetails(ref, slot.fencers);
+				const refLoad = load.get(ref.id) ?? 0;
+				const cost = overlap * 1000 + nationMatches * 100 + clubMatches * 50 + refLoad * 10;
+				return { ref, overlap, nationMatches, clubMatches, firstMatch, cost, lot: random() };
+			});
+			scored.sort((a, b) => a.cost - b.cost || a.lot - b.lot);
+			const chosen = at(scored, 0);
+			penalty += chosen.overlap * 1000 + chosen.nationMatches * 100 + chosen.clubMatches * 50;
+			book(chosen.ref.id, startMin);
+			writes.push({
+				place: slot.place,
+				where: { ...slot.where, referee: chosen.ref.label, official: chosen.ref.id }
+			});
+			if (chosen.firstMatch) {
+				conflicts.push({
+					boutKey: `pool-${slot.poolNumber}`,
+					place: slot.place,
+					refereeName: chosen.ref.label,
+					fencerName: chosen.firstMatch,
+					piste: slot.where.piste
+				});
+			}
+		}
+
+		const counts = [...load.values()];
+		const spread = counts.length ? Math.max(...counts) - Math.min(...counts) : 0;
+		penalty += spread * 5;
+		// Preserve original pool order in returned writes.
+		const byPlace = new Map(writes.map((w) => [w.place, w]));
+		const orderedWrites = targets
+			.map((slot) => byPlace.get(slot.place))
+			.filter((w): w is WhereWrite => Boolean(w));
+		return { writes: orderedWrites, conflicts, penalty };
+	};
+
+	let best = runTrial();
+	for (let i = 1; i < trials; i++) {
+		const candidate = runTrial();
+		if (candidate.penalty < best.penalty) best = candidate;
+	}
+	return { writes: best.writes, conflicts: best.conflicts };
+}
+
+export type RefereeUsageEvent = {
+	id: string;
+	weapon?: string;
+	participants?: EventParticipants | null;
+	format?: EventFormat | null;
+	date?: string;
+};
+
+export type RefereeUsageRow = {
+	date: string;
+	refereeId: string;
+	refereeName: string;
+	nation: string;
+	club: string;
+	category: string;
+	pools: number;
+	poolBouts: number;
+	deBouts: number;
+	videoBouts: number;
+	assistantBouts: number;
+	teamMatches: number;
+	estimatedMinutes: number;
+};
+
+/**
+ * Pure competition-wide referee usage report derived directly from `where` assignments on drawn
+ * pools and DE bouts across all events (including principal, video, and assistant referee slots).
+ * Groups by `(date, referee)` with counts and estimated officiated minutes for grading and payment.
+ */
+export function refereeUsage(
+	state: State,
+	events: RefereeUsageEvent[],
+	referees: FieReferee[] = [],
+	defaultDate = ''
+): RefereeUsageRow[] {
+	const byId = new Map(referees.map((r) => [r.id, r]));
+	const byLabel = new Map(referees.map((r) => [r.label.trim().toLowerCase(), r]));
+	const rows = new Map<string, RefereeUsageRow>();
+
+	const ensureByRef = (
+		date: string,
+		officialRaw: string | undefined,
+		refereeRaw: string
+	): RefereeUsageRow | null => {
+		const official = officialRaw?.trim() ?? '';
+		const rawName = printed(refereeRaw).trim();
+		const known =
+			(official ? byId.get(official) : undefined) ??
+			(rawName ? byLabel.get(rawName.toLowerCase()) : undefined);
+		const name = known?.label || rawName;
+		if (!name && !official) return null;
+		const id = known?.id ?? official;
+		const key = `${date}|${id || name.toLowerCase()}`;
+		let row = rows.get(key);
+		if (!row) {
+			row = {
+				date,
+				refereeId: id,
+				refereeName: name || id,
+				nation: known?.nation ?? '',
+				club: known?.club ?? '',
+				category: known?.category ?? '',
+				pools: 0,
+				poolBouts: 0,
+				deBouts: 0,
+				videoBouts: 0,
+				assistantBouts: 0,
+				teamMatches: 0,
+				estimatedMinutes: 0
+			};
+			rows.set(key, row);
+		}
+		return row;
+	};
+
+	const ensure = (date: string, where: Where) => ensureByRef(date, where.official, where.referee);
+
+	for (const ev of events) {
+		const evDate = ev.date?.trim() || defaultDate.trim();
+		const isTeam = isTeamEvent(ev);
+		const boutMin = defaultBoutMinutes(ev.weapon, ev.format);
+
+		for (const stage of stages(state, ev.id)) {
+			if (stage.kind === 'pools' && stage.drawn) {
+				for (const pool of stage.drawn.pools) {
+					const active = pool.bouts.filter((b) => !b.annulled);
+					if (isTeam) {
+						const creditedPool = new Set<RefereeUsageRow>();
+						for (const bout of active) {
+							const matchWhere =
+								bout.where && (bout.where.official || bout.where.referee.trim())
+									? bout.where
+									: pool.where;
+							const date = matchWhere.date?.trim() || pool.where.date?.trim() || evDate;
+							const row = ensure(date, matchWhere);
+							if (row) {
+								if (!creditedPool.has(row)) {
+									creditedPool.add(row);
+									row.pools += 1;
+								}
+								row.teamMatches += 1;
+								row.estimatedMinutes += boutMin;
+							}
+							for (const assistant of matchWhere.assistants ?? []) {
+								const aRow = ensureByRef(date, assistant.official, assistant.referee);
+								if (!aRow) continue;
+								if (assistant.role === 'V') aRow.videoBouts += 1;
+								else aRow.assistantBouts += 1;
+								aRow.estimatedMinutes += boutMin;
+							}
+						}
+						continue;
+					}
+					const slots = pool.second
+						? [
+								{ where: pool.where, bouts: active.filter((b) => b.piste !== 2).length },
+								{ where: pool.second.where, bouts: active.filter((b) => b.piste === 2).length }
+							]
+						: [{ where: pool.where, bouts: active.length }];
+					const waveMin = defaultPoolWaveMinutes(pool.fencers.length, ev.weapon, ev.format);
+					for (const slot of slots) {
+						const row = ensure(slot.where.date?.trim() || evDate, slot.where);
+						if (!row) continue;
+						row.pools += 1;
+						row.poolBouts += slot.bouts;
+						row.estimatedMinutes += Math.round(waveMin / (pool.second ? 2 : 1));
+					}
+				}
+			} else if (stage.kind === 'de' && stage.table) {
+				for (const bout of tableauBouts(stage.table)) {
+					if (bout.bye) continue;
+					const date = bout.where.date?.trim() || evDate;
+					const row = ensure(date, bout.where);
+					if (row) {
+						if (isTeam) row.teamMatches += 1;
+						else row.deBouts += 1;
+						row.estimatedMinutes += boutMin;
+					}
+					for (const assistant of bout.where.assistants ?? []) {
+						const aRow = ensureByRef(date, assistant.official, assistant.referee);
+						if (!aRow) continue;
+						if (assistant.role === 'V') aRow.videoBouts += 1;
+						else aRow.assistantBouts += 1;
+						aRow.estimatedMinutes += boutMin;
+					}
+				}
+			}
+		}
+	}
+
+	return [...rows.values()].toSorted(
+		(a, b) =>
+			a.date.localeCompare(b.date) ||
+			b.estimatedMinutes - a.estimatedMinutes ||
+			a.refereeName.localeCompare(b.refereeName)
+	);
+}

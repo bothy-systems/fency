@@ -1,0 +1,1485 @@
+// Pure-Rust embedded MQTT 3.1.1 broker for OpenPiste (OPP2) in the fency.events desktop app.
+// Mirrors the zero-config Cyrano UX: OpenPiste ESP32 scoring boxes, displays, and tablet
+// scoresheets connect directly to the DT laptop on port 1883 (or `openpiste.local` via mDNS)
+// with no separate Mosquitto install required. Also bridges `openpiste/+/apparatus/#` and
+// `openpiste/+/scoresheet/#` in-process to Fency's `Opp2Session`.
+
+use mdns_sd::{IfKind, ServiceDaemon, ServiceInfo};
+use parking_lot::Mutex;
+use serde::Serialize;
+use socket2::{Domain, Protocol, Socket, Type};
+use std::collections::{HashMap, HashSet};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU16, AtomicU64, AtomicUsize, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{mpsc, watch};
+use tokio::task::JoinHandle;
+
+use crate::diag;
+use crate::opp2::{
+    MAX_PACKET_BYTES, Opp2Incoming, encode_puback, encode_publish, encode_remaining_length,
+    read_packet, try_take_packet,
+};
+
+const MAX_RETAINED_TOPICS: usize = 2048;
+const MAX_CLIENTS: usize = 128;
+const MAX_OPEN_SOCKETS: usize = 256;
+const CLIENT_OUTBOUND_CAPACITY: usize = 256;
+const CONNECT_TIMEOUT_SECS: u64 = 5;
+const WRITE_TIMEOUT_SECS: u64 = 5;
+const SHUTDOWN_FLUSH_MS: u64 = 200;
+
+/// Optional IPv4-only mDNS advertisement for `_mqtt._tcp.local.` at `openpiste.local:<port>`.
+pub struct Opp2MdnsHandle {
+    daemon: ServiceDaemon,
+    fullname: String,
+    pub hostname: String,
+}
+
+impl Opp2MdnsHandle {
+    pub fn advertise(port: u16) -> Option<Self> {
+        let daemon = ServiceDaemon::new().ok()?;
+        // Match the IPv4-only TCP listener so IPv6-preferring clients don't hit ECONNREFUSED on AAAA.
+        let _ = daemon.disable_interface(IfKind::IPv6);
+        let hostname = "openpiste.local.";
+        let instance = "openpiste";
+        let props = [("app", "fency.events"), ("protocol", "OPP2")];
+        let info = ServiceInfo::new(
+            "_mqtt._tcp.local.",
+            instance,
+            hostname,
+            "",
+            port,
+            &props[..],
+        )
+        .ok()?
+        .enable_addr_auto();
+        let fullname = info.get_fullname().to_string();
+        daemon.register(info).ok()?;
+        Some(Self {
+            daemon,
+            fullname,
+            hostname: "openpiste.local".to_string(),
+        })
+    }
+
+    pub fn shutdown(self) {
+        let _ = self.daemon.unregister(&self.fullname);
+        let _ = self.daemon.shutdown();
+    }
+}
+
+const MAX_CLIENT_META_LEN: usize = 64;
+const ACTIVITY_EMIT_INTERVAL_MS: u64 = 10_000;
+
+fn cap_meta_str(raw: &str) -> String {
+    raw.chars().take(MAX_CLIENT_META_LEN).collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Opp2ClientInfo {
+    pub conn_id: u64,
+    pub client_id: String,
+    pub ip: String,
+    pub piste: Option<String>,
+    pub device: Option<String>,
+    pub fw_version: Option<String>,
+    pub connected_at_ms: u64,
+    pub last_seen_ms: u64,
+}
+
+fn now_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+#[derive(Clone, Debug)]
+struct WillMessage {
+    topic: String,
+    payload: Vec<u8>,
+    qos: u8,
+    retain: bool,
+}
+
+struct BrokerClient {
+    client_id: String,
+    ip: String,
+    piste: Option<String>,
+    device: Option<String>,
+    fw_version: Option<String>,
+    connected_at_ms: u64,
+    last_seen_ms: u64,
+    last_emitted_ms: u64,
+    subscriptions: HashMap<String, u8>,
+    tx: mpsc::Sender<Vec<u8>>,
+    kick: watch::Sender<bool>,
+    next_pid: AtomicU16,
+}
+
+impl BrokerClient {
+    fn next_packet_id(&self) -> u16 {
+        loop {
+            let current = self.next_pid.load(Ordering::Relaxed);
+            let next = if current == u16::MAX { 1 } else { current + 1 };
+            if self
+                .next_pid
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+            {
+                return current.max(1);
+            }
+        }
+    }
+}
+
+type RegisteredClient = (u64, mpsc::Receiver<Vec<u8>>, watch::Receiver<bool>);
+
+pub struct BrokerRouter {
+    next_conn_id: AtomicU64,
+    // Lock ordering invariant: whenever both mutexes are held, ALWAYS lock `clients` before `retained`.
+    clients: Mutex<HashMap<u64, BrokerClient>>,
+    retained: Mutex<HashMap<String, Vec<u8>>>,
+    credentials: Option<(String, String)>,
+    on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
+    on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl BrokerRouter {
+    pub fn new(
+        credentials: Option<(String, String)>,
+        on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
+        on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            next_conn_id: AtomicU64::new(1),
+            clients: Mutex::new(HashMap::new()),
+            retained: Mutex::new(HashMap::new()),
+            credentials,
+            on_local_message,
+            on_client_count_changed,
+        })
+    }
+
+    /// Snapshot of currently connected MQTT clients sorted by piste then connection time.
+    pub fn clients_snapshot(&self) -> Vec<Opp2ClientInfo> {
+        let mut out: Vec<Opp2ClientInfo> = self
+            .clients
+            .lock()
+            .iter()
+            .map(|(&conn_id, c)| Opp2ClientInfo {
+                conn_id,
+                client_id: c.client_id.clone(),
+                ip: c.ip.clone(),
+                piste: c.piste.clone(),
+                device: c.device.clone(),
+                fw_version: c.fw_version.clone(),
+                connected_at_ms: c.connected_at_ms,
+                last_seen_ms: c.last_seen_ms,
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            a.piste
+                .is_none()
+                .cmp(&b.piste.is_none())
+                .then_with(|| a.piste.cmp(&b.piste))
+                .then_with(|| a.connected_at_ms.cmp(&b.connected_at_ms))
+                .then_with(|| a.conn_id.cmp(&b.conn_id))
+        });
+        out
+    }
+
+    /// Records client activity timestamp and extracts bounded piste/device/firmware metadata
+    /// from OPP2 messages. Emits immediately on metadata changes and at most every 10s on
+    /// ongoing traffic so the inspector's `lastSeenMs` stays live without spamming IPC.
+    fn note_client_activity(&self, conn_id: u64, topic: Option<&str>, payload: Option<&[u8]>) {
+        let now = now_epoch_ms();
+        let should_emit = {
+            let mut clients = self.clients.lock();
+            let Some(client) = clients.get_mut(&conn_id) else {
+                return;
+            };
+            client.last_seen_ms = now;
+            let mut changed = now.saturating_sub(client.last_emitted_ms) >= ACTIVITY_EMIT_INTERVAL_MS;
+            if let Some(topic) = topic {
+                let mut parts = topic.split('/');
+                if parts.next() == Some("openpiste")
+                    && let Some(piste) = parts.next()
+                    && !piste.is_empty()
+                    && !piste.starts_with('_')
+                {
+                    let role = parts.next();
+                    let kind = parts.next();
+                    if matches!(role, Some("apparatus" | "scoresheet")) {
+                        let capped_piste = cap_meta_str(piste);
+                        if client.piste.as_deref() != Some(capped_piste.as_str()) {
+                            client.piste = Some(capped_piste);
+                            changed = true;
+                        }
+                        if kind == Some("connection")
+                            && let Some(raw) = payload
+                            && let Ok(val) = serde_json::from_slice::<serde_json::Value>(raw)
+                        {
+                            if let Some(dev) = val
+                                .get("device")
+                                .and_then(|v| v.as_str())
+                                .filter(|s| !s.is_empty())
+                            {
+                                let capped_dev = cap_meta_str(dev);
+                                if client.device.as_deref() != Some(capped_dev.as_str()) {
+                                    client.device = Some(capped_dev);
+                                    changed = true;
+                                }
+                            }
+                            if let Some(fw) = val
+                                .get("fw_version")
+                                .and_then(|v| v.as_str())
+                                .filter(|s| !s.is_empty())
+                            {
+                                let capped_fw = cap_meta_str(fw);
+                                if client.fw_version.as_deref() != Some(capped_fw.as_str()) {
+                                    client.fw_version = Some(capped_fw);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if changed {
+                client.last_emitted_ms = now;
+            }
+            changed
+        };
+        if should_emit {
+            (self.on_client_count_changed)();
+        }
+    }
+
+    /// Returns retained `apparatus/#` and `scoresheet/#` messages for local Fency replay on attach/reload.
+    pub fn retained_for_local(&self) -> Vec<Opp2Incoming> {
+        let retained = self.retained.lock();
+        retained
+            .iter()
+            .filter(|(topic, _)| is_local_bridge_topic(topic))
+            .map(|(topic, payload)| Opp2Incoming {
+                topic: topic.clone(),
+                payload: String::from_utf8_lossy(payload).into_owned(),
+                retained: true,
+            })
+            .collect()
+    }
+
+    fn verify_credentials(&self, username: Option<&str>, password: Option<&str>) -> bool {
+        let Some((expected_user, expected_pass)) = &self.credentials else {
+            return true;
+        };
+        username == Some(expected_user.as_str())
+            && (expected_pass.is_empty() || password == Some(expected_pass.as_str()))
+    }
+
+    /// Registers a client (enforcing `MAX_CLIENTS` and kicking any existing session with the same
+    /// non-empty `client_id` per MQTT 3.1.1 §3.1.4). Must be called BEFORE sending `CONNACK`.
+    fn register_client(&self, client_id: String, ip: String) -> Result<RegisteredClient, ()> {
+        let conn_id = self.next_conn_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = mpsc::channel(CLIENT_OUTBOUND_CAPACITY);
+        let (kick_tx, kick_rx) = watch::channel(false);
+        let now = now_epoch_ms();
+
+        let kicked_prev = {
+            let mut clients = self.clients.lock();
+            let mut prev_kick = None;
+            if !client_id.is_empty()
+                && let Some((&old_id, _)) = clients.iter().find(|(_, c)| c.client_id == client_id)
+                && let Some(old) = clients.remove(&old_id)
+            {
+                prev_kick = Some(old.kick);
+            }
+            if prev_kick.is_none() && clients.len() >= MAX_CLIENTS {
+                return Err(());
+            }
+            clients.insert(
+                conn_id,
+                BrokerClient {
+                    client_id,
+                    ip,
+                    piste: None,
+                    device: None,
+                    fw_version: None,
+                    connected_at_ms: now,
+                    last_seen_ms: now,
+                    last_emitted_ms: now,
+                    subscriptions: HashMap::new(),
+                    tx,
+                    kick: kick_tx,
+                    next_pid: AtomicU16::new(1),
+                },
+            );
+            prev_kick
+        };
+
+        if let Some(prev) = kicked_prev {
+            let _ = prev.send(true);
+        }
+        (self.on_client_count_changed)();
+        Ok((conn_id, rx, kick_rx))
+    }
+
+    fn remove_client(&self, conn_id: u64) {
+        {
+            let mut clients = self.clients.lock();
+            if clients.remove(&conn_id).is_none() {
+                return;
+            }
+        }
+        (self.on_client_count_changed)();
+    }
+
+    /// Atomically updates subscriptions and enqueues `SUBACK` followed by matching retained
+    /// messages into the client's outbound queue (consistent `clients -> retained` lock order,
+    /// unified packet-ID allocator, and strict FIFO ordering with live `fan_out`).
+    fn subscribe(&self, conn_id: u64, sub_pid: u16, filters: &[(String, u8)]) -> Result<(), ()> {
+        let mut clients = self.clients.lock();
+        let Some(client) = clients.get_mut(&conn_id) else {
+            return Err(());
+        };
+        let mut granted = Vec::with_capacity(filters.len());
+        let mut accepted_filters: Vec<(String, u8)> = Vec::new();
+        for (filter, req_qos) in filters {
+            if !is_valid_topic_filter(filter) {
+                granted.push(0x80);
+                continue;
+            }
+            let q = (*req_qos).min(1);
+            client.subscriptions.insert(filter.clone(), q);
+            granted.push(q);
+            accepted_filters.push((filter.clone(), q));
+        }
+
+        let suback = encode_suback(sub_pid, &granted);
+        if client.tx.try_send(suback).is_err() {
+            return Err(());
+        }
+
+        if !accepted_filters.is_empty() {
+            let retained = self.retained.lock();
+            let mut seen = HashSet::new();
+            for (topic, payload) in retained.iter() {
+                let mut best_qos: Option<u8> = None;
+                for (filter, q) in &accepted_filters {
+                    if match_topic_filter(filter, topic) {
+                        best_qos = Some(best_qos.map_or(*q, |prev| prev.max(*q)));
+                    }
+                }
+                if let Some(q) = best_qos
+                    && seen.insert(topic.clone())
+                {
+                    let pid = if q > 0 { client.next_packet_id() } else { 0 };
+                    let pkt = encode_publish(topic, payload, q, true, pid);
+                    if client.tx.try_send(pkt).is_err() {
+                        return Err(());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn unsubscribe(&self, conn_id: u64, unsub_pid: u16, filters: &[String]) -> Result<(), ()> {
+        let mut clients = self.clients.lock();
+        let Some(client) = clients.get_mut(&conn_id) else {
+            return Err(());
+        };
+        for filter in filters {
+            client.subscriptions.remove(filter);
+        }
+        client
+            .tx
+            .try_send(encode_unsuback(unsub_pid).to_vec())
+            .map_err(|_| ())
+    }
+
+    fn store_retained(&self, topic: &str, payload: &[u8]) {
+        let mut retained = self.retained.lock();
+        if payload.is_empty() {
+            retained.remove(topic);
+            return;
+        }
+        if retained.contains_key(topic) || retained.len() < MAX_RETAINED_TOPICS {
+            retained.insert(topic.to_string(), payload.to_vec());
+            return;
+        }
+        // Protect `openpiste/` topics from starvation by evicting a non-OpenPiste retained topic.
+        if topic.starts_with("openpiste/")
+            && let Some(evict_key) = retained
+                .keys()
+                .find(|k| !k.starts_with("openpiste/"))
+                .cloned()
+        {
+            retained.remove(&evict_key);
+            retained.insert(topic.to_string(), payload.to_vec());
+            return;
+        }
+        diag::log_warn(
+            "opp2_broker_retained_limit_reached",
+            serde_json::json!({ "limit": MAX_RETAINED_TOPICS }),
+        );
+    }
+
+    fn fan_out(&self, topic: &str, payload: &[u8], pub_qos: u8, retain: bool) {
+        // Hold `clients` before `retained` (matching `subscribe` lock order) so live publishes
+        // and retained replays never interleave or duplicate across a lock gap.
+        let clients = self.clients.lock();
+        if retain {
+            self.store_retained(topic, payload);
+        }
+        for client in clients.values() {
+            let mut matched_qos: Option<u8> = None;
+            for (filter, &sub_qos) in &client.subscriptions {
+                if match_topic_filter(filter, topic) {
+                    matched_qos = Some(matched_qos.map_or(sub_qos, |prev| prev.max(sub_qos)));
+                }
+            }
+            let Some(sub_qos) = matched_qos else {
+                continue;
+            };
+            let eff_qos = pub_qos.min(sub_qos).min(1);
+            let pid = if eff_qos > 0 {
+                client.next_packet_id()
+            } else {
+                0
+            };
+            // Live forwarded messages always have retain=false per MQTT 3.1.1 §3.3.1.3.
+            let pkt = encode_publish(topic, payload, eff_qos, false, pid);
+            if let Err(mpsc::error::TrySendError::Full(_)) = client.tx.try_send(pkt) {
+                // Slow or wedged peer: drop packet so healthy pistes are never stalled.
+            }
+        }
+    }
+
+    /// Publishes a message originating from Fency Desktop itself (`openpiste/*/software/*`).
+    pub fn publish_local(&self, topic: &str, payload: &[u8], qos: u8, retain: bool) {
+        self.fan_out(topic, payload, qos, retain);
+    }
+
+    /// Publishes a message received from a connected TCP client (or its LWT on abrupt drop).
+    fn publish_from_client(&self, topic: &str, payload: &[u8], qos: u8, retain: bool) {
+        self.fan_out(topic, payload, qos, retain);
+        if is_local_bridge_topic(topic) {
+            (self.on_local_message)(Opp2Incoming {
+                topic: topic.to_string(),
+                payload: String::from_utf8_lossy(payload).into_owned(),
+                retained: false,
+            });
+        }
+    }
+}
+
+fn is_local_bridge_topic(topic: &str) -> bool {
+    match_topic_filter("openpiste/+/apparatus/#", topic)
+        || match_topic_filter("openpiste/+/scoresheet/#", topic)
+}
+
+pub struct EmbeddedBrokerHandle {
+    pub router: Arc<BrokerRouter>,
+    shutdown: watch::Sender<bool>,
+    accept_handle: JoinHandle<()>,
+    mdns: Option<Opp2MdnsHandle>,
+    pub port: u16,
+    pub mdns_host: Option<String>,
+}
+
+impl EmbeddedBrokerHandle {
+    /// Clean async teardown used by Tauri commands (`opp2_host`, `opp2_connect`, `opp2_disconnect`):
+    /// signals clients to flush queued offline publishes, awaits accept-loop exit so `TcpListener`
+    /// is released before any rebind, and awaits mDNS unregistration on a blocking thread.
+    pub async fn shutdown_async(self) {
+        let _ = self.shutdown.send(true);
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.accept_handle).await;
+        if let Some(mdns) = self.mdns {
+            let _ = tokio::task::spawn_blocking(move || mdns.shutdown()).await;
+        }
+    }
+
+    /// Best-effort synchronous teardown used during process exit (`perform_clean_shutdown`).
+    pub fn shutdown_sync(self) {
+        let _ = self.shutdown.send(true);
+        self.accept_handle.abort();
+        if let Some(mdns) = self.mdns {
+            let _ = std::thread::Builder::new()
+                .name("opp2-mdns-stop".to_string())
+                .spawn(move || mdns.shutdown());
+        }
+    }
+
+    pub fn take_mdns(&mut self) -> Option<Opp2MdnsHandle> {
+        self.mdns.take()
+    }
+
+    pub fn set_mdns(&mut self, mdns: Option<Opp2MdnsHandle>) {
+        self.mdns_host = mdns.as_ref().map(|m| m.hostname.clone());
+        self.mdns = mdns;
+    }
+}
+
+fn bind_reusable_tcp(port: u16) -> Result<TcpListener, String> {
+    let socket = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))
+        .map_err(|err| format!("Could not create MQTT socket: {err}"))?;
+    let _ = socket.set_reuse_address(true);
+    let addr = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port));
+    socket.bind(&addr.into()).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::AddrInUse {
+            format!(
+                "Port {port} is already in use (another MQTT broker may already be running on this computer)"
+            )
+        } else {
+            format!("Could not bind MQTT broker on port {port}: {err}")
+        }
+    })?;
+    socket
+        .listen(64)
+        .map_err(|err| format!("Could not listen on MQTT port {port}: {err}"))?;
+    socket
+        .set_nonblocking(true)
+        .map_err(|err| format!("Could not configure MQTT listener: {err}"))?;
+    let std_listener: std::net::TcpListener = socket.into();
+    TcpListener::from_std(std_listener)
+        .map_err(|err| format!("Could not start async MQTT listener: {err}"))
+}
+
+struct OpenSocketGuard(Arc<AtomicUsize>);
+
+impl Drop for OpenSocketGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+pub async fn start_embedded_broker(
+    port: u16,
+    credentials: Option<(String, String)>,
+    on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
+    on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
+) -> Result<EmbeddedBrokerHandle, String> {
+    let listener = bind_reusable_tcp(port)?;
+    let actual_port = listener.local_addr().map(|a| a.port()).unwrap_or(port);
+    let mdns = tokio::task::spawn_blocking(move || Opp2MdnsHandle::advertise(actual_port))
+        .await
+        .ok()
+        .flatten();
+    let mdns_host = mdns.as_ref().map(|m| m.hostname.clone());
+    let router = BrokerRouter::new(credentials, on_local_message, on_client_count_changed);
+    let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+    let open_sockets = Arc::new(AtomicUsize::new(0));
+
+    let accept_router = router.clone();
+    let accept_handle = tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = shutdown_rx.changed() => {
+                    if *shutdown_rx.borrow() {
+                        break;
+                    }
+                }
+                accepted = listener.accept() => {
+                    match accepted {
+                        Ok((stream, peer)) => {
+                            let prev = open_sockets.fetch_add(1, Ordering::Relaxed);
+                            if prev >= MAX_OPEN_SOCKETS {
+                                open_sockets.fetch_sub(1, Ordering::Relaxed);
+                                drop(stream);
+                                continue;
+                            }
+                            let _ = stream.set_nodelay(true);
+                            let client_router = accept_router.clone();
+                            let client_shutdown = shutdown_rx.clone();
+                            let peer_ip = peer.ip().to_string();
+                            let guard = OpenSocketGuard(open_sockets.clone());
+                            tokio::spawn(async move {
+                                let _guard = guard;
+                                handle_client(stream, peer_ip, client_router, client_shutdown).await;
+                            });
+                        }
+                        Err(err) => {
+                            diag::log_warn(
+                                "opp2_broker_accept_failed",
+                                serde_json::json!({ "error": err.to_string() }),
+                            );
+                            tokio::time::sleep(Duration::from_millis(50)).await;
+                        }
+                    }
+                }
+            }
+        }
+        // Explicitly drop `listener` on exit so `shutdown_async()` guarantees port release.
+        drop(listener);
+    });
+
+    Ok(EmbeddedBrokerHandle {
+        router,
+        shutdown: shutdown_tx,
+        accept_handle,
+        mdns,
+        port: actual_port,
+        mdns_host,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// MQTT 3.1.1 Server Packet Decoding, Validation & Client Loop
+// ---------------------------------------------------------------------------
+
+struct DecodedConnect {
+    client_id: String,
+    keep_alive: u16,
+    will: Option<WillMessage>,
+    username: Option<String>,
+    password: Option<String>,
+}
+
+enum ConnectError {
+    /// Protocol violation or truncated packet: close without sending CONNACK (§3.1.4).
+    Protocol,
+    /// Valid CONNECT refused with a specific CONNACK return code.
+    Connack(u8),
+}
+
+fn read_mqtt_bytes<'a>(body: &'a [u8], pos: &mut usize) -> Result<&'a [u8], String> {
+    if body.len() < *pos + 2 {
+        return Err("Truncated MQTT length prefix".to_string());
+    }
+    let len = usize::from(u16::from_be_bytes([body[*pos], body[*pos + 1]]));
+    *pos += 2;
+    if body.len() < *pos + len {
+        return Err("Truncated MQTT string/binary field".to_string());
+    }
+    let slice = &body[*pos..*pos + len];
+    *pos += len;
+    Ok(slice)
+}
+
+fn read_mqtt_str(body: &[u8], pos: &mut usize) -> Result<String, String> {
+    let bytes = read_mqtt_bytes(body, pos)?;
+    let s = std::str::from_utf8(bytes).map_err(|_| "Invalid UTF-8 in MQTT string".to_string())?;
+    // MQTT 3.1.1 §1.5.3: UTF-8 encoded strings MUST NOT include U+0000.
+    if s.contains('\0') {
+        return Err("NUL byte in MQTT string".to_string());
+    }
+    Ok(s.to_string())
+}
+
+fn is_valid_publish_topic(topic: &str) -> bool {
+    !topic.is_empty() && !topic.contains('+') && !topic.contains('#')
+}
+
+fn decode_connect(body: &[u8]) -> Result<DecodedConnect, ConnectError> {
+    let mut pos = 0;
+    let proto_name = read_mqtt_str(body, &mut pos).map_err(|_| ConnectError::Protocol)?;
+    if body.len() < pos + 4 {
+        return Err(ConnectError::Protocol);
+    }
+    let proto_level = body[pos];
+    pos += 1;
+    let valid_proto =
+        (proto_name == "MQTT" && proto_level == 4) || (proto_name == "MQIsdp" && proto_level == 3);
+    if !valid_proto {
+        return Err(ConnectError::Connack(1)); // Unacceptable protocol version
+    }
+
+    let flags = body[pos];
+    pos += 1;
+    if (flags & 0x01) != 0 {
+        return Err(ConnectError::Protocol); // Reserved flag MUST be 0 (§3.1.2.3)
+    }
+    let keep_alive = u16::from_be_bytes([body[pos], body[pos + 1]]);
+    pos += 2;
+
+    let clean_session = (flags & 0x02) != 0;
+    let has_will = (flags & 0x04) != 0;
+    let will_qos = (flags >> 3) & 0x03;
+    let will_retain = (flags & 0x20) != 0;
+    let has_password = (flags & 0x40) != 0;
+    let has_username = (flags & 0x80) != 0;
+
+    if will_qos == 3 {
+        return Err(ConnectError::Protocol);
+    }
+    if !has_will && (will_qos != 0 || will_retain) {
+        return Err(ConnectError::Protocol);
+    }
+    if has_password && !has_username {
+        return Err(ConnectError::Protocol);
+    }
+
+    let client_id = read_mqtt_str(body, &mut pos).map_err(|_| ConnectError::Protocol)?;
+    if client_id.is_empty() && !clean_session {
+        return Err(ConnectError::Connack(2)); // Identifier rejected (§3.1.3.1)
+    }
+
+    let will = if has_will {
+        let topic = read_mqtt_str(body, &mut pos).map_err(|_| ConnectError::Protocol)?;
+        if !is_valid_publish_topic(&topic) {
+            return Err(ConnectError::Protocol);
+        }
+        let payload = read_mqtt_bytes(body, &mut pos)
+            .map_err(|_| ConnectError::Protocol)?
+            .to_vec();
+        Some(WillMessage {
+            topic,
+            payload,
+            qos: will_qos.min(1),
+            retain: will_retain,
+        })
+    } else {
+        None
+    };
+
+    let username = if has_username {
+        Some(read_mqtt_str(body, &mut pos).map_err(|_| ConnectError::Protocol)?)
+    } else {
+        None
+    };
+    let password = if has_password {
+        Some(read_mqtt_str(body, &mut pos).map_err(|_| ConnectError::Protocol)?)
+    } else {
+        None
+    };
+
+    if pos != body.len() {
+        return Err(ConnectError::Protocol);
+    }
+
+    Ok(DecodedConnect {
+        client_id,
+        keep_alive,
+        will,
+        username,
+        password,
+    })
+}
+
+struct DecodedPublish {
+    topic: String,
+    payload: Vec<u8>,
+    qos: u8,
+    retain: bool,
+    packet_id: Option<u16>,
+}
+
+fn decode_raw_publish(header: u8, body: &[u8]) -> Result<DecodedPublish, String> {
+    let qos = (header >> 1) & 0x03;
+    if qos == 3 {
+        return Err("Invalid PUBLISH QoS 3".to_string());
+    }
+    let retain = (header & 0x01) != 0;
+    let mut pos = 0;
+    let topic = read_mqtt_str(body, &mut pos)?;
+    if !is_valid_publish_topic(&topic) {
+        return Err("Invalid PUBLISH topic name".to_string());
+    }
+    let packet_id = if qos > 0 {
+        if body.len() < pos + 2 {
+            return Err("Truncated PUBLISH packet id".to_string());
+        }
+        let pid = u16::from_be_bytes([body[pos], body[pos + 1]]);
+        if pid == 0 {
+            return Err("PUBLISH packet id must be non-zero".to_string());
+        }
+        pos += 2;
+        Some(pid)
+    } else {
+        None
+    };
+    let payload = body[pos..].to_vec();
+    Ok(DecodedPublish {
+        topic,
+        payload,
+        qos,
+        retain,
+        packet_id,
+    })
+}
+
+fn decode_subscribe(body: &[u8]) -> Result<(u16, Vec<(String, u8)>), String> {
+    if body.len() < 2 {
+        return Err("Truncated SUBSCRIBE packet".to_string());
+    }
+    let pid = u16::from_be_bytes([body[0], body[1]]);
+    if pid == 0 {
+        return Err("SUBSCRIBE packet id must be non-zero".to_string());
+    }
+    let mut pos = 2;
+    let mut filters = Vec::new();
+    while pos < body.len() {
+        let filter = read_mqtt_str(body, &mut pos)?;
+        if pos >= body.len() {
+            return Err("Truncated SUBSCRIBE QoS byte".to_string());
+        }
+        let raw_qos = body[pos];
+        if (raw_qos & !0x03) != 0 || raw_qos == 3 {
+            return Err("Invalid SUBSCRIBE requested QoS".to_string());
+        }
+        pos += 1;
+        filters.push((filter, raw_qos));
+    }
+    if filters.is_empty() {
+        return Err("SUBSCRIBE must include at least one topic filter".to_string());
+    }
+    Ok((pid, filters))
+}
+
+fn decode_unsubscribe(body: &[u8]) -> Result<(u16, Vec<String>), String> {
+    if body.len() < 2 {
+        return Err("Truncated UNSUBSCRIBE packet".to_string());
+    }
+    let pid = u16::from_be_bytes([body[0], body[1]]);
+    if pid == 0 {
+        return Err("UNSUBSCRIBE packet id must be non-zero".to_string());
+    }
+    let mut pos = 2;
+    let mut filters = Vec::new();
+    while pos < body.len() {
+        filters.push(read_mqtt_str(body, &mut pos)?);
+    }
+    if filters.is_empty() {
+        return Err("UNSUBSCRIBE must include at least one topic filter".to_string());
+    }
+    Ok((pid, filters))
+}
+
+fn encode_suback(packet_id: u16, return_codes: &[u8]) -> Vec<u8> {
+    let mut body = Vec::with_capacity(2 + return_codes.len());
+    body.extend_from_slice(&packet_id.to_be_bytes());
+    body.extend_from_slice(return_codes);
+    let mut pkt = Vec::with_capacity(2 + body.len());
+    pkt.push(0x90);
+    encode_remaining_length(body.len(), &mut pkt);
+    pkt.extend_from_slice(&body);
+    pkt
+}
+
+fn encode_unsuback(packet_id: u16) -> [u8; 4] {
+    let [hi, lo] = packet_id.to_be_bytes();
+    [0xB0, 0x02, hi, lo]
+}
+
+fn encode_pubrec(packet_id: u16) -> [u8; 4] {
+    let [hi, lo] = packet_id.to_be_bytes();
+    [0x50, 0x02, hi, lo]
+}
+
+fn encode_pubcomp(packet_id: u16) -> [u8; 4] {
+    let [hi, lo] = packet_id.to_be_bytes();
+    [0x70, 0x02, hi, lo]
+}
+
+fn is_valid_topic_filter(filter: &str) -> bool {
+    if filter.is_empty() {
+        return false;
+    }
+    let levels: Vec<&str> = filter.split('/').collect();
+    for (i, &level) in levels.iter().enumerate() {
+        if level.contains('#') && (level != "#" || i + 1 != levels.len()) {
+            return false;
+        }
+        if level.contains('+') && level != "+" {
+            return false;
+        }
+    }
+    true
+}
+
+/// MQTT 3.1.1 §4.7 topic filter matching (`+` single-level, `#` multi-level, `$` isolation).
+pub fn match_topic_filter(filter: &str, topic: &str) -> bool {
+    if filter.is_empty() || topic.is_empty() {
+        return false;
+    }
+    // §4.7.2: Wildcards at the root must not match `$`-prefixed system topics.
+    if topic.starts_with('$') && (filter.starts_with('#') || filter.starts_with('+')) {
+        return false;
+    }
+    let filter_levels: Vec<&str> = filter.split('/').collect();
+    let topic_levels: Vec<&str> = topic.split('/').collect();
+
+    let mut ti = 0usize;
+    for (fi, &f) in filter_levels.iter().enumerate() {
+        if f == "#" {
+            return true;
+        }
+        if ti >= topic_levels.len() {
+            return false;
+        }
+        if f != "+" && f != topic_levels[ti] {
+            return false;
+        }
+        ti += 1;
+        // Parent match: `a/b/#` matches `a/b` (§4.7.1.2).
+        if ti == topic_levels.len() && fi + 2 == filter_levels.len() && filter_levels[fi + 1] == "#"
+        {
+            return true;
+        }
+    }
+    ti == topic_levels.len()
+}
+
+async fn write_bounded<W: AsyncWriteExt + Unpin>(writer: &mut W, bytes: &[u8]) -> Result<(), ()> {
+    tokio::time::timeout(
+        Duration::from_secs(WRITE_TIMEOUT_SECS),
+        writer.write_all(bytes),
+    )
+    .await
+    .map_err(|_| ())?
+    .map_err(|_| ())
+}
+
+async fn handle_client(
+    mut stream: TcpStream,
+    peer_ip: String,
+    router: Arc<BrokerRouter>,
+    mut broker_shutdown: watch::Receiver<bool>,
+) {
+    let connect_pkt = match tokio::time::timeout(
+        Duration::from_secs(CONNECT_TIMEOUT_SECS),
+        read_packet(&mut stream),
+    )
+    .await
+    {
+        Ok(Ok((0x10, body))) => body,
+        _ => return,
+    };
+
+    let connect = match decode_connect(&connect_pkt) {
+        Ok(c) => c,
+        Err(ConnectError::Protocol) => return,
+        Err(ConnectError::Connack(code)) => {
+            let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, code]).await;
+            return;
+        }
+    };
+
+    if !router.verify_credentials(connect.username.as_deref(), connect.password.as_deref()) {
+        let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x04]).await;
+        return;
+    }
+
+    // Register (and kick any duplicate client_id) BEFORE sending CONNACK per MQTT 3.1.1 §3.1.4.
+    let Ok((conn_id, mut outbound_rx, mut kick_rx)) =
+        router.register_client(connect.client_id, peer_ip)
+    else {
+        let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x03]).await; // Server Unavailable
+        return;
+    };
+
+    if write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x00])
+        .await
+        .is_err()
+    {
+        router.remove_client(conn_id);
+        return;
+    }
+
+    let keep_alive_timeout = if connect.keep_alive > 0 {
+        Some(Duration::from_secs(
+            ((u64::from(connect.keep_alive) * 3) / 2).saturating_add(5),
+        ))
+    } else {
+        None
+    };
+
+    let (mut reader, mut writer) = stream.split();
+    let mut read_buf: Vec<u8> = Vec::with_capacity(4096);
+    let mut chunk = [0u8; 4096];
+    let mut qos2_inflight: HashSet<u16> = HashSet::new();
+    let mut graceful = false;
+    let mut flush_on_exit = false;
+
+    let idle_deadline =
+        tokio::time::sleep(keep_alive_timeout.unwrap_or_else(|| Duration::from_secs(3600)));
+    tokio::pin!(idle_deadline);
+
+    loop {
+        tokio::select! {
+            _ = broker_shutdown.changed() => {
+                if *broker_shutdown.borrow() {
+                    graceful = true;
+                    flush_on_exit = true;
+                    break;
+                }
+            }
+            _ = kick_rx.changed() => {
+                if *kick_rx.borrow() {
+                    // Replaced by a fresh session with the same client_id: do not fire stale LWT.
+                    graceful = true;
+                    break;
+                }
+            }
+            _ = &mut idle_deadline, if keep_alive_timeout.is_some() => {
+                break;
+            }
+            maybe_pkt = outbound_rx.recv() => {
+                let Some(pkt) = maybe_pkt else { break; };
+                if write_bounded(&mut writer, &pkt).await.is_err() {
+                    break;
+                }
+            }
+            read_res = reader.read(&mut chunk) => {
+                let Ok(n) = read_res else { break; };
+                if n == 0 {
+                    break;
+                }
+                if let Some(timeout) = keep_alive_timeout {
+                    idle_deadline.as_mut().reset(tokio::time::Instant::now() + timeout);
+                }
+                read_buf.extend_from_slice(&chunk[..n]);
+                if read_buf.len() > MAX_PACKET_BYTES + 16 {
+                    break;
+                }
+                let mut fatal = false;
+                loop {
+                    let (hdr, body) = match try_take_packet(&mut read_buf) {
+                        Ok(Some(pkt)) => pkt,
+                        Ok(None) => break,
+                        Err(_) => {
+                            fatal = true;
+                            break;
+                        }
+                    };
+                    match hdr >> 4 {
+                        3 => {
+                            let Ok(msg) = decode_raw_publish(hdr, &body) else {
+                                fatal = true;
+                                break;
+                            };
+                            router.note_client_activity(
+                                conn_id,
+                                Some(&msg.topic),
+                                Some(&msg.payload),
+                            );
+                            if msg.qos == 1 {
+                                if let Some(pid) = msg.packet_id
+                                    && write_bounded(&mut writer, &encode_puback(pid)).await.is_err()
+                                {
+                                    fatal = true;
+                                    break;
+                                }
+                                router.publish_from_client(&msg.topic, &msg.payload, msg.qos, msg.retain);
+                            } else if msg.qos == 2 {
+                                let Some(pid) = msg.packet_id else {
+                                    fatal = true;
+                                    break;
+                                };
+                                if write_bounded(&mut writer, &encode_pubrec(pid)).await.is_err() {
+                                    fatal = true;
+                                    break;
+                                }
+                                // Deduplicate QoS 2 retries until PUBREL releases `pid`.
+                                if qos2_inflight.insert(pid) {
+                                    router.publish_from_client(&msg.topic, &msg.payload, msg.qos, msg.retain);
+                                }
+                            } else {
+                                router.publish_from_client(&msg.topic, &msg.payload, msg.qos, msg.retain);
+                            }
+                        }
+                        6 => {
+                            // PUBREL (fixed header MUST be 0x62) -> PUBCOMP
+                            if hdr != 0x62 || body.len() != 2 {
+                                fatal = true;
+                                break;
+                            }
+                            let pid = u16::from_be_bytes([body[0], body[1]]);
+                            qos2_inflight.remove(&pid);
+                            if write_bounded(&mut writer, &encode_pubcomp(pid)).await.is_err() {
+                                fatal = true;
+                                break;
+                            }
+                        }
+                        8 => {
+                            // SUBSCRIBE (fixed header MUST be 0x82)
+                            if hdr != 0x82 {
+                                fatal = true;
+                                break;
+                            }
+                            let Ok((pid, filters)) = decode_subscribe(&body) else {
+                                fatal = true;
+                                break;
+                            };
+                            if router.subscribe(conn_id, pid, &filters).is_err() {
+                                fatal = true;
+                                break;
+                            }
+                        }
+                        10 => {
+                            // UNSUBSCRIBE (fixed header MUST be 0xA2)
+                            if hdr != 0xA2 {
+                                fatal = true;
+                                break;
+                            }
+                            let Ok((pid, filters)) = decode_unsubscribe(&body) else {
+                                fatal = true;
+                                break;
+                            };
+                            if router.unsubscribe(conn_id, pid, &filters).is_err() {
+                                fatal = true;
+                                break;
+                            }
+                        }
+                        12 => {
+                            // PINGREQ (fixed header MUST be 0xC0, remaining length 0) -> PINGRESP
+                            if hdr != 0xC0 || !body.is_empty() {
+                                fatal = true;
+                                break;
+                            }
+                            router.note_client_activity(conn_id, None, None);
+                            if write_bounded(&mut writer, &[0xD0, 0x00]).await.is_err() {
+                                fatal = true;
+                                break;
+                            }
+                        }
+                        14 => {
+                            // Graceful DISCONNECT (fixed header MUST be 0xE0, remaining length 0)
+                            if hdr == 0xE0 && body.is_empty() {
+                                graceful = true;
+                            }
+                            fatal = true;
+                            break;
+                        }
+                        // PUBACK (4), PUBCOMP (7)
+                        4 | 7 => {
+                            if body.len() != 2 {
+                                fatal = true;
+                                break;
+                            }
+                        }
+                        // Any other packet type (including a second CONNECT) is a protocol violation.
+                        _ => {
+                            fatal = true;
+                            break;
+                        }
+                    }
+                }
+                if fatal {
+                    break;
+                }
+            }
+        }
+    }
+
+    if flush_on_exit {
+        // Flush queued graceful offline announcements (e.g. `{"online":false}`) before closing.
+        let _ = tokio::time::timeout(Duration::from_millis(SHUTDOWN_FLUSH_MS), async {
+            while let Ok(pkt) = outbound_rx.try_recv() {
+                if writer.write_all(&pkt).await.is_err() {
+                    break;
+                }
+            }
+            let _ = writer.flush().await;
+        })
+        .await;
+    }
+
+    router.remove_client(conn_id);
+    if !graceful
+        && !*kick_rx.borrow()
+        && !*broker_shutdown.borrow()
+        && let Some(will) = connect.will
+    {
+        router.publish_from_client(&will.topic, &will.payload, will.qos, will.retain);
+    }
+    let _ = writer.shutdown().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::opp2::{decode_publish, encode_connect, encode_subscribe};
+
+    #[test]
+    fn topic_filter_matching_follows_mqtt_311_rules() {
+        assert!(match_topic_filter(
+            "openpiste/+/apparatus/#",
+            "openpiste/4/apparatus/score"
+        ));
+        assert!(match_topic_filter(
+            "openpiste/+/apparatus/#",
+            "openpiste/4/apparatus"
+        ));
+        assert!(match_topic_filter(
+            "openpiste/4/software/#",
+            "openpiste/4/software/bout"
+        ));
+        assert!(!match_topic_filter(
+            "openpiste/4/software/#",
+            "openpiste/5/software/bout"
+        ));
+        assert!(match_topic_filter("a/+/c", "a/b/c"));
+        assert!(!match_topic_filter("a/+/c", "a/b/d"));
+        assert!(!match_topic_filter("a/+/c", "a/b/x/c"));
+        assert!(match_topic_filter("#", "anything/at/all"));
+        assert!(!match_topic_filter("#", "$SYS/broker/clients"));
+        assert!(!match_topic_filter("+/broker", "$SYS/broker"));
+        assert!(match_topic_filter("$SYS/#", "$SYS/broker/clients"));
+    }
+
+    #[test]
+    fn validates_mqtt_311_connect_and_publish_constraints() {
+        // Empty client_id with clean_session=0 must return CONNACK 0x02
+        let mut body = Vec::new();
+        crate::opp2::push_mqtt_str(&mut body, "MQTT");
+        body.push(4);
+        body.push(0x00); // clean_session = 0
+        body.extend_from_slice(&30u16.to_be_bytes());
+        crate::opp2::push_mqtt_str(&mut body, "");
+        assert!(matches!(
+            decode_connect(&body),
+            Err(ConnectError::Connack(2))
+        ));
+
+        // QoS 3 PUBLISH rejected
+        assert!(decode_raw_publish(0x36, b"\x00\x01a\x00\x01hi").is_err());
+        // Wildcard in PUBLISH topic rejected
+        assert!(decode_raw_publish(0x30, b"\x00\x03a/+hi").is_err());
+        // Packet ID 0 for QoS 1 rejected
+        assert!(decode_raw_publish(0x32, b"\x00\x01a\x00\x00hi").is_err());
+        // Empty SUBSCRIBE rejected
+        assert!(decode_subscribe(&[0x00, 0x01]).is_err());
+    }
+
+    #[tokio::test]
+    async fn broker_routes_pub_sub_retained_lwt_local_replay_and_shutdown_flush() {
+        let local_received = Arc::new(Mutex::new(Vec::<Opp2Incoming>::new()));
+        let local_rx = local_received.clone();
+
+        let broker = start_embedded_broker(
+            0,
+            None,
+            Arc::new(move |msg| local_rx.lock().push(msg)),
+            Arc::new(|| {}),
+        )
+        .await
+        .unwrap();
+        let port = broker.port;
+
+        // 1. Fency publishes retained software/connection and software/bout BEFORE ESP32 connects.
+        broker.router.publish_local(
+            "openpiste/4/software/connection",
+            br#"{"online":true}"#,
+            1,
+            true,
+        );
+        broker.router.publish_local(
+            "openpiste/4/software/bout",
+            br#"{"protocol":"OPP2","version":"1.0","boutId":"b1"}"#,
+            1,
+            true,
+        );
+
+        // 2. Connect a simulated venue display subscribing to all openpiste/4/# topics.
+        let mut display = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        display
+            .write_all(&encode_connect("display-1", None, None))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut display).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+        display
+            .write_all(&encode_subscribe(1, &[("openpiste/4/#", 1)]))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut display).await.unwrap();
+        assert_eq!(hdr >> 4, 9); // SUBACK
+        assert_eq!(body[2], 1);
+        // Drain the 2 retained software/* messages sent to display.
+        for _ in 0..2 {
+            let (hdr, _) = read_packet(&mut display).await.unwrap();
+            assert_eq!(hdr >> 4, 3);
+        }
+
+        // 3. Connect a simulated ESP32 box with a custom LWT on apparatus/connection.
+        let mut esp32 = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let mut connect_body = Vec::new();
+        crate::opp2::push_mqtt_str(&mut connect_body, "MQTT");
+        connect_body.push(4);
+        connect_body.push(0x02 | 0x04 | 0x08 | 0x20); // clean + will QoS 1 + retain
+        connect_body.extend_from_slice(&30u16.to_be_bytes());
+        crate::opp2::push_mqtt_str(&mut connect_body, "esp32-piste-4");
+        crate::opp2::push_mqtt_str(&mut connect_body, "openpiste/4/apparatus/connection");
+        crate::opp2::push_mqtt_str(&mut connect_body, r#"{"online":false}"#);
+        let mut esp_connect = vec![0x10];
+        encode_remaining_length(connect_body.len(), &mut esp_connect);
+        esp_connect.extend_from_slice(&connect_body);
+        esp32.write_all(&esp_connect).await.unwrap();
+        let (hdr, body) = read_packet(&mut esp32).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        // ESP32 subscribes to software/# and immediately gets both retained messages.
+        esp32
+            .write_all(&encode_subscribe(1, &[("openpiste/4/software/#", 1)]))
+            .await
+            .unwrap();
+        let (hdr, _) = read_packet(&mut esp32).await.unwrap();
+        assert_eq!(hdr >> 4, 9); // SUBACK
+
+        let mut retained_topics = HashSet::new();
+        for _ in 0..2 {
+            let (hdr, body) = read_packet(&mut esp32).await.unwrap();
+            assert_eq!(hdr >> 4, 3);
+            let (msg, pid) = decode_publish(hdr, &body).unwrap();
+            assert!(msg.retained);
+            assert!(pid.is_some());
+            retained_topics.insert(msg.topic);
+        }
+        assert!(retained_topics.contains("openpiste/4/software/connection"));
+        assert!(retained_topics.contains("openpiste/4/software/bout"));
+
+        // 4. ESP32 publishes live retained apparatus/score -> reaches PUBACK, display, Fency, and retained_for_local!
+        let score_pkt = encode_publish(
+            "openpiste/4/apparatus/score",
+            br#"{"right":{"score":5},"left":{"score":3}}"#,
+            1,
+            true,
+            10,
+        );
+        esp32.write_all(&score_pkt).await.unwrap();
+        let (hdr, body) = read_packet(&mut esp32).await.unwrap();
+        assert_eq!(hdr >> 4, 4); // PUBACK
+        assert_eq!(u16::from_be_bytes([body[0], body[1]]), 10);
+
+        let (hdr, body) = read_packet(&mut display).await.unwrap();
+        let (msg, _) = decode_publish(hdr, &body).unwrap();
+        assert_eq!(msg.topic, "openpiste/4/apparatus/score");
+
+        // ESP32 announces apparatus/connection -> clients_snapshot reflects piste, device, fw_version.
+        let conn_pkt = encode_publish(
+            "openpiste/4/apparatus/connection",
+            br#"{"protocol":"OPP2","online":true,"device":"OpenPiste ESP32","fw_version":"2.1.0"}"#,
+            1,
+            true,
+            11,
+        );
+        esp32.write_all(&conn_pkt).await.unwrap();
+        let (hdr, body) = read_packet(&mut esp32).await.unwrap();
+        assert_eq!(hdr >> 4, 4);
+        assert_eq!(u16::from_be_bytes([body[0], body[1]]), 11);
+        let (_hdr, _body) = read_packet(&mut display).await.unwrap();
+        let snapshot = broker.router.clients_snapshot();
+        let esp_info = snapshot
+            .iter()
+            .find(|c| c.client_id == "esp32-piste-4")
+            .expect("esp32 client in snapshot");
+        assert_eq!(esp_info.ip, "127.0.0.1");
+        assert_eq!(esp_info.piste.as_deref(), Some("4"));
+        assert_eq!(esp_info.device.as_deref(), Some("OpenPiste ESP32"));
+        assert_eq!(esp_info.fw_version.as_deref(), Some("2.1.0"));
+        assert!(!msg.retained);
+
+        let replayed = broker.router.retained_for_local();
+        assert!(
+            replayed
+                .iter()
+                .any(|m| m.topic == "openpiste/4/apparatus/score" && m.retained)
+        );
+
+        // 5. Abruptly drop ESP32 socket without DISCONNECT -> LWT fires to display & Fency!
+        drop(esp32);
+        let (hdr, body) = tokio::time::timeout(Duration::from_secs(2), read_packet(&mut display))
+            .await
+            .unwrap()
+            .unwrap();
+        let (lwt_msg, _) = decode_publish(hdr, &body).unwrap();
+        assert_eq!(lwt_msg.topic, "openpiste/4/apparatus/connection");
+        assert_eq!(lwt_msg.payload, r#"{"online":false}"#);
+
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        {
+            let got = local_received.lock();
+            assert!(got.iter().any(|m| m.topic == "openpiste/4/apparatus/score"));
+            assert!(got.iter().any(|m| {
+                m.topic == "openpiste/4/apparatus/connection" && m.payload == r#"{"online":false}"#
+            }));
+        }
+
+        // 6. Publishing offline announcement right before shutdown_async must flush to display!
+        broker.router.publish_local(
+            "openpiste/4/software/connection",
+            br#"{"online":false}"#,
+            1,
+            true,
+        );
+        broker.shutdown_async().await;
+        let (hdr, body) = tokio::time::timeout(Duration::from_secs(2), read_packet(&mut display))
+            .await
+            .unwrap()
+            .unwrap();
+        let (off_msg, _) = decode_publish(hdr, &body).unwrap();
+        assert_eq!(off_msg.topic, "openpiste/4/software/connection");
+        assert_eq!(off_msg.payload, r#"{"online":false}"#);
+    }
+
+    #[tokio::test]
+    async fn broker_enforces_credentials_and_kicks_duplicate_client_id_without_firing_stale_lwt() {
+        let local_received = Arc::new(Mutex::new(Vec::<Opp2Incoming>::new()));
+        let local_rx = local_received.clone();
+        let broker = start_embedded_broker(
+            0,
+            Some(("fency".to_string(), "secret".to_string())),
+            Arc::new(move |msg| local_rx.lock().push(msg)),
+            Arc::new(|| {}),
+        )
+        .await
+        .unwrap();
+        let port = broker.port;
+
+        // Bad credentials -> CONNACK code 4
+        let mut bad = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        bad.write_all(&encode_connect("box-1", Some("fency"), Some("wrong")))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut bad).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 4));
+
+        // First client with LWT on openpiste/1/apparatus/connection
+        let mut first = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let mut cbody = Vec::new();
+        crate::opp2::push_mqtt_str(&mut cbody, "MQTT");
+        cbody.push(4);
+        cbody.push(0xEE); // user + pass + retain + will qos 1 + will + clean
+        cbody.extend_from_slice(&30u16.to_be_bytes());
+        crate::opp2::push_mqtt_str(&mut cbody, "box-1");
+        crate::opp2::push_mqtt_str(&mut cbody, "openpiste/1/apparatus/connection");
+        crate::opp2::push_mqtt_str(&mut cbody, r#"{"online":false}"#);
+        crate::opp2::push_mqtt_str(&mut cbody, "fency");
+        crate::opp2::push_mqtt_str(&mut cbody, "secret");
+        let mut pkt = vec![0x10];
+        encode_remaining_length(cbody.len(), &mut pkt);
+        pkt.extend_from_slice(&cbody);
+        first.write_all(&pkt).await.unwrap();
+        let (hdr, body) = read_packet(&mut first).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        // Second client with same client_id -> accepted and kicks first WITHOUT firing stale LWT
+        let mut second = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        second
+            .write_all(&encode_connect("box-1", Some("fency"), Some("secret")))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut second).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        let mut buf = [0u8; 8];
+        let n = tokio::time::timeout(Duration::from_secs(2), first.read(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(n, 0);
+
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert!(local_received.lock().is_empty());
+
+        broker.shutdown_async().await;
+    }
+}

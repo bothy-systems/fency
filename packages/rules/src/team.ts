@@ -1,0 +1,1872 @@
+// Team fencing rules engine: FIE 45-touch relays (o.97–o.102, t.41, t.124), Best-of-9 / Winton
+// Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
+// Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
+import { compareRank, written } from './competition.ts';
+import type { Weapon } from './events.ts';
+import {
+	get,
+	keyOf,
+	PLACES,
+	type BestOfNineLegRecord,
+	type FixtureApproval,
+	type FixtureRecord,
+	type LeagueConfig,
+	type LeagueTieBreaker,
+	type MatchMeta,
+	type MemberDetails,
+	type RelayLegRecord,
+	type State,
+	type TeamDetails,
+	type TeamLineup
+} from './kept.ts';
+import { checkScore } from './ranking.ts';
+import { at, sure } from './sure.ts';
+
+export type TeamSide = 0 | 1;
+export type LegNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type StarterIndex = 0 | 1 | 2;
+export type RelaySlot = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Minimal competitor contract shared by individual fencers and teams across pools/DE/seeding. */
+export type Entrant = {
+	id: string;
+	name: string;
+	club: string;
+	nation: string;
+	rank: number | null;
+	second?: number;
+	third?: number;
+	fourth?: number;
+	fifth?: number;
+	present: boolean;
+	hidden?: boolean;
+};
+
+export type Team = TeamDetails & {
+	id: string;
+	present: boolean;
+};
+
+export type TeamMember = MemberDetails & {
+	id: string;
+	teamId: string;
+	name: string;
+	present: boolean;
+};
+
+export type RosterPolicy =
+	| { kind: 'fie_locked'; minStarters: 3; maxRoster: 4 }
+	| { kind: 'bucs_squad'; minSquad: 3; allowDoubling: true }
+	| { kind: 'open_squad'; minStarters: number; maxRoster?: number };
+
+export type Substitution = NonNullable<MatchMeta['sub0']>;
+
+/** Canonical FIE o.99.3 nine-leg relay order: `[slotOn123Side, slotOn456Side]`. */
+export const RELAY_ORDER: readonly [1 | 2 | 3, 4 | 5 | 6][] = [
+	[3, 6], // Leg 1 -> target 5
+	[1, 5], // Leg 2 -> target 10
+	[2, 4], // Leg 3 -> target 15
+	[1, 6], // Leg 4 -> target 20
+	[3, 4], // Leg 5 -> target 25
+	[2, 5], // Leg 6 -> target 30
+	[1, 4], // Leg 7 -> target 35
+	[2, 6], // Leg 8 -> target 40
+	[3, 5] // Leg 9 -> target 45
+] as const;
+
+/** Four-leg 20-touch relay order (2x2 youth / para relays). */
+export const RELAY_ORDER_4: readonly [1 | 2 | 3, 4 | 5 | 6][] = [
+	[2, 5], // Leg 1 -> target 5
+	[1, 4], // Leg 2 -> target 10
+	[1, 5], // Leg 3 -> target 15
+	[2, 4] // Leg 4 -> target 20
+] as const;
+
+/** Six-leg 30-touch relay order (e.g. shortened / veteran / mixed-gender formats). */
+export const RELAY_ORDER_6: readonly [1 | 2 | 3, 4 | 5 | 6][] = RELAY_ORDER.slice(0, 6);
+
+/** Eight-leg 40-touch relay order (IWAS / para 40-touch relay). */
+export const RELAY_ORDER_8: readonly [1 | 2 | 3, 4 | 5 | 6][] = RELAY_ORDER.slice(0, 8);
+
+/** USFA CBA nine-leg relay order (3=C, 2=B, 1=A vs 6=Z, 5=Y, 4=X). */
+export const RELAY_ORDER_CBA: readonly [1 | 2 | 3, 4 | 5 | 6][] = [
+	[3, 6],
+	[2, 5],
+	[1, 4],
+	[2, 6],
+	[3, 4],
+	[1, 5],
+	[2, 4],
+	[1, 6],
+	[3, 5]
+] as const;
+
+export type RelayLegsCount = 4 | 6 | 8 | 9;
+
+export type RelaySpec = {
+	kind: 'relay';
+	legs: RelayLegsCount;
+	step: number;
+	legSeconds: number;
+	allowPenaltyOverTarget: boolean;
+	pCardRule: 'fie_2026' | 'none';
+	/** Custom bout order `[slot123, slot456]` per leg; defaults to standard order for `legs`. */
+	order?: readonly [1 | 2 | 3, 4 | 5 | 6][];
+	/** Optional gender requirement per starter slot (for mixed-gender team relays). */
+	slotGenders?: readonly ('men' | 'women')[];
+};
+
+export const FIE_RELAY_SPEC: RelaySpec = {
+	kind: 'relay',
+	legs: 9,
+	step: 5,
+	legSeconds: 180,
+	allowPenaltyOverTarget: true,
+	pCardRule: 'fie_2026'
+};
+
+export const PARA_40_RELAY_SPEC: RelaySpec = {
+	kind: 'relay',
+	legs: 8,
+	step: 5,
+	legSeconds: 180,
+	allowPenaltyOverTarget: true,
+	pCardRule: 'fie_2026'
+};
+
+export const SHORT_RELAY_SPEC: RelaySpec = {
+	kind: 'relay',
+	legs: 6,
+	step: 5,
+	legSeconds: 180,
+	allowPenaltyOverTarget: true,
+	pCardRule: 'fie_2026'
+};
+
+export const PARA_20_RELAY_SPEC: RelaySpec = {
+	kind: 'relay',
+	legs: 4,
+	step: 5,
+	legSeconds: 180,
+	allowPenaltyOverTarget: true,
+	pCardRule: 'fie_2026'
+};
+
+export const USFA_CBA_RELAY_SPEC: RelaySpec = {
+	kind: 'relay',
+	legs: 9,
+	step: 5,
+	legSeconds: 180,
+	allowPenaltyOverTarget: true,
+	pCardRule: 'fie_2026',
+	order: RELAY_ORDER_CBA
+};
+
+export const MIXED_6_RELAY_SPEC: RelaySpec = {
+	kind: 'relay',
+	legs: 6,
+	step: 5,
+	legSeconds: 180,
+	allowPenaltyOverTarget: true,
+	pCardRule: 'fie_2026',
+	slotGenders: ['women', 'men', 'women']
+};
+
+/** Maps a team event round hit target (`20`, `30`, `40`, `45`) to its standard relay spec. */
+export function relaySpecForHits(hits: number): RelaySpec {
+	if (hits === 20) return PARA_20_RELAY_SPEC;
+	if (hits === 30) return SHORT_RELAY_SPEC;
+	if (hits === 40) return PARA_40_RELAY_SPEC;
+	return FIE_RELAY_SPEC;
+}
+
+export type BestOfNineSpec = {
+	kind: 'best_of_9';
+	boutHits: number;
+	stopAtFiveWins: boolean;
+};
+
+export const KNOCKOUT_BEST_OF_9_SPEC: BestOfNineSpec = {
+	kind: 'best_of_9',
+	boutHits: 5,
+	stopAtFiveWins: true
+};
+
+export const WINTON_BEST_OF_9_SPEC: BestOfNineSpec = {
+	kind: 'best_of_9',
+	boutHits: 5,
+	stopAtFiveWins: false
+};
+
+export const BUCS_WEAPONS: readonly Weapon[] = ['foil', 'epee', 'sabre'] as const;
+
+export const WINTON_SUBMATCHES: readonly {
+	key: string;
+	weapon: Weapon;
+	gender: 'men' | 'women';
+}[] = [
+	{ key: 'men_foil', weapon: 'foil', gender: 'men' },
+	{ key: 'women_foil', weapon: 'foil', gender: 'women' },
+	{ key: 'men_epee', weapon: 'epee', gender: 'men' },
+	{ key: 'women_epee', weapon: 'epee', gender: 'women' },
+	{ key: 'men_sabre', weapon: 'sabre', gender: 'men' },
+	{ key: 'women_sabre', weapon: 'sabre', gender: 'women' }
+] as const;
+
+export const BUCS_LEAGUE_CONFIG: LeagueConfig = {
+	meetings: 2,
+	points: {
+		win: 3,
+		draw: 0,
+		loss: 0,
+		walkoverWin: 3,
+		walkoverLoss: -3,
+		voidMatch: 0
+	},
+	tieBreakers: ['points', 'wins', 'weapons_won', 'indicator', 'scored', 'head_to_head']
+};
+
+export const WINTON_LEAGUE_CONFIG: LeagueConfig = {
+	meetings: 1,
+	points: {
+		win: 1,
+		draw: 0.5,
+		loss: 0,
+		walkoverWin: 1,
+		walkoverLoss: 0,
+		voidMatch: 0
+	},
+	tieBreakers: ['points', 'wins', 'weapons_won', 'head_to_head', 'indicator', 'scored']
+};
+
+/** Default tournament rounds for a new FIE 45-touch team event: straight DE to 45, places 1–8 fenced. */
+export const DEFAULT_TEAM_ROUNDS = [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }];
+
+export const TEAM_FORMAT_PRESETS = [
+	{
+		id: 'team_de_8' as const,
+		label: 'DE · Places 1–8',
+		rounds: [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }]
+	},
+	{
+		id: 'team_de_16' as const,
+		label: 'DE · Places 1–16 (FIE)',
+		rounds: [{ kind: 'de' as const, hits: 45, third: true, placement: 16 }]
+	},
+	{
+		id: 'team_pools_de_8' as const,
+		label: 'Pools → DE · Places 1–8',
+		rounds: [
+			{ kind: 'pools' as const, hits: 45 },
+			{ kind: 'de' as const, hits: 45, third: true, placement: 8 }
+		]
+	},
+	{
+		id: 'team_de_bronze' as const,
+		label: 'DE + Bronze',
+		rounds: [{ kind: 'de' as const, hits: 45, third: true }]
+	}
+] as const;
+
+const CAPTAIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Normalises user-typed captain access codes (uppercase, strips spaces and punctuation). */
+export function normalizeCaptainCode(raw: string): string {
+	return raw
+		.toUpperCase()
+		.replace(/[^A-Z0-9]/g, '')
+		.slice(0, 8);
+}
+
+/** Generates a 4-character human-friendly captain access code avoiding 0/O/1/I ambiguity. */
+export function generateCaptainCode(
+	existing?: ReadonlySet<string>,
+	random: () => number = Math.random
+): string {
+	for (let attempt = 0; attempt < 32; attempt++) {
+		let code = '';
+		for (let i = 0; i < 4; i++) {
+			const idx = Math.floor(random() * CAPTAIN_CODE_ALPHABET.length);
+			code += CAPTAIN_CODE_ALPHABET[idx] ?? 'K';
+		}
+		if (!existing?.has(code)) return code;
+	}
+	return 'K7P2';
+}
+
+export const teamKeys = {
+	team: (event: string, team: string) => keyOf('team', event, team),
+	member: (event: string, team: string, member: string) => keyOf('member', event, team, member),
+	memberPresent: (event: string, team: string, member: string) =>
+		keyOf('memberPresent', event, team, member),
+	defaultLineup: (event: string, team: string) => keyOf('defaultLineup', event, team),
+	matchMeta: (event: string, match: string) => keyOf('matchMeta', event, match),
+	lineup: (event: string, match: string, side: TeamSide) => keyOf('lineup', event, match, side),
+	leg: (event: string, match: string, leg: LegNumber) => keyOf('leg', event, match, leg),
+	boutLeg: (event: string, match: string, leg: LegNumber) => keyOf('boutLeg', event, match, leg),
+	fixture: (event: string, fixture: string) => keyOf('fixture', event, fixture),
+	approval: (event: string, fixture: string, side: TeamSide) =>
+		keyOf('approval', event, fixture, side),
+	league: (event: string) => keyOf('league', event)
+};
+
+/** A team's saved pre-draw / default 1-2-3 + reserve lineup, if the captain has set one. */
+export function teamDefaultLineup(state: State, event: string, teamId: string): TeamLineup | null {
+	return get(state, 'defaultLineup', event, teamId) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Layer 1: Squads, Members & Team Seeding
+// ---------------------------------------------------------------------------
+
+/** Every team entered in an event, sorted by team name. */
+export function teams(state: State, event: string): Team[] {
+	const prefix = teamKeys.team(event, '');
+	const list: Team[] = [];
+	for (const key of state.keys()) {
+		if (!key.startsWith(prefix)) continue;
+		const id = key.slice(prefix.length);
+		const info = get(state, 'team', event, id);
+		if (!info) continue;
+		list.push({
+			id,
+			...info,
+			present: get(state, 'present', event, id) === true
+		});
+	}
+	return list.toSorted(
+		(a, b) =>
+			a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id)
+	);
+}
+
+/** Members of one team (or every team in the event when `teamId` is omitted), sorted by family name. */
+export function teamMembers(state: State, event: string, teamId?: string): TeamMember[] {
+	const prefix = teamId ? `event/${event}/member/${teamId}/` : `event/${event}/member/`;
+	const list: TeamMember[] = [];
+	for (const key of state.keys()) {
+		if (!key.startsWith(prefix)) continue;
+		const tail = key.slice(`event/${event}/member/`.length);
+		const slash = tail.indexOf('/');
+		if (slash <= 0) continue;
+		const tid = tail.slice(0, slash);
+		const mid = tail.slice(slash + 1);
+		if (!mid || (teamId && tid !== teamId)) continue;
+		const info = get(state, 'member', event, tid, mid);
+		if (!info) continue;
+		list.push({
+			id: mid,
+			teamId: tid,
+			...info,
+			name: written(info),
+			present: get(state, 'memberPresent', event, tid, mid) === true
+		});
+	}
+	const by = (m: TeamMember) => `${m.family} ${m.given}`;
+	return list.toSorted(
+		(a, b) =>
+			by(a).localeCompare(by(b), undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id)
+	);
+}
+
+/** All distinct clubs represented by a team (its own club plus every member's club), for referee conflict checks. */
+export function teamClubs(
+	team: Pick<Team, 'club'>,
+	members: readonly Pick<TeamMember, 'club'>[]
+): string[] {
+	const seen = new Set<string>();
+	const result: string[] = [];
+	for (const raw of [team.club, ...members.map((m) => m.club)]) {
+		const trimmed = raw.trim();
+		const norm = trimmed.toLowerCase().replaceAll(/\s+/g, ' ');
+		if (!norm || seen.has(norm)) continue;
+		seen.add(norm);
+		result.push(trimmed);
+	}
+	return result;
+}
+
+/**
+ * Computes deterministic team ranks from the sum of each team's top 3 members' individual rankings
+ * (FIE o.97.2 / BF club team seeding). Unranked members receive penalty `maxRank + 1`; teams with
+ * fewer than 3 ranked/present members still rank deterministically below full ranked squads.
+ */
+export function seedTeamsByMembers(
+	teamList: readonly Pick<Team, 'id' | 'name' | 'rank'>[],
+	membersByTeam: ReadonlyMap<
+		string,
+		readonly Pick<TeamMember, 'rank' | 'second' | 'third' | 'fourth' | 'fifth'>[]
+	>
+): Map<string, number> {
+	let maxRank = 0;
+	for (const members of membersByTeam.values()) {
+		for (const member of members) {
+			if (member.rank && member.rank > maxRank) maxRank = member.rank;
+		}
+	}
+	const penalty = maxRank + 1;
+	const scored = teamList.map((team) => {
+		const members = (membersByTeam.get(team.id) ?? []).toSorted(compareRank);
+		const rankAt = (i: number) => {
+			const m = members[i];
+			return m && m.rank ? m.rank : penalty;
+		};
+		const r0 = rankAt(0);
+		const r1 = rankAt(1);
+		const r2 = rankAt(2);
+		const rankedCount = members.filter((m) => PLACES.some((p) => Boolean(m[p]))).length;
+		return { id: team.id, explicit: team.rank, sum: r0 + r1 + r2, best: r0, rankedCount };
+	});
+
+	scored.sort((a, b) => {
+		if (a.explicit !== null && b.explicit !== null) return a.explicit - b.explicit;
+		if (a.explicit !== null) return -1;
+		if (b.explicit !== null) return 1;
+		if (a.rankedCount === 0 && b.rankedCount === 0) return 0;
+		if (a.rankedCount === 0) return 1;
+		if (b.rankedCount === 0) return -1;
+		return a.sum - b.sum || a.best - b.best || b.rankedCount - a.rankedCount;
+	});
+
+	const out = new Map<string, number>();
+	let currentRank = 1;
+	scored.forEach((entry, index) => {
+		if (entry.explicit === null && entry.rankedCount === 0) return;
+		const prev = scored[index - 1];
+		const tied =
+			prev &&
+			prev.explicit === entry.explicit &&
+			(entry.explicit !== null ||
+				(prev.sum === entry.sum &&
+					prev.best === entry.best &&
+					prev.rankedCount === entry.rankedCount));
+		if (!tied) currentRank = index + 1;
+		out.set(entry.id, currentRank);
+	});
+	return out;
+}
+
+const normName = (value: string) =>
+	value
+		.normalize('NFD')
+		.replaceAll(/\p{M}/gu, '')
+		.toLowerCase()
+		.replaceAll(/[^a-z0-9]+/g, ' ')
+		.trim();
+
+/**
+ * Seeds teams from finishing places in an individual event at the same tournament:
+ * matches each team's members by ID, licence, or normalized name, sums the best 3 places
+ * (penalizing missing/unplaced slots as `fieldSize + 1`), and breaks ties by best single place.
+ */
+export function seedTeamsFromIndividualPlaces(
+	teamList: readonly Team[],
+	membersByTeam: ReadonlyMap<string, readonly TeamMember[]>,
+	individualPlaces: readonly {
+		place: number;
+		fencer: { id: string; name: string; licence?: string };
+	}[]
+): Map<string, number> {
+	const fieldSize = individualPlaces.length;
+	const penalty = fieldSize + 1;
+	const byId = new Map<string, number>();
+	const byLicence = new Map<string, number>();
+	const byName = new Map<string, number>();
+	for (const row of individualPlaces) {
+		byId.set(row.fencer.id, row.place);
+		const lic = row.fencer.licence?.trim().toLowerCase();
+		if (lic && !byLicence.has(lic)) byLicence.set(lic, row.place);
+		const key = normName(row.fencer.name);
+		if (key && !byName.has(key)) byName.set(key, row.place);
+	}
+
+	const scored = teamList.map((team) => {
+		const places = (membersByTeam.get(team.id) ?? [])
+			.map((m) => {
+				const lic = m.licence.trim().toLowerCase();
+				return (
+					byId.get(m.id) ??
+					(lic ? byLicence.get(lic) : undefined) ??
+					byName.get(normName(m.name)) ??
+					null
+				);
+			})
+			.filter((p): p is number => p !== null)
+			.toSorted((a, b) => a - b);
+		const top3 = places.slice(0, 3);
+		const sum = top3.reduce((acc, p) => acc + p, 0) + Math.max(0, 3 - top3.length) * penalty;
+		return {
+			id: team.id,
+			matched: top3.length,
+			sum,
+			best: top3[0] ?? Infinity
+		};
+	});
+
+	scored.sort((a, b) => {
+		if (a.matched === 0 && b.matched === 0) return 0;
+		if (a.matched === 0) return 1;
+		if (b.matched === 0) return -1;
+		return a.sum - b.sum || a.best - b.best || b.matched - a.matched;
+	});
+
+	const out = new Map<string, number>();
+	let currentRank = 1;
+	scored.forEach((entry, index) => {
+		if (entry.matched === 0) return;
+		const prev = scored[index - 1];
+		const tied =
+			prev && prev.sum === entry.sum && prev.best === entry.best && prev.matched === entry.matched;
+		if (!tied) currentRank = index + 1;
+		out.set(entry.id, currentRank);
+	});
+	return out;
+}
+
+export type FieTeamSeedLot = {
+	/** 1-based slot range drawn by lot, e.g. [5, 6] or [17, 24]. */
+	band: [number, number];
+	/** Team IDs eligible in this band before drawing lots. */
+	ids: string[];
+	/** Resulting team IDs in drawn slot order. */
+	drawn: string[];
+};
+
+const shuffleBand = (ids: string[], random: () => number): string[] => {
+	const copy = [...ids];
+	for (let i = copy.length - 1; i > 0; i--) {
+		const j = Math.floor(random() * (i + 1));
+		const tmp = at(copy, i);
+		copy[i] = at(copy, j);
+		copy[j] = tmp;
+	}
+	return copy;
+};
+
+/**
+ * FIE team seeding draw (o.44 / o.89):
+ * - Top 4 ranked teams take slots 1..4 strictly in FIE ranking order.
+ * - Ranked teams from 5th onwards are drawn by lot in consecutive pairs (5-6, 7-8, 9-10, ...).
+ * - Unranked teams (`rank === null`) are drawn by lot together for the remaining slots.
+ * Returns the drawn seed order, a 1-based rank map ready to write to team entries, and the lot log.
+ */
+export function drawFieTeamSeeds(
+	teamList: readonly { id: string; rank: number | null; name?: string }[],
+	random: () => number = Math.random
+): { seeds: string[]; rankById: Map<string, number>; lots: FieTeamSeedLot[] } {
+	const ranked = teamList
+		.filter((t): t is { id: string; rank: number; name?: string } => t.rank !== null && t.rank > 0)
+		.toSorted((a, b) => a.rank - b.rank || (a.name ?? a.id).localeCompare(b.name ?? b.id));
+	const unranked = teamList
+		.filter((t) => t.rank === null || t.rank <= 0)
+		.toSorted((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
+
+	const seeds: string[] = [];
+	const lots: FieTeamSeedLot[] = [];
+
+	// Top 4 ranked teams are placed strictly in ranking order (o.44.1 / o.89.1).
+	const top4 = ranked.slice(0, 4);
+	for (const team of top4) seeds.push(team.id);
+
+	// Remaining ranked teams are drawn by lot in pairs: 5-6, 7-8, 9-10, ...
+	const restRanked = ranked.slice(4);
+	for (let i = 0; i < restRanked.length; i += 2) {
+		const group = restRanked.slice(i, i + 2).map((t) => t.id);
+		const startSlot = seeds.length + 1;
+		if (group.length === 2) {
+			const drawn = shuffleBand(group, random);
+			lots.push({ band: [startSlot, startSlot + 1], ids: group, drawn });
+			seeds.push(...drawn);
+		} else {
+			seeds.push(...group);
+		}
+	}
+
+	// Unranked teams are drawn by lot for all remaining slots.
+	if (unranked.length > 0) {
+		const ids = unranked.map((t) => t.id);
+		const startSlot = seeds.length + 1;
+		const drawn = ids.length > 1 ? shuffleBand(ids, random) : ids;
+		if (ids.length > 1) {
+			lots.push({ band: [startSlot, startSlot + ids.length - 1], ids, drawn });
+		}
+		seeds.push(...drawn);
+	}
+
+	const rankById = new Map<string, number>();
+	seeds.forEach((id, index) => rankById.set(id, index + 1));
+	return { seeds, rankById, lots };
+}
+
+/**
+ * Validates one team's lineup for a weapon match (Invariant I7):
+ * pairwise-distinct starters (2 for 4-leg relays, 3 otherwise), optional distinct reserve,
+ * roster membership, and optional mixed-gender slot constraints (`slotGenders`).
+ */
+export function checkLineup(
+	lineup: TeamLineup,
+	eligibleMemberIds?: ReadonlySet<string>,
+	options?: {
+		minStarters?: 2 | 3;
+		slotGenders?: readonly ('men' | 'women')[];
+		memberGenders?: ReadonlyMap<string, 'men' | 'women' | undefined>;
+	}
+): string[] {
+	const errors: string[] = [];
+	const minStarters = options?.minStarters ?? 3;
+	const [s0, s1, s2] = lineup.starters;
+	if (!s0 || !s1 || (minStarters === 3 && !s2)) {
+		errors.push(
+			minStarters === 2
+				? 'First two starter slots must be filled.'
+				: 'All three starter slots must be filled.'
+		);
+	}
+	const activeStarters = minStarters === 2 ? [s0, s1] : [s0, s1, s2];
+	const ids = [...activeStarters, ...(lineup.reserve ? [lineup.reserve] : [])].filter(Boolean);
+	if (new Set(ids).size !== ids.length) {
+		errors.push('Starters and reserve must be distinct fencers.');
+	}
+	if (eligibleMemberIds) {
+		for (const id of ids) {
+			if (!eligibleMemberIds.has(id)) {
+				errors.push(`Member ${id} is not on the eligible team roster.`);
+			}
+		}
+	}
+	if (options?.slotGenders && options.memberGenders) {
+		options.slotGenders.forEach((required, idx) => {
+			const id = activeStarters[idx];
+			if (!id) return;
+			const actual = options.memberGenders?.get(id);
+			if (actual && actual !== required) {
+				errors.push(`Starter slot ${idx + 1} requires ${required} fencer (found ${actual}).`);
+			}
+		});
+	}
+	return errors;
+}
+
+/**
+ * Validates a team's lineups across a tournament or multi-weapon fixture against its `RosterPolicy`
+ * (Invariant I9: FIE locked 4-fencer tournament roster vs BUCS multi-weapon doubling-up).
+ */
+export function checkTournamentRoster(
+	policy: RosterPolicy,
+	lineups: readonly TeamLineup[],
+	lockedRosterIds?: ReadonlySet<string>
+): string[] {
+	const errors: string[] = [];
+	const used = new Set<string>();
+	for (const lineup of lineups) {
+		for (const id of lineup.starters) if (id) used.add(id);
+		if (lineup.reserve) used.add(lineup.reserve);
+	}
+	if (policy.kind === 'fie_locked') {
+		if (used.size > policy.maxRoster) {
+			errors.push(
+				`FIE team roster cannot exceed ${policy.maxRoster} fencers (found ${used.size}).`
+			);
+		}
+		if (lockedRosterIds) {
+			for (const id of used) {
+				if (!lockedRosterIds.has(id)) {
+					errors.push(`Fencer ${id} was not on the locked tournament team sheet (FIE o.99.4).`);
+				}
+			}
+		}
+	} else if (policy.kind === 'bucs_squad') {
+		if (lineups.length > 0 && used.size < policy.minSquad) {
+			errors.push(`BUCS fixture requires at least ${policy.minSquad} distinct players (FEN 9).`);
+		}
+	} else if (policy.maxRoster !== undefined && used.size > policy.maxRoster) {
+		errors.push(`Team roster cannot exceed ${policy.maxRoster} fencers (found ${used.size}).`);
+	}
+	return errors;
+}
+
+// ---------------------------------------------------------------------------
+// Layer 2A: FIE & International Relay State Machine (Invariants I1–I13)
+// ---------------------------------------------------------------------------
+
+function orderForSpec(legsOrSpec: RelayLegsCount | RelaySpec): readonly [1 | 2 | 3, 4 | 5 | 6][] {
+	if (typeof legsOrSpec !== 'number') {
+		if (legsOrSpec.order) return legsOrSpec.order;
+		return orderForSpec(legsOrSpec.legs);
+	}
+	if (legsOrSpec === 4) return RELAY_ORDER_4;
+	if (legsOrSpec === 6) return RELAY_ORDER_6;
+	if (legsOrSpec === 8) return RELAY_ORDER_8;
+	return RELAY_ORDER;
+}
+
+/** Returns `[slotForSide0, slotForSide1]` for leg `leg` given which side holds `1-2-3`. */
+export function legSlots(
+	slots123: TeamSide,
+	leg: LegNumber,
+	legsOrSpec: RelayLegsCount | RelaySpec = 9
+): [RelaySlot, RelaySlot] {
+	const order = orderForSpec(legsOrSpec);
+	const [s123, s456] = at(order, leg - 1);
+	return slots123 === 0 ? [s123, s456] : [s456, s123];
+}
+
+const LEG_NUMBERS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const SLOT_INDEX: Record<RelaySlot, StarterIndex> = { 1: 0, 2: 1, 3: 2, 4: 0, 5: 1, 6: 2 };
+const slotToStarterIndex = (slot: RelaySlot): StarterIndex => SLOT_INDEX[slot];
+
+/**
+ * Validates a substitution against a team's lineup and current match state (Invariants I8 & I10).
+ * Returns hard `errors` (illegal state) and soft `warnings` (e.g. tactical notice rule o.99.5).
+ */
+export function checkSubstitution(
+	sub: Substitution,
+	lineup: TeamLineup | null,
+	completedLegsBeforeSub: number,
+	maxLegs: RelayLegsCount = 9
+): { errors: string[]; warnings: string[] } {
+	const errors: string[] = [];
+	const warnings: string[] = [];
+	if (!lineup) {
+		errors.push('Cannot substitute before the team lineup is set.');
+		return { errors, warnings };
+	}
+	if (!lineup.reserve) {
+		errors.push('Cannot substitute: team has no nominated reserve (FIE o.99.5).');
+	}
+	if (sub.fromLeg < 1 || sub.fromLeg > maxLegs) {
+		errors.push(`Substitution leg ${sub.fromLeg} is out of range 1..${maxLegs}.`);
+	}
+	// Tactical notice advisory (o.99.5): should be requested before the previous bout starts.
+	if (sub.reason === 'tactical' && sub.fromLeg > 1 && completedLegsBeforeSub >= sub.fromLeg - 1) {
+		warnings.push(
+			`Tactical substitution for leg ${sub.fromLeg} was recorded after leg ${sub.fromLeg - 1} started (FIE o.99.5).`
+		);
+	}
+	return { errors, warnings };
+}
+
+/**
+ * Resolves the active fencers for a given leg `1..legsCount` (Invariants I6 & I8).
+ * Once a reserve replaces `replacedIndex` from `fromLeg`, the reserve fences every subsequent leg
+ * scheduled for `replacedIndex`, and the replaced starter never returns.
+ */
+export function legFencers(
+	meta: Pick<MatchMeta, 'slots123' | 'sub0' | 'sub1'>,
+	lineups: [TeamLineup | null, TeamLineup | null],
+	leg: LegNumber,
+	legsOrSpec: RelayLegsCount | RelaySpec = 9
+): {
+	slots: [RelaySlot, RelaySlot];
+	members: [string | null, string | null];
+	isReserve: [boolean, boolean];
+} {
+	const slots = legSlots(meta.slots123, leg, legsOrSpec);
+	const subs: [Substitution | undefined, Substitution | undefined] = [meta.sub0, meta.sub1];
+	const members: [string | null, string | null] = [null, null];
+	const isReserve: [boolean, boolean] = [false, false];
+
+	for (const s of [0, 1] as const) {
+		const lineup = lineups[s];
+		if (!lineup) continue;
+		const idx = slotToStarterIndex(slots[s]);
+		const sub = subs[s];
+		if (
+			sub &&
+			sub.side === s &&
+			sub.replacedIndex === idx &&
+			leg >= sub.fromLeg &&
+			lineup.reserve
+		) {
+			members[s] = lineup.reserve;
+			isReserve[s] = true;
+		} else {
+			members[s] = lineup.starters[idx];
+		}
+	}
+	return { slots, members, isReserve };
+}
+
+/**
+ * Validates one relay leg against previous cumulative score and FIE t.41 / t.124 rules
+ * (Invariants I1, I2, I3, I4, I11).
+ */
+export function checkRelayLeg(
+	legNumber: LegNumber,
+	record: RelayLegRecord,
+	prevCumulative: [number, number],
+	spec: RelaySpec = FIE_RELAY_SPEC,
+	prevPCards = 0
+): string[] {
+	const errors: string[] = [];
+	const [a, b] = record.cumulative;
+	const [pa, pb] = prevCumulative;
+	const target = spec.step * legNumber;
+	const finalTarget = spec.step * spec.legs;
+	const isFinalLeg = legNumber === spec.legs;
+
+	// I1: Cumulative scores are non-negative integers and monotonically non-decreasing.
+	if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) {
+		errors.push(`Leg ${legNumber}: scores must be whole numbers >= 0.`);
+		return errors;
+	}
+	if (a < pa || b < pb) {
+		errors.push(
+			`Leg ${legNumber}: cumulative score ${a}–${b} cannot drop below previous leg ${pa}–${pb} (I1).`
+		);
+	}
+
+	// I2: Cumulative score capped at step * leg (except explicit red-card penalty touch over target).
+	const maxScore = Math.max(a, b);
+	const allowedCap = record.penaltyOverTarget && spec.allowPenaltyOverTarget ? target + 1 : target;
+	if (maxScore > allowedCap) {
+		errors.push(`Leg ${legNumber}: score ${a}–${b} exceeds leg target ${target} (I2).`);
+	}
+	if (maxScore > finalTarget && !(record.penaltyOverTarget && spec.allowPenaltyOverTarget)) {
+		errors.push(`Leg ${legNumber}: score ${a}–${b} exceeds match target ${finalTarget} (I2).`);
+	}
+
+	// I11: 2026-27 P-card rules (t.124): P-red then P-black; forbidden at 44-44 and overtime.
+	if (record.pCard) {
+		if (spec.pCardRule === 'none') {
+			errors.push(`Leg ${legNumber}: P-cards are disabled for this match format.`);
+		}
+		if (a === finalTarget - 1 && b === finalTarget - 1) {
+			errors.push(
+				`Leg ${legNumber}: P-cards cannot be awarded at ${finalTarget - 1}–${finalTarget - 1} (FIE t.124.3.a).`
+			);
+		}
+		if (record.endedBy === 'overtime_hit' || record.endedBy === 'overtime_priority') {
+			errors.push(`Leg ${legNumber}: P-cards do not apply during overtime (FIE t.124.3.f).`);
+		}
+		if (record.pCard === 'p-black' && prevPCards < 1) {
+			errors.push(
+				`Leg ${legNumber}: P-black requires a prior P-red card in the match (FIE t.124, 2026-27).`
+			);
+		}
+		if (record.pCard === 'p-red' && prevPCards >= 1) {
+			errors.push(
+				`Leg ${legNumber}: second non-combativity sanction must be P-black, not P-red (FIE t.124, 2026-27).`
+			);
+		}
+	}
+
+	// Ending semantics (I3 & I4).
+	if (record.endedBy === 'p_black') {
+		if (record.pCard !== 'p-black') {
+			errors.push(`Leg ${legNumber}: endedBy 'p_black' requires pCard === 'p-black'.`);
+		}
+		return errors;
+	}
+	if (record.endedBy === 'forfeit') return errors;
+
+	if (!isFinalLeg) {
+		// I3: Non-final legs end at target (including épée double touch 5-5..40-40) or on time (< target).
+		if (record.endedBy === 'overtime_hit' || record.endedBy === 'overtime_priority') {
+			errors.push(`Leg ${legNumber}: overtime only occurs on the final leg (${spec.legs}).`);
+		} else if (record.endedBy === 'target') {
+			if (maxScore < target) {
+				errors.push(
+					`Leg ${legNumber}: endedBy 'target' requires at least one side to reach ${target}.`
+				);
+			}
+		} else if (record.endedBy === 'time') {
+			if (maxScore >= target && !record.penaltyOverTarget) {
+				errors.push(
+					`Leg ${legNumber}: endedBy 'time' cannot have a score already at target ${target}.`
+				);
+			}
+		}
+	} else {
+		// I4: Final leg (leg 9 -> 45) can NEVER end 45-45 or tied without priority.
+		if (a === finalTarget && b === finalTarget) {
+			errors.push(`Leg ${legNumber}: a relay match cannot end ${finalTarget}–${finalTarget} (I4).`);
+		}
+		if (record.endedBy === 'target') {
+			if (maxScore < finalTarget || a === b) {
+				errors.push(
+					`Leg ${legNumber}: endedBy 'target' requires a unique winner reaching ${finalTarget}.`
+				);
+			}
+		} else if (record.endedBy === 'time') {
+			if (a === b) {
+				errors.push(
+					`Leg ${legNumber}: tied final leg at time must go to priority overtime (t.41.5).`
+				);
+			}
+			if (maxScore >= finalTarget && !record.penaltyOverTarget) {
+				errors.push(
+					`Leg ${legNumber}: endedBy 'time' should be 'target' when reaching ${finalTarget}.`
+				);
+			}
+		} else if (record.endedBy === 'overtime_hit') {
+			if (a === b) {
+				errors.push(`Leg ${legNumber}: overtime decisive hit cannot leave scores tied.`);
+			}
+			if (record.priority === undefined) {
+				errors.push(`Leg ${legNumber}: overtime requires a drawn priority side (t.41.5).`);
+			}
+		} else if (record.endedBy === 'overtime_priority') {
+			if (a !== b) {
+				errors.push(`Leg ${legNumber}: overtime priority win requires equal scores.`);
+			}
+			if (record.priority === undefined) {
+				errors.push(
+					`Leg ${legNumber}: overtime priority win requires specifying the priority side.`
+				);
+			}
+		}
+	}
+
+	return errors;
+}
+
+export type EvaluatedRelayLeg = RelayLegRecord & {
+	leg: LegNumber;
+	target: number;
+	delta: [number, number];
+	slots: [RelaySlot, RelaySlot];
+	members: [string | null, string | null];
+	isReserve: [boolean, boolean];
+};
+
+export type RelayMatchStatus = 'pending' | 'live' | 'complete' | 'invalid';
+
+export type EvaluatedRelay = {
+	status: RelayMatchStatus;
+	legs: EvaluatedRelayLeg[];
+	score: [number, number];
+	winner: TeamSide | null;
+	/** How the match concluded, once complete. */
+	decidedBy:
+		| 'target'
+		| 'time'
+		| 'overtime_hit'
+		| 'overtime_priority'
+		| 'p_black'
+		| 'withdrew'
+		| 'excluded'
+		| 'incomplete'
+		| 'walkover'
+		| null;
+	/** True on normal loss or P-black (t.124.3.b); false on Group 4 disciplinary exclusion. */
+	loserKeepsPlacement: boolean;
+	pCards: number;
+	errors: string[];
+	warnings: string[];
+};
+
+/**
+ * Evaluates a complete or in-progress FIE relay match from its metadata, per-side lineups, and
+ * recorded legs (Invariants I1–I13). Pure and deterministic.
+ */
+export function evaluateRelay(
+	meta: MatchMeta,
+	lineups: [TeamLineup | null, TeamLineup | null],
+	legsMap: ReadonlyMap<LegNumber, RelayLegRecord>,
+	spec: RelaySpec = FIE_RELAY_SPEC,
+	eligibleBySide?: [ReadonlySet<string> | undefined, ReadonlySet<string> | undefined],
+	memberGenders?: ReadonlyMap<string, 'men' | 'women' | undefined>
+): EvaluatedRelay {
+	const errors: string[] = [];
+	const warnings: string[] = [];
+	const minStarters: 2 | 3 = spec.legs === 4 ? 2 : 3;
+
+	// Validate lineups if present.
+	for (const s of [0, 1] as const) {
+		const lineup = lineups[s];
+		if (lineup) {
+			for (const err of checkLineup(lineup, eligibleBySide?.[s], {
+				minStarters,
+				slotGenders: spec.slotGenders,
+				memberGenders
+			})) {
+				errors.push(`Side ${s}: ${err}`);
+			}
+		}
+	}
+
+	// Validate substitutions (I8, I10).
+	const subs: [Substitution | undefined, Substitution | undefined] = [meta.sub0, meta.sub1];
+	for (const s of [0, 1] as const) {
+		const sub = subs[s];
+		if (!sub) continue;
+		if (sub.side !== s) {
+			errors.push(`Substitution slot sub${s} has mismatched side ${sub.side}.`);
+			continue;
+		}
+		const completedBefore = [...legsMap.keys()].filter((k) => k < sub.fromLeg).length;
+		const res = checkSubstitution(sub, lineups[s], completedBefore, spec.legs);
+		errors.push(...res.errors);
+		warnings.push(...res.warnings);
+	}
+
+	// Check contiguous legs (I5) and evaluate sequentially.
+	const recordedKeys = [...legsMap.keys()].toSorted((a, b) => a - b);
+	const evaluatedLegs: EvaluatedRelayLeg[] = [];
+	let prevCumulative: [number, number] = [0, 0];
+	let pCards = 0;
+	let pBlackEnded = false;
+
+	for (const key of recordedKeys) {
+		if (key > spec.legs) {
+			errors.push(`Leg ${key} exceeds format leg count ${spec.legs}.`);
+			continue;
+		}
+		if (pBlackEnded) {
+			errors.push(`Leg ${key} recorded after match already ended by P-black.`);
+			continue;
+		}
+		const expectedNext = evaluatedLegs.length + 1;
+		if (key !== expectedNext) {
+			errors.push(`Missing leg ${expectedNext} before leg ${key} (I5).`);
+		}
+		const record = sure(legsMap.get(key));
+		const legErrors = checkRelayLeg(key, record, prevCumulative, spec, pCards);
+		errors.push(...legErrors);
+
+		const delta: [number, number] = [
+			record.cumulative[0] - prevCumulative[0],
+			record.cumulative[1] - prevCumulative[1]
+		];
+		const resolved = legFencers(meta, lineups, key, spec);
+		evaluatedLegs.push({
+			...record,
+			leg: key,
+			target: spec.step * key,
+			delta,
+			...resolved
+		});
+
+		if (record.pCard === 'p-red') pCards += 1;
+		if (record.pCard === 'p-black') {
+			pCards += 1;
+			pBlackEnded = true;
+		}
+		prevCumulative = record.cumulative;
+	}
+
+	// Early match-level termination (walkover, medical incomplete, withdrawal, Group 4 exclusion).
+	if (meta.terminated) {
+		const winner: TeamSide = meta.terminated.loser === 0 ? 1 : 0;
+		return {
+			status: errors.length ? 'invalid' : 'complete',
+			legs: evaluatedLegs,
+			score: prevCumulative,
+			winner: errors.length ? null : winner,
+			decidedBy: meta.terminated.reason,
+			loserKeepsPlacement: meta.terminated.reason !== 'excluded',
+			pCards,
+			errors,
+			warnings
+		};
+	}
+
+	if (errors.length) {
+		return {
+			status: 'invalid',
+			legs: evaluatedLegs,
+			score: prevCumulative,
+			winner: null,
+			decidedBy: null,
+			loserKeepsPlacement: true,
+			pCards,
+			errors,
+			warnings
+		};
+	}
+
+	const last = evaluatedLegs.at(-1);
+	if (!last) {
+		return {
+			status: 'pending',
+			legs: [],
+			score: [0, 0],
+			winner: null,
+			decidedBy: null,
+			loserKeepsPlacement: true,
+			pCards: 0,
+			errors: [],
+			warnings
+		};
+	}
+
+	// P-black terminates immediately on any leg (I11, I12).
+	if (last.endedBy === 'p_black') {
+		const [a, b] = last.cumulative;
+		const winner: TeamSide = a !== b ? (a > b ? 0 : 1) : meta.pBlackAdvantage;
+		return {
+			status: 'complete',
+			legs: evaluatedLegs,
+			score: last.cumulative,
+			winner,
+			decidedBy: 'p_black',
+			loserKeepsPlacement: true, // t.124.3.b: P-black loser keeps ranking & placement matches!
+			pCards,
+			errors: [],
+			warnings
+		};
+	}
+
+	// Normal completion on final leg.
+	if (last.leg === spec.legs) {
+		const [a, b] = last.cumulative;
+		const winner: TeamSide =
+			last.endedBy === 'overtime_priority' ? sure(last.priority) : a > b ? 0 : 1;
+		const decidedBy = last.endedBy === 'forfeit' ? 'incomplete' : last.endedBy;
+		return {
+			status: 'complete',
+			legs: evaluatedLegs,
+			score: last.cumulative,
+			winner,
+			decidedBy,
+			loserKeepsPlacement: true,
+			pCards,
+			errors: [],
+			warnings
+		};
+	}
+
+	return {
+		status: 'live',
+		legs: evaluatedLegs,
+		score: last.cumulative,
+		winner: null,
+		decidedBy: null,
+		loserKeepsPlacement: true,
+		pCards,
+		errors: [],
+		warnings
+	};
+}
+
+/**
+ * Quick-fill relay helper ("5..45"): given a final match score and winner, synthesises
+ * valid monotonic cumulative legs `1..spec.legs` so DT can record paper results fast without
+ * skipping leg structure.
+ */
+export function quickFillRelayLegs(
+	finalScore: [number, number],
+	winner: TeamSide,
+	spec: RelaySpec = FIE_RELAY_SPEC
+): Map<LegNumber, RelayLegRecord> {
+	const map = new Map<LegNumber, RelayLegRecord>();
+	const [fa, fb] = finalScore;
+	const finalTarget = spec.step * spec.legs;
+	const wonAtTarget = Math.max(fa, fb) === finalTarget && fa !== fb;
+
+	let prev: [number, number] = [0, 0];
+	for (const leg of LEG_NUMBERS.slice(0, spec.legs)) {
+		const target = spec.step * leg;
+		const isLast = leg === spec.legs;
+		const a = isLast ? fa : Math.min(target, Math.round((fa * leg) / spec.legs));
+		const b = isLast ? fb : Math.min(target, Math.round((fb * leg) / spec.legs));
+		const ca = Math.max(prev[0], a);
+		const cb = Math.max(prev[1], b);
+		if (isLast) {
+			const endedBy: RelayLegRecord['endedBy'] =
+				ca === cb ? 'overtime_priority' : wonAtTarget ? 'target' : 'time';
+			map.set(leg, {
+				cumulative: [ca, cb],
+				endedBy,
+				...(ca === cb && { priority: winner })
+			});
+		} else {
+			const endedBy: RelayLegRecord['endedBy'] = Math.max(ca, cb) >= target ? 'target' : 'time';
+			map.set(leg, { cumulative: [ca, cb], endedBy });
+		}
+		prev = [ca, cb];
+	}
+	return map;
+}
+
+/** Reads and evaluates a relay match directly from the CRDT log `State`. */
+export function relayMatchFromState(
+	state: State,
+	event: string,
+	matchId: string,
+	spec: RelaySpec = FIE_RELAY_SPEC
+): EvaluatedRelay {
+	const meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
+		slots123: 0,
+		pBlackAdvantage: 0
+	};
+	const lineups: [TeamLineup | null, TeamLineup | null] = [
+		get(state, 'lineup', event, matchId, 0) ?? null,
+		get(state, 'lineup', event, matchId, 1) ?? null
+	];
+	const legs = new Map<LegNumber, RelayLegRecord>();
+	for (const leg of LEG_NUMBERS.slice(0, spec.legs)) {
+		const rec = get(state, 'leg', event, matchId, leg);
+		if (rec) legs.set(leg, rec);
+	}
+	return evaluateRelay(meta, lineups, legs, spec);
+}
+
+/**
+ * ---------------------------------------------------------------------------
+ * Layer 2B: Best-of-9 / All-Fight-All Engine (Winton Cup & Club Matches)
+ * ---------------------------------------------------------------------------
+ */
+export type EvaluatedBestOfNine = {
+	status: RelayMatchStatus;
+	bouts: (BestOfNineLegRecord & {
+		leg: LegNumber;
+		slots: [RelaySlot, RelaySlot];
+		members: [string | null, string | null];
+	})[];
+	victories: [number, number];
+	hits: [number, number];
+	winner: TeamSide | null;
+	errors: string[];
+};
+
+export function evaluateBestOfNine(
+	meta: MatchMeta,
+	lineups: [TeamLineup | null, TeamLineup | null],
+	boutsMap: ReadonlyMap<LegNumber, BestOfNineLegRecord>,
+	spec: BestOfNineSpec = WINTON_BEST_OF_9_SPEC
+): EvaluatedBestOfNine {
+	const errors: string[] = [];
+	const evaluated: EvaluatedBestOfNine['bouts'] = [];
+	const victories: [number, number] = [0, 0];
+	const hits: [number, number] = [0, 0];
+
+	const keys = [...boutsMap.keys()].toSorted((a, b) => a - b);
+	for (const leg of keys) {
+		const rec = sure(boutsMap.get(leg));
+		const problem = checkScore(rec.hits, rec.winner === 0 ? 'left' : 'right', spec.boutHits);
+		if (problem) errors.push(`Bout ${leg}: ${problem}`);
+		if (spec.stopAtFiveWins && (victories[0] >= 5 || victories[1] >= 5)) {
+			errors.push(`Bout ${leg}: recorded after match already reached 5 victories.`);
+		}
+		victories[rec.winner] += 1;
+		hits[0] += rec.hits[0];
+		hits[1] += rec.hits[1];
+		const resolved = legFencers(meta, lineups, leg, 9);
+		evaluated.push({ ...rec, leg, slots: resolved.slots, members: resolved.members });
+	}
+
+	if (meta.terminated) {
+		const winner: TeamSide = meta.terminated.loser === 0 ? 1 : 0;
+		return {
+			status: errors.length ? 'invalid' : 'complete',
+			bouts: evaluated,
+			victories,
+			hits,
+			winner: errors.length ? null : winner,
+			errors
+		};
+	}
+
+	if (errors.length) {
+		return { status: 'invalid', bouts: evaluated, victories, hits, winner: null, errors };
+	}
+
+	const done = spec.stopAtFiveWins
+		? victories[0] >= 5 || victories[1] >= 5
+		: evaluated.length === 9;
+	if (!evaluated.length) {
+		return { status: 'pending', bouts: [], victories, hits, winner: null, errors: [] };
+	}
+	if (!done) {
+		return { status: 'live', bouts: evaluated, victories, hits, winner: null, errors: [] };
+	}
+	const winner: TeamSide = victories[0] > victories[1] ? 0 : 1;
+	return { status: 'complete', bouts: evaluated, victories, hits, winner, errors: [] };
+}
+
+export function bestOfNineFromState(
+	state: State,
+	event: string,
+	matchId: string,
+	spec: BestOfNineSpec = WINTON_BEST_OF_9_SPEC
+): EvaluatedBestOfNine {
+	const meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
+		slots123: 0,
+		pBlackAdvantage: 0
+	};
+	const lineups: [TeamLineup | null, TeamLineup | null] = [
+		get(state, 'lineup', event, matchId, 0) ?? null,
+		get(state, 'lineup', event, matchId, 1) ?? null
+	];
+	const bouts = new Map<LegNumber, BestOfNineLegRecord>();
+	for (const leg of LEG_NUMBERS) {
+		const rec = get(state, 'boutLeg', event, matchId, leg);
+		if (rec) bouts.set(leg, rec);
+	}
+	return evaluateBestOfNine(meta, lineups, bouts, spec);
+}
+
+/**
+ * ---------------------------------------------------------------------------
+ * Layer 2C: Multi-Weapon Composite Fixtures (BUCS 135-Touch & Winton 6-Weapon)
+ * ---------------------------------------------------------------------------
+ */
+export type WeaponResultSummary = {
+	key: string;
+	matchId: string;
+	status: RelayMatchStatus;
+	/** For BUCS: cumulative hits (0..45). For Winton: individual bout victories (0..9). */
+	primary: [number, number];
+	/** Hit totals (for indicator calculation). */
+	hits: [number, number];
+	winner: TeamSide | null;
+};
+
+export type EvaluatedFixture = {
+	id: string;
+	home: string;
+	away: string;
+	kind: FixtureRecord['kind'];
+	status: 'pending' | 'live' | 'complete' | 'walkover' | 'void' | 'invalid';
+	weapons: WeaponResultSummary[];
+	/** BUCS: total hits (0..135). Winton: total individual bout victories (0..54). */
+	total: [number, number];
+	/** Number of weapon matches won by [home, away]. */
+	weaponsWon: [number, number];
+	/** Total hits scored across all weapons [home, away] (for indicator tie-breaks). */
+	hits: [number, number];
+	/** Unique winner (0 = home, 1 = away), or null if incomplete, void, or Winton draw. */
+	winner: TeamSide | null;
+	/** True when BUCS hit totals tied and weapon count (2-1) broke the tie (FEN 11.1). */
+	decidedByWeaponCount: boolean;
+	isDraw: boolean;
+	approvals: [FixtureApproval | null, FixtureApproval | null];
+	errors: string[];
+};
+
+/**
+ * Evaluates a multi-weapon composite fixture (Invariants I14 & I15):
+ * - **BUCS 3-weapon 135-touch (`bucs_135`)**: sums hits across Foil, Épée, Sabre (max 135).
+ *   On equal total hits, winner is the team winning 2 of 3 weapons (FEN 11.1). Because 3 is odd
+ *   and every weapon match has a unique winner, a completed BUCS fixture NEVER draws.
+ * - **Winton Cup 6-weapon (`winton_6w`)**: sums individual bout victories across 6×9 = 54 bouts
+ *   (target 28); 27–27 is a valid draw (0.5 league points each).
+ */
+export function evaluateMultiWeaponFixture(
+	id: string,
+	fixture: FixtureRecord,
+	weaponSummaries: readonly WeaponResultSummary[],
+	approvals: [FixtureApproval | null, FixtureApproval | null] = [null, null]
+): EvaluatedFixture {
+	const expectedKeys =
+		fixture.kind === 'bucs_135' ? BUCS_WEAPONS : WINTON_SUBMATCHES.map((s) => s.key);
+	const errors: string[] = [];
+
+	const byKey = new Map(weaponSummaries.map((w) => [w.key, w]));
+	const ordered: WeaponResultSummary[] = expectedKeys.map((key) => {
+		const found = byKey.get(key);
+		if (found) return found;
+		return {
+			key,
+			matchId: fixture.weaponMatches[key] ?? '',
+			status: 'pending',
+			primary: [0, 0],
+			hits: [0, 0],
+			winner: null
+		};
+	});
+
+	for (const w of ordered) {
+		if (w.status === 'invalid') errors.push(`Weapon ${w.key} has invalid score state.`);
+	}
+
+	const total: [number, number] = [0, 0];
+	const weaponsWon: [number, number] = [0, 0];
+	const hits: [number, number] = [0, 0];
+	for (const w of ordered) {
+		total[0] += w.primary[0];
+		total[1] += w.primary[1];
+		hits[0] += w.hits[0];
+		hits[1] += w.hits[1];
+		if (w.winner === 0) weaponsWon[0] += 1;
+		else if (w.winner === 1) weaponsWon[1] += 1;
+	}
+
+	// Handle fixture-level overrides (walkover, void, incomplete hall-time claim per FEN 10/16/21).
+	if (fixture.outcomeOverride) {
+		const ov = fixture.outcomeOverride;
+		const scored = ov.awardedHits ?? total;
+		if (ov.kind === 'void') {
+			return {
+				id,
+				home: fixture.home,
+				away: fixture.away,
+				kind: fixture.kind,
+				status: 'void',
+				weapons: ordered,
+				total: scored,
+				weaponsWon,
+				hits: scored,
+				winner: null,
+				decidedByWeaponCount: false,
+				isDraw: false,
+				approvals,
+				errors
+			};
+		}
+		if (ov.kind === 'walkover_home' || ov.kind === 'walkover_away') {
+			return {
+				id,
+				home: fixture.home,
+				away: fixture.away,
+				kind: fixture.kind,
+				status: 'walkover',
+				weapons: ordered,
+				total: scored,
+				weaponsWon,
+				hits: scored,
+				winner: ov.kind === 'walkover_home' ? 0 : 1,
+				decidedByWeaponCount: false,
+				isDraw: false,
+				approvals,
+				errors
+			};
+		}
+		// incomplete_claim: decide on awardedHits (then weaponsWon).
+		const w: TeamSide | null =
+			scored[0] !== scored[1]
+				? scored[0] > scored[1]
+					? 0
+					: 1
+				: weaponsWon[0] !== weaponsWon[1]
+					? weaponsWon[0] > weaponsWon[1]
+						? 0
+						: 1
+					: null;
+		return {
+			id,
+			home: fixture.home,
+			away: fixture.away,
+			kind: fixture.kind,
+			status: w !== null ? 'complete' : 'invalid',
+			weapons: ordered,
+			total: scored,
+			weaponsWon,
+			hits: scored,
+			winner: w,
+			decidedByWeaponCount: scored[0] === scored[1] && w !== null,
+			isDraw: false,
+			approvals,
+			errors: w === null ? [...errors, 'Incomplete fixture claim must determine a winner.'] : errors
+		};
+	}
+
+	if (errors.length) {
+		return {
+			id,
+			home: fixture.home,
+			away: fixture.away,
+			kind: fixture.kind,
+			status: 'invalid',
+			weapons: ordered,
+			total,
+			weaponsWon,
+			hits,
+			winner: null,
+			decidedByWeaponCount: false,
+			isDraw: false,
+			approvals,
+			errors
+		};
+	}
+
+	const allPending = ordered.every((w) => w.status === 'pending');
+	const allComplete = ordered.every((w) => w.status === 'complete' && w.winner !== null);
+	if (allPending) {
+		return {
+			id,
+			home: fixture.home,
+			away: fixture.away,
+			kind: fixture.kind,
+			status: 'pending',
+			weapons: ordered,
+			total,
+			weaponsWon,
+			hits,
+			winner: null,
+			decidedByWeaponCount: false,
+			isDraw: false,
+			approvals,
+			errors: []
+		};
+	}
+	if (!allComplete) {
+		return {
+			id,
+			home: fixture.home,
+			away: fixture.away,
+			kind: fixture.kind,
+			status: 'live',
+			weapons: ordered,
+			total,
+			weaponsWon,
+			hits,
+			winner: null,
+			decidedByWeaponCount: false,
+			isDraw: false,
+			approvals,
+			errors: []
+		};
+	}
+
+	if (fixture.kind === 'bucs_135') {
+		const decidedByWeaponCount = total[0] === total[1];
+		const winner: TeamSide =
+			total[0] !== total[1] ? (total[0] > total[1] ? 0 : 1) : weaponsWon[0] > weaponsWon[1] ? 0 : 1;
+		return {
+			id,
+			home: fixture.home,
+			away: fixture.away,
+			kind: fixture.kind,
+			status: 'complete',
+			weapons: ordered,
+			total,
+			weaponsWon,
+			hits,
+			winner,
+			decidedByWeaponCount,
+			isDraw: false,
+			approvals,
+			errors: []
+		};
+	}
+
+	// Winton 6-weapon: total individual victories (54 bouts; 27-27 is a draw).
+	const isDraw = total[0] === total[1];
+	const winner: TeamSide | null = isDraw ? null : total[0] > total[1] ? 0 : 1;
+	return {
+		id,
+		home: fixture.home,
+		away: fixture.away,
+		kind: fixture.kind,
+		status: 'complete',
+		weapons: ordered,
+		total,
+		weaponsWon,
+		hits,
+		winner,
+		decidedByWeaponCount: false,
+		isDraw,
+		approvals,
+		errors: []
+	};
+}
+
+/** Reads and evaluates a multi-weapon fixture directly from the CRDT log `State`. */
+export function fixtureFromState(
+	state: State,
+	event: string,
+	fixtureId: string
+): EvaluatedFixture | null {
+	const fixture = get(state, 'fixture', event, fixtureId);
+	if (!fixture) return null;
+	const expectedKeys =
+		fixture.kind === 'bucs_135' ? BUCS_WEAPONS : WINTON_SUBMATCHES.map((s) => s.key);
+	const summaries: WeaponResultSummary[] = expectedKeys.map((key) => {
+		const matchId = fixture.weaponMatches[key] ?? '';
+		if (!matchId) {
+			return {
+				key,
+				matchId: '',
+				status: 'pending',
+				primary: [0, 0],
+				hits: [0, 0],
+				winner: null
+			};
+		}
+		if (fixture.kind === 'bucs_135') {
+			const evaluated = relayMatchFromState(state, event, matchId, FIE_RELAY_SPEC);
+			return {
+				key,
+				matchId,
+				status: evaluated.status,
+				primary: evaluated.score,
+				hits: evaluated.score,
+				winner: evaluated.winner
+			};
+		}
+		const evaluated = bestOfNineFromState(state, event, matchId, WINTON_BEST_OF_9_SPEC);
+		return {
+			key,
+			matchId,
+			status: evaluated.status,
+			primary: evaluated.victories,
+			hits: evaluated.hits,
+			winner: evaluated.winner
+		};
+	});
+	const approvals: [FixtureApproval | null, FixtureApproval | null] = [
+		get(state, 'approval', event, fixtureId, 0) ?? null,
+		get(state, 'approval', event, fixtureId, 1) ?? null
+	];
+	return evaluateMultiWeaponFixture(fixtureId, fixture, summaries, approvals);
+}
+
+/**
+ * ---------------------------------------------------------------------------
+ * Layer 3: League Scheduler & Standings Table (Invariants I15, I16)
+ * ---------------------------------------------------------------------------
+ */
+export type ScheduledFixture = {
+	round: number;
+	home: string;
+	away: string;
+	/** Default side for 1-2-3: home (0) in double-round-robin BUCS leagues (FEN 12.2); null = coin toss. */
+	defaultSlots123: TeamSide | null;
+};
+
+/**
+ * Circle-method round-robin fixture scheduler (`meetings: 1` single or `2` home-and-away).
+ * Every pair meets exactly `meetings` times; in double round-robin, home and away reverse in the
+ * second half and `defaultSlots123` is `0` (home team = 1-2-3 per BUCS FEN 12.2).
+ */
+export function scheduleLeague(
+	teamIds: readonly string[],
+	meetings: 1 | 2 = 2
+): ScheduledFixture[] {
+	if (teamIds.length < 2) return [];
+	const ring: (string | null)[] = [...teamIds];
+	if (ring.length % 2 === 1) ring.push(null); // bye slot
+	const n = ring.length;
+	const firstHalfRounds = n - 1;
+	const firstHalf: ScheduledFixture[] = [];
+
+	const rotated = ring.slice();
+	for (let r = 0; r < firstHalfRounds; r++) {
+		for (let i = 0; i < n / 2; i++) {
+			const a = rotated[i];
+			const b = rotated[n - 1 - i];
+			if (!a || !b) continue;
+			// Alternate home/away for the fixed team (i === 0) and across rounds for balance.
+			const swap = i === 0 ? r % 2 === 1 : (r + i) % 2 === 1;
+			firstHalf.push({
+				round: r + 1,
+				home: swap ? b : a,
+				away: swap ? a : b,
+				defaultSlots123: meetings === 2 ? 0 : null
+			});
+		}
+		// Keep index 0 fixed, rotate indices 1..n-1 clockwise.
+		const last = rotated.pop();
+		if (last !== undefined) rotated.splice(1, 0, last);
+	}
+
+	if (meetings === 1) return firstHalf;
+	const secondHalf: ScheduledFixture[] = firstHalf.map((f) => ({
+		round: f.round + firstHalfRounds,
+		home: f.away,
+		away: f.home,
+		defaultSlots123: 0
+	}));
+	return [...firstHalf, ...secondHalf];
+}
+
+export type LeagueResultInput = {
+	home: string;
+	away: string;
+	status: 'complete' | 'walkover' | 'void';
+	winner: TeamSide | null;
+	scored: [number, number];
+	weaponsWon?: [number, number];
+	isDraw?: boolean;
+};
+
+export type LeagueRow = {
+	id: string;
+	played: number;
+	wins: number;
+	draws: number;
+	losses: number;
+	walkoversFor: number;
+	walkoversAgainst: number;
+	voids: number;
+	points: number;
+	weaponsWon: number;
+	weaponsLost: number;
+	scored: number;
+	received: number;
+	indicator: number;
+	place: number;
+};
+
+/**
+ * Computes deterministic league standings (Invariant I16) honoring walkover deductions
+ * (e.g. BUCS `+3 / -3` per FEN 21), configured tie-breakers, and shared places on exact ties.
+ */
+export function rankLeague(
+	teamIds: readonly string[],
+	results: readonly LeagueResultInput[],
+	config: LeagueConfig = BUCS_LEAGUE_CONFIG
+): LeagueRow[] {
+	const rows = new Map<string, LeagueRow>();
+	for (const id of teamIds) {
+		rows.set(id, {
+			id,
+			played: 0,
+			wins: 0,
+			draws: 0,
+			losses: 0,
+			walkoversFor: 0,
+			walkoversAgainst: 0,
+			voids: 0,
+			points: 0,
+			weaponsWon: 0,
+			weaponsLost: 0,
+			scored: 0,
+			received: 0,
+			indicator: 0,
+			place: 0
+		});
+	}
+
+	// Head-to-head point differential between pairs (for 'head_to_head' tie-breaker).
+	const h2h = new Map<string, number>();
+	const addH2h = (a: string, b: string, delta: number) => {
+		const key = `${a}\0${b}`;
+		h2h.set(key, (h2h.get(key) ?? 0) + delta);
+	};
+
+	for (const res of results) {
+		const home = rows.get(res.home);
+		const away = rows.get(res.away);
+		if (!home || !away) continue;
+
+		if (res.status === 'void') {
+			home.voids += 1;
+			away.voids += 1;
+			home.points += config.points.voidMatch;
+			away.points += config.points.voidMatch;
+			continue;
+		}
+
+		home.played += 1;
+		away.played += 1;
+		home.scored += res.scored[0];
+		home.received += res.scored[1];
+		away.scored += res.scored[1];
+		away.received += res.scored[0];
+		home.indicator = home.scored - home.received;
+		away.indicator = away.scored - away.received;
+
+		if (res.weaponsWon) {
+			home.weaponsWon += res.weaponsWon[0];
+			home.weaponsLost += res.weaponsWon[1];
+			away.weaponsWon += res.weaponsWon[1];
+			away.weaponsLost += res.weaponsWon[0];
+		}
+
+		if (res.status === 'walkover' && res.winner !== null) {
+			if (res.winner === 0) {
+				home.wins += 1;
+				home.walkoversFor += 1;
+				home.points += config.points.walkoverWin;
+				away.losses += 1;
+				away.walkoversAgainst += 1;
+				away.points += config.points.walkoverLoss;
+				addH2h(res.home, res.away, 1);
+				addH2h(res.away, res.home, -1);
+			} else {
+				away.wins += 1;
+				away.walkoversFor += 1;
+				away.points += config.points.walkoverWin;
+				home.losses += 1;
+				home.walkoversAgainst += 1;
+				home.points += config.points.walkoverLoss;
+				addH2h(res.away, res.home, 1);
+				addH2h(res.home, res.away, -1);
+			}
+			continue;
+		}
+
+		if (res.isDraw || res.winner === null) {
+			home.draws += 1;
+			away.draws += 1;
+			home.points += config.points.draw;
+			away.points += config.points.draw;
+		} else if (res.winner === 0) {
+			home.wins += 1;
+			home.points += config.points.win;
+			away.losses += 1;
+			away.points += config.points.loss;
+			addH2h(res.home, res.away, 1);
+			addH2h(res.away, res.home, -1);
+		} else {
+			away.wins += 1;
+			away.points += config.points.win;
+			home.losses += 1;
+			home.points += config.points.loss;
+			addH2h(res.away, res.home, 1);
+			addH2h(res.home, res.away, -1);
+		}
+	}
+
+	const cmpCriterion = (a: LeagueRow, b: LeagueRow, criterion: LeagueTieBreaker): number => {
+		switch (criterion) {
+			case 'points':
+				return b.points - a.points;
+			case 'wins':
+				return b.wins - a.wins;
+			case 'weapons_won':
+				return b.weaponsWon - a.weaponsWon;
+			case 'indicator':
+				return b.indicator - a.indicator;
+			case 'scored':
+				return b.scored - a.scored;
+			case 'head_to_head':
+				return (h2h.get(`${b.id}\0${a.id}`) ?? 0) - (h2h.get(`${a.id}\0${b.id}`) ?? 0);
+		}
+	};
+
+	const compare = (a: LeagueRow, b: LeagueRow): number => {
+		for (const criterion of config.tieBreakers) {
+			const diff = cmpCriterion(a, b, criterion);
+			if (diff !== 0) return diff;
+		}
+		return 0;
+	};
+
+	const ordered = [...rows.values()].toSorted((a, b) => compare(a, b) || a.id.localeCompare(b.id));
+	ordered.forEach((row, index) => {
+		const above = ordered[index - 1];
+		row.place = above && compare(above, row) === 0 ? above.place : index + 1;
+	});
+	return ordered;
+}
+
+/** Reads every multi-weapon fixture in `event` from the CRDT log and computes the league table. */
+export function leagueTableFromState(
+	state: State,
+	event: string,
+	fallbackConfig: LeagueConfig = BUCS_LEAGUE_CONFIG
+): { config: LeagueConfig; fixtures: EvaluatedFixture[]; table: LeagueRow[] } {
+	const config = get(state, 'league', event) ?? fallbackConfig;
+	const teamIds = teams(state, event).map((t) => t.id);
+	const prefix = teamKeys.fixture(event, '');
+	const fixtures: EvaluatedFixture[] = [];
+	for (const key of state.keys()) {
+		if (!key.startsWith(prefix)) continue;
+		const fixtureId = key.slice(prefix.length);
+		const evaluated = fixtureFromState(state, event, fixtureId);
+		if (evaluated) fixtures.push(evaluated);
+	}
+	fixtures.sort((a, b) => a.id.localeCompare(b.id));
+
+	const inputs: LeagueResultInput[] = fixtures.flatMap((f) =>
+		f.status === 'complete' || f.status === 'walkover' || f.status === 'void'
+			? [
+					{
+						home: f.home,
+						away: f.away,
+						status: f.status,
+						winner: f.winner,
+						scored: f.hits,
+						weaponsWon: f.weaponsWon,
+						isDraw: f.isDraw
+					}
+				]
+			: []
+	);
+	return { config, fixtures, table: rankLeague(teamIds, inputs, config) };
+}

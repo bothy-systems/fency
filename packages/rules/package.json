@@ -1,0 +1,22 @@
+{
+	"name": "@fency/rules",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.ts",
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"check": "tsc --noEmit",
+		"test": "node --test \"src/**/*.test.ts\"",
+		"fie-report": "node scripts/fie-conformance-report.mjs",
+		"lint": "oxlint --type-aware --deny-warnings && oxfmt --check .",
+		"format": "oxfmt . && oxlint --fix"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:"
+	},
+	"license": "AGPL-3.0-only"
+}

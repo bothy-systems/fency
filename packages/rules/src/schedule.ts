@@ -1,0 +1,442 @@
+// Advance piste and start-time scheduling for pools and direct elimination brackets (T256 -> Final),
+// plus competition-wide timetable projection derived directly from existing `where` entries.
+// Pure functions over State, DrawnPools and DrawnTableau: deterministic, conflict-free across
+// pistes, and enforcing the FIE minimum rest interval (o.80 / t.44) between consecutive rounds.
+import {
+	stages,
+	tableauBouts,
+	type DrawnPools,
+	type DrawnTableau,
+	type Where
+} from './competition.ts';
+import { isTeamEvent, isTeamFormat, type EventFormat, type EventParticipants } from './events.ts';
+import type { State } from './kept.ts';
+import type { WhereWrite } from './pods.ts';
+import { at, sure } from './sure.ts';
+
+/** Parses a 24-hour clock string ("09:30") into minutes from midnight, or null if invalid. */
+export function parseClock(text: string): number | null {
+	const match = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text);
+	if (!match) return null;
+	const hours = Number(match[1]);
+	const minutes = Number(match[2]);
+	if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+	return hours * 60 + minutes;
+}
+
+/** Formats minutes from midnight into "HH:MM" (wrapping cleanly past 24:00 if needed). */
+export function formatClock(totalMinutes: number): string {
+	const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+	const hours = Math.floor(normalized / 60);
+	const minutes = normalized % 60;
+	return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+/**
+ * Default DE bout / team match duration in minutes by weapon and format (matching standard FIE /
+ * UK / US scheduling practice: 25 min foil/epee, 20 min sabre; 75/60 team relays).
+ */
+export function defaultBoutMinutes(weapon?: string, format?: EventFormat | null): number {
+	const isSabre = weapon === 'sabre';
+	if (format === 'bucs_3w' || format === 'winton_6w') return 90;
+	if (format === 'best_of_9') return isSabre ? 45 : 60;
+	if (format === 'relay') return isSabre ? 60 : 75;
+	return isSabre ? 20 : 25;
+}
+
+/**
+ * Default pool wave length in minutes given the largest pool size, weapon, and format.
+ */
+export function defaultPoolWaveMinutes(
+	maxPoolSize: number,
+	weapon?: string,
+	format?: EventFormat | null
+): number {
+	if (isTeamFormat(format)) return maxPoolSize >= 4 ? 180 : 120;
+	// Beyond the standard pool sizes, budget at the seven-person pace (21 bouts).
+	// Round up to five minutes so larger pools don't get the same slot as a seven.
+	if (maxPoolSize > 7) {
+		const bouts = (maxPoolSize * (maxPoolSize - 1)) / 2;
+		const seven = weapon === 'sabre' ? 75 : 90;
+		return 5 * Math.ceil((bouts * seven) / (21 * 5));
+	}
+	const base = maxPoolSize >= 7 ? 90 : maxPoolSize >= 6 ? 75 : 60;
+	return weapon === 'sabre' ? Math.max(45, base - 15) : base;
+}
+
+export type PoolScheduleOptions = {
+	/** First wave start time ("HH:MM"), e.g. "09:00". */
+	startTime: string;
+	/** Minutes between pool waves on the same piste (default 90 min for 6/7-fencer pools). */
+	waveMinutes?: number;
+	/** Optional number of flights/waves (caps concurrent pistes used per wave so pools spread evenly). */
+	flights?: number;
+	/** Optional ISO date ("YYYY-MM-DD") written to FIE XML Date attribute. */
+	date?: string;
+};
+
+/**
+ * Assigns pistes and wave start times to every pool in advance, preserving any existing referees.
+ * Two-piste wheelchair pools receive two distinct pistes in the same wave.
+ */
+export function schedulePools(
+	drawn: DrawnPools,
+	pistes: string[],
+	options: PoolScheduleOptions
+): WhereWrite[] {
+	const startMin = parseClock(options.startTime);
+	const allPistes = pistes.map((p) => p.trim()).filter(Boolean);
+	if (startMin === null || !allPistes.length || !drawn.pools.length) return [];
+
+	const waveMinutes = Math.max(15, Math.round(options.waveMinutes ?? 90));
+	const date = options.date?.trim() || undefined;
+	const hasTwoPiste = drawn.pools.some((p) => Boolean(p.second));
+	const minPistes = hasTwoPiste ? 2 : 1;
+	const flights = options.flights && options.flights >= 1 ? Math.floor(options.flights) : undefined;
+	const pistesPerFlight = flights
+		? Math.max(minPistes, Math.ceil(drawn.pools.length / flights) * (hasTwoPiste ? 2 : 1))
+		: allPistes.length;
+	const usable = allPistes.slice(0, Math.min(allPistes.length, pistesPerFlight));
+
+	const freeAt = usable.map(() => startMin);
+	const writes: WhereWrite[] = [];
+
+	const takeEarliest = (excludeIndex = -1) => {
+		let best = -1;
+		for (let i = 0; i < freeAt.length; i++) {
+			if (i === excludeIndex) continue;
+			if (best < 0 || at(freeAt, i) < at(freeAt, best)) best = i;
+		}
+		return best;
+	};
+
+	for (const pool of drawn.pools) {
+		const p1 = takeEarliest();
+		if (p1 < 0) break;
+		if (pool.second && usable.length >= 2) {
+			const p2 = takeEarliest(p1);
+			const waveStart = Math.max(at(freeAt, p1), at(freeAt, p2));
+			const time = formatClock(waveStart);
+			freeAt[p1] = waveStart + waveMinutes;
+			freeAt[p2] = waveStart + waveMinutes;
+			writes.push(
+				{
+					place: pool.place,
+					where: { ...pool.where, piste: at(usable, p1), time, ...(date && { date }) }
+				},
+				{
+					place: pool.second.place,
+					where: { ...pool.second.where, piste: at(usable, p2), time, ...(date && { date }) }
+				}
+			);
+		} else {
+			const waveStart = at(freeAt, p1);
+			const time = formatClock(waveStart);
+			freeAt[p1] = waveStart + waveMinutes;
+			writes.push({
+				place: pool.place,
+				where: { ...pool.where, piste: at(usable, p1), time, ...(date && { date }) }
+			});
+		}
+	}
+	return writes;
+}
+
+export type TableauScheduleOptions = {
+	/** Start time ("HH:MM") of the opening DE round, e.g. "11:30". */
+	startTime: string;
+	/** Scheduled slot length per DE bout in minutes (default 20 min for 15-hit DE). */
+	boutMinutes?: number;
+	/** Minimum rest gap in minutes between a fencer's feeder bout end and next bout start (FIE default 10). */
+	restMinutes?: number;
+	/** Optional stop-round size (e.g. 8 stops after QF, omitting SF/Final; default 2 = whole bracket). */
+	through?: number;
+	/** Optional ISO date ("YYYY-MM-DD") written to FIE XML Date attribute. */
+	date?: string;
+};
+
+/**
+ * Generates a complete advance piste + start-time schedule for an incomplete or complete DE
+ * bracket (T256, T128, T64, ... Final, plus 3rd-place bout if configured).
+ *
+ * Guarantees:
+ * - Zero piste overlaps (each piste runs one bout at a time in non-overlapping `boutMinutes` slots).
+ * - Every round-(N) bout starts at least `restMinutes` after BOTH of its round-(N-1) feeder bouts finish.
+ * - Prefers keeping a bout on one of its feeders' pistes when equally free (minimizing fencer walks).
+ * - Preserves any already-assigned referees on every bout.
+ */
+export function scheduleTableau(
+	table: DrawnTableau,
+	pistes: string[],
+	options: TableauScheduleOptions
+): WhereWrite[] {
+	const startMin = parseClock(options.startTime);
+	const usable = pistes.map((p) => p.trim()).filter(Boolean);
+	if (startMin === null || !usable.length) return [];
+
+	const boutMinutes = Math.max(5, Math.round(options.boutMinutes ?? 20));
+	const restMinutes = Math.max(0, Math.round(options.restMinutes ?? 10));
+	const through = options.through ?? 2;
+	const date = options.date?.trim() || undefined;
+
+	const freeAt = new Map<string, number>(usable.map((p) => [p, startMin]));
+	const boutEnd = new Map<string, number>();
+	const boutPiste = new Map<string, string>();
+	const writes: WhereWrite[] = [];
+
+	const assignBout = (place: string, key: string, existing: Where, feederKeys: string[]) => {
+		let earliest = startMin;
+		const preferredPistes = new Set<string>();
+		for (const fk of feederKeys) {
+			const end = boutEnd.get(fk);
+			if (end !== undefined) earliest = Math.max(earliest, end + restMinutes);
+			const fp = boutPiste.get(fk);
+			if (fp) preferredPistes.add(fp);
+		}
+		// Pick the piste that can start this bout earliest; break ties by feeder-piste locality then order.
+		let chosen = at(usable, 0);
+		let chosenStart = Math.max(earliest, sure(freeAt.get(chosen)));
+		for (const p of usable.slice(1)) {
+			const candidateStart = Math.max(earliest, sure(freeAt.get(p)));
+			if (
+				candidateStart < chosenStart ||
+				(candidateStart === chosenStart && preferredPistes.has(p) && !preferredPistes.has(chosen))
+			) {
+				chosen = p;
+				chosenStart = candidateStart;
+			}
+		}
+		const end = chosenStart + boutMinutes;
+		freeAt.set(chosen, end);
+		boutEnd.set(key, end);
+		boutPiste.set(key, chosen);
+		const next: Where = {
+			...existing,
+			piste: chosen,
+			time: formatClock(chosenStart),
+			...(date && { date })
+		};
+		writes.push({ place, where: next });
+	};
+
+	for (const round of table.tables) {
+		if (round.size < through) continue;
+		for (const bout of round.bouts) {
+			if (bout.bye || bout.winner) continue;
+			const feeders =
+				round.size < (table.tables[0]?.size ?? 0)
+					? [`${round.size * 2}/${bout.number * 2 - 1}`, `${round.size * 2}/${bout.number * 2}`]
+					: [];
+			assignBout(bout.place, bout.key, bout.where, feeders);
+		}
+	}
+
+	if (table.third && !table.third.bye && !table.third.winner && through <= 4) {
+		assignBout(table.third.place, table.third.key, table.third.where, ['4/1', '4/2']);
+	}
+
+	return writes;
+}
+
+export type TimetableEvent = {
+	id: string;
+	name: string;
+	weapon?: string;
+	participants?: EventParticipants | null;
+	format?: EventFormat | null;
+	date?: string;
+	address?: string;
+};
+
+export type TimetableEntry = {
+	date: string;
+	time: string;
+	piste: string;
+	eventId: string;
+	eventName: string;
+	eventAddress?: string;
+	kind: 'pool' | 'de';
+	label: string;
+	detail: string;
+	referee: string;
+	done: boolean;
+};
+
+const timeKey = (t: string) => parseClock(t) ?? 9999;
+
+/**
+ * Pure competition-wide timetable projection derived directly from `where` entries on drawn pools
+ * and DE bouts across all events. Only includes entries with a scheduled `time` (or `piste` when
+ * `includeUnscheduled` is true), sorted chronologically by date, clock time, and piste.
+ */
+export function buildTimetable(
+	state: State,
+	events: TimetableEvent[],
+	options: { defaultDate?: string; includeUnscheduled?: boolean; includeHeld?: boolean } = {}
+): TimetableEntry[] {
+	const entries: TimetableEntry[] = [];
+	const fallbackDate = options.defaultDate?.trim() ?? '';
+
+	for (const ev of events) {
+		const evDate = ev.date?.trim() || fallbackDate;
+		const evStages = stages(state, ev.id);
+		const poolCount = evStages.filter((s) => s.kind === 'pools').length;
+
+		for (const stage of evStages) {
+			if (stage.kind === 'pools' && stage.drawn) {
+				const roundPrefix = poolCount > 1 ? `R${stage.ordinal} ` : '';
+				stage.drawn.pools.forEach((pool, index) => {
+					const slots = pool.second
+						? [
+								{ where: pool.where, suffix: ' (P1)' },
+								{ where: pool.second.where, suffix: ' (P2)' }
+							]
+						: [{ where: pool.where, suffix: '' }];
+					const active = pool.bouts.filter((b) => !b.annulled).length;
+					const done = active > 0 && pool.scored.length === active;
+					for (const slot of slots) {
+						const time = slot.where.time?.trim() ?? '';
+						const piste = slot.where.piste.trim();
+						if (!time && !(options.includeUnscheduled && piste)) continue;
+						entries.push({
+							date: slot.where.date?.trim() || evDate,
+							time,
+							piste,
+							eventId: ev.id,
+							eventName: ev.name,
+							...(ev.address ? { eventAddress: ev.address } : {}),
+							kind: 'pool',
+							label: `${roundPrefix}Pool ${index + 1}${slot.suffix}`,
+							detail: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`,
+							referee: slot.where.referee.trim(),
+							done
+						});
+					}
+				});
+			} else if (stage.kind === 'de' && stage.table && (!stage.table.held || options.includeHeld)) {
+				for (const bout of tableauBouts(stage.table)) {
+					if (bout.bye) continue;
+					const time = bout.where.time?.trim() ?? '';
+					const piste = bout.where.piste.trim();
+					if (!time && !(options.includeUnscheduled && piste)) continue;
+					const pairing =
+						bout.top && bout.bottom
+							? `${bout.top.fencer.name} vs ${bout.bottom.fencer.name}`
+							: bout.top?.fencer.name || bout.bottom?.fencer.name || 'TBD';
+					entries.push({
+						date: bout.where.date?.trim() || evDate,
+						time,
+						piste,
+						eventId: ev.id,
+						eventName: ev.name,
+						...(ev.address ? { eventAddress: ev.address } : {}),
+						kind: 'de',
+						label: bout.name,
+						detail: pairing,
+						referee: bout.where.referee.trim(),
+						done: Boolean(bout.winner)
+					});
+				}
+			}
+		}
+	}
+
+	return entries.toSorted(
+		(a, b) =>
+			a.date.localeCompare(b.date) ||
+			timeKey(a.time) - timeKey(b.time) ||
+			a.piste.localeCompare(b.piste, undefined, { numeric: true }) ||
+			a.eventName.localeCompare(b.eventName) ||
+			a.label.localeCompare(b.label, undefined, { numeric: true })
+	);
+}
+
+export type CallRoomSide = {
+	id: string;
+	seed: number;
+	name: string;
+	club: string;
+	nation: string;
+	reported: boolean;
+};
+
+export type CallRoomEntry = {
+	boutKey: string;
+	place: string;
+	roundSize: number;
+	roundName: string;
+	piste: string;
+	boutTime: string;
+	callTime: string;
+	top: CallRoomSide;
+	bottom: CallRoomSide;
+	video: boolean;
+	ready: boolean;
+};
+
+/**
+ * Pure Call Room queue projection for a drawn tableau: lists all unfenced, non-bye bouts with
+ * both fencers known in rounds at or below `callRoomFrom`, with computed report-by clock time
+ * (`boutTime - callRoomMinutes`), video-review marker (`size <= videoFrom`), and check-in status.
+ */
+export function callRoomQueue(
+	table: DrawnTableau,
+	options: { callRoomFrom?: number; callRoomMinutes?: number; videoFrom?: number } = {}
+): CallRoomEntry[] {
+	const callRoomFrom = options.callRoomFrom ?? Infinity;
+	const callRoomMinutes = Math.max(0, Math.round(options.callRoomMinutes ?? 20));
+	const videoFrom = options.videoFrom ?? 0;
+	const entries: CallRoomEntry[] = [];
+
+	const rounds = [
+		...table.tables.map((r) => ({ size: r.size, name: r.name, bouts: r.bouts })),
+		...(table.third ? [{ size: 4, name: table.third.name, bouts: [table.third] }] : []),
+		...table.final.map((r) => ({ size: r.size, name: r.name, bouts: r.bouts }))
+	];
+
+	for (const round of rounds) {
+		if (round.size > callRoomFrom) continue;
+		for (const bout of round.bouts) {
+			if (bout.bye || bout.winner || !bout.top || !bout.bottom) continue;
+			const boutTime = bout.where.time?.trim() ?? '';
+			const parsed = boutTime ? parseClock(boutTime) : null;
+			const callTime = parsed !== null ? formatClock(Math.max(0, parsed - callRoomMinutes)) : '';
+			const reported = bout.where.reported ?? [false, false];
+			entries.push({
+				boutKey: bout.key,
+				place: bout.place,
+				roundSize: round.size,
+				roundName: round.name,
+				piste: bout.where.piste.trim(),
+				boutTime,
+				callTime,
+				top: {
+					id: bout.top.fencer.id,
+					seed: bout.top.seed,
+					name: bout.top.fencer.name,
+					club: bout.top.fencer.club,
+					nation: bout.top.fencer.nation,
+					reported: Boolean(reported[0])
+				},
+				bottom: {
+					id: bout.bottom.fencer.id,
+					seed: bout.bottom.seed,
+					name: bout.bottom.fencer.name,
+					club: bout.bottom.fencer.club,
+					nation: bout.bottom.fencer.nation,
+					reported: Boolean(reported[1])
+				},
+				video: videoFrom > 0 && round.size <= videoFrom,
+				ready: Boolean(reported[0] && reported[1])
+			});
+		}
+	}
+
+	return entries.toSorted(
+		(a, b) =>
+			timeKey(a.callTime) - timeKey(b.callTime) ||
+			b.roundSize - a.roundSize ||
+			a.piste.localeCompare(b.piste, undefined, { numeric: true }) ||
+			a.boutKey.localeCompare(b.boutKey, undefined, { numeric: true })
+	);
+}

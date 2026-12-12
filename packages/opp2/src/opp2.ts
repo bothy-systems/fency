@@ -1,0 +1,1311 @@
+// OpenPiste Protocol Level 2 (OPP2: native JSON over MQTT) for fency.events.
+// Spec: https://github.com/OpenPiste/protocols/blob/main/docs/level2.md
+// Depends only on @fency/piste (protocol-agnostic bouts, typed FIE validation, and LivePiste),
+// with zero coupling to Cyrano.
+import {
+	boutGroup,
+	boutKey,
+	isBoutDone,
+	shortId,
+	validateEnding,
+	type Bout,
+	type EndingInput,
+	type EndingSide,
+	type PCardColour
+} from '@fency/piste/bout';
+import type { LivePiste, LiveSide, LiveTeam } from '@fency/piste/live';
+
+export const OPP2_PROTOCOL = 'OPP2';
+export const OPP2_VERSION = '1.0';
+export const OPP2_DEFAULT_HOST = 'openpiste.local';
+export const OPP2_DEFAULT_PORT = 1883;
+
+export type Opp2Publisher = 'apparatus' | 'software' | 'remote' | 'var' | 'scoresheet';
+
+export type Opp2Topic = {
+	piste: string;
+	publisher: Opp2Publisher;
+	type: string;
+};
+
+export type Opp2Publish = {
+	topic: string;
+	payload: string;
+	qos: 0 | 1;
+	retain: boolean;
+};
+
+export type Opp2LightsPayload = {
+	right: { green: boolean; white: boolean };
+	left: { red: boolean; white: boolean };
+	ts?: number;
+};
+
+export type Opp2ClockPayload = {
+	running: boolean;
+	time_ms: number;
+	time: string;
+	ts?: number;
+};
+
+export type Opp2ScoreSide = {
+	score: number;
+	status: string;
+	yellow_card: boolean;
+	red_cards: number;
+	black_card: boolean;
+};
+
+export type Opp2ScorePayload = {
+	right: Opp2ScoreSide;
+	left: Opp2ScoreSide;
+	priority: string;
+};
+
+export type Opp2FencerIdentity = {
+	id: string;
+	name: string;
+	nation: string;
+	club?: string;
+	club_abbr?: string;
+};
+
+export type Opp2FencersPayload = {
+	left?: { fencer?: Opp2FencerIdentity };
+	right?: { fencer?: Opp2FencerIdentity };
+};
+
+export type Opp2Uw2fPayload = {
+	time_ms?: number;
+	time?: string;
+	right: { p_card: number };
+	left: { p_card: number };
+};
+
+export type Opp2MedicalPayload = {
+	active: boolean;
+	side: 'left' | 'right';
+	duration_ms?: number;
+	remaining_ms?: number;
+	remaining?: string;
+};
+
+export type Opp2PisteState = {
+	piste: string;
+	online: boolean;
+	device?: string;
+	fwVersion?: string;
+	state: string;
+	apparatusWeapon?: string;
+	score?: Opp2ScorePayload;
+	lights?: Opp2LightsPayload;
+	clock?: Opp2ClockPayload;
+	uw2f?: Opp2Uw2fPayload;
+	medical?: Opp2MedicalPayload;
+	apparatusFencers?: Opp2FencersPayload;
+	/** Key of the active bout last sent to this piste (`boutKey(bout)`). */
+	shown: string | null;
+	/** Active bout metadata cached for LivePiste display. */
+	activeBout: Bout | null;
+	/** True when the referee swapped left/right sides on the apparatus (OPP2 §15). */
+	swapped: boolean;
+	/** True when apparatus/fencers did not match active bout (must NAK END per §15 & §25.4). */
+	fencerMismatch: boolean;
+	/** Current slot_id for retained software/record messages (§17). */
+	slotId: string | null;
+	/** Current slot group key (`compe/phase/poultab`) for software/record. */
+	slotGroup: string | null;
+	/** Whether software/connection online has been announced for this piste. */
+	announced: boolean;
+	/** Deduplication guard so an END control isn't processed twice. */
+	lastEndedSeq: number | null;
+	updatedAt: number;
+};
+
+export type Opp2Result = {
+	piste: string | null;
+	publish: Opp2Publish[];
+	record: [string, unknown][];
+	liveChanged: boolean;
+	urgent: boolean;
+	mismatchWarning?: string;
+};
+
+const PUBLISHERS: ReadonlyMap<string, Opp2Publisher> = new Map([
+	['apparatus', 'apparatus'],
+	['software', 'software'],
+	['remote', 'remote'],
+	['var', 'var'],
+	['scoresheet', 'scoresheet']
+]);
+
+/** Parse an OPP2 Level 2 topic `openpiste/{piste_id}/{publisher}/{message_type}`. */
+export function parseTopic(topic: string): Opp2Topic | null {
+	const parts = topic.split('/');
+	if (parts.length !== 4 || parts[0] !== 'openpiste') return null;
+	const [, piste, rawPublisher, type] = parts;
+	if (!piste || piste === '_provision' || !rawPublisher || !type) return null;
+	const publisher = PUBLISHERS.get(rawPublisher);
+	if (!publisher) return null;
+	return { piste, publisher, type };
+}
+
+/** Build an OPP2 Level 2 topic path. */
+export const topicFor = (piste: string, publisher: Opp2Publisher, type: string) =>
+	`openpiste/${piste}/${publisher}/${type}`;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const asString = (value: unknown, fallback = '') => (typeof value === 'string' ? value : fallback);
+const asNumber = (value: unknown, fallback = 0) =>
+	typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+const asBool = (value: unknown, fallback = false) =>
+	typeof value === 'boolean' ? value : fallback;
+
+/** IOC 3-letter uppercase ASCII nation code (OPP2 §26.1). */
+const iocNation = (nation: string) =>
+	nation
+		.trim()
+		.toUpperCase()
+		.replaceAll(/[^A-Z]/g, '')
+		.slice(0, 3);
+
+/** Full UTF-8 fencer display name (OPP2 §26.1 supports non-ASCII natively). */
+const fencerName = (fencer: Bout['right']) =>
+	fencer.given && fencer.family ? `${fencer.given[0]}. ${fencer.family}` : fencer.name;
+
+const phaseTypeOf = (poultab: string): 'pool' | 'DE' | 'repechage' | 'classification' => {
+	if (poultab.startsWith('R')) return 'repechage';
+	if (poultab.startsWith('P')) return 'classification';
+	if (poultab.startsWith('A') || poultab.startsWith('F') || poultab === '3') return 'DE';
+	return 'pool';
+};
+
+const slotLabelOf = (bout: Bout): string => {
+	if (bout.poultab.startsWith('A')) return `Table of ${bout.poultab.slice(1)}`;
+	if (bout.poultab.startsWith('R')) return `Repechage ${bout.poultab.slice(1)}`;
+	if (bout.poultab.startsWith('F')) return `Finals ${bout.poultab.slice(1)}`;
+	if (bout.poultab.startsWith('P')) return `Classification ${bout.poultab.slice(1)}`;
+	if (bout.poultab === '3') return '3rd Place';
+	return `Pool ${bout.poultab}`;
+};
+
+const matchNumberOf = (bout: Bout): number => {
+	const parsed = Number.parseInt(bout.match, 10);
+	return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+};
+
+/** Extract UTC milliseconds from an OPP2 64-bit timestamp (OPP2 §28.6), or identify session-relative time. */
+export function timestampMs(ts: unknown): { kind: 'ntp' | 'session'; ms: number } | null {
+	if (typeof ts !== 'number' || !Number.isFinite(ts) || ts < 0) return null;
+	if (ts >= 0x0100_0000_0000_0000) {
+		return { kind: 'session', ms: ts % 0x0100_0000_0000_0000 };
+	}
+	return { kind: 'ntp', ms: Math.trunc(ts) };
+}
+
+/** Build `openpiste/{piste}/software/connection` (OPP2 §9, QoS 1, retained). */
+export function softwareConnection(
+	piste: string,
+	online: boolean,
+	seq: number,
+	ts: number,
+	swVersion = '0.1'
+): Opp2Publish {
+	const payload = online
+		? {
+				protocol: OPP2_PROTOCOL,
+				version: OPP2_VERSION,
+				seq,
+				ts,
+				online: true,
+				software: 'fency.events',
+				sw_version: swVersion
+			}
+		: { online: false };
+	return {
+		topic: topicFor(piste, 'software', 'connection'),
+		payload: JSON.stringify(payload),
+		qos: 1,
+		retain: true
+	};
+}
+
+/** Build `openpiste/{piste}/software/fencers` (OPP2 §15, QoS 1, not retained). */
+export function softwareFencers(
+	piste: string,
+	bout: Bout,
+	seq: number,
+	ts: number,
+	swapped = false
+): Opp2Publish {
+	const rightFencer = swapped ? bout.left : bout.right;
+	const leftFencer = swapped ? bout.right : bout.left;
+	const refName = bout.referee.includes('@') ? '' : bout.referee.trim();
+	const common: Record<string, unknown> = {};
+	if (refName) {
+		common.referee = {
+			...(bout.refId ? { id: bout.refId } : {}),
+			name: refName,
+			...(bout.refNat ? { nation: iocNation(bout.refNat) } : {})
+		};
+	}
+	return {
+		topic: topicFor(piste, 'software', 'fencers'),
+		payload: JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq,
+			ts,
+			left: {
+				fencer: {
+					id: shortId(leftFencer.id),
+					name: fencerName(leftFencer),
+					nation: iocNation(leftFencer.nation)
+				}
+			},
+			right: {
+				fencer: {
+					id: shortId(rightFencer.id),
+					name: fencerName(rightFencer),
+					nation: iocNation(rightFencer.nation)
+				}
+			},
+			...(Object.keys(common).length ? { common } : {})
+		}),
+		qos: 1,
+		retain: false
+	};
+}
+
+/** Build `openpiste/{piste}/software/match` (OPP2 §16, QoS 1, not retained). */
+export function softwareMatch(piste: string, bout: Bout, seq: number, ts: number): Opp2Publish {
+	const round = bout.round ? Number.parseInt(bout.round, 10) : 1;
+	return {
+		topic: topicFor(piste, 'software', 'match'),
+		payload: JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq,
+			ts,
+			weapon: bout.weapon || 'E',
+			type: bout.type === 'E' ? 'T' : 'I',
+			competition: bout.compe,
+			phase_type: phaseTypeOf(bout.poultab),
+			phase: bout.phase,
+			poule: bout.poultab,
+			match: matchNumberOf(bout),
+			round: Number.isInteger(round) && round > 0 ? round : 1
+		}),
+		qos: 1,
+		retain: false
+	};
+}
+
+/** Build `openpiste/{piste}/software/score` (OPP2 §13, QoS 1, not retained) for seeding scores. */
+export function softwareScore(
+	piste: string,
+	bout: Bout,
+	seq: number,
+	ts: number,
+	swapped = false
+): Opp2Publish {
+	const hits = bout.hits ?? bout.team?.priorHits ?? [0, 0];
+	const rightScore = swapped ? hits[1] : hits[0];
+	const leftScore = swapped ? hits[0] : hits[1];
+	const statusOf = (side: 'right' | 'left') => {
+		if (!bout.winner) return 'U';
+		const logical = swapped ? (side === 'right' ? 'left' : 'right') : side;
+		return bout.winner === logical ? 'V' : 'D';
+	};
+	// A bout put back up is sent the cards it ended with; any other has none.
+	const cardsOf = (side: 'right' | 'left') => {
+		const fencer = (swapped ? side === 'left' : side === 'right') ? bout.right : bout.left;
+		const count = (colour: string) =>
+			(bout.cards ?? []).filter((card) => card.fencer === fencer.id && card.colour === colour)
+				.length;
+		return {
+			yellow_card: count('yellow') > 0,
+			red_cards: count('red'),
+			black_card: count('black') > 0
+		};
+	};
+	return {
+		topic: topicFor(piste, 'software', 'score'),
+		payload: JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq,
+			ts,
+			right: {
+				score: rightScore,
+				status: statusOf('right'),
+				...cardsOf('right')
+			},
+			left: {
+				score: leftScore,
+				status: statusOf('left'),
+				...cardsOf('left')
+			},
+			priority: 'N'
+		}),
+		qos: 1,
+		retain: false
+	};
+}
+
+/** Format milliseconds per OPP2 §26.1 ("M:SS" at >= 10s, "M:SS.cc" below 10s). */
+export function formatOpp2Time(timeMs: number): string {
+	const clamped = Math.max(0, Math.trunc(timeMs));
+	const totalCs = Math.trunc(clamped / 10);
+	const totalSecs = Math.trunc(totalCs / 100);
+	const cs = totalCs % 100;
+	const minutes = Math.trunc(totalSecs / 60);
+	const seconds = totalSecs % 60;
+	const ss = String(seconds).padStart(2, '0');
+	if (clamped < 10_000) {
+		return `${minutes}:${ss}.${String(cs).padStart(2, '0')}`;
+	}
+	return `${minutes}:${ss}`;
+}
+
+/** Build `openpiste/{piste}/software/clock` (OPP2 §11, QoS 1, not retained) to seed a paused stopwatch. */
+export function softwareClock(
+	piste: string,
+	seq: number,
+	ts: number,
+	timeMs = 180_000
+): Opp2Publish {
+	const clamped = Math.max(0, Math.trunc(timeMs));
+	return {
+		topic: topicFor(piste, 'software', 'clock'),
+		payload: JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq,
+			ts,
+			running: false,
+			time_ms: clamped,
+			time: formatOpp2Time(clamped)
+		}),
+		qos: 1,
+		retain: false
+	};
+}
+
+/** Build `openpiste/{piste}/software/uw2f` (OPP2 §19, QoS 1, not retained) to seed/reset passivity timer & P-cards. */
+export function softwareUw2f(
+	piste: string,
+	seq: number,
+	ts: number,
+	timeMs = 0,
+	rightPCard = 0,
+	leftPCard = 0
+): Opp2Publish {
+	const clamped = Math.max(0, Math.trunc(timeMs));
+	return {
+		topic: topicFor(piste, 'software', 'uw2f'),
+		payload: JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq,
+			ts,
+			time_ms: clamped,
+			time: formatOpp2Time(clamped),
+			right: { p_card: Math.max(0, Math.trunc(rightPCard)) },
+			left: { p_card: Math.max(0, Math.trunc(leftPCard)) }
+		}),
+		qos: 1,
+		retain: false
+	};
+}
+
+/** Build `openpiste/{piste}/software/record` (OPP2 §17, QoS 1, retained). */
+export function softwareRecord(
+	piste: string,
+	slotId: string,
+	slotBouts: Bout[],
+	activeBoutId: number | null,
+	seq: number,
+	ts: number,
+	swappedBoutKey?: string | null
+): Opp2Publish {
+	const first = slotBouts[0];
+	const refName = first && !first.referee.includes('@') ? first.referee.trim() : '';
+	const payload: Record<string, unknown> = {
+		protocol: OPP2_PROTOCOL,
+		version: OPP2_VERSION,
+		seq,
+		ts,
+		slot_id: slotId,
+		competition: first?.compe ?? '',
+		phase_type: first ? phaseTypeOf(first.poultab) : 'pool',
+		...(first ? { label: slotLabelOf(first) } : {}),
+		...(activeBoutId !== null ? { active_bout: activeBoutId } : {}),
+		...(refName
+			? {
+					referee: {
+						...(first?.refId ? { id: first.refId } : {}),
+						name: refName,
+						...(first?.refNat ? { nation: iocNation(first.refNat) } : {})
+					}
+				}
+			: {}),
+		bouts: slotBouts.map((bout, index) => {
+			const id = matchNumberOf(bout) || index + 1;
+			const isSwapped = swappedBoutKey === boutKey(bout);
+			const left = isSwapped ? bout.right : bout.left;
+			const right = isSwapped ? bout.left : bout.right;
+			const result =
+				bout.hits && (bout.winner || bout.finished)
+					? {
+							left_score: isSwapped ? bout.hits[0] : bout.hits[1],
+							right_score: isSwapped ? bout.hits[1] : bout.hits[0],
+							left_status: bout.winner ? ((bout.winner === 'left') !== isSwapped ? 'V' : 'D') : 'U',
+							right_status: bout.winner
+								? (bout.winner === 'right') !== isSwapped
+									? 'V'
+									: 'D'
+								: 'U'
+						}
+					: null;
+			return {
+				id,
+				left: {
+					id: shortId(left.id),
+					name: fencerName(left),
+					nation: iocNation(left.nation)
+				},
+				right: {
+					id: shortId(right.id),
+					name: fencerName(right),
+					nation: iocNation(right.nation)
+				},
+				result
+			};
+		})
+	};
+	return {
+		topic: topicFor(piste, 'software', 'record'),
+		payload: JSON.stringify(payload),
+		qos: 1,
+		retain: true
+	};
+}
+
+/** Build `openpiste/{piste}/software/control` ACK or NAK (OPP2 §24, QoS 1, not retained). */
+export function softwareControl(
+	piste: string,
+	command: 'ACK' | 'NAK',
+	seq: number,
+	ts: number
+): Opp2Publish {
+	return {
+		topic: topicFor(piste, 'software', 'control'),
+		payload: JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq,
+			ts,
+			command
+		}),
+		qos: 1,
+		retain: false
+	};
+}
+
+function parseScoreSide(raw: unknown): Opp2ScoreSide {
+	const side = isRecord(raw) ? raw : {};
+	return {
+		score: Math.max(0, Math.trunc(asNumber(side.score, 0))),
+		status: asString(side.status, 'U').toUpperCase() || 'U',
+		yellow_card: asBool(side.yellow_card, false),
+		red_cards: Math.max(0, Math.min(9, Math.trunc(asNumber(side.red_cards, 0)))),
+		black_card: asBool(side.black_card, false)
+	};
+}
+
+function parseFencerIdentity(raw: unknown): Opp2FencerIdentity | undefined {
+	if (!isRecord(raw)) return undefined;
+	const id = asString(raw.id).trim();
+	const name = asString(raw.name).trim();
+	if (!id && !name) return undefined;
+	return {
+		id,
+		name,
+		nation: asString(raw.nation).trim(),
+		...(typeof raw.club === 'string' ? { club: raw.club } : {}),
+		...(typeof raw.club_abbr === 'string' ? { club_abbr: raw.club_abbr } : {})
+	};
+}
+
+const pCardFromOrdinal = (count: number | undefined): PCardColour | null => {
+	if (!count || count <= 0) return null;
+	if (count === 1) return 'p-yellow';
+	if (count === 2) return 'p-red';
+	return 'p-black';
+};
+
+const pCardDisplay = (count: number | undefined): string => {
+	if (!count || count <= 0) return '';
+	if (count === 1) return '1';
+	if (count === 2) return '2';
+	return '3';
+};
+
+const endingSideOf = (
+	id: string,
+	sideScore: Opp2ScoreSide | undefined,
+	pCardCount: number | undefined
+): EndingSide => ({
+	id,
+	score: sideScore?.score ?? 0,
+	status: sideScore?.status ?? 'U',
+	yellow: sideScore?.yellow_card ?? false,
+	red: sideScore?.red_cards ?? 0,
+	black: sideScore?.black_card ?? false,
+	pCard: pCardFromOrdinal(pCardCount),
+	reserve: false
+});
+
+/** Build a typed EndingInput directly from accumulated OPP2 state (no Cyrano conversion). */
+function toEndingInput(pisteState: Opp2PisteState, bout: Bout): EndingInput {
+	const expectedRight = pisteState.swapped ? bout.left : bout.right;
+	const expectedLeft = pisteState.swapped ? bout.right : bout.left;
+	const rightId = pisteState.apparatusFencers?.right?.fencer?.id || shortId(expectedRight.id);
+	const leftId = pisteState.apparatusFencers?.left?.fencer?.id || shortId(expectedLeft.id);
+	const rawPriority = pisteState.score?.priority;
+	const priority = rawPriority === 'R' ? 'right' : rawPriority === 'L' ? 'left' : null;
+	return {
+		right: endingSideOf(rightId, pisteState.score?.right, pisteState.uw2f?.right.p_card),
+		left: endingSideOf(leftId, pisteState.score?.left, pisteState.uw2f?.left.p_card),
+		priority
+	};
+}
+
+const liveSideFrom = (
+	fencer: Bout['right'] | null,
+	appFencer: Opp2FencerIdentity | undefined,
+	scoreSide: Opp2ScoreSide | undefined,
+	light: boolean,
+	white: boolean,
+	pCard: number | undefined
+): LiveSide => ({
+	name: appFencer?.name || (fencer ? fencerName(fencer) : ''),
+	nation: appFencer?.nation || (fencer ? iocNation(fencer.nation) : ''),
+	score: scoreSide !== undefined ? String(scoreSide.score) : '',
+	status: scoreSide?.black_card ? 'E' : (scoreSide?.status ?? ''),
+	yellow: scoreSide?.yellow_card ?? false,
+	red: (scoreSide?.red_cards ?? 0) > 0,
+	light,
+	white,
+	pcard: pCardDisplay(pCard)
+});
+
+/** Convert an OPP2 piste state into Fency's display-ready LivePiste snapshot. */
+export function opp2ToLivePiste(pisteState: Opp2PisteState, bout?: Bout | null): LivePiste {
+	const active = bout ?? pisteState.activeBout;
+	const swapped = pisteState.swapped;
+	const rightFencer = active ? (swapped ? active.left : active.right) : null;
+	const leftFencer = active ? (swapped ? active.right : active.left) : null;
+
+	const team: LiveTeam | undefined = active?.team
+		? {
+				leg: active.team.leg,
+				totalLegs: active.team.totalLegs,
+				target: active.target,
+				rightTeam: swapped ? active.team.leftTeam : active.team.rightTeam,
+				leftTeam: swapped ? active.team.rightTeam : active.team.leftTeam
+			}
+		: undefined;
+
+	const context = active
+		? active.poultab.startsWith('A')
+			? `T${active.poultab.slice(1)}`
+			: active.poultab === '3'
+				? '3rd'
+				: `Pool ${active.poultab}${active.match ? ` · #${active.match}` : ''}`
+		: '';
+
+	return {
+		piste: pisteState.piste,
+		state: pisteState.state,
+		weapon: active?.weapon || pisteState.apparatusWeapon || '',
+		stopwatch: pisteState.clock?.time ?? '',
+		priority: pisteState.score?.priority ?? 'N',
+		context,
+		right: liveSideFrom(
+			rightFencer,
+			pisteState.apparatusFencers?.right?.fencer,
+			pisteState.score?.right,
+			pisteState.lights?.right.green ?? false,
+			pisteState.lights?.right.white ?? false,
+			pisteState.uw2f?.right.p_card
+		),
+		left: liveSideFrom(
+			leftFencer,
+			pisteState.apparatusFencers?.left?.fencer,
+			pisteState.score?.left,
+			pisteState.lights?.left.red ?? false,
+			pisteState.lights?.left.white ?? false,
+			pisteState.uw2f?.left.p_card
+		),
+		...(team ? { team } : {}),
+		source: 'machine',
+		updatedAt: pisteState.updatedAt
+	};
+}
+
+const MAX_SEEN_SEQ = 256;
+
+type SeenSeqWindow = {
+	set: Set<number>;
+	order: number[];
+	maxSeq: number;
+	lastTs: number | null;
+	lastWallAt: number;
+};
+
+/**
+ * Stateful OpenPiste Level 2 (OPP2) session for competition management software.
+ * Tracks per-piste accumulated MQTT state, QoS 1 sequence deduplication (§27),
+ * fencer swap / mismatch validation (§15, §25.4), and bout control (§24, §25).
+ */
+export class Opp2Session {
+	private seq = 0;
+	private readonly pistes = new Map<string, Opp2PisteState>();
+	private readonly seenSeq = new Map<string, SeenSeqWindow>();
+	private swVersion: string;
+	private readonly makeSlotId: () => string;
+
+	constructor(options?: { swVersion?: string; makeSlotId?: () => string }) {
+		this.swVersion = options?.swVersion ?? '0.1';
+		this.makeSlotId =
+			options?.makeSlotId ??
+			(() =>
+				typeof globalThis.crypto?.randomUUID === 'function'
+					? globalThis.crypto.randomUUID()
+					: `slot-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`);
+	}
+
+	/** Updates the advertised software version (e.g. once DesktopConfig loads the Tauri release version). */
+	setSwVersion(version: string) {
+		const trimmed = version.trim();
+		if (trimmed) this.swVersion = trimmed;
+	}
+
+	private nextSeq() {
+		this.seq = (this.seq + 1) >>> 0 || 1;
+		return this.seq;
+	}
+
+	/** Reset competition-bound state (shown bouts, slots, swaps) when switching competitions. */
+	resetCompetition() {
+		for (const piste of this.pistes.values()) {
+			piste.shown = null;
+			piste.activeBout = null;
+			piste.swapped = false;
+			piste.fencerMismatch = false;
+			piste.slotId = null;
+			piste.slotGroup = null;
+			piste.lastEndedSeq = null;
+		}
+	}
+
+	/** Current OPP2 state for all heard pistes. */
+	allPistes(): Opp2PisteState[] {
+		return [...this.pistes.values()];
+	}
+
+	/** Current OPP2 state for one piste, if heard. */
+	getPiste(piste: string): Opp2PisteState | undefined {
+		return this.pistes.get(piste);
+	}
+
+	/** Build offline software/connection messages for all announced pistes (for graceful disconnect). */
+	offlineAnnouncements(now = Date.now()): Opp2Publish[] {
+		const out: Opp2Publish[] = [];
+		for (const piste of this.pistes.values()) {
+			if (!piste.announced) continue;
+			piste.announced = false;
+			out.push(softwareConnection(piste.piste, false, this.nextSeq(), now, this.swVersion));
+		}
+		return out;
+	}
+
+	/**
+	 * Build online software/connection messages for a list of pistes.
+	 * Pass `{ force: false }` on routine state refreshes to announce only newly added pistes.
+	 */
+	announceOnline(
+		pisteNames: string[],
+		now = Date.now(),
+		options?: { force?: boolean }
+	): Opp2Publish[] {
+		const force = options?.force ?? true;
+		const out: Opp2Publish[] = [];
+		for (const name of pisteNames) {
+			const trimmed = name.trim();
+			if (!trimmed) continue;
+			const state = this.ensurePiste(trimmed, now);
+			if (!force && state.announced) continue;
+			state.announced = true;
+			out.push(softwareConnection(trimmed, true, this.nextSeq(), now, this.swVersion));
+		}
+		return out;
+	}
+
+	private ensurePiste(piste: string, now: number): Opp2PisteState {
+		let existing = this.pistes.get(piste);
+		if (!existing) {
+			existing = {
+				piste,
+				online: true,
+				state: 'W',
+				shown: null,
+				activeBout: null,
+				swapped: false,
+				fencerMismatch: false,
+				slotId: null,
+				slotGroup: null,
+				announced: false,
+				lastEndedSeq: null,
+				updatedAt: now
+			};
+			this.pistes.set(piste, existing);
+		}
+		return existing;
+	}
+
+	/**
+	 * Deduplicate live QoS 1 messages per OPP2 §27.3-27.4.
+	 * Uses a bounded seen-seq window rather than a strict cross-topic high-water mark so
+	 * retained broker bursts (delivered in topic order) and concurrent device publish queues
+	 * (e.g. control vs score) are never dropped as false duplicates.
+	 */
+	private isDuplicate(
+		piste: string,
+		publisher: Opp2Publisher,
+		seq: number | null,
+		ts: number | null,
+		now: number,
+		isReconnect: boolean,
+		retained: boolean
+	): boolean {
+		if (seq === null || retained) return false;
+		const key = `${piste}/${publisher}`;
+		const prev = this.seenSeq.get(key);
+		const reset = () => {
+			this.seenSeq.set(key, {
+				set: new Set([seq]),
+				order: [seq],
+				maxSeq: seq,
+				lastTs: ts,
+				lastWallAt: now
+			});
+		};
+		if (!prev || isReconnect) {
+			reset();
+			return false;
+		}
+		if (prev.maxSeq > 0xffff_ff00 && seq < 0x0000_0100) {
+			reset();
+			return false;
+		}
+		if (seq <= 5 && prev.maxSeq > 5) {
+			const ntpAdvanced = ts !== null && prev.lastTs !== null && ts > prev.lastTs + 1000;
+			const wallAdvanced = (ts === null || prev.lastTs === null) && now > prev.lastWallAt + 1000;
+			if (ntpAdvanced || wallAdvanced) {
+				reset();
+				return false;
+			}
+		}
+		if (prev.set.has(seq)) return true;
+		prev.set.add(seq);
+		prev.order.push(seq);
+		if (prev.order.length > MAX_SEEN_SEQ) {
+			const oldest = prev.order.shift();
+			if (oldest !== undefined) prev.set.delete(oldest);
+		}
+		if (seq > prev.maxSeq) prev.maxSeq = seq;
+		if (ts !== null) prev.lastTs = ts;
+		prev.lastWallAt = now;
+		return false;
+	}
+
+	private slotFor(
+		pisteState: Opp2PisteState,
+		bouts: Bout[],
+		target: Bout
+	): { slotId: string; slotBouts: Bout[] } {
+		const targetGroup = boutGroup(target);
+		let slotId = pisteState.slotId;
+		if (pisteState.slotGroup !== targetGroup || !slotId) {
+			pisteState.slotGroup = targetGroup;
+			slotId = this.makeSlotId();
+			pisteState.slotId = slotId;
+		}
+		return { slotId, slotBouts: bouts.filter((b) => boutGroup(b) === targetGroup) };
+	}
+
+	private publishBoutAssignment(
+		pisteState: Opp2PisteState,
+		bouts: Bout[],
+		bout: Bout,
+		now: number,
+		includeActiveBout: boolean
+	): Opp2Publish[] {
+		const publish: Opp2Publish[] = [];
+		pisteState.shown = boutKey(bout);
+		pisteState.activeBout = bout;
+		pisteState.swapped = false;
+		pisteState.fencerMismatch = false;
+		pisteState.lastEndedSeq = null;
+		pisteState.score = undefined;
+
+		publish.push(
+			softwareFencers(pisteState.piste, bout, this.nextSeq(), now, false),
+			softwareMatch(pisteState.piste, bout, this.nextSeq(), now),
+			softwareScore(pisteState.piste, bout, this.nextSeq(), now, false)
+		);
+		if (!bout.hits) {
+			publish.push(softwareClock(pisteState.piste, this.nextSeq(), now, 180_000));
+			if (!bout.team || bout.team.leg === 1) {
+				pisteState.uw2f = undefined;
+				publish.push(softwareUw2f(pisteState.piste, this.nextSeq(), now, 0, 0, 0));
+			}
+		}
+		const { slotId, slotBouts } = this.slotFor(pisteState, bouts, bout);
+		const activeId = includeActiveBout ? matchNumberOf(bout) : null;
+		publish.push(
+			softwareRecord(pisteState.piste, slotId, slotBouts, activeId, this.nextSeq(), now, null)
+		);
+		return publish;
+	}
+
+	/** Handle one incoming MQTT message on an `openpiste/...` topic. */
+	onMessage(
+		topic: string,
+		rawPayload: string,
+		bouts: Bout[],
+		now = Date.now(),
+		options?: { retained?: boolean }
+	): Opp2Result {
+		const empty: Opp2Result = {
+			piste: null,
+			publish: [],
+			record: [],
+			liveChanged: false,
+			urgent: false
+		};
+		const parsedTopic = parseTopic(topic);
+		if (!parsedTopic) return empty;
+		if (parsedTopic.publisher === 'software') return empty;
+
+		let json: unknown;
+		try {
+			json = JSON.parse(rawPayload);
+		} catch {
+			return empty;
+		}
+		if (!isRecord(json)) return empty;
+
+		const isMinimalOffline =
+			parsedTopic.type === 'connection' && json.online === false && json.protocol === undefined;
+		if (!isMinimalOffline && json.protocol !== OPP2_PROTOCOL) return empty;
+
+		const seq = typeof json.seq === 'number' && Number.isInteger(json.seq) ? json.seq : null;
+		const tsInfo = timestampMs(json.ts);
+		const ts = tsInfo?.kind === 'ntp' ? tsInfo.ms : null;
+
+		const isReconnect =
+			parsedTopic.publisher === 'apparatus' &&
+			parsedTopic.type === 'connection' &&
+			json.online === true;
+
+		if (
+			this.isDuplicate(
+				parsedTopic.piste,
+				parsedTopic.publisher,
+				seq,
+				ts,
+				now,
+				isReconnect,
+				Boolean(options?.retained)
+			)
+		) {
+			return empty;
+		}
+
+		const pisteState = this.ensurePiste(parsedTopic.piste, now);
+		pisteState.updatedAt = now;
+		const publish: Opp2Publish[] = [];
+		const record: [string, unknown][] = [];
+		let liveChanged = false;
+		let urgent = false;
+		let mismatchWarning: string | undefined;
+
+		if (!pisteState.announced && parsedTopic.publisher === 'apparatus') {
+			pisteState.announced = true;
+			publish.push(softwareConnection(pisteState.piste, true, this.nextSeq(), now, this.swVersion));
+		}
+
+		if (parsedTopic.publisher === 'apparatus') {
+			switch (parsedTopic.type) {
+				case 'connection': {
+					const online = asBool(json.online, false);
+					const changed = pisteState.online !== online;
+					pisteState.online = online;
+					if (online) {
+						if (typeof json.device === 'string') pisteState.device = json.device;
+						if (typeof json.fw_version === 'string') pisteState.fwVersion = json.fw_version;
+						pisteState.announced = true;
+						if (!publish.length) {
+							publish.push(
+								softwareConnection(pisteState.piste, true, this.nextSeq(), now, this.swVersion)
+							);
+						}
+					} else {
+						pisteState.fencerMismatch = false;
+					}
+					liveChanged = changed;
+					urgent = changed;
+					break;
+				}
+				case 'match': {
+					const weapon = asString(json.weapon).toUpperCase();
+					if (weapon === 'F' || weapon === 'E' || weapon === 'S') {
+						const changed = pisteState.apparatusWeapon !== weapon;
+						pisteState.apparatusWeapon = weapon;
+						liveChanged = changed;
+					}
+					break;
+				}
+				case 'lights': {
+					const right = isRecord(json.right) ? json.right : {};
+					const left = isRecord(json.left) ? json.left : {};
+					const next: Opp2LightsPayload = {
+						right: { green: asBool(right.green), white: asBool(right.white) },
+						left: { red: asBool(left.red), white: asBool(left.white) },
+						...(typeof json.ts === 'number' ? { ts: json.ts } : {})
+					};
+					const prev = pisteState.lights;
+					const changed =
+						!prev ||
+						prev.right.green !== next.right.green ||
+						prev.right.white !== next.right.white ||
+						prev.left.red !== next.left.red ||
+						prev.left.white !== next.left.white;
+					pisteState.lights = next;
+					liveChanged = true;
+					urgent = changed;
+					break;
+				}
+				case 'clock': {
+					pisteState.clock = {
+						running: asBool(json.running),
+						time_ms: asNumber(json.time_ms),
+						time: asString(json.time, '0:00'),
+						...(typeof json.ts === 'number' ? { ts: json.ts } : {})
+					};
+					liveChanged = true;
+					break;
+				}
+				case 'score': {
+					const next: Opp2ScorePayload = {
+						right: parseScoreSide(json.right),
+						left: parseScoreSide(json.left),
+						priority: asString(json.priority, 'N').toUpperCase() || 'N'
+					};
+					const prev = pisteState.score;
+					const changed =
+						!prev ||
+						prev.right.score !== next.right.score ||
+						prev.left.score !== next.left.score ||
+						prev.priority !== next.priority ||
+						prev.right.yellow_card !== next.right.yellow_card ||
+						prev.left.yellow_card !== next.left.yellow_card ||
+						prev.right.red_cards !== next.right.red_cards ||
+						prev.left.red_cards !== next.left.red_cards ||
+						prev.right.black_card !== next.right.black_card ||
+						prev.left.black_card !== next.left.black_card;
+					pisteState.score = next;
+					liveChanged = true;
+					urgent = changed;
+					break;
+				}
+				case 'uw2f': {
+					const right = isRecord(json.right) ? json.right : {};
+					const left = isRecord(json.left) ? json.left : {};
+					pisteState.uw2f = {
+						...(typeof json.time_ms === 'number' ? { time_ms: json.time_ms } : {}),
+						...(typeof json.time === 'string' ? { time: json.time } : {}),
+						right: { p_card: Math.max(0, Math.trunc(asNumber(right.p_card, 0))) },
+						left: { p_card: Math.max(0, Math.trunc(asNumber(left.p_card, 0))) }
+					};
+					liveChanged = true;
+					urgent = true;
+					break;
+				}
+				case 'medical': {
+					const side = json.side === 'left' || json.side === 'right' ? json.side : 'left';
+					pisteState.medical = {
+						active: asBool(json.active),
+						side,
+						...(typeof json.duration_ms === 'number' ? { duration_ms: json.duration_ms } : {}),
+						...(typeof json.remaining_ms === 'number' ? { remaining_ms: json.remaining_ms } : {}),
+						...(typeof json.remaining === 'string' ? { remaining: json.remaining } : {})
+					};
+					liveChanged = true;
+					break;
+				}
+				case 'state': {
+					const nextState = asString(json.state, 'W').toUpperCase() || 'W';
+					const changed = pisteState.state !== nextState;
+					pisteState.state = nextState;
+					liveChanged = true;
+					urgent = changed;
+					break;
+				}
+				case 'fencers': {
+					if (!pisteState.online) break;
+					const leftObj = isRecord(json.left) ? parseFencerIdentity(json.left.fencer) : undefined;
+					const rightObj = isRecord(json.right)
+						? parseFencerIdentity(json.right.fencer)
+						: undefined;
+					pisteState.apparatusFencers = {
+						...(leftObj ? { left: { fencer: leftObj } } : {}),
+						...(rightObj ? { right: { fencer: rightObj } } : {})
+					};
+					if (!leftObj && !rightObj) break;
+
+					let active =
+						(pisteState.shown ? bouts.find((b) => boutKey(b) === pisteState.shown) : null) ??
+						pisteState.activeBout;
+					// Restarted mid-bout, the software has forgotten the bout and the machine still says who
+					// is on it: the piste's bout between those two is taken back up, the unfinished one first.
+					if (!active && leftObj?.id && rightObj?.id) {
+						const said = [leftObj.id, rightObj.id].toSorted().join('|');
+						const theirs = bouts.filter(
+							(b) => [shortId(b.left.id), shortId(b.right.id)].toSorted().join('|') === said
+						);
+						active = theirs.find((b) => !isBoutDone(b)) ?? theirs[0] ?? null;
+						if (active) {
+							pisteState.shown = boutKey(active);
+							pisteState.activeBout = active;
+						}
+					}
+					// A finished bout is still a bout: PREV puts one back up to correct.
+					if (!active) {
+						pisteState.fencerMismatch = true;
+						mismatchWarning = `Piste ${pisteState.piste}: unexpected fencer assignment from apparatus`;
+						liveChanged = true;
+						urgent = true;
+						break;
+					}
+					const activeLeft = shortId(active.left.id);
+					const activeRight = shortId(active.right.id);
+					const gotLeft = leftObj?.id ?? '';
+					const gotRight = rightObj?.id ?? '';
+					const matchesOriginal = gotLeft === activeLeft && gotRight === activeRight;
+					const matchesSwapped = gotLeft === activeRight && gotRight === activeLeft;
+
+					if (matchesOriginal) {
+						pisteState.fencerMismatch = false;
+						if (pisteState.swapped) {
+							pisteState.swapped = false;
+							const { slotId, slotBouts } = this.slotFor(pisteState, bouts, active);
+							publish.push(
+								softwareFencers(pisteState.piste, active, this.nextSeq(), now, false),
+								softwareRecord(
+									pisteState.piste,
+									slotId,
+									slotBouts,
+									matchNumberOf(active),
+									this.nextSeq(),
+									now,
+									null
+								)
+							);
+						}
+					} else if (matchesSwapped) {
+						pisteState.fencerMismatch = false;
+						if (!pisteState.swapped) {
+							pisteState.swapped = true;
+							const { slotId, slotBouts } = this.slotFor(pisteState, bouts, active);
+							publish.push(
+								softwareFencers(pisteState.piste, active, this.nextSeq(), now, true),
+								softwareRecord(
+									pisteState.piste,
+									slotId,
+									slotBouts,
+									matchNumberOf(active),
+									this.nextSeq(),
+									now,
+									boutKey(active)
+								)
+							);
+						}
+					} else {
+						pisteState.fencerMismatch = true;
+						mismatchWarning = `Piste ${pisteState.piste}: apparatus fencers (${gotLeft}/${gotRight}) do not match assigned bout`;
+					}
+					liveChanged = true;
+					urgent = true;
+					break;
+				}
+				case 'control': {
+					const command = asString(json.command).toUpperCase();
+					const side = json.side === 'left' || json.side === 'right' ? json.side : undefined;
+					this.handleControl(pisteState, command, side, seq, bouts, now, publish, record);
+					liveChanged = true;
+					urgent = true;
+					break;
+				}
+				default:
+					break;
+			}
+		} else if (parsedTopic.publisher === 'scoresheet' && parsedTopic.type === 'control') {
+			const command = asString(json.command).toUpperCase();
+			const side = json.side === 'left' || json.side === 'right' ? json.side : undefined;
+			if (command === 'RESERVE' && side) {
+				this.handleReserve(pisteState, side, bouts, now, publish, record);
+				liveChanged = true;
+				urgent = true;
+			}
+		}
+
+		return {
+			piste: pisteState.piste,
+			publish,
+			record,
+			liveChanged,
+			urgent,
+			...(mismatchWarning ? { mismatchWarning } : {})
+		};
+	}
+
+	private handleControl(
+		pisteState: Opp2PisteState,
+		command: string,
+		side: 'left' | 'right' | undefined,
+		seq: number | null,
+		bouts: Bout[],
+		now: number,
+		publish: Opp2Publish[],
+		record: [string, unknown][]
+	) {
+		const at = pisteState.shown ? bouts.findIndex((b) => boutKey(b) === pisteState.shown) : -1;
+		const currentGroup = pisteState.activeBout ? boutGroup(pisteState.activeBout) : null;
+		const nextUnfinished =
+			(currentGroup
+				? bouts.find((b) => !isBoutDone(b) && boutGroup(b) === currentGroup)
+				: undefined) ??
+			bouts.find((b) => !isBoutDone(b)) ??
+			null;
+
+		switch (command) {
+			case 'NEXT': {
+				const target = at < 0 ? nextUnfinished : (bouts[at + 1] ?? null);
+				if (target) {
+					publish.push(...this.publishBoutAssignment(pisteState, bouts, target, now, true));
+				}
+				break;
+			}
+			case 'PREV': {
+				const target =
+					at < 0 ? (bouts.findLast((b) => isBoutDone(b)) ?? null) : (bouts[at - 1] ?? null);
+				if (target) {
+					publish.push(...this.publishBoutAssignment(pisteState, bouts, target, now, true));
+				}
+				break;
+			}
+			case 'END': {
+				if (seq !== null && pisteState.lastEndedSeq === seq) break;
+				pisteState.lastEndedSeq = seq;
+
+				const bout =
+					(pisteState.shown ? bouts.find((b) => boutKey(b) === pisteState.shown) : null) ??
+					pisteState.activeBout;
+				if (!bout || pisteState.fencerMismatch) {
+					publish.push(softwareControl(pisteState.piste, 'NAK', this.nextSeq(), now));
+					break;
+				}
+				const result = validateEnding(toEndingInput(pisteState, bout), bout);
+				if (!result) {
+					publish.push(softwareControl(pisteState.piste, 'NAK', this.nextSeq(), now));
+					break;
+				}
+				record.push(
+					...bout.record(result.hits, result.winner, result.out, {
+						priority: result.priority,
+						pCard: result.pCard,
+						reserveRight: result.reserveRight,
+						reserveLeft: result.reserveLeft,
+						cards: result.cards
+					})
+				);
+				publish.push(softwareControl(pisteState.piste, 'ACK', this.nextSeq(), now));
+
+				const updatedBout: Bout = {
+					...bout,
+					hits: result.hits,
+					winner: result.winner,
+					finished: true
+				};
+				const slot = this.slotFor(pisteState, bouts, bout);
+				const slotBouts = slot.slotBouts.map((b) =>
+					boutKey(b) === boutKey(bout) ? updatedBout : b
+				);
+				publish.push(
+					softwareRecord(pisteState.piste, slot.slotId, slotBouts, null, this.nextSeq(), now, null)
+				);
+				pisteState.shown = null;
+				pisteState.swapped = false;
+				pisteState.fencerMismatch = false;
+				break;
+			}
+			case 'RESERVE': {
+				if (side) this.handleReserve(pisteState, side, bouts, now, publish, record);
+				break;
+			}
+			default:
+				break;
+		}
+	}
+
+	private handleReserve(
+		pisteState: Opp2PisteState,
+		side: 'left' | 'right',
+		bouts: Bout[],
+		now: number,
+		publish: Opp2Publish[],
+		record: [string, unknown][]
+	) {
+		const bout =
+			(pisteState.shown ? bouts.find((b) => boutKey(b) === pisteState.shown) : null) ??
+			pisteState.activeBout;
+		if (!bout?.team || isBoutDone(bout)) return;
+		const logicalSide: 'left' | 'right' = pisteState.swapped
+			? side === 'left'
+				? 'right'
+				: 'left'
+			: side;
+		if (logicalSide === 'right' && bout.team.rightReserve) {
+			record.push(...bout.team.recordReserve('right'));
+			const refreshed: Bout = { ...bout, right: bout.team.rightReserve };
+			pisteState.activeBout = refreshed;
+			publish.push(
+				softwareFencers(pisteState.piste, refreshed, this.nextSeq(), now, pisteState.swapped)
+			);
+		} else if (logicalSide === 'left' && bout.team.leftReserve) {
+			record.push(...bout.team.recordReserve('left'));
+			const refreshed: Bout = { ...bout, left: bout.team.leftReserve };
+			pisteState.activeBout = refreshed;
+			publish.push(
+				softwareFencers(pisteState.piste, refreshed, this.nextSeq(), now, pisteState.swapped)
+			);
+		}
+	}
+}

@@ -1,0 +1,175 @@
+<script lang="ts">
+	// Pool card header: piste/referee/time controls on screen, clean write-in meta bar on paper.
+	import { PrintHeader } from '@fency/design/ui';
+	import { useI18n } from '../i18n/index.ts';
+	const { t } = useI18n();
+	import { printed, type Where } from '@fency/rules/competition';
+
+	export type PoolSlot = {
+		slot: 1 | 2;
+		place: string;
+		where: Where;
+	};
+
+	export type PoolSheetHeader = {
+		eyebrow?: string;
+		title: string;
+		meta?: string;
+	};
+
+	let {
+		number,
+		place,
+		where,
+		slots = null,
+		sheetHeader,
+		onwhere
+	}: {
+		number: number;
+		place: string;
+		where: Where;
+		slots?: PoolSlot[] | null;
+		sheetHeader?: PoolSheetHeader;
+		onwhere: (place: string, where: Where) => void;
+	} = $props();
+</script>
+
+{#if sheetHeader}
+	<PrintHeader eyebrow={sheetHeader.eyebrow} title={sheetHeader.title} meta={sheetHeader.meta} />
+{/if}
+<header>
+	<h3>{t('pool_value1_29a55d', { value1: number })}</h3>
+	{#if slots}
+		<div class="where-slots">
+			{#each slots as group (group.slot)}
+				<div class="where-slot">
+					{#each ['piste', 'referee'] as const as field (field)}
+						<label class="where" class:piste-field={field === 'piste'}>
+							{field === 'piste'
+								? t('piste_value1_53dc37', { value1: group.slot })
+								: t('referee_value1_c202fa', { value1: group.slot })}
+							<input
+								value={group.where[field]}
+								maxlength="200"
+								list={field === 'referee' ? 'referees' : undefined}
+								class:address={field === 'referee' && group.where.referee.includes('@')}
+								onchange={(change) =>
+									onwhere(group.place, {
+										...group.where,
+										[field]: change.currentTarget.value.trim()
+									})}
+							/>
+						</label>
+					{/each}
+				</div>
+			{/each}
+		</div>
+	{:else}
+		{#each ['piste', 'referee'] as const as field (field)}
+			<label class="where" class:piste-field={field === 'piste'}>
+				{field === 'piste' ? t('piste_15e643') : t('referee_24d350')}
+				<input
+					value={where[field]}
+					maxlength="200"
+					list={field === 'referee' ? 'referees' : undefined}
+					class:address={field === 'referee' && where.referee.includes('@')}
+					onchange={(change) =>
+						onwhere(place, { ...where, [field]: change.currentTarget.value.trim() })}
+				/>
+			</label>
+		{/each}
+		<label class="where time-field">
+			{t('schedule_time_label')}
+			<input
+				type="text"
+				inputmode="numeric"
+				maxlength="5"
+				placeholder="09:00"
+				value={where.time ?? ''}
+				onchange={(e) =>
+					onwhere(place, { ...where, time: e.currentTarget.value.trim() || undefined })}
+			/>
+		</label>
+	{/if}
+	<div class="pool-print-meta print-only">
+		{#if slots}
+			{#each slots as group (group.slot)}
+				<span>
+					{t('piste_value1_53dc37', { value1: group.slot })}:
+					<b>{group.where.piste}</b>
+					· {t('referee_24d350')}: <b>{printed(group.where.referee)}</b>
+				</span>
+			{/each}
+		{:else}
+			<span>{t('piste_15e643')}: <b>{where.piste}</b></span>
+			<span>{t('schedule_time_label')}: <b>{where.time ?? ''}</b></span>
+			<span>{t('referee_24d350')}: <b>{printed(where.referee)}</b></span>
+		{/if}
+	</div>
+</header>
+
+<style>
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-3);
+	}
+	header h3 {
+		margin: 0 auto 0 0;
+	}
+	.where-slots {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+	}
+	.where-slot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-2);
+	}
+	.where {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-size: var(--text-sm);
+	}
+	.where input {
+		width: 9rem;
+		text-align: left;
+	}
+	.where.piste-field input {
+		width: 3.2rem;
+	}
+	.where.time-field input {
+		width: 4.75rem;
+	}
+	@container (max-width: 26rem) {
+		header {
+			align-items: end;
+		}
+		header h3 {
+			flex-basis: 100%;
+		}
+	}
+	@media print {
+		.where,
+		.where-slots {
+			display: none;
+		}
+		.pool-print-meta {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4pt 14pt;
+			font-size: 9.5pt;
+		}
+		.pool-print-meta b {
+			display: inline-block;
+			min-width: 4.5rem;
+			padding: 0 2pt;
+			border-bottom: 0.75pt solid #000;
+			font-weight: 600;
+		}
+	}
+</style>

@@ -1,0 +1,44 @@
+{
+	"name": "@fency/organizer",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./i18n": "./src/i18n/index.ts",
+		"./i18n/all": "./src/i18n/all.ts",
+		"./*.svelte": {
+			"svelte": "./src/*.svelte",
+			"default": "./src/*.svelte"
+		},
+		"./referee/*.svelte": {
+			"svelte": "./src/referee/*.svelte",
+			"default": "./src/referee/*.svelte"
+		},
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"lint": "oxlint --type-aware --deny-warnings && oxfmt --check .",
+		"format": "oxfmt . && oxlint --fix",
+		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@fency/cyrano": "workspace:*",
+		"@fency/design": "workspace:*",
+		"@fency/i18n": "workspace:*",
+		"@fency/opp2": "workspace:*",
+		"@fency/piste": "workspace:*",
+		"@fency/rules": "workspace:*"
+	},
+	"devDependencies": {
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	},
+	"peerDependencies": {
+		"svelte": "catalog:"
+	},
+	"license": "AGPL-3.0-only"
+}

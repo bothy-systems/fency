@@ -1,0 +1,410 @@
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { put, type Card } from '@fency/rules/competition';
+import { Log } from '@fency/rules/log';
+import { createSignal, createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
+import { createBoutController } from './bout-scorer.svelte.ts';
+import { createCountdownClock, formatClock } from './clock.svelte.ts';
+import { createTeamBoutController } from './team-bout.svelte.ts';
+
+function memoryStorage() {
+	const map = new Map<string, string>();
+	return {
+		getItem: (key: string) => map.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			map.set(key, value);
+		},
+		removeItem: (key: string) => {
+			map.delete(key);
+		},
+		clear: () => map.clear()
+	};
+}
+
+describe('referee controllers', () => {
+	beforeEach(() => {
+		vi.stubGlobal('localStorage', memoryStorage());
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('formats countdown clocks, preserves sub-tick halt precision, clamps clock skew, and guards clearStorage', () => {
+		expect(formatClock(180_000)).toBe('3:00');
+		expect(formatClock(61_001)).toBe('1:02');
+		expect(formatClock(0)).toBe('0:00');
+
+		vi.useFakeTimers();
+		vi.setSystemTime(10_000);
+
+		const { value: clock, cleanup } = inRoot(() =>
+			createCountdownClock({ periodMs: 1_000, storageKey: 'bout-clock' })
+		);
+		try {
+			flushSync();
+			expect(localStorage.getItem('bout-clock')).toBe(JSON.stringify({ left: 1_000, since: 0 }));
+			expect(clock.running).toBe(false);
+			expect(clock.formatted).toBe('0:01');
+
+			// Halting before the 200ms interval fires preserves exact remaining ms.
+			clock.allez();
+			flushSync();
+			expect(clock.running).toBe(true);
+			vi.advanceTimersByTime(150);
+			clock.halt();
+			flushSync();
+			expect(clock.running).toBe(false);
+			expect(clock.remainingMs).toBe(850);
+
+			// Backward device clock skew cannot push remainingMs above state.left.
+			clock.allez();
+			flushSync();
+			vi.setSystemTime(Date.now() - 5_000);
+			vi.advanceTimersByTime(200);
+			flushSync();
+			expect(clock.remainingMs).toBe(850);
+
+			// Advance past remaining 850ms: interval ticks and auto-halt stops the clock at 0.
+			vi.setSystemTime(20_000);
+			vi.advanceTimersByTime(200);
+			flushSync();
+			expect(clock.remainingMs).toBe(0);
+			expect(clock.running).toBe(false);
+			expect(clock.formatted).toBe('0:00');
+
+			// Mutating state WITHOUT flushing first, then clearStorage() + flushSync(), must not resurrect storage.
+			clock.reset(60_000);
+			clock.clearStorage();
+			flushSync();
+			expect(localStorage.getItem('bout-clock')).toBeNull();
+
+			// Halting a running clock after clearStorage() must also keep storage cleared.
+			clock.allez();
+			flushSync();
+			expect(localStorage.getItem('bout-clock')).not.toBeNull();
+			clock.clearStorage();
+			clock.halt();
+			flushSync();
+			expect(localStorage.getItem('bout-clock')).toBeNull();
+
+			// Subsequent reset() re-enables persistence.
+			clock.reset(30_000);
+			flushSync();
+			expect(localStorage.getItem('bout-clock')).toBe(JSON.stringify({ left: 30_000, since: 0 }));
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('restores valid clock and bout tap state from localStorage and ignores malformed data', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(50_000);
+
+		localStorage.setItem('restored-clock', JSON.stringify({ left: 10_000, since: 48_000 }));
+		localStorage.setItem('broken-clock', '{not-json');
+		localStorage.setItem(
+			'restored-bout',
+			JSON.stringify([{ hit: 0 }, { both: true }, { bogus: 1 }, { hit: 1 }])
+		);
+		localStorage.setItem('broken-bout', '"not-an-array"');
+
+		const { organizer } = createStubOrganizer();
+		const restoredClock = inRoot(() =>
+			createCountdownClock({ periodMs: 180_000, storageKey: 'restored-clock' })
+		);
+		const brokenClock = inRoot(() =>
+			createCountdownClock({ periodMs: 180_000, storageKey: 'broken-clock' })
+		);
+		const restoredBout = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'f1', name: 'Alice' },
+					{ id: 'f2', name: 'Bob' }
+				],
+				target: () => 5,
+				seeds: () => null,
+				ranks: () => [null, null],
+				kept: () => null,
+				cards: () => [],
+				storage: 'restored-bout',
+				t: organizer.i18n.t,
+				onresult: vi.fn(),
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn()
+			})
+		);
+		const brokenBout = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'f1', name: 'Alice' },
+					{ id: 'f2', name: 'Bob' }
+				],
+				target: () => 5,
+				seeds: () => null,
+				ranks: () => [null, null],
+				kept: () => null,
+				cards: () => [],
+				storage: 'broken-bout',
+				t: organizer.i18n.t,
+				onresult: vi.fn(),
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn()
+			})
+		);
+		try {
+			expect(restoredClock.value.running).toBe(true);
+			expect(restoredClock.value.remainingMs).toBe(8_000);
+			expect(brokenClock.value.running).toBe(false);
+			expect(brokenClock.value.remainingMs).toBe(180_000);
+			expect(restoredBout.value.score).toEqual([2, 2]);
+			expect(brokenBout.value.score).toEqual([0, 0]);
+		} finally {
+			restoredClock.cleanup();
+			brokenClock.cleanup();
+			restoredBout.cleanup();
+			brokenBout.cleanup();
+		}
+	});
+
+	it('scores team relay legs, debounces taps, escalates P-cards, and handles substitutions', () => {
+		const log = new Log('ref', []);
+		const eventId = 'team-mf';
+		const matchId = 'de1/2/1';
+		const writeToLog = (writes: [string, unknown][]) => {
+			for (const [key, value] of writes) log.write(key, value);
+		};
+		writeToLog([
+			put('team', eventId, 't0', { name: 'Alpha', club: 'A', nation: 'GBR', rank: 1 }),
+			put('team', eventId, 't1', { name: 'Beta', club: 'B', nation: 'FRA', rank: 2 }),
+			put('member', eventId, 't0', 'a1', {
+				given: 'A1',
+				family: 'One',
+				club: 'A',
+				nation: 'GBR',
+				licence: '',
+				rank: null
+			}),
+			put('member', eventId, 't0', 'a2', {
+				given: 'A2',
+				family: 'Two',
+				club: 'A',
+				nation: 'GBR',
+				licence: '',
+				rank: null
+			}),
+			put('member', eventId, 't0', 'a3', {
+				given: 'A3',
+				family: 'Three',
+				club: 'A',
+				nation: 'GBR',
+				licence: '',
+				rank: null
+			}),
+			put('member', eventId, 't0', 'a4', {
+				given: 'A4',
+				family: 'Four',
+				club: 'A',
+				nation: 'GBR',
+				licence: '',
+				rank: null
+			}),
+			put('lineup', eventId, matchId, 0, {
+				starters: ['a1', 'a2', 'a3'],
+				reserve: 'a4',
+				locked: false
+			}),
+			put('matchMeta', eventId, matchId, { slots123: 0, pBlackAdvantage: 0 })
+		]);
+
+		let clockNow = 1_000;
+		const logSignal = createSignal(log.read());
+		const onresult = vi.fn();
+
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createTeamBoutController({
+				eventId: () => eventId,
+				matchId: () => matchId,
+				sides: () => [
+					{ id: 't0', name: 'Alpha' },
+					{ id: 't1', name: 'Beta' }
+				],
+				log: () => logSignal.value,
+				onwrites: (writes) => {
+					writeToLog(writes);
+					logSignal.value = log.read();
+				},
+				onresult,
+				reserveShortLabel: () => 'Reserve',
+				subInvalidLabel: () => 'Invalid sub',
+				now: () => clockNow,
+				random: () => 0.1
+			})
+		);
+
+		let cleanupSub: (() => void) | undefined;
+		try {
+			expect(ctrl.currentLeg).toBe(1);
+			expect(ctrl.target).toBe(5);
+			expect(ctrl.activeNames[0]).toContain('A3');
+
+			// Debounce duplicate tap within 300ms.
+			ctrl.recordTap({ side: 0 });
+			clockNow += 100;
+			ctrl.recordTap({ side: 0 });
+			expect(ctrl.score).toEqual([1, 0]);
+
+			clockNow += 400;
+			ctrl.recordTap({ side: 0 });
+			expect(ctrl.score).toEqual([2, 0]);
+
+			// First P-card gives P-red (+1/+1) in leg 1; commit leg 1 on time to advance to leg 2.
+			clockNow += 400;
+			ctrl.applyPCard();
+			expect(ctrl.score).toEqual([3, 1]);
+			expect(ctrl.pCardsSoFar).toBe(1);
+			ctrl.commitLeg('time');
+
+			expect(ctrl.currentLeg).toBe(2);
+			expect(ctrl.target).toBe(10);
+			expect(ctrl.baseScore).toEqual([3, 1]);
+
+			// Second P-card in leg 2 escalates to P-black and ends the match cleanly.
+			ctrl.applyPCard();
+			expect(onresult).toHaveBeenCalledWith([3, 1], 0);
+			expect(ctrl.evaluation.status).toBe('complete');
+
+			// Two-tap substitution confirmation writes sub0 into matchMeta.
+			const subLog = new Log('ref', []);
+			const subStateSignal = createSignal(subLog.read());
+			const writeSub = (writes: [string, unknown][]) => {
+				for (const [key, value] of writes) subLog.write(key, value);
+				subStateSignal.value = subLog.read();
+			};
+			writeSub([
+				put('lineup', eventId, 'm2', 0, {
+					starters: ['a1', 'a2', 'a3'],
+					reserve: 'a4',
+					locked: false
+				}),
+				put('matchMeta', eventId, 'm2', { slots123: 0, pBlackAdvantage: 0 })
+			]);
+			const subRoot = inRoot(() =>
+				createTeamBoutController({
+					eventId: () => eventId,
+					matchId: () => 'm2',
+					sides: () => [
+						{ id: 't0', name: 'Alpha' },
+						{ id: 't1', name: 'Beta' }
+					],
+					log: () => subStateSignal.value,
+					onwrites: writeSub,
+					onresult: vi.fn(),
+					reserveShortLabel: () => 'Reserve',
+					subInvalidLabel: () => 'Invalid sub'
+				})
+			);
+			cleanupSub = subRoot.cleanup;
+			const subCtrl = subRoot.value;
+
+			subCtrl.doSub(0);
+			expect(subCtrl.pendingSub).toBe(0);
+			subCtrl.doSub(0);
+			expect(subCtrl.pendingSub).toBeNull();
+			expect(subCtrl.meta.sub0?.fromLeg).toBe(1);
+		} finally {
+			cleanupSub?.();
+			cleanup();
+		}
+	});
+
+	it('handles individual bout scoring, FIE t.124 non-combativity, undo, and localStorage cleanup', () => {
+		let clockNow = 5_000;
+		const { organizer } = createStubOrganizer();
+		const cardsSignal = createSignal<(Card & { id: string })[]>([]);
+		const onresult = vi.fn();
+		const onclose = vi.fn();
+
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'f1', name: 'Alice' },
+					{ id: 'f2', name: 'Bob' }
+				],
+				target: () => 5,
+				seeds: () => [1, 8],
+				ranks: () => [null, null],
+				kept: () => null,
+				cards: () => cardsSignal.value,
+				storage: 'bout-test',
+				t: organizer.i18n.t,
+				onresult,
+				oncard: (id, fencer, colour) => {
+					cardsSignal.value = [...cardsSignal.value, { id, fencer, colour, at: 'p1', by: 'ref' }];
+				},
+				onback: (cardId) => {
+					cardsSignal.value = cardsSignal.value.filter((card) => card.id !== cardId);
+				},
+				onclose,
+				now: () => clockNow
+			})
+		);
+
+		try {
+			// First non-combativity call awards P-red to both and halts a running clock.
+			ctrl.clock.allez();
+			expect(ctrl.clock.running).toBe(true);
+			expect(ctrl.stalled.colour).toBe('p-red');
+			expect(ctrl.stalled.to).toEqual([0, 1]);
+			ctrl.give(ctrl.stalled.to, 'p-red');
+			expect(ctrl.clock.running).toBe(false);
+			expect(ctrl.score).toEqual([1, 1]);
+
+			// Level at 1-1: lower seed (seed 8, index 1) gets P-black.
+			expect(ctrl.stalled.colour).toBe('p-black');
+			expect(ctrl.stalled.to).toEqual([1]);
+			ctrl.give(ctrl.stalled.to, 'p-black');
+			expect(ctrl.lost).toBe(1);
+			expect(ctrl.ending).toBe(true);
+
+			// Undoing removes the P-black card.
+			ctrl.undo();
+			expect(ctrl.lost).toBeUndefined();
+
+			// Persist an initial tap so both keys exist, then tap again WITHOUT flushing before send(0)
+			// so the persistence $effect has dirty reactive state when flushSync() runs after send(0).
+			clockNow += 500;
+			ctrl.tap({ hit: 0 });
+			flushSync();
+			expect(localStorage.getItem('bout-test')).not.toBeNull();
+			expect(localStorage.getItem('bout-test-clock')).not.toBeNull();
+
+			for (let i = 0; i < 3; i++) {
+				clockNow += 500;
+				ctrl.tap({ hit: 0 });
+			}
+			expect(ctrl.score).toEqual([5, 1]);
+			expect(ctrl.ending).toBe(true);
+			expect(ctrl.problem).toBeNull();
+
+			// Sending with dirty taps/clock removes both keys and keeps them removed across flushSync().
+			ctrl.send(0);
+			flushSync();
+			expect(onresult).toHaveBeenCalledWith([5, 1], 0);
+			expect(onclose).toHaveBeenCalled();
+			expect(localStorage.getItem('bout-test')).toBeNull();
+			expect(localStorage.getItem('bout-test-clock')).toBeNull();
+
+			// A later tap re-enables persistence.
+			clockNow += 500;
+			ctrl.tap({ hit: 1 });
+			flushSync();
+			expect(localStorage.getItem('bout-test')).not.toBeNull();
+		} finally {
+			cleanup();
+		}
+	});
+});

@@ -1,0 +1,482 @@
+<script lang="ts">
+	// Interactive FIE 9-leg 45-touch team relay match sheet (organiser DT view).
+	// Supports side draw (1-2-3 vs 4-5-6), lineups + reserve subs (no-return rule I8),
+	// 2026-27 P-cards (P-red / P-black), priority OT, final-only results, print, and score sync.
+	import { tick } from 'svelte';
+	import {
+		Badge,
+		Modal,
+		Notice,
+		PrintHeader,
+		PrintSignatures,
+		printScoped,
+		printTimestamp
+	} from '@fency/design/ui';
+	import { useI18n } from '../i18n/index.ts';
+	const { t } = useI18n();
+	import { get, put } from '@fency/rules/competition';
+	import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
+	import {
+		FIE_RELAY_SPEC,
+		checkLineup,
+		checkSubstitution,
+		relayMatchFromState,
+		teamMembers,
+		teams as allTeams,
+		type LegNumber,
+		type StarterIndex,
+		type Substitution
+	} from '@fency/rules/team';
+	import CaptainAccessModal from './CaptainAccessModal.svelte';
+	import TeamLineups from './TeamLineups.svelte';
+	import TeamRelayTable from './TeamRelayTable.svelte';
+
+	let {
+		competitionId = '',
+		event,
+		eventTitle = '',
+		log,
+		matchId,
+		heading,
+		teams: pair,
+		onwrites,
+		onsyncscore,
+		onclose
+	}: {
+		competitionId?: string;
+		event: string;
+		eventTitle?: string;
+		log: State;
+		matchId: string;
+		heading: string;
+		teams: [{ id: string; name: string }, { id: string; name: string }];
+		onwrites: (writes: [string, unknown][]) => unknown;
+		onsyncscore: (hits: [number, number], winner: 0 | 1) => unknown;
+		onclose: () => void;
+	} = $props();
+
+	const eventTeams = $derived(allTeams(log, event));
+	const teamCodes = $derived<[string, string]>([
+		get(log, 'team', event, pair[0].id)?.captainCode ?? '',
+		get(log, 'team', event, pair[1].id)?.captainCode ?? ''
+	]);
+	let shareTeamId = $state<string | null>(null);
+
+	const meta = $derived<MatchMeta>(
+		get(log, 'matchMeta', event, matchId) ?? { slots123: 0, pBlackAdvantage: 0 }
+	);
+	const rawLineup0 = $derived<TeamLineup | null>(get(log, 'lineup', event, matchId, 0) ?? null);
+	const rawLineup1 = $derived<TeamLineup | null>(get(log, 'lineup', event, matchId, 1) ?? null);
+	const lineup0 = $derived<TeamLineup>(
+		rawLineup0 ?? { starters: ['', '', ''], reserve: null, locked: false }
+	);
+	const lineup1 = $derived<TeamLineup>(
+		rawLineup1 ?? { starters: ['', '', ''], reserve: null, locked: false }
+	);
+
+	const evaluation = $derived(relayMatchFromState(log, event, matchId));
+	const hasLegs = $derived(
+		Array.from({ length: 9 }, (_, i) => get(log, 'leg', event, matchId, i + 1)).some(Boolean)
+	);
+	const legMap = $derived(new Map(evaluation.legs.map((l) => [l.leg, l] as const)));
+
+	const membersA = $derived(teamMembers(log, event, pair[0].id));
+	const membersB = $derived(teamMembers(log, event, pair[1].id));
+	const memberName = $derived(
+		new Map([...membersA, ...membersB].map((m) => [m.id, m.name] as const))
+	);
+
+	const lineupIssues0 = $derived(
+		membersA.length && rawLineup0 ? checkLineup(rawLineup0, new Set(membersA.map((m) => m.id))) : []
+	);
+	const lineupIssues1 = $derived(
+		membersB.length && rawLineup1 ? checkLineup(rawLineup1, new Set(membersB.map((m) => m.id))) : []
+	);
+
+	let quickA = $state<number>();
+	let quickB = $state<number>();
+	let quickOpen = $state(false);
+	let subMessage = $state('');
+
+	function saveMeta(next: MatchMeta) {
+		void onwrites([put('matchMeta', event, matchId, next)]);
+	}
+
+	function swapSides() {
+		saveMeta({ ...meta, slots123: meta.slots123 === 0 ? 1 : 0 });
+	}
+
+	function updateLineup(
+		side: 0 | 1,
+		patch: {
+			starterIndex?: StarterIndex;
+			value?: string;
+			reserve?: string | null;
+			locked?: boolean;
+		}
+	) {
+		const current = side === 0 ? lineup0 : lineup1;
+		const starters: [string, string, string] = [
+			current.starters[0],
+			current.starters[1],
+			current.starters[2]
+		];
+		if (patch.starterIndex !== undefined && patch.value !== undefined) {
+			starters[patch.starterIndex] = patch.value;
+		}
+		const next: TeamLineup = {
+			starters,
+			reserve: (patch.reserve !== undefined ? patch.reserve : current.reserve) || null,
+			locked: patch.locked !== undefined ? patch.locked : current.locked
+		};
+		void onwrites([put('lineup', event, matchId, side, next)]);
+	}
+
+	function updateLeg(
+		legNum: LegNumber,
+		score0: string,
+		score1: string,
+		override?: Partial<RelayLegRecord>
+	) {
+		if (score0 === '' && score1 === '') {
+			void onwrites([put('leg', event, matchId, legNum, null)]);
+			return;
+		}
+		if (score0 === '' || score1 === '') return;
+		const c0 = Number(score0);
+		const c1 = Number(score1);
+		if (!Number.isInteger(c0) || !Number.isInteger(c1) || c0 < 0 || c1 < 0) return;
+		const existing = legMap.get(legNum);
+		const target = legNum * FIE_RELAY_SPEC.step;
+		const defaultEnd: RelayLegRecord['endedBy'] = c0 >= target || c1 >= target ? 'target' : 'time';
+		const record: RelayLegRecord = {
+			cumulative: [c0, c1],
+			endedBy: override?.endedBy ?? existing?.endedBy ?? defaultEnd,
+			...(existing?.priority !== undefined ? { priority: existing.priority } : {}),
+			...(existing?.pCard ? { pCard: existing.pCard } : {}),
+			...(existing?.penaltyOverTarget ? { penaltyOverTarget: true } : {}),
+			...override
+		};
+		if (record.endedBy === 'p_black') record.pCard = 'p-black';
+		void onwrites([put('leg', event, matchId, legNum, record)]);
+	}
+
+	function triggerSub(side: 0 | 1, legNum: LegNumber, replacedIndex: StarterIndex) {
+		subMessage = '';
+		const currentLineup = side === 0 ? rawLineup0 : rawLineup1;
+		const completedBefore = evaluation.legs.filter((l) => l.leg < legNum).length;
+		const sub: Substitution = { side, replacedIndex, fromLeg: legNum, reason: 'tactical' };
+		const check = checkSubstitution(sub, currentLineup, completedBefore);
+		if (check.errors.length) {
+			subMessage = check.errors[0] ?? t('team_sub_invalid');
+			return;
+		}
+		if (check.warnings.length) subMessage = check.warnings[0] ?? '';
+		saveMeta(side === 0 ? { ...meta, sub0: sub } : { ...meta, sub1: sub });
+	}
+
+	function clearSub(side: 0 | 1) {
+		saveMeta({
+			slots123: meta.slots123,
+			pBlackAdvantage: meta.pBlackAdvantage,
+			...(side === 1 && meta.sub0 ? { sub0: meta.sub0 } : {}),
+			...(side === 0 && meta.sub1 ? { sub1: meta.sub1 } : {}),
+			...(meta.terminated ? { terminated: meta.terminated } : {})
+		});
+	}
+
+	function applyQuickFill(submitted: SubmitEvent) {
+		submitted.preventDefault();
+		const a = Number(quickA);
+		const b = Number(quickB);
+		if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a === b) return;
+		const winner: 0 | 1 = a > b ? 0 : 1;
+		if (hasLegs || a > 45 || b > 45) return;
+		onsyncscore([a, b], winner);
+		quickOpen = false;
+		onclose();
+	}
+	let sheetEl: HTMLElement | undefined;
+	let printedAt = $state('');
+
+	async function printSheet() {
+		printedAt = printTimestamp();
+		await tick();
+		printScoped(sheetEl ?? null);
+	}
+
+	const onPrint = (ev: Event) => {
+		if (ev.defaultPrevented || !sheetEl) return;
+		const modals = document.querySelectorAll('[aria-modal="true"]');
+		const topmost = modals.item(modals.length - 1);
+		if (!topmost?.contains(sheetEl)) return;
+		ev.preventDefault();
+		void printSheet();
+	};
+
+	$effect(() => {
+		window.addEventListener('fency-print', onPrint);
+		return () => window.removeEventListener('fency-print', onPrint);
+	});
+</script>
+
+<Modal
+	titleId="team-sheet-title"
+	eyebrow={heading}
+	closeLabel={t('derive_close')}
+	maxWidth="74rem"
+	zIndex={40}
+	{onclose}
+>
+	{#snippet titleContent()}
+		{pair[0].name}
+		<Badge tone="accent">{evaluation.score[0]} – {evaluation.score[1]}</Badge>
+		{pair[1].name}
+	{/snippet}
+
+	{#snippet headerExtra()}
+		{#if !hasLegs}
+			<button type="button" class="button quiet" onclick={() => (quickOpen = !quickOpen)}>
+				{t('team_quickfill_button')}
+			</button>
+		{/if}
+		<button type="button" class="button quiet" onclick={printSheet}>
+			{t('team_print_sheet')}
+		</button>
+	{/snippet}
+
+	<div class="sheet-print" bind:this={sheetEl}>
+		<PrintHeader
+			eyebrow={eventTitle || heading}
+			title={`${pair[0].name} ${evaluation.score[0]} – ${evaluation.score[1]} ${pair[1].name}`}
+			meta={[heading, printedAt ? t('print_printed_at', { value1: printedAt }) : '']
+				.filter(Boolean)
+				.join(' · ')}
+		/>
+
+		{#if evaluation.status === 'complete' && evaluation.winner !== null}
+			<Notice tone="good" class="sheet-notice">
+				<strong>
+					{t('team_match_complete_banner', {
+						value1: pair[evaluation.winner].name,
+						value2: evaluation.score[0],
+						value3: evaluation.score[1]
+					})}
+				</strong>
+				{#snippet actions()}
+					<button
+						type="button"
+						class="button"
+						onclick={() => {
+							if (evaluation.winner !== null) {
+								onsyncscore(evaluation.score, evaluation.winner);
+								onclose();
+							}
+						}}
+					>
+						{t('team_save_match_result')}
+					</button>
+				{/snippet}
+			</Notice>
+		{/if}
+
+		{#if evaluation.errors.length}
+			<Notice tone="bad" class="sheet-notice">
+				<ul class="error-list">
+					{#each evaluation.errors as err (err)}
+						<li>{err}</li>
+					{/each}
+				</ul>
+			</Notice>
+		{/if}
+
+		{#if (evaluation.status !== 'complete' && evaluation.warnings.length) || subMessage}
+			<Notice tone="warn" class="sheet-notice">
+				{[
+					...(evaluation.status !== 'complete' ? evaluation.warnings : []),
+					...(subMessage ? [subMessage] : [])
+				].join(' · ')}
+			</Notice>
+		{/if}
+
+		{#if quickOpen && !hasLegs}
+			<form class="quick-box" onsubmit={applyQuickFill}>
+				<p class="hint">{t('team_quickfill_help')}</p>
+				<div class="quick-inputs">
+					<label>
+						{pair[0].name}
+						<input type="number" min="0" max="45" bind:value={quickA} required />
+					</label>
+					<label>
+						{pair[1].name}
+						<input type="number" min="0" max="45" bind:value={quickB} required />
+					</label>
+					<div class="quick-actions">
+						<button
+							class="button"
+							disabled={quickA === undefined || quickB === undefined || quickA === quickB}
+							>{t('team_save_match_result')}</button
+						>
+					</div>
+				</div>
+			</form>
+		{/if}
+
+		<section class="setup-bar no-print">
+			<div class="side-draw">
+				<span>
+					<strong>{pair[meta.slots123].name}</strong>: 1–2–3 ·
+					<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: 4–5–6
+				</span>
+				<button type="button" class="button quiet" onclick={swapSides}>
+					{t('team_swap_sides')}
+				</button>
+			</div>
+			<label class="adv-pick">
+				<span>{t('team_pblack_advantage')}</span>
+				<select
+					value={String(meta.pBlackAdvantage)}
+					onchange={(e) =>
+						saveMeta({ ...meta, pBlackAdvantage: e.currentTarget.value === '1' ? 1 : 0 })}
+				>
+					<option value="0">{pair[0].name}</option>
+					<option value="1">{pair[1].name}</option>
+				</select>
+			</label>
+		</section>
+		<p class="print-sides print-only">
+			<strong>{pair[meta.slots123].name}</strong>: 1–2–3 ·
+			<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: 4–5–6
+		</p>
+
+		<TeamLineups
+			{meta}
+			{pair}
+			members={[membersA, membersB]}
+			lineups={[lineup0, lineup1]}
+			issues={[lineupIssues0, lineupIssues1]}
+			codes={teamCodes}
+			onupdate={updateLineup}
+			onclearsub={clearSub}
+			onshare={competitionId ? (teamId) => (shareTeamId = teamId) : undefined}
+		/>
+
+		<TeamRelayTable
+			{meta}
+			{pair}
+			rawLineups={[rawLineup0, rawLineup1]}
+			{legMap}
+			{memberName}
+			complete={evaluation.status === 'complete'}
+			onupdateleg={updateLeg}
+			onsub={triggerSub}
+		/>
+		<PrintSignatures lines={[t('referees_signature_4b05f8'), pair[0].name, pair[1].name]} />
+	</div>
+</Modal>
+
+{#if shareTeamId && competitionId}
+	<CaptainAccessModal
+		{competitionId}
+		{event}
+		{eventTitle}
+		teams={eventTeams}
+		initialTeamId={shareTeamId}
+		set={onwrites}
+		onclose={() => (shareTeamId = null)}
+	/>
+{/if}
+
+<style>
+	:global(.sheet-notice) {
+		margin-bottom: var(--space-2);
+	}
+	.error-list {
+		margin: 0;
+		padding-left: 1.1rem;
+	}
+	.quick-box {
+		padding: var(--space-2) var(--space-3);
+		margin-bottom: var(--space-2);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		background: var(--card);
+	}
+	.quick-box .hint {
+		margin: 0;
+		max-width: none;
+	}
+	.quick-inputs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-2);
+		margin-top: var(--space-1);
+	}
+	.quick-inputs label {
+		display: grid;
+		gap: 0.2rem;
+		font-size: var(--text-sm);
+	}
+	.quick-inputs input {
+		width: 5.5rem;
+		height: var(--target);
+		min-height: var(--target);
+		padding-block: 0;
+		text-align: center;
+	}
+	.quick-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: var(--target);
+	}
+	.quick-actions .button {
+		height: var(--target);
+		min-height: var(--target);
+	}
+	.setup-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3);
+		margin-bottom: var(--space-2);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		font-size: var(--text-sm);
+	}
+	.side-draw,
+	.adv-pick {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		min-width: 0;
+		max-width: 100%;
+	}
+	.side-draw .button {
+		height: var(--target);
+		min-height: var(--target);
+	}
+	.adv-pick select {
+		width: auto;
+		min-width: 0;
+		max-width: 100%;
+		height: var(--target);
+		min-height: var(--target);
+		padding-block: 0;
+	}
+	@media print {
+		.quick-box,
+		:global(.sheet-notice) {
+			display: none;
+		}
+		.print-sides {
+			margin: 0 0 6pt;
+			font-size: 9.5pt;
+		}
+	}
+</style>

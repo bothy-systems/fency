@@ -1,0 +1,234 @@
+<script module lang="ts">
+	import type { WorkingReferee } from '@fency/rules/pods';
+
+	export type EventRef = WorkingReferee & {
+		nation?: string;
+		licence?: string;
+		category?: string;
+		weapons?: string;
+	};
+</script>
+
+<script lang="ts">
+	// Advance DE bout timetable (piste + clock times) and FIE neutral-nationality referee draw.
+	import { useI18n } from '../i18n/index.ts';
+	const { t } = useI18n();
+	import type { DrawnTableau } from '@fency/rules/competition';
+	import type { EventFormat } from '@fency/rules/events';
+	import { put } from '@fency/rules/kept';
+	import { drawTableReferees, parseWeapons } from '@fency/rules/referee-draw';
+	import { defaultBoutMinutes, scheduleTableau } from '@fency/rules/schedule';
+
+	let {
+		event,
+		table,
+		pistes,
+		refs,
+		restMinutes,
+		weapon,
+		format,
+		eventDate,
+		videoFrom,
+		onwrites
+	}: {
+		event: string;
+		table: DrawnTableau;
+		pistes: string[];
+		refs: EventRef[];
+		restMinutes: number;
+		weapon?: 'foil' | 'epee' | 'sabre';
+		format?: EventFormat | null;
+		eventDate?: string;
+		videoFrom?: number;
+		onwrites: (writes: [string, unknown][], silent?: boolean) => unknown;
+	} = $props();
+
+	let scheduleStart = $state('');
+	let boutMinutesDraft = $state<number | null>(null);
+	const scheduleBoutMinutes = $derived(boutMinutesDraft ?? defaultBoutMinutes(weapon, format));
+	let drawMessage = $state('');
+
+	import SchedulePreview from './SchedulePreview.svelte';
+	import { reviewSchedule, getReservations } from './schedule-review.ts';
+	const reservations = getReservations();
+	import { tableauBouts } from '@fency/rules/competition';
+	let keep = $state(true);
+	const proposals = $derived.by(() => {
+		if (!scheduleStart || !pistes.length) return [];
+		return scheduleTableau(table, pistes, {
+			startTime: scheduleStart,
+			boutMinutes: scheduleBoutMinutes,
+			restMinutes,
+			date: eventDate
+		});
+	});
+	const labels = $derived(
+		new Map(
+			tableauBouts(table).map((b) => [
+				b.place,
+				[b.top?.fencer.name, b.bottom?.fencer.name].filter(Boolean).join(' / ') || b.key
+			])
+		)
+	);
+	const preview = $derived(
+		reviewSchedule(
+			proposals,
+			tableauBouts(table),
+			keep,
+			scheduleBoutMinutes,
+			proposals.length ? reservations() : []
+		)
+	);
+	function scheduleAllBouts() {
+		const scheduled = preview.changes;
+		if (preview.collisions.length) return;
+		if (!scheduled.length) return;
+		void onwrites(
+			scheduled.map((w) => put('where', event, w.place, w.where)),
+			false
+		);
+		drawMessage = t('de_schedule_done', { value1: scheduled.length });
+	}
+
+	function drawFieReferees() {
+		const pool = refs.map((ref) => ({
+			...ref,
+			weapons: parseWeapons(ref.weapons)
+		}));
+		if (!pool.length) return;
+		const result = drawTableReferees(table, pool, {
+			weapon,
+			boutMinutes: scheduleBoutMinutes
+		});
+		const writes = [...result.writes];
+		if (videoFrom) {
+			const videoRes = drawTableReferees(table, pool, {
+				weapon,
+				role: 'V',
+				fromRound: videoFrom,
+				boutMinutes: scheduleBoutMinutes
+			});
+			const asstRes = drawTableReferees(table, pool, {
+				weapon,
+				role: 'A',
+				fromRound: videoFrom,
+				assistantCount: 2,
+				boutMinutes: scheduleBoutMinutes
+			});
+			writes.push(...videoRes.writes, ...asstRes.writes);
+		}
+		if (!writes.length) return;
+		void onwrites(
+			writes.map((w) => put('where', event, w.place, w.where)),
+			false
+		);
+		drawMessage = result.conflicts.length
+			? t('de_ref_draw_done_conflicts', {
+					value1: result.writes.length,
+					value2: result.conflicts.length
+				})
+			: t('de_ref_draw_done', { value1: result.writes.length });
+	}
+
+	function drawRole(role: 'V' | 'A') {
+		const pool = refs.map((ref) => ({
+			...ref,
+			weapons: parseWeapons(ref.weapons)
+		}));
+		if (!pool.length) return;
+		const result = drawTableReferees(table, pool, {
+			weapon,
+			role,
+			...(videoFrom ? { fromRound: videoFrom } : {}),
+			...(role === 'A' ? { assistantCount: 2 as const } : {}),
+			boutMinutes: scheduleBoutMinutes
+		});
+		if (!result.writes.length) return;
+		void onwrites(
+			result.writes.map((w) => put('where', event, w.place, w.where)),
+			false
+		);
+		drawMessage = t('de_ref_draw_role_done', { value1: result.writes.length });
+	}
+</script>
+
+<details class="schedule-setup">
+	<summary>{t('de_schedule_heading')}</summary>
+	<div class="schedule-fields">
+		<label>
+			<span>{t('de_schedule_start_label')}</span>
+			<input class="clock" type="time" bind:value={scheduleStart} />
+		</label>
+		<label>
+			<span>{t('de_schedule_bout_minutes')}</span>
+			<input
+				class="minutes"
+				type="number"
+				min="5"
+				max="150"
+				value={scheduleBoutMinutes}
+				oninput={(e) => {
+					const n = Number(e.currentTarget.value);
+					boutMinutesDraft = Number.isFinite(n) && n >= 5 ? n : null;
+				}}
+			/>
+		</label>
+		<SchedulePreview {labels} {preview} bind:keep total={proposals.length} /><button
+			type="button"
+			class="button quiet"
+			disabled={!preview.changes.length || !!preview.collisions.length}
+			onclick={scheduleAllBouts}
+		>
+			{t('de_schedule_apply')}
+		</button>
+	</div>
+	{#if !pistes.length}
+		<p class="hint">{t('de_schedule_no_pistes_hint')}</p>
+	{/if}
+	{#if refs.length}
+		<div class="ref-draw-row">
+			<button type="button" class="button quiet" onclick={drawFieReferees}>
+				{t('de_ref_draw_apply')}
+			</button>
+			{#if videoFrom}
+				<button type="button" class="button quiet" onclick={() => drawRole('V')}>
+					{t('de_ref_draw_video')}
+				</button>
+				<button type="button" class="button quiet" onclick={() => drawRole('A')}>
+					{t('de_ref_draw_assistants')}
+				</button>
+			{/if}
+		</div>
+	{/if}
+	{#if drawMessage}
+		<p class="hint" role="status">{drawMessage}</p>
+	{/if}
+</details>
+
+<style>
+	.schedule-setup {
+		padding: var(--space-2) 0;
+		border-top: 1px solid var(--rule);
+	}
+	.schedule-setup .hint {
+		margin: var(--space-1) 0 0;
+	}
+	.schedule-fields,
+	.ref-draw-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+	}
+	.schedule-fields label {
+		display: grid;
+		gap: 0.25rem;
+		font-size: var(--text-sm);
+	}
+	.schedule-fields .clock,
+	.schedule-fields .minutes {
+		width: 5.5rem;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

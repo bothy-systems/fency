@@ -1,0 +1,23 @@
+{
+	"name": "@fency/opp2",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"check": "tsc --noEmit",
+		"test": "node --test \"src/**/*.test.ts\"",
+		"lint": "oxlint --type-aware --deny-warnings && oxfmt --check .",
+		"format": "oxfmt . && oxlint --fix"
+	},
+	"dependencies": {
+		"@fency/piste": "workspace:*"
+	},
+	"devDependencies": {
+		"@fency/rules": "workspace:*",
+		"@types/node": "catalog:",
+		"typescript": "catalog:"
+	},
+	"license": "AGPL-3.0-only"
+}

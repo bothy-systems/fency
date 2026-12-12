@@ -1,0 +1,659 @@
+/* A field and its action share one frame; native controls retain their form behaviour. */
+.input-action {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+	border: 2px solid var(--input-border);
+	border-radius: var(--radius-sm);
+	background: var(--card);
+}
+.input-action > :is(input, select, textarea, .button) {
+	min-width: 0;
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+.input-action > :is(input, textarea, .password-input) {
+	flex: 1 1 8rem;
+	width: 0;
+}
+.input-action > .password-input {
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	outline: none;
+}
+.input-action > select:not(:last-child) {
+	flex: 0 1 auto;
+}
+.input-action > select + :is(input, select, textarea, .password-input) {
+	border-inline-start: 1px solid var(--input-border);
+}
+.input-action > .button {
+	flex: 0 0 auto;
+	max-width: 60%;
+	padding: 0.6em 1em;
+	border-inline-start: 1px solid var(--input-border);
+}
+.input-action:has(> .button.quiet) {
+	border-width: 1px;
+	border-color: var(--control-border);
+}
+.input-action:has(> .button.quiet) > select + :is(input, select, textarea, .password-input),
+.input-action:has(> .button.quiet) > .button.quiet {
+	border-inline-start: 1px solid var(--rule);
+}
+.input-action > .button:active {
+	transform: none;
+}
+.input-action > :first-child {
+	border-start-start-radius: var(--radius-sm);
+	border-end-start-radius: var(--radius-sm);
+}
+.input-action > :last-child {
+	border-start-end-radius: var(--radius-sm);
+	border-end-end-radius: var(--radius-sm);
+}
+.input-action:has(:focus-visible) {
+	outline: 3px solid var(--focus);
+	outline-offset: 0;
+}
+.input-action > :focus-visible {
+	position: relative;
+	z-index: 1;
+	outline: 2px solid var(--ink);
+	outline-offset: -3px;
+}
+.input-action > .button:not(.quiet):focus-visible {
+	outline-color: var(--ink);
+}
+.input-action:has([aria-invalid='true']) {
+	border-color: var(--bad);
+	box-shadow: 0 0 0 3px var(--bad-ring);
+}
+.input-action.stack-always {
+	flex-wrap: wrap;
+}
+.input-action.stack-always > :is(input, textarea, .password-input) {
+	flex: 1 1 100%;
+	width: 100%;
+}
+.input-action.stack-always > .button {
+	flex: 1 1 100%;
+	max-width: none;
+	border-inline-start: 0;
+	border-top: 1px solid var(--input-border);
+	border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+@media (max-width: 32rem) {
+	.input-action.stack {
+		flex-wrap: wrap;
+	}
+	.input-action.stack > :is(input, textarea, .password-input) {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+	.input-action.stack > .button {
+		flex: 1 1 100%;
+		max-width: none;
+		border-inline-start: 0;
+		border-top: 1px solid var(--input-border);
+		border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+	}
+}
+@media (max-width: 30rem) {
+	.input-action:has(> :nth-child(3)) {
+		flex-wrap: wrap;
+	}
+	.input-action:has(> :nth-child(3)) > select:not(:last-child) {
+		flex: 1 1 100%;
+		border-bottom: 1px solid var(--input-border);
+	}
+	.input-action:has(> :nth-child(3)) > select + :is(input, select, textarea) {
+		border-inline-start: 0;
+	}
+}
+.filter-bar > .field {
+	margin: 0;
+	align-self: end;
+}
+/* Browsing controls: crisp rectangular choices with tactile bottom ledge. */
+.choice-links,
+.browse-tabs,
+.filter-bar,
+.list-toolbar {
+	display: flex;
+	gap: var(--space-1);
+}
+.choice-links,
+.filter-bar,
+.list-toolbar {
+	flex-wrap: wrap;
+}
+.choice-links > :is(a, button, label),
+.browse-tabs a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: var(--target);
+	text-decoration: none;
+}
+.choice-links > :is(a, button, label) {
+	font: inherit;
+	font-weight: 600;
+	color: var(--ink);
+	background: var(--surface);
+	cursor: pointer;
+	padding: 0.5rem 0.85rem;
+	border: 1px solid #d4d6d8;
+	border-radius: var(--radius-sm);
+	box-shadow: 0 2px 0 #929191;
+	line-height: 1.4;
+}
+.choice-links > :is(a, button, label) .ui-icon:not(.colored) {
+	color: var(--ink-soft);
+}
+.choice-links > :is(a, button, label):hover {
+	color: var(--ink);
+	background: #dbdad9;
+}
+.choice-links > :is(a, button, label):hover .ui-icon:not(.colored) {
+	color: var(--ink);
+}
+.browse-tabs a:hover {
+	color: var(--link-hover);
+	background: var(--surface);
+}
+.choice-links > :is([aria-current], [aria-pressed='true']),
+.choice-links > input[type='radio']:checked + label {
+	background: var(--ink);
+	color: var(--card);
+	border-color: var(--ink);
+	box-shadow: 0 2px 0 var(--ink);
+	font-weight: 700;
+}
+.choice-links > :is([aria-current], [aria-pressed='true']) .ui-icon,
+.choice-links > input[type='radio']:checked + label .ui-icon {
+	color: currentColor;
+}
+.choice-links > :is([aria-current], [aria-pressed='true']):hover,
+.choice-links > input[type='radio']:checked + label:hover {
+	color: var(--card);
+	background: var(--ink);
+}
+.choice-links > input[type='radio']:focus-visible + label {
+	outline: 3px solid var(--focus);
+	outline-offset: 0;
+	box-shadow: inset 0 0 0 2px var(--ink);
+}
+.browse-tabs {
+	overflow-x: auto;
+	gap: var(--space-0);
+	border-bottom: 1px solid var(--rule);
+	margin-block: var(--space-2) var(--space-3);
+	scrollbar-width: thin;
+}
+.browse-tabs a {
+	flex-shrink: 0;
+	border-bottom: 3px solid transparent;
+	padding: 0.8rem 0.75rem;
+	font-size: var(--text-sm);
+	color: var(--link);
+}
+.browse-tabs a .ui-icon {
+	opacity: 0.85;
+}
+.browse-tabs a:focus-visible {
+	outline-offset: -3px;
+	border-radius: var(--radius-sm);
+}
+.browse-tabs [aria-current] {
+	color: var(--ink);
+	border-bottom-color: var(--ink);
+	font-weight: 700;
+}
+.browse-tabs [aria-current] .ui-icon {
+	opacity: 1;
+}
+.browse-tabs + section {
+	margin-top: var(--space-3);
+}
+.filter-bar {
+	gap: 1.25rem 2rem;
+	padding-block: 1.25rem;
+	border-bottom: 1px solid var(--rule);
+}
+.filter-group {
+	display: grid;
+	align-content: start;
+	gap: 0.45rem;
+	min-width: 0;
+}
+.filter-label {
+	font-size: var(--text-sm);
+	font-weight: 600;
+	color: var(--ink-soft);
+}
+.list-toolbar {
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	margin-block: var(--space-3);
+}
+.list-toolbar form {
+	flex: 0 1 30rem;
+	margin: 0;
+	font-size: var(--text-sm);
+}
+.list-toolbar > p {
+	margin: 0;
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+
+@media (max-width: 35rem) {
+	.filter-bar {
+		gap: var(--space-2);
+	}
+	.filter-group,
+	.list-toolbar form {
+		flex-basis: 100%;
+	}
+	.choice-links > :is(a, button) {
+		flex: 1 0 auto;
+		padding-inline: 0.65rem;
+	}
+	.choice-links.columns {
+		display: grid;
+		grid-template-columns: repeat(var(--choice-columns), minmax(0, 1fr));
+	}
+}
+
+/* Browsing page rhythm and supporting navigation use the same tokens on every route. */
+.page-body,
+main:is(.narrow, .column) {
+	padding-block: var(--space-5) var(--space-6);
+}
+.crumb {
+	margin: 0 0 var(--space-1);
+	max-width: none;
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+.pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-3);
+	margin-block: var(--space-3) 0;
+	max-width: none;
+	font-weight: 700;
+}
+.pagination a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--target);
+}
+.pagination span {
+	color: var(--ink-soft);
+	font-size: var(--text-sm);
+	font-weight: 400;
+}
+.pagination.inset {
+	padding: var(--space-3);
+	margin: 0;
+}
+
+/* Directory searches share a frame and put submission after all of their fields. */
+.browse-filters {
+	margin-block: var(--space-3);
+}
+.panel,
+.browse-filters {
+	padding: var(--space-3);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius);
+	background: var(--card);
+}
+/* Paper is white, and a card's frame is only ink spent. */
+@media print {
+	body {
+		background: #fff;
+	}
+	.panel {
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+}
+.browse-filters .filters {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	margin-block: 0 var(--space-2);
+}
+.browse-filters .field {
+	min-width: 0;
+}
+.browse-filters input {
+	min-width: 0;
+}
+.browse-filters details > summary {
+	width: fit-content;
+	padding-block: var(--space-1);
+	font-weight: 700;
+	cursor: pointer;
+}
+.browse-filters details[open] > .filters {
+	margin-block: var(--space-2);
+}
+.filter-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	padding-top: var(--space-2);
+	border-top: 1px solid var(--rule);
+}
+.filter-actions a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--target);
+	font-weight: 700;
+}
+@media (max-width: 40rem) {
+	.browse-filters .filters {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.browse-filters .words {
+		grid-column: auto;
+	}
+}
+
+.panel :is(h2, h3, h4) a {
+	text-decoration: none;
+}
+.panel :is(h2, h3, h4) a:hover {
+	text-decoration: underline;
+}
+
+/* Action rows for event tools, downloads and section toolbars. */
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	margin-top: var(--space-2);
+}
+.round-tools {
+	max-width: none;
+	padding-block: var(--space-2);
+	border-block: 1px solid var(--rule);
+}
+.round-tools > .link-button {
+	margin-left: auto;
+}
+
+/* Progress readout above a native <progress> bar. */
+.progress {
+	display: grid;
+	gap: var(--space-1);
+	margin-block: var(--space-2) var(--space-3);
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+
+/* Inline search / find form with label stacked above InputAction. */
+:where(.find) {
+	display: grid;
+	gap: var(--space-1);
+	max-width: 34rem;
+	margin-block: var(--space-3) var(--space-2);
+}
+:where(.find) label {
+	font-weight: 700;
+}
+
+/* Key-figure stat grids: label in <dt>, number in <dd>. */
+:where(.tiles) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+	gap: var(--space-2);
+	margin: var(--space-3) 0 0;
+}
+:where(.tiles) dt {
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+:where(.tiles) dd {
+	margin: 0;
+	font: 700 var(--text-xl) / 1.2 var(--font-display);
+	font-variant-numeric: tabular-nums;
+}
+:where(.tiles) dd small {
+	display: block;
+	font: 400 var(--text-sm) / 1.3 var(--font-body);
+	color: var(--ink-soft);
+	white-space: pre-line;
+}
+
+/* Scatter and line plots: shared frame, ruled reference lines, interactive dots and x-axis. */
+:where(.plot-figure) {
+	margin: var(--space-3) 0;
+}
+:where(.plot-figure) figcaption {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-3);
+	margin-bottom: var(--space-2);
+	font-weight: 700;
+}
+:where(.plot-figure) .key {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-2);
+	font-size: var(--text-sm);
+	font-weight: 400;
+	color: var(--ink-soft);
+}
+:where(.plot-figure) .plot {
+	position: relative;
+	height: 12rem;
+	margin: 0 0.5rem 0 var(--plot-gutter, 4rem);
+}
+:where(.plot-figure) .line {
+	position: absolute;
+	left: 0;
+	right: 0;
+	border-top: 1px solid var(--rule);
+}
+:where(.plot-figure) .line span {
+	position: absolute;
+	right: calc(100% + 0.5rem);
+	transform: translateY(-50%);
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+	white-space: nowrap;
+}
+:where(.plot-figure) .dot {
+	position: absolute;
+	width: 1.5rem;
+	height: 1.5rem;
+	margin: -0.75rem;
+	border-radius: 50%;
+}
+:where(.plot-figure) .dot::before {
+	content: '';
+	position: absolute;
+	inset: 0.45rem;
+	border-radius: 50%;
+	background: var(--point-colour, var(--accent));
+	box-shadow: 0 0 0 2px var(--paper);
+	pointer-events: none;
+}
+:where(.plot-figure) .dot:focus-within,
+:where(.plot-figure) .dot:hover {
+	z-index: 1;
+}
+:where(.plot-figure) .years {
+	position: relative;
+	height: 1.5rem;
+	margin: var(--space-1) 0.5rem 0 var(--plot-gutter, 4rem);
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+:where(.plot-figure) .years span {
+	position: absolute;
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+
+/* Checkbox confirmation or option rows with label text aligned to the box. */
+.check {
+	display: flex;
+	align-items: start;
+	gap: var(--space-1);
+	margin: var(--space-2) 0;
+}
+.check input {
+	margin-top: 0.25em;
+}
+
+/* Secondary disclosures that stay quiet beside headings and list items. */
+:where(details.quiet) > summary {
+	min-height: 1.5rem;
+	padding-block: 0.15rem;
+	font-size: var(--text-sm);
+	font-weight: 400;
+	color: var(--ink-soft);
+}
+
+/* Multiple disclosures stacked inside one .panel, separated by thin rules. */
+.panel-sections > details + details {
+	margin-top: var(--space-2);
+	padding-top: var(--space-2);
+	border-top: 1px solid var(--rule);
+}
+
+/* Responsive multi-pool grid shared by organiser and live competition views. */
+:where(.pools-grid) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+	gap: var(--space-3);
+	align-items: start;
+}
+
+/* Video bout replay links across brackets, head-to-head and fencer profiles. */
+:where(.watch) {
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+/* Inline checkbox rows inside compact form grids (no vertical block margin). */
+:where(.check.inline) {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin: 0;
+	font-size: var(--text-sm);
+	cursor: pointer;
+}
+:where(.check.inline) input {
+	margin-top: 0;
+}
+
+/* Header row inside a .panel or section: title at start, actions or status at end. */
+:where(.panel-head) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	margin-bottom: var(--space-2);
+}
+:where(.panel-head) :is(h2, h3) {
+	margin: 0;
+}
+
+/* Responsive grid of compact form fields inside panels and rule editors. */
+:where(.field-grid) {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+	align-items: end;
+	gap: var(--space-2);
+}
+:where(.field-grid) > .field {
+	margin: 0;
+	min-width: 0;
+}
+
+/* Supporting overline label above a heading. */
+:where(.eyebrow) {
+	margin: 0;
+	max-width: none;
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+
+/* Empty panel state: calm message with optional heading and primary action. */
+:where(.empty-state) {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-2);
+}
+:where(.empty-state) :is(h2, h3, p) {
+	margin: 0;
+}
+:where(.empty-state) p {
+	color: var(--ink-soft);
+}
+
+/* Semantic status badges and tags: flat GOV.UK tags, always labelled in words. */
+:where(.badge) {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	padding: 0.15rem 0.5rem;
+	border: 0;
+	border-radius: var(--radius-xs);
+	background: var(--surface);
+	color: var(--ink-soft);
+	font-size: var(--text-sm);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.35;
+	white-space: nowrap;
+}
+:where(.badge.xs) {
+	padding: 0.1rem 0.45rem;
+	font-size: var(--text-xs);
+}
+:where(.badge.pill) {
+	border-radius: var(--radius-xs);
+	padding-inline: 0.55rem;
+}
+:where(.badge.accent) {
+	color: var(--accent);
+	background: var(--accent-soft);
+}
+:where(.badge.good) {
+	color: var(--good);
+	background: var(--mint-soft);
+}
+:where(.badge.warn) {
+	color: var(--sun-ink);
+	background: var(--sun-soft);
+}
+:where(.badge.bad) {
+	color: var(--bad);
+	background: var(--bad-soft);
+}
+
+@media print {
+	:where(.badge) {
+		background: none;
+	}
+}

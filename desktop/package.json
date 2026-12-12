@@ -1,0 +1,29 @@
+{
+	"name": "@fency/desktop",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "tauri dev",
+		"web:dev": "vite dev --port 1420 --strictPort",
+		"web:build": "vite build",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"lint": "oxlint --type-aware --deny-warnings && oxfmt --check .",
+		"format": "oxfmt . && oxlint --fix"
+	},
+	"dependencies": {
+		"@fency/design": "workspace:*",
+		"@fency/i18n": "workspace:*",
+		"@fency/organizer": "workspace:*"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "4.0.1",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"@tauri-apps/cli": "2.13.0",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	},
+	"license": "AGPL-3.0-only"
+}

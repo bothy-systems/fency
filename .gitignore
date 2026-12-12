@@ -1,0 +1,8 @@
+node_modules/
+.svelte-kit/
+desktop/build/
+desktop/src-tauri/target/
+*.dmg
+*.AppImage
+*.exe
+.DS_Store

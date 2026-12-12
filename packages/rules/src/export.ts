@@ -1,0 +1,1145 @@
+// An event's results as files to take away: a CSV for a spreadsheet, and the FIE's XML, which
+// federations and other fencing software read. The XML's element and attribute names are the
+// FIE's own, which are French, and follow its "XML input and output files for FIE fencing
+// competitions" (version 20180201), whose section numbers the comments below give.
+import {
+	names,
+	printed,
+	tableauBouts,
+	type Card,
+	type EventStage,
+	type Fencer,
+	type pools,
+	type standings,
+	type tableau
+} from './competition.ts';
+import { evaluateUsfaEvent } from './usfa.ts';
+import type { RefereeUsageRow } from './referee-draw.ts';
+
+type Pools = NonNullable<ReturnType<typeof pools>>;
+type Tableau = NonNullable<ReturnType<typeof tableau>>;
+type Standings = NonNullable<ReturnType<typeof standings>>;
+type Details = {
+	competition: { name: string; venue: string; starts: string };
+	event: {
+		id: string;
+		weapon: 'foil' | 'epee' | 'sabre';
+		gender: 'men' | 'women' | 'mixed';
+		category: string;
+	};
+};
+
+const cell = (text: string | number) =>
+	/[",\n]/.test(String(text)) ? `"${String(text).replaceAll('"', '""')}"` : String(text);
+
+/** Place, names, club, nation, licence and any note, a fencer a line, as a spreadsheet opens it. */
+export function resultsCsv(results: Standings) {
+	const rows = [
+		['Place', 'Family name', 'Given name', 'Club', 'Nation', 'Licence', 'Note'],
+		...[...results.places, ...results.unplaced.map((row) => ({ place: '', ...row }))].map(
+			({ place, fencer, note }) => [
+				place,
+				fencer.family,
+				fencer.given,
+				fencer.club,
+				fencer.nation,
+				fencer.licence,
+				note
+			]
+		)
+	];
+	return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Placed finishers in British Fencing's Sport:80 results-upload CSV template:
+ * Rank, BFA (membership number), First Name, Last Name, DOB.
+ * Unplaced fencers (DNS or excluded) are omitted, as Sport:80 ranks only placed finishers.
+ */
+export function sport80Csv(results: Standings) {
+	const rows = [
+		['Rank', 'BFA', 'First Name', 'Last Name', 'DOB'],
+		...results.places.map(({ place, fencer }) => [
+			place,
+			fencer.licence,
+			fencer.given,
+			fencer.family,
+			fencer.dob ?? ''
+		])
+	];
+	return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * USA Fencing results CSV including USFA member ID, club, pre-event classification,
+ * unofficial earned classification (from the 2026–2027 USA Fencing Ratings Chart),
+ * and the event rating group (e.g. E1, D1, C1–C3, B1–B3, A1–A4, or NR).
+ */
+export function usfaResultsCsv(
+	results: Standings,
+	options: { year?: number; category?: string } = {}
+) {
+	const evaluation = evaluateUsfaEvent(
+		results.places.map(({ place, fencer }) => ({
+			id: fencer.id,
+			place,
+			rating: fencer.rating ?? null
+		})),
+		options
+	);
+	const rows = [
+		[
+			'Place',
+			'Last Name',
+			'First Name',
+			'Club',
+			'USFA ID',
+			'Pre-Event Rating',
+			'Earned Rating (Unofficial)',
+			'Event Rating'
+		],
+		...results.places.map(({ place, fencer }) => [
+			place,
+			fencer.family,
+			fencer.given,
+			fencer.club,
+			fencer.licence,
+			fencer.rating ?? 'U',
+			evaluation.earned.get(fencer.id) ?? '',
+			evaluation.actual
+		])
+	];
+	return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Formats a full date of birth as DD.MM.YYYY for FIE XML's DateNaissance (6.2.3), or null. */
+function fieDate(dob: string | undefined) {
+	if (!dob) return null;
+	const value = dob.trim();
+	const [, isoYear, isoMonth, isoDay] = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value) ?? [];
+	if (isoYear && isoMonth && isoDay)
+		return `${isoDay.padStart(2, '0')}.${isoMonth.padStart(2, '0')}.${isoYear}`;
+	const [, day, month, year] = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(value) ?? [];
+	if (day && month && year) return `${day.padStart(2, '0')}.${month.padStart(2, '0')}.${year}`;
+	return null;
+}
+
+type Attributes = Record<string, string | number | null | undefined>;
+const escape = (text: string) =>
+	text
+		.replaceAll('&', '&amp;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;')
+		.replaceAll('"', '&quot;');
+/** An element, its attributes that have a value, and its children a level in. */
+function element(name: string, attributes: Attributes, children: string[] = []) {
+	const set = Object.entries(attributes)
+		.filter(([, value]) => value !== null && value !== undefined && value !== '')
+		.map(([key, value]) => ` ${key}="${escape(String(value))}"`)
+		.join('');
+	if (!children.length) return `<${name}${set}/>`;
+	const inside = children.map((child) => child.replaceAll(/^/gm, '\t')).join('\n');
+	return `<${name}${set}>\n${inside}\n</${name}>`;
+}
+
+/** Names as the FIE's files have them: the family name in capitals. */
+const named = ({ given, family }: { given: string; family: string }) => ({
+	Nom: family.toUpperCase(),
+	Prenom: given
+});
+
+const ARMS = { foil: 'F', epee: 'E', sabre: 'S' };
+const SEXES = { men: 'M', women: 'F', mixed: 'X' };
+// The categories the FIE has a letter for (6.1.1); any other goes as the organiser wrote it.
+const CATEGORIES: Record<string, string> = { Senior: 'S', Junior: 'J', Cadet: 'C', Veteran: 'V' };
+// Why a fencer left, in the FIE's letters (6.2.2): A abandoned, E excluded, F did not start.
+const status = (out: string, started: boolean) => (out === 'excluded' ? 'E' : started ? 'A' : 'F');
+
+type Phase = { kind: 'pools'; drawn: Pools } | { kind: 'de'; table: Tableau };
+
+export type ExportReferee = {
+	label: string;
+	nation?: string;
+	club?: string;
+	licence?: string;
+	category?: string;
+};
+
+/** The whole event as the FIE's XML: its fencers, referees, pools and tableaux, bout by bout. */
+export function fieXml(
+	{ competition, event }: Details,
+	rounds: Pools[],
+	table: Tableau | null,
+	results: Standings,
+	allStages?: EventStage[],
+	refereeDetails?: ExportReferee[]
+) {
+	const phases: Phase[] = allStages
+		? allStages.flatMap((stage): Phase[] =>
+				stage.kind === 'pools'
+					? stage.drawn
+						? [{ kind: 'pools', drawn: stage.drawn }]
+						: []
+					: stage.table
+						? [{ kind: 'de', table: stage.table }]
+						: []
+			)
+		: [
+				...rounds.map((drawn): Phase => ({ kind: 'pools', drawn })),
+				...(table ? [{ kind: 'de' as const, table }] : [])
+			];
+	const within = (drawn: Pools) =>
+		drawn.pools.flatMap((pool) => pool.fencers).toSorted((a, b) => a.seed - b.seed);
+	const participantsOf = (phase: Phase): (Fencer & { seed: number })[] =>
+		phase.kind === 'pools'
+			? within(phase.drawn)
+			: phase.table.seeds.map(({ seed, fencer }) => Object.assign({}, fencer, { seed }));
+	// Everyone who fenced in any stage, keeping initial seeding order from the first stage they appear in.
+	const seen = new Map<string, Fencer & { seed: number }>();
+	for (const phase of phases) {
+		for (const fencer of participantsOf(phase)) {
+			if (!seen.has(fencer.id)) seen.set(fencer.id, fencer);
+		}
+	}
+	const everyone = [...seen.values()];
+	// The file's own numbers for fencers and referees: ours are too long for other software.
+	const ref = new Map(everyone.map((fencer, index) => [fencer.id, index + 1]));
+	const final = new Map(results.places.map(({ place, fencer }) => [fencer.id, place]));
+	// Those who left, and how: in any pool stage, or before a bout of any tableau stage.
+	const left = new Map<string, string>();
+	for (const phase of phases) {
+		if (phase.kind === 'pools') {
+			for (const { fencer, status: out, started } of phase.drawn.out) {
+				if (!left.has(fencer.id)) left.set(fencer.id, status(out, started));
+			}
+		} else {
+			const seededIds = new Set(phase.table.seeds.map((seed) => seed.fencer.id));
+			for (const { fencer } of phase.table.unplaced) {
+				if (seededIds.has(fencer.id)) left.set(fencer.id, 'E');
+			}
+			for (const { fencer, note } of phase.table.places) {
+				if (note && seededIds.has(fencer.id)) left.set(fencer.id, 'A');
+			}
+		}
+	}
+	const referees = [
+		...new Set(
+			phases
+				.flatMap((phase) =>
+					phase.kind === 'pools'
+						? phase.drawn.pools.flatMap(({ where, second }) => [
+								printed(where.referee),
+								...(second ? [printed(second.where.referee)] : [])
+							])
+						: tableauBouts(phase.table).flatMap(({ where }) => [
+								printed(where.referee),
+								...(where.assistants ?? []).map((a) => printed(a.referee))
+							])
+				)
+				.filter(Boolean)
+		)
+	];
+	const referee = (typed: string, role: 'P' | 'V' | 'A' = 'P', name = printed(typed)) =>
+		name ? [element('Arbitre', { REF: referees.indexOf(name) + 1, Role: role })] : [];
+	const matchReferees = (where: {
+		referee: string;
+		assistants?: { role: 'V' | 'A'; referee: string }[];
+	}) => [
+		...referee(where.referee, 'P'),
+		...(where.assistants ?? []).flatMap((a) => referee(a.referee, a.role))
+	];
+	const poolTotal = phases.filter((phase) => phase.kind === 'pools').length;
+	const deTotal = phases.filter((phase) => phase.kind === 'de').length;
+	const phaseIds = phases.map((phase, index) => {
+		const ordinal = phases.slice(0, index + 1).filter((one) => one.kind === phase.kind).length;
+		if (phase.kind === 'pools') return poolTotal > 1 ? `Poules ${ordinal}` : 'Poules';
+		return deTotal > 1 ? `Tableau ${ordinal}` : 'Tableau';
+	});
+
+	const poolRound = (drawn: Pools, index: number) => {
+		const next = phases[index + 1];
+		const through = new Set(next ? participantsOf(next).map((fencer) => fencer.id) : []);
+		return element(
+			'TourDePoules',
+			{
+				PhaseID: phaseIds[index],
+				ID: index + 1,
+				NbDePoules: drawn.pools.length,
+				NbQualifiesParPoule: 0,
+				NbQualifiesParIndice: through.size,
+				// The last stage of an event has no next, and qualifies nobody (6.2.2).
+				PhaseSuivanteDesQualifies: next ? phaseIds[index + 1] : null
+			},
+			[
+				...within(drawn).map((fencer) =>
+					element('Tireur', {
+						REF: ref.get(fencer.id),
+						RangInitial: fencer.seed,
+						RangFinal: drawn.ranking.find((line) => line.id === fencer.id)?.place,
+						Statut: fencer.out
+							? left.get(fencer.id)
+							: next
+								? through.has(fencer.id)
+									? 'Q'
+									: 'N'
+								: null
+					})
+				),
+				...drawn.pools.map((pool, poolIndex) => {
+					const pistes = [pool.where.piste, pool.second?.where.piste].filter(Boolean).join(', ');
+					const secondRef =
+						pool.second && printed(pool.second.where.referee) !== printed(pool.where.referee)
+							? pool.second.where.referee
+							: '';
+					return element(
+						'Poule',
+						{
+							ID: poolIndex + 1,
+							Piste: pistes,
+							Date: fieDate(pool.where.date),
+							Heure: pool.where.time
+						},
+						[
+							...pool.fencers.map((fencer, seat) => {
+								const line = pool.lines.find((found) => found.id === fencer.id);
+								return element('Tireur', {
+									REF: ref.get(fencer.id),
+									NoDansLaPoule: seat + 1,
+									NbVictoires: line?.victories,
+									NbMatches: line?.bouts,
+									TD: line?.scored,
+									TR: line?.received,
+									RangPoule: line?.place
+								});
+							}),
+							...referee(pool.where.referee),
+							...referee(secondRef),
+							...pool.bouts.map((bout, number) => {
+								const at = bout.piste === 2 && pool.second ? pool.second.where : pool.where;
+								return element(
+									'Match',
+									{
+										ID: number + 1,
+										Piste: at.piste,
+										Date: fieDate(at.date),
+										Heure: at.time
+									},
+									[
+										...referee(at.referee),
+										...(['right', 'left'] as const).map((side, hits) =>
+											element('Tireur', {
+												REF: ref.get(bout[side].id),
+												Score: bout.result?.hits[hits],
+												// A fencer who left has that against their bouts, which count for nobody.
+												Statut: bout[side].out
+													? left.get(bout[side].id)
+													: bout.result && !bout.annulled
+														? bout.result.winner === side
+															? 'V'
+															: 'D'
+														: null
+											})
+										)
+									]
+								);
+							})
+						]
+					);
+				})
+			]
+		);
+	};
+
+	// A bye, or a fencer not yet known, is an empty Tireur, so the bout still has its two sides
+	// (6.2.6).
+	const match = (bout: Tableau['tables'][number]['bouts'][number]) =>
+		element(
+			'Match',
+			{
+				ID: bout.number,
+				Piste: bout.where.piste,
+				Date: fieDate(bout.where.date),
+				Heure: bout.where.time
+			},
+			[
+				...matchReferees(bout.where),
+				...(['top', 'bottom'] as const).map((side, hits) =>
+					element(
+						'Tireur',
+						bout[side]
+							? {
+									REF: ref.get(bout[side].fencer.id),
+									Score: bout.hits?.[hits],
+									Statut:
+										!bout.winner || bout.bye
+											? null
+											: bout.winner === side
+												? 'V'
+												: bout.out
+													? status(bout.out, true)
+													: 'D'
+								}
+							: {}
+					)
+				)
+			]
+		);
+	const tables = (made: Tableau, index: number) => {
+		const next = phases[index + 1];
+		const through = new Set(next ? participantsOf(next).map((fencer) => fencer.id) : []);
+		return element(
+			'PhaseDeTableaux',
+			{
+				PhaseID: phaseIds[index],
+				ID: index + 1,
+				PhaseSuivanteDesQualifies: next ? phaseIds[index + 1] : null
+			},
+			[
+				...made.seeds.map(({ seed, fencer }) =>
+					element('Tireur', {
+						REF: ref.get(fencer.id),
+						RangInitial: seed,
+						RangFinal: final.get(fencer.id),
+						Statut: left.get(fencer.id) ?? (next ? (through.has(fencer.id) ? 'Q' : 'N') : null)
+					})
+				),
+				element(
+					'SuiteDeTableaux',
+					{ ID: 'A', Lettre: 'A', Titre: 'Direct elimination', NbDeTableaux: made.tables.length },
+					made.tables.map((round) =>
+						element(
+							'Tableau',
+							{
+								ID: `A${round.size}`,
+								Titre: round.name,
+								Taille: round.size,
+								DestinationDesElimines:
+									made.third && !made.final.length && round.size === 4 ? 'C2' : null
+							},
+							round.bouts.map(match)
+						)
+					)
+				),
+				...(made.repechage.length
+					? [
+							element(
+								'SuiteDeTableaux',
+								{
+									ID: 'R',
+									Lettre: 'R',
+									Titre: 'Repêchage',
+									NbDeTableaux: made.repechage.length
+								},
+								made.repechage.map((round) =>
+									element(
+										'Tableau',
+										{ ID: `R${round.round}`, Titre: round.name, Taille: round.size },
+										round.bouts.map(match)
+									)
+								)
+							)
+						]
+					: []),
+				...(made.final.length
+					? [
+							element(
+								'SuiteDeTableaux',
+								{
+									ID: 'F',
+									Lettre: 'F',
+									Titre: 'Final of 8',
+									NbDeTableaux: made.final.length
+								},
+								made.final.map((round) =>
+									element(
+										'Tableau',
+										{
+											ID: `F${round.size}`,
+											Titre: round.name,
+											Taille: round.size,
+											DestinationDesElimines: made.third && round.size === 4 ? 'C2' : null
+										},
+										round.bouts.map(match)
+									)
+								)
+							)
+						]
+					: []),
+				// A suite that fences for a place has that place's letter: C, for third (6.2.13).
+				...(made.third
+					? [
+							element(
+								'SuiteDeTableaux',
+								{ ID: 'C', Lettre: 'C', Titre: made.third.name, NbDeTableaux: 1 },
+								[
+									element('Tableau', { ID: 'C2', Titre: made.third.name, Taille: 2 }, [
+										match(made.third)
+									])
+								]
+							)
+						]
+					: []),
+				...(() => {
+					const deeper = made.placements.filter((round) => round.id !== '3');
+					return deeper.length
+						? [
+								element(
+									'SuiteDeTableaux',
+									{
+										ID: 'P',
+										Lettre: 'P',
+										Titre: 'Placement matches',
+										NbDeTableaux: deeper.length
+									},
+									deeper.map((round) =>
+										element(
+											'Tableau',
+											{
+												ID: `P${round.from}-${round.to}-${round.size}`,
+												Titre: round.name,
+												Taille: round.size
+											},
+											round.bouts.map(match)
+										)
+									)
+								)
+							]
+						: [];
+				})()
+			]
+		);
+	};
+
+	const [year, month, day] = competition.starts.split('-');
+	return (
+		'<?xml version="1.0" encoding="UTF-8"?>\n' +
+		element(
+			'CompetitionIndividuelle',
+			{
+				ID: event.id,
+				// The season, as the FIE and the federations count it: from September to August.
+				Annee: Number(month) >= 9 ? `${year}/${Number(year) + 1}` : `${Number(year) - 1}/${year}`,
+				Arme: ARMS[event.weapon],
+				Sexe: SEXES[event.gender],
+				Categorie: CATEGORIES[event.category] ?? event.category,
+				Date: `${day}.${month}.${year}`,
+				TitreLong: competition.name,
+				Lieu: competition.venue
+			},
+			[
+				element(
+					'Tireurs',
+					{},
+					everyone.map((fencer) =>
+						element('Tireur', {
+							ID: ref.get(fencer.id),
+							...named(fencer),
+							DateNaissance: fieDate(fencer.dob),
+							Sexe: event.gender === 'mixed' ? null : SEXES[event.gender],
+							Nation: fencer.nation,
+							Club: fencer.club,
+							Licence: fencer.licence,
+							// The ranking they came with, their seeding here, and where they finished (6.2.3).
+							Classement: fencer.rank,
+							RangInitial: fencer.seed,
+							RangFinal: final.get(fencer.id),
+							Statut: left.get(fencer.id)
+						})
+					)
+				),
+				element(
+					'Arbitres',
+					{},
+					referees.map((name, index) => {
+						const info = refereeDetails?.find(
+							(r) => printed(r.label).trim().toLowerCase() === name.trim().toLowerCase()
+						);
+						return element('Arbitre', {
+							ID: index + 1,
+							...named(names(name)),
+							Nation: info?.nation?.toUpperCase(),
+							Club: info?.club,
+							Licence: info?.licence,
+							Categorie: info?.category?.toUpperCase()
+						});
+					})
+				),
+				element(
+					'Phases',
+					{},
+					phases.map((phase, index) =>
+						phase.kind === 'pools' ? poolRound(phase.drawn, index) : tables(phase.table, index)
+					)
+				)
+			]
+		) +
+		'\n'
+	);
+}
+
+export type TeamXmlMember = {
+	id: string;
+	given: string;
+	family: string;
+	club: string;
+	nation: string;
+	licence: string;
+	dob?: string;
+	rank: number | null;
+};
+
+export type TeamXmlTeam = {
+	id: string;
+	name: string;
+	club: string;
+	nation: string;
+	rank: number | null;
+	seed: number;
+	finalPlace: number | null;
+	status?: 'A' | 'E' | 'F';
+	members: TeamXmlMember[];
+};
+
+export type TeamXmlLeg = {
+	leg: number;
+	members: [string | null, string | null];
+	cumulative: [number, number];
+};
+
+export type TeamXmlMatch = {
+	number: number;
+	piste?: string;
+	referee?: string;
+	assistants?: { role: 'V' | 'A'; referee: string }[];
+	teams: [string | null, string | null];
+	hits: [number, number] | null;
+	winner: 0 | 1 | null;
+	bye?: boolean;
+	loserStatus?: 'A' | 'E' | 'F';
+	legs?: TeamXmlLeg[];
+};
+
+export type TeamXmlSuite = {
+	id: string;
+	letter: string;
+	title: string;
+	tables: { id: string; title: string; size: number; matches: TeamXmlMatch[] }[];
+};
+
+export type TeamXmlPool = {
+	id: number;
+	piste?: string;
+	referee?: string;
+	teams: {
+		id: string;
+		seat: number;
+		victories: number;
+		bouts: number;
+		scored: number;
+		received: number;
+		place: number;
+	}[];
+	matches: TeamXmlMatch[];
+};
+
+export type TeamXmlPhase =
+	| {
+			kind: 'pools';
+			id: string;
+			qualifiers: string[];
+			rankings: { id: string; initialRank: number; finalRank?: number; status?: string }[];
+			pools: TeamXmlPool[];
+	  }
+	| {
+			kind: 'de';
+			id: string;
+			rankings: { id: string; initialRank: number; finalRank?: number; status?: string }[];
+			suites: TeamXmlSuite[];
+	  };
+
+const matchRefNames = (m: TeamXmlMatch) => [
+	printed(m.referee ?? ''),
+	...(m.assistants ?? []).map((a) => printed(a.referee))
+];
+
+/**
+ * Exports a team competition in the FIE's `<CompetitionParEquipes>` XML format (version 3.3),
+ * including `<Equipes>` with nested `<Tireur>` rosters, pool rounds, DE/placement suites, and
+ * `<Assaut>` cumulative running scores per relay leg.
+ */
+export function fieTeamXml(
+	{ competition, event }: Details,
+	equipes: TeamXmlTeam[],
+	phases: TeamXmlPhase[]
+) {
+	const teamRef = new Map(equipes.map((t, index) => [t.id, index + 1]));
+	const memberRef = new Map<string, number>();
+	let nextMember = 1;
+	for (const team of equipes) {
+		for (const member of team.members) {
+			if (!memberRef.has(member.id)) memberRef.set(member.id, nextMember++);
+		}
+	}
+
+	const referees = [
+		...new Set(
+			phases
+				.flatMap((phase) =>
+					phase.kind === 'pools'
+						? phase.pools.flatMap((pool) => [
+								printed(pool.referee ?? ''),
+								...pool.matches.flatMap(matchRefNames)
+							])
+						: phase.suites.flatMap((s) => s.tables.flatMap((t) => t.matches.flatMap(matchRefNames)))
+				)
+				.filter(Boolean)
+		)
+	];
+	const refereeEl = (typed: string | undefined, role: 'P' | 'V' | 'A' = 'P') => {
+		const name = printed(typed ?? '');
+		return name ? [element('Arbitre', { REF: referees.indexOf(name) + 1, Role: role })] : [];
+	};
+
+	const renderMatch = (match: TeamXmlMatch) =>
+		element('Match', { ID: match.number, Piste: match.piste }, [
+			...refereeEl(match.referee, 'P'),
+			...(match.assistants ?? []).flatMap((a) => refereeEl(a.referee, a.role)),
+			...([0, 1] as const).map((side) => {
+				const teamId = match.teams[side];
+				if (!teamId) return element('Equipe', {});
+				const statut =
+					match.winner === null || match.bye
+						? null
+						: match.winner === side
+							? 'V'
+							: (match.loserStatus ?? 'D');
+				return element('Equipe', {
+					REF: teamRef.get(teamId),
+					Score: match.hits?.[side],
+					Statut: statut
+				});
+			}),
+			...(match.legs ?? []).map((leg) =>
+				element(
+					'Assaut',
+					{ ID: leg.leg },
+					([0, 1] as const).map((side) => {
+						const mId = leg.members[side];
+						return element(
+							'Tireur',
+							mId
+								? { REF: memberRef.get(mId), Score: leg.cumulative[side] }
+								: { Score: leg.cumulative[side] }
+						);
+					})
+				)
+			)
+		]);
+
+	const [year, month, day] = competition.starts.split('-');
+	return (
+		'<?xml version="1.0" encoding="UTF-8"?>\n' +
+		element(
+			'CompetitionParEquipes',
+			{
+				ID: event.id,
+				Version: '3.3',
+				Annee: Number(month) >= 9 ? `${year}/${Number(year) + 1}` : `${Number(year) - 1}/${year}`,
+				Arme: ARMS[event.weapon],
+				Sexe: SEXES[event.gender],
+				Categorie: CATEGORIES[event.category] ?? event.category,
+				Date: `${day}.${month}.${year}`,
+				TitreLong: competition.name,
+				Lieu: competition.venue
+			},
+			[
+				element(
+					'Equipes',
+					{},
+					equipes.map((team) =>
+						element(
+							'Equipe',
+							{
+								ID: teamRef.get(team.id),
+								Nom: team.name,
+								Club: team.club,
+								Nation: team.nation,
+								Classement: team.rank,
+								RangInitial: team.seed,
+								RangFinal: team.finalPlace,
+								Statut: team.status
+							},
+							team.members.map((member) =>
+								element('Tireur', {
+									ID: memberRef.get(member.id),
+									...named(member),
+									DateNaissance: fieDate(member.dob),
+									Sexe: event.gender === 'mixed' ? null : SEXES[event.gender],
+									Nation: member.nation,
+									Club: member.club,
+									Licence: member.licence,
+									Classement: member.rank
+								})
+							)
+						)
+					)
+				),
+				element(
+					'Arbitres',
+					{},
+					referees.map((name, index) =>
+						element('Arbitre', { ID: index + 1, ...named(names(name)) })
+					)
+				),
+				element(
+					'Phases',
+					{},
+					phases.map((phase, index) => {
+						const next = phases[index + 1];
+						if (phase.kind === 'pools') {
+							return element(
+								'TourDePoules',
+								{
+									PhaseID: phase.id,
+									ID: index + 1,
+									NbDePoules: phase.pools.length,
+									NbQualifiesParPoule: 0,
+									NbQualifiesParIndice: phase.qualifiers.length,
+									PhaseSuivanteDesQualifies: next ? next.id : null
+								},
+								[
+									...phase.rankings.map((r) =>
+										element('Equipe', {
+											REF: teamRef.get(r.id),
+											RangInitial: r.initialRank,
+											RangFinal: r.finalRank,
+											Statut: r.status
+										})
+									),
+									...phase.pools.map((pool) =>
+										element('Poule', { ID: pool.id, Piste: pool.piste }, [
+											...pool.teams.map((line) =>
+												element('Equipe', {
+													REF: teamRef.get(line.id),
+													NoDansLaPoule: line.seat,
+													NbVictoires: line.victories,
+													NbMatches: line.bouts,
+													TD: line.scored,
+													TR: line.received,
+													RangPoule: line.place
+												})
+											),
+											...refereeEl(pool.referee),
+											...pool.matches.map(renderMatch)
+										])
+									)
+								]
+							);
+						}
+						return element(
+							'PhaseDeTableaux',
+							{
+								PhaseID: phase.id,
+								ID: index + 1,
+								PhaseSuivanteDesQualifies: next ? next.id : null
+							},
+							[
+								...phase.rankings.map((r) =>
+									element('Equipe', {
+										REF: teamRef.get(r.id),
+										RangInitial: r.initialRank,
+										RangFinal: r.finalRank,
+										Statut: r.status
+									})
+								),
+								...phase.suites.map((suite) =>
+									element(
+										'SuiteDeTableaux',
+										{
+											ID: suite.id,
+											Lettre: suite.letter,
+											Titre: suite.title,
+											NbDeTableaux: suite.tables.length
+										},
+										suite.tables.map((table) =>
+											element(
+												'Tableau',
+												{ ID: table.id, Titre: table.title, Taille: table.size },
+												table.matches.map(renderMatch)
+											)
+										)
+									)
+								)
+							]
+						);
+					})
+				)
+			]
+		) +
+		'\n'
+	);
+}
+
+/**
+ * Exports the competition-wide referee usage report as CSV for federation grading and payment.
+ */
+export function refereeUsageCsv(rows: RefereeUsageRow[]): string {
+	const table = [
+		[
+			'Date',
+			'Referee',
+			'Nation',
+			'Club',
+			'Category',
+			'Pools',
+			'Pool bouts',
+			'DE bouts',
+			'Video bouts',
+			'Assistant bouts',
+			'Team matches',
+			'Estimated minutes',
+			'Estimated hours'
+		],
+		...rows.map((row) => [
+			row.date,
+			row.refereeName,
+			row.nation,
+			row.club,
+			row.category,
+			row.pools,
+			row.poolBouts,
+			row.deBouts,
+			row.videoBouts,
+			row.assistantBouts,
+			row.teamMatches,
+			row.estimatedMinutes,
+			(row.estimatedMinutes / 60).toFixed(2)
+		])
+	];
+	return table.map((line) => line.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Generates an untruncated plain-language pool draw layout report for the bout committee:
+ * separation rule, pool sizes, per-pool rosters with affiliation counts, serpentine moves,
+ * manual overrides, late additions, and any unavoidable fair-share clashes.
+ */
+export function poolLayoutReport(
+	details: { competitionName: string; eventTitle: string; round?: number },
+	drawn: Pools
+): string {
+	const roundLabel = details.round && details.round > 1 ? ` (Round ${details.round})` : '';
+	const lines: string[] = [
+		`Pool Layout Report: ${details.competitionName} / ${details.eventTitle}${roundLabel}`,
+		`Pools: ${drawn.pools.length} (sizes: ${drawn.pools.map((p) => p.fencers.length).join(', ')})`,
+		`Separation: ${drawn.byNation ? 'Nation (FIE o.68.2), then club' : 'Club (FIE o.68.2)'}`,
+		`Entrants in draw: ${drawn.pools.reduce((sum, p) => sum + p.fencers.length, 0)}${drawn.exempt.length ? ` (+${drawn.exempt.length} exempt)` : ''}`,
+		'',
+		'Serpentine separation moves:'
+	];
+	if (!drawn.moves.length) {
+		lines.push('  None (plain serpentine had no separable conflicts).');
+	} else {
+		for (const move of drawn.moves) {
+			lines.push(
+				`  - ${move.fencer.name} (seed ${move.fencer.seed}, ${move.fencer.club || move.fencer.nation || 'unaffiliated'}): Pool ${move.from + 1} -> Pool ${move.to + 1}`
+			);
+		}
+	}
+	lines.push('');
+
+	if (drawn.byHand.length) {
+		lines.push('Manual bout-committee moves:');
+		for (const m of drawn.byHand) {
+			lines.push(
+				`  - ${m.fencer.name} (seed ${m.fencer.seed}): Pool ${m.from + 1} -> Pool ${m.to + 1}${m.reason ? ` (${m.reason})` : ''}`
+			);
+		}
+		lines.push('');
+	}
+
+	if (drawn.late.length) {
+		lines.push('Late additions:');
+		for (const l of drawn.late) {
+			lines.push(`  - ${l.fencer.name} added to Pool ${l.pool + 1}`);
+		}
+		lines.push('');
+	}
+
+	lines.push('Remaining clashes over fair share:');
+	if (!drawn.clashes.length) {
+		lines.push('  None.');
+	} else {
+		for (const clash of drawn.clashes) {
+			lines.push(
+				`  - Pool ${clash.pool + 1}: ${clash.ids.length} from ${clash.value} (${clash.byHand ? 'due to manual move' : 'no legal move available'})`
+			);
+		}
+	}
+	lines.push('', 'Pools:');
+
+	drawn.pools.forEach((pool, idx) => {
+		const meta = [
+			pool.where.piste ? `Piste ${pool.where.piste}` : '',
+			pool.where.time ? `@ ${pool.where.time}` : '',
+			printed(pool.where.referee) ? `Ref: ${printed(pool.where.referee)}` : ''
+		]
+			.filter(Boolean)
+			.join(' | ');
+		lines.push(`  Pool ${idx + 1} (${pool.fencers.length} fencers)${meta ? ` [${meta}]` : ''}`);
+		pool.fencers.forEach((f, pos) => {
+			const aff = [f.club, f.nation].filter(Boolean).join(', ');
+			lines.push(`    ${pos + 1}. ${f.name} (seed ${f.seed}${aff ? `; ${aff}` : ''})`);
+		});
+	});
+
+	return lines.join('\n') + '\n';
+}
+
+export type DtAuditOptions = {
+	competitionName: string;
+	venue?: string;
+	date?: string;
+	eventTitle: string;
+	stages: EventStage[];
+	cards?: readonly Card[];
+	results: Standings;
+	fencers?: readonly Fencer[];
+};
+
+const describeStageFormula = (stage: EventStage): string => {
+	if (stage.kind === 'pools') {
+		const parts = [`Pools to ${stage.spec.hits} hits`];
+		if (stage.cut && stage.cut.keep !== null) {
+			parts.push(
+				stage.cut.percent
+					? `keep ${stage.cut.keep}% (${100 - stage.cut.keep}% cut)`
+					: `keep top ${stage.cut.keep}`
+			);
+		}
+		if (stage.spec.exempt) parts.push(`top ${stage.spec.exempt} exempt`);
+		if (stage.spec.wheelchair) parts.push('wheelchair 2-piste pools');
+		return `Stage ${stage.stage}: ${parts.join(', ')}`;
+	}
+	const parts = [`Direct elimination to ${stage.spec.hits} hits`];
+	if (stage.spec.to && stage.spec.to > 1) parts.push(`incomplete DE to ${stage.spec.to}`);
+	if (stage.spec.bypass) parts.push(`top ${stage.spec.bypass} from pools bypass`);
+	if (stage.spec.exempt) parts.push(`top ${stage.spec.exempt} exempt joining`);
+	if (stage.spec.fieBands) parts.push('FIE band draw (1-2, 3-4, 5-8, 9-16)');
+	if (stage.spec.repechage) parts.push(`repechage from T${stage.spec.repechage}`);
+	if (stage.spec.placement) parts.push(`placement matches from T${stage.spec.placement}`);
+	else if (stage.spec.third) parts.push('3rd-place bout');
+	return `Stage ${stage.stage}: ${parts.join(', ')}`;
+};
+
+/**
+ * Generates the official Directoire Technique (DT) audit pack for an event:
+ * formula announcement, pool separation & tie-break lots, DE summary, card/sanction register
+ * (for the FIE report and Jury of Appeal), and official classification.
+ */
+export function dtAuditReport(options: DtAuditOptions): string {
+	const { competitionName, venue = '', date = '', eventTitle, stages, results } = options;
+	const cardList = options.cards ?? [];
+	const byId = new Map<string, Fencer>();
+	for (const f of options.fencers ?? []) byId.set(f.id, f);
+	for (const row of [...results.places, ...results.unplaced]) byId.set(row.fencer.id, row.fencer);
+
+	const lines: string[] = [
+		`Directoire Technique Official Audit Report`,
+		`Competition: ${competitionName}${venue ? ` (${venue})` : ''}${date ? ` | Date: ${date}` : ''}`,
+		`Event: ${eventTitle}`,
+		`Status: ${results.final ? 'FINAL OFFICIAL CLASSIFICATION' : 'PROVISIONAL'}`,
+		'',
+		'1. Formula Announcement',
+		...stages.map((stage) => `  - ${describeStageFormula(stage)}`)
+	];
+
+	const poolStages = stages.filter(
+		(stage): stage is Extract<EventStage, { kind: 'pools' }> => stage.kind === 'pools'
+	);
+	lines.push('', '2. Pool Draws, Separation & Tie-Break Lots');
+	if (!poolStages.some((s) => s.drawn)) {
+		lines.push('  No pool stages drawn.');
+	} else {
+		for (const stage of poolStages) {
+			const drawn = stage.drawn;
+			if (!drawn) continue;
+			lines.push(
+				`  Round ${stage.ordinal}: ${drawn.pools.length} pools (${drawn.pools.map((p) => p.fencers.length).join(', ')}), separation by ${drawn.byNation ? 'nation then club' : 'club'}, ${drawn.moves.length} serpentine moves, ${drawn.byHand.length} manual moves, ${drawn.clashes.length} clashes.`
+			);
+			const byPlace = new Map<number, string[]>();
+			for (const line of drawn.ranking) {
+				const list = byPlace.get(line.place) ?? [];
+				list.push(`${line.fencer.name} (${line.fencer.nation || line.fencer.club || '-'})`);
+				byPlace.set(line.place, list);
+			}
+			const ties = [...byPlace.entries()].filter(([, list]) => list.length > 1);
+			if (ties.length) {
+				lines.push('  Pool ranking ties separated by lot (o.73):');
+				for (const [place, tied] of ties) {
+					lines.push(`    - Equal ${place}: ${tied.join(' | ')}`);
+				}
+			} else {
+				lines.push('  Pool ranking ties separated by lot: None.');
+			}
+		}
+	}
+
+	const deStages = stages.filter(
+		(stage): stage is Extract<EventStage, { kind: 'de' }> => stage.kind === 'de'
+	);
+	lines.push('', '3. Direct Elimination Summary');
+	if (!deStages.some((s) => s.table)) {
+		lines.push('  No direct elimination brackets drawn.');
+	} else {
+		for (const stage of deStages) {
+			const table = stage.table;
+			if (!table) continue;
+			const bouts = tableauBouts(table).filter((b) => !b.bye && b.top && b.bottom);
+			const fenced = bouts.filter((b) => b.winner !== null);
+			const exits = bouts.filter((b) => b.out);
+			lines.push(
+				`  DE ${stage.ordinal}: ${table.seeds.length} active seeds${table.bypassed.length ? `, ${table.bypassed.length} bypassed` : ''}${table.to > 1 ? ` (stop at ${table.to})` : ''}; ${fenced.length}/${bouts.length} bouts decided.`
+			);
+			for (const b of exits) {
+				const outSide = b.winner === 'top' ? b.bottom : b.top;
+				if (outSide) {
+					lines.push(`    - ${b.name} bout ${b.number}: ${outSide.fencer.name} (${b.out})`);
+				}
+			}
+		}
+	}
+
+	lines.push('', '4. Cards & Sanctions Register (Jury of Appeal / FIE Report)');
+	if (!cardList.length) {
+		lines.push('  No cards recorded.');
+	} else {
+		for (const card of cardList) {
+			const fencer = byId.get(card.fencer);
+			const who = fencer
+				? `${fencer.name}${fencer.nation ? ` (${fencer.nation})` : ''}`
+				: card.fencer;
+			const by = printed(card.by) || 'Referee';
+			lines.push(`  - [${card.colour.toUpperCase()}] ${who} | ${card.at} | Referee: ${by}`);
+		}
+	}
+
+	lines.push('', '5. Classification');
+	for (const row of results.places) {
+		const aff = [row.fencer.nation, row.fencer.club].filter(Boolean).join(' / ');
+		lines.push(
+			`  ${String(row.place).padStart(3, ' ')}. ${row.fencer.name}${aff ? ` (${aff})` : ''}${row.note ? ` [${row.note}]` : ''}`
+		);
+	}
+	if (results.unplaced.length) {
+		lines.push('  Unplaced / Excluded:');
+		for (const row of results.unplaced) {
+			const aff = [row.fencer.nation, row.fencer.club].filter(Boolean).join(' / ');
+			lines.push(
+				`    - ${row.fencer.name}${aff ? ` (${aff})` : ''}${row.note ? ` [${row.note}]` : ''}`
+			);
+		}
+	}
+
+	return lines.join('\n') + '\n';
+}

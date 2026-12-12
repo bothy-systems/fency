@@ -1,0 +1,512 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CompetitionIndividuelle Version="3.3" ID="d7901dcb-acdd-48f0-a46a-e60ac3613302" Arme="E" Sexe="M" Categorie="Under 14" Date="26.09.2026" TitreLong="Rugby Epee Cup (BRC) 2026" Lieu="United Kingdom">
+	<Tireurs>
+		<Tireur ID="1" Nom="FENCER001" Prenom="Test" Nation="GBR" Club="Club 01" RangFinal="1"/>
+		<Tireur ID="2" Nom="FENCER002" Prenom="Test" Nation="GBR" Club="Club 02" RangFinal="2"/>
+		<Tireur ID="3" Nom="FENCER003" Prenom="Test" Nation="GBR" Club="Club 03" RangFinal="3"/>
+		<Tireur ID="4" Nom="FENCER004" Prenom="Test" Nation="GBR" Club="Club 04" RangFinal="3"/>
+		<Tireur ID="5" Nom="FENCER005" Prenom="Test" Nation="GBR" Club="Club 01" RangFinal="5"/>
+		<Tireur ID="6" Nom="FENCER006" Prenom="Test" Nation="GBR" Club="Club 05" RangFinal="6"/>
+		<Tireur ID="7" Nom="FENCER007" Prenom="Test" Nation="GBR" Club="Club 06" RangFinal="7"/>
+		<Tireur ID="8" Nom="FENCER008" Prenom="Test" Nation="GBR" Club="Club 07" RangFinal="8"/>
+		<Tireur ID="9" Nom="FENCER009" Prenom="Test" Nation="GBR" Club="Club 01" RangFinal="9"/>
+		<Tireur ID="10" Nom="FENCER010" Prenom="Test" Nation="GBR" Club="Club 08" RangFinal="10"/>
+		<Tireur ID="11" Nom="FENCER011" Prenom="Test" Nation="GBR" Club="Club 03" RangFinal="11"/>
+		<Tireur ID="12" Nom="FENCER012" Prenom="Test" Nation="GBR" Club="Club 02" RangFinal="12"/>
+		<Tireur ID="13" Nom="FENCER013" Prenom="Test" Nation="GBR" Club="Club 09" RangFinal="13"/>
+		<Tireur ID="14" Nom="FENCER014" Prenom="Test" Nation="GBR" Club="Club 02" RangFinal="14"/>
+		<Tireur ID="15" Nom="FENCER015" Prenom="Test" Nation="GBR" Club="Club 01" RangFinal="15"/>
+		<Tireur ID="16" Nom="FENCER016" Prenom="Test" Nation="GBR" Club="Club 10" RangFinal="16"/>
+		<Tireur ID="17" Nom="FENCER017" Prenom="Test" Nation="GBR" Club="Club 11" RangFinal="17"/>
+		<Tireur ID="18" Nom="FENCER018" Prenom="Test" Nation="GBR" Club="Club 10" RangFinal="18"/>
+		<Tireur ID="19" Nom="FENCER019" Prenom="Test" Nation="GBR" Club="Club 12" RangFinal="19"/>
+		<Tireur ID="20" Nom="FENCER020" Prenom="Test" Nation="GBR" Club="Club 11" RangFinal="20"/>
+		<Tireur ID="21" Nom="FENCER021" Prenom="Test" Nation="GBR" Club="Club 13" RangFinal="21"/>
+		<Tireur ID="22" Nom="FENCER022" Prenom="Test" Nation="GBR" Club="Club 14" RangFinal="22"/>
+		<Tireur ID="23" Nom="FENCER023" Prenom="Test" Nation="GBR" Club="Club 15" RangFinal="23"/>
+		<Tireur ID="24" Nom="FENCER024" Prenom="Test" Nation="GBR" Club="Club 06" RangFinal="24"/>
+		<Tireur ID="25" Nom="FENCER025" Prenom="Test" Nation="GBR" Club="Club 11" RangFinal="25"/>
+		<Tireur ID="26" Nom="FENCER026" Prenom="Test" Nation="GBR" Club="Club 11" RangFinal="26"/>
+		<Tireur ID="27" Nom="FENCER027" Prenom="Test" Nation="GBR" Club="Club 16" RangFinal="27"/>
+		<Tireur ID="28" Nom="FENCER028" Prenom="Test" Nation="GBR" Club="Club 11" RangFinal="28"/>
+		<Tireur ID="29" Nom="FENCER029" Prenom="Test" Nation="GBR" Club="Club 16" RangFinal="29"/>
+	</Tireurs>
+	<Phases>
+		<TourDePoules PhaseID="Poules" ID="1" NbDePoules="5" PhaseSuivanteDesQualifies="Tableau">
+			<Poule ID="1">
+				<Tireur REF="25" NoDansLaPoule="1" NbVictoires="0" NbMatches="5" TD="10" TR="25"/>
+				<Tireur REF="2" NoDansLaPoule="2" NbVictoires="3" NbMatches="5" TD="22" TR="18"/>
+				<Tireur REF="6" NoDansLaPoule="3" NbVictoires="4" NbMatches="5" TD="21" TR="10"/>
+				<Tireur REF="16" NoDansLaPoule="4" NbVictoires="2" NbMatches="5" TD="17" TR="20"/>
+				<Tireur REF="5" NoDansLaPoule="5" NbVictoires="5" NbMatches="5" TD="22" TR="14"/>
+				<Tireur REF="22" NoDansLaPoule="6" NbVictoires="1" NbMatches="5" TD="16" TR="21"/>
+				<Match ID="1">
+					<Tireur REF="25" Score="2" Statut="D"/>
+					<Tireur REF="2" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="2">
+					<Tireur REF="25" Score="0" Statut="D"/>
+					<Tireur REF="6" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="3">
+					<Tireur REF="25" Score="3" Statut="D"/>
+					<Tireur REF="16" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="4">
+					<Tireur REF="25" Score="3" Statut="D"/>
+					<Tireur REF="5" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="5">
+					<Tireur REF="25" Score="2" Statut="D"/>
+					<Tireur REF="22" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="6">
+					<Tireur REF="2" Score="3" Statut="D"/>
+					<Tireur REF="6" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="7">
+					<Tireur REF="2" Score="5" Statut="V"/>
+					<Tireur REF="16" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="8">
+					<Tireur REF="2" Score="4" Statut="D"/>
+					<Tireur REF="5" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="9">
+					<Tireur REF="2" Score="5" Statut="V"/>
+					<Tireur REF="22" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="10">
+					<Tireur REF="6" Score="5" Statut="V"/>
+					<Tireur REF="16" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="11">
+					<Tireur REF="6" Score="1" Statut="D"/>
+					<Tireur REF="5" Score="2" Statut="V"/>
+				</Match>
+				<Match ID="12">
+					<Tireur REF="6" Score="5" Statut="V"/>
+					<Tireur REF="22" Score="2" Statut="D"/>
+				</Match>
+				<Match ID="13">
+					<Tireur REF="16" Score="2" Statut="D"/>
+					<Tireur REF="5" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="14">
+					<Tireur REF="16" Score="4" Statut="V"/>
+					<Tireur REF="22" Score="2" Statut="D"/>
+				</Match>
+				<Match ID="15">
+					<Tireur REF="5" Score="5" Statut="V"/>
+					<Tireur REF="22" Score="4" Statut="D"/>
+				</Match>
+			</Poule>
+			<Poule ID="2">
+				<Tireur REF="7" NoDansLaPoule="1" NbVictoires="4" NbMatches="5" TD="23" TR="14"/>
+				<Tireur REF="4" NoDansLaPoule="2" NbVictoires="4" NbMatches="5" TD="24" TR="11"/>
+				<Tireur REF="13" NoDansLaPoule="3" NbVictoires="3" NbMatches="5" TD="16" TR="16"/>
+				<Tireur REF="20" NoDansLaPoule="4" NbVictoires="2" NbMatches="5" TD="18" TR="18"/>
+				<Tireur REF="29" NoDansLaPoule="5" NbVictoires="0" NbMatches="5" TD="4" TR="25"/>
+				<Tireur REF="15" NoDansLaPoule="6" NbVictoires="2" NbMatches="5" TD="17" TR="18"/>
+				<Match ID="1">
+					<Tireur REF="7" Score="5" Statut="V"/>
+					<Tireur REF="4" Score="4" Statut="D"/>
+				</Match>
+				<Match ID="2">
+					<Tireur REF="7" Score="5" Statut="V"/>
+					<Tireur REF="13" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="3">
+					<Tireur REF="7" Score="5" Statut="V"/>
+					<Tireur REF="20" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="4">
+					<Tireur REF="7" Score="5" Statut="V"/>
+					<Tireur REF="29" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="5">
+					<Tireur REF="7" Score="3" Statut="D"/>
+					<Tireur REF="15" Score="4" Statut="V"/>
+				</Match>
+				<Match ID="6">
+					<Tireur REF="4" Score="5" Statut="V"/>
+					<Tireur REF="13" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="7">
+					<Tireur REF="4" Score="5" Statut="V"/>
+					<Tireur REF="20" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="8">
+					<Tireur REF="4" Score="5" Statut="V"/>
+					<Tireur REF="29" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="9">
+					<Tireur REF="4" Score="5" Statut="V"/>
+					<Tireur REF="15" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="10">
+					<Tireur REF="13" Score="3" Statut="V"/>
+					<Tireur REF="20" Score="2" Statut="D"/>
+				</Match>
+				<Match ID="11">
+					<Tireur REF="13" Score="5" Statut="V"/>
+					<Tireur REF="29" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="12">
+					<Tireur REF="13" Score="5" Statut="V"/>
+					<Tireur REF="15" Score="4" Statut="D"/>
+				</Match>
+				<Match ID="13">
+					<Tireur REF="20" Score="5" Statut="V"/>
+					<Tireur REF="29" Score="4" Statut="D"/>
+				</Match>
+				<Match ID="14">
+					<Tireur REF="20" Score="5" Statut="V"/>
+					<Tireur REF="15" Score="1" Statut="D"/>
+				</Match>
+				<Match ID="15">
+					<Tireur REF="29" Score="0" Statut="D"/>
+					<Tireur REF="15" Score="5" Statut="V"/>
+				</Match>
+			</Poule>
+			<Poule ID="3">
+				<Tireur REF="28" NoDansLaPoule="1" NbVictoires="0" NbMatches="5" TD="5" TR="25"/>
+				<Tireur REF="24" NoDansLaPoule="2" NbVictoires="1" NbMatches="5" TD="11" TR="22"/>
+				<Tireur REF="11" NoDansLaPoule="3" NbVictoires="3" NbMatches="5" TD="21" TR="13"/>
+				<Tireur REF="12" NoDansLaPoule="4" NbVictoires="3" NbMatches="5" TD="18" TR="17"/>
+				<Tireur REF="1" NoDansLaPoule="5" NbVictoires="5" NbMatches="5" TD="25" TR="6"/>
+				<Tireur REF="18" NoDansLaPoule="6" NbVictoires="3" NbMatches="5" TD="20" TR="17"/>
+				<Match ID="1">
+					<Tireur REF="28" Score="2" Statut="D"/>
+					<Tireur REF="24" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="2">
+					<Tireur REF="28" Score="1" Statut="D"/>
+					<Tireur REF="11" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="3">
+					<Tireur REF="28" Score="0" Statut="D"/>
+					<Tireur REF="12" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="4">
+					<Tireur REF="28" Score="0" Statut="D"/>
+					<Tireur REF="1" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="5">
+					<Tireur REF="28" Score="2" Statut="D"/>
+					<Tireur REF="18" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="6">
+					<Tireur REF="24" Score="1" Statut="D"/>
+					<Tireur REF="11" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="7">
+					<Tireur REF="24" Score="3" Statut="D"/>
+					<Tireur REF="12" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="8">
+					<Tireur REF="24" Score="1" Statut="D"/>
+					<Tireur REF="1" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="9">
+					<Tireur REF="24" Score="1" Statut="D"/>
+					<Tireur REF="18" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="10">
+					<Tireur REF="11" Score="5" Statut="V"/>
+					<Tireur REF="12" Score="1" Statut="D"/>
+				</Match>
+				<Match ID="11">
+					<Tireur REF="11" Score="2" Statut="D"/>
+					<Tireur REF="1" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="12">
+					<Tireur REF="11" Score="4" Statut="D"/>
+					<Tireur REF="18" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="13">
+					<Tireur REF="12" Score="2" Statut="D"/>
+					<Tireur REF="1" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="14">
+					<Tireur REF="12" Score="5" Statut="V"/>
+					<Tireur REF="18" Score="4" Statut="D"/>
+				</Match>
+				<Match ID="15">
+					<Tireur REF="1" Score="5" Statut="V"/>
+					<Tireur REF="18" Score="1" Statut="D"/>
+				</Match>
+			</Poule>
+			<Poule ID="4">
+				<Tireur REF="3" NoDansLaPoule="1" NbVictoires="5" NbMatches="5" TD="25" TR="10"/>
+				<Tireur REF="21" NoDansLaPoule="2" NbVictoires="2" NbMatches="5" TD="15" TR="15"/>
+				<Tireur REF="23" NoDansLaPoule="3" NbVictoires="1" NbMatches="5" TD="12" TR="23"/>
+				<Tireur REF="9" NoDansLaPoule="4" NbVictoires="4" NbMatches="5" TD="20" TR="9"/>
+				<Tireur REF="17" NoDansLaPoule="5" NbVictoires="3" NbMatches="5" TD="21" TR="17"/>
+				<Tireur REF="27" NoDansLaPoule="6" NbVictoires="0" NbMatches="5" TD="6" TR="25"/>
+				<Match ID="1">
+					<Tireur REF="3" Score="5" Statut="V"/>
+					<Tireur REF="21" Score="2" Statut="D"/>
+				</Match>
+				<Match ID="2">
+					<Tireur REF="3" Score="5" Statut="V"/>
+					<Tireur REF="23" Score="2" Statut="D"/>
+				</Match>
+				<Match ID="3">
+					<Tireur REF="3" Score="5" Statut="V"/>
+					<Tireur REF="9" Score="1" Statut="D"/>
+				</Match>
+				<Match ID="4">
+					<Tireur REF="3" Score="5" Statut="V"/>
+					<Tireur REF="17" Score="4" Statut="D"/>
+				</Match>
+				<Match ID="5">
+					<Tireur REF="3" Score="5" Statut="V"/>
+					<Tireur REF="27" Score="1" Statut="D"/>
+				</Match>
+				<Match ID="6">
+					<Tireur REF="21" Score="5" Statut="V"/>
+					<Tireur REF="23" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="7">
+					<Tireur REF="21" Score="1" Statut="D"/>
+					<Tireur REF="9" Score="4" Statut="V"/>
+				</Match>
+				<Match ID="8">
+					<Tireur REF="21" Score="2" Statut="D"/>
+					<Tireur REF="17" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="9">
+					<Tireur REF="21" Score="5" Statut="V"/>
+					<Tireur REF="27" Score="1" Statut="D"/>
+				</Match>
+				<Match ID="10">
+					<Tireur REF="23" Score="1" Statut="D"/>
+					<Tireur REF="9" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="11">
+					<Tireur REF="23" Score="4" Statut="D"/>
+					<Tireur REF="17" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="12">
+					<Tireur REF="23" Score="5" Statut="V"/>
+					<Tireur REF="27" Score="3" Statut="D"/>
+				</Match>
+				<Match ID="13">
+					<Tireur REF="9" Score="5" Statut="V"/>
+					<Tireur REF="17" Score="2" Statut="D"/>
+				</Match>
+				<Match ID="14">
+					<Tireur REF="9" Score="5" Statut="V"/>
+					<Tireur REF="27" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="15">
+					<Tireur REF="17" Score="5" Statut="V"/>
+					<Tireur REF="27" Score="1" Statut="D"/>
+				</Match>
+			</Poule>
+			<Poule ID="5">
+				<Tireur REF="10" NoDansLaPoule="1" NbVictoires="3" NbMatches="4" TD="18" TR="6"/>
+				<Tireur REF="26" NoDansLaPoule="2" NbVictoires="0" NbMatches="4" TD="3" TR="20"/>
+				<Tireur REF="19" NoDansLaPoule="3" NbVictoires="2" NbMatches="4" TD="14" TR="16"/>
+				<Tireur REF="14" NoDansLaPoule="4" NbVictoires="2" NbMatches="4" TD="13" TR="13"/>
+				<Tireur REF="8" NoDansLaPoule="5" NbVictoires="3" NbMatches="4" TD="19" TR="12"/>
+				<Match ID="1">
+					<Tireur REF="10" Score="5" Statut="V"/>
+					<Tireur REF="26" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="2">
+					<Tireur REF="10" Score="5" Statut="V"/>
+					<Tireur REF="19" Score="1" Statut="D"/>
+				</Match>
+				<Match ID="3">
+					<Tireur REF="10" Score="5" Statut="V"/>
+					<Tireur REF="14" Score="0" Statut="D"/>
+				</Match>
+				<Match ID="4">
+					<Tireur REF="10" Score="3" Statut="D"/>
+					<Tireur REF="8" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="5">
+					<Tireur REF="26" Score="2" Statut="D"/>
+					<Tireur REF="19" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="6">
+					<Tireur REF="26" Score="0" Statut="D"/>
+					<Tireur REF="14" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="7">
+					<Tireur REF="26" Score="1" Statut="D"/>
+					<Tireur REF="8" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="8">
+					<Tireur REF="19" Score="3" Statut="D"/>
+					<Tireur REF="14" Score="5" Statut="V"/>
+				</Match>
+				<Match ID="9">
+					<Tireur REF="19" Score="5" Statut="V"/>
+					<Tireur REF="8" Score="4" Statut="D"/>
+				</Match>
+				<Match ID="10">
+					<Tireur REF="14" Score="3" Statut="D"/>
+					<Tireur REF="8" Score="5" Statut="V"/>
+				</Match>
+			</Poule>
+		</TourDePoules>
+		<PhaseDeTableaux PhaseID="Tableau" ID="2">
+			<Tireur REF="1" RangInitial="1" RangFinal="1"/>
+			<Tireur REF="3" RangInitial="2" RangFinal="3"/>
+			<Tireur REF="5" RangInitial="3" RangFinal="5"/>
+			<Tireur REF="4" RangInitial="4" RangFinal="3"/>
+			<Tireur REF="6" RangInitial="5" RangFinal="6"/>
+			<Tireur REF="9" RangInitial="6" RangFinal="9"/>
+			<Tireur REF="7" RangInitial="7" RangFinal="7"/>
+			<Tireur REF="10" RangInitial="8" RangFinal="10"/>
+			<Tireur REF="8" RangInitial="9" RangFinal="8"/>
+			<Tireur REF="11" RangInitial="10" RangFinal="11"/>
+			<Tireur REF="2" RangInitial="11" RangFinal="2"/>
+			<Tireur REF="17" RangInitial="12" RangFinal="17"/>
+			<Tireur REF="18" RangInitial="13" RangFinal="18"/>
+			<Tireur REF="12" RangInitial="14" RangFinal="12"/>
+			<Tireur REF="13" RangInitial="15" RangFinal="13"/>
+			<Tireur REF="14" RangInitial="16" RangFinal="14"/>
+			<Tireur REF="19" RangInitial="17" RangFinal="19"/>
+			<Tireur REF="20" RangInitial="18" RangFinal="20"/>
+			<Tireur REF="21" RangInitial="19" RangFinal="21"/>
+			<Tireur REF="15" RangInitial="20" RangFinal="15"/>
+			<Tireur REF="16" RangInitial="21" RangFinal="16"/>
+			<Tireur REF="22" RangInitial="22" RangFinal="22"/>
+			<Tireur REF="23" RangInitial="23" RangFinal="23"/>
+			<Tireur REF="24" RangInitial="24" RangFinal="24"/>
+			<Tireur REF="25" RangInitial="25" RangFinal="25"/>
+			<Tireur REF="26" RangInitial="26" RangFinal="26"/>
+			<Tireur REF="27" RangInitial="27" RangFinal="27"/>
+			<Tireur REF="28" RangInitial="28" RangFinal="28"/>
+			<Tireur REF="29" RangInitial="29" RangFinal="29"/>
+			<SuiteDeTableaux ID="A" Lettre="A" Titre="Direct elimination" NbDeTableaux="5">
+				<Tableau ID="A32" Titre="Table of 32" Taille="32">
+					<Match ID="1">
+						<Tireur REF="19" Score="9" Statut="D"/>
+						<Tireur REF="14" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="2">
+						<Tireur REF="8" Score="12" Statut="V"/>
+						<Tireur REF="24" Score="4" Statut="D"/>
+					</Match>
+					<Match ID="3">
+						<Tireur REF="25" Score="3" Statut="D"/>
+						<Tireur REF="10" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="4">
+						<Tireur REF="6" Score="12" Statut="V"/>
+						<Tireur REF="28" Score="5" Statut="D"/>
+					</Match>
+					<Match ID="5">
+						<Tireur REF="16" Score="12" Statut="V"/>
+						<Tireur REF="17" Score="10" Statut="D"/>
+					</Match>
+					<Match ID="6">
+						<Tireur REF="18" Score="8" Statut="D"/>
+						<Tireur REF="15" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="7">
+						<Tireur REF="29" Score="1" Statut="D"/>
+						<Tireur REF="4" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="8">
+						<Tireur REF="21" Score="11" Statut="D"/>
+						<Tireur REF="12" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="9">
+						<Tireur REF="2" Score="12" Statut="V"/>
+						<Tireur REF="22" Score="2" Statut="D"/>
+					</Match>
+					<Match ID="10">
+						<Tireur REF="27" Score="0" Statut="D"/>
+						<Tireur REF="9" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="11">
+						<Tireur REF="7" Score="12" Statut="V"/>
+						<Tireur REF="26" Score="5" Statut="D"/>
+					</Match>
+					<Match ID="12">
+						<Tireur REF="23" Score="9" Statut="D"/>
+						<Tireur REF="11" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="13">
+						<Tireur REF="13" Score="12" Statut="V"/>
+						<Tireur REF="20" Score="9" Statut="D"/>
+					</Match>
+				</Tableau>
+				<Tableau ID="A16" Titre="Table of 16" Taille="16">
+					<Match ID="1">
+						<Tireur REF="1" Score="12" Statut="V"/>
+						<Tireur REF="14" Score="4" Statut="D"/>
+					</Match>
+					<Match ID="2">
+						<Tireur REF="8" Score="12" Statut="V"/>
+						<Tireur REF="10" Score="11" Statut="D"/>
+					</Match>
+					<Match ID="3">
+						<Tireur REF="6" Score="12" Statut="V"/>
+						<Tireur REF="16" Score="2" Statut="D"/>
+					</Match>
+					<Match ID="4">
+						<Tireur REF="15" Score="5" Statut="D"/>
+						<Tireur REF="4" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="5">
+						<Tireur REF="5" Score="12" Statut="V"/>
+						<Tireur REF="12" Score="10" Statut="D"/>
+					</Match>
+					<Match ID="6">
+						<Tireur REF="2" Score="10" Statut="V"/>
+						<Tireur REF="9" Score="8" Statut="D"/>
+					</Match>
+					<Match ID="7">
+						<Tireur REF="7" Score="10" Statut="V"/>
+						<Tireur REF="11" Score="9" Statut="D"/>
+					</Match>
+					<Match ID="8">
+						<Tireur REF="13" Score="7" Statut="D"/>
+						<Tireur REF="3" Score="12" Statut="V"/>
+					</Match>
+				</Tableau>
+				<Tableau ID="A8" Titre="Table of 8" Taille="8">
+					<Match ID="1">
+						<Tireur REF="1" Score="12" Statut="V"/>
+						<Tireur REF="8" Score="5" Statut="D"/>
+					</Match>
+					<Match ID="2">
+						<Tireur REF="6" Score="11" Statut="D"/>
+						<Tireur REF="4" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="3">
+						<Tireur REF="5" Score="4" Statut="D"/>
+						<Tireur REF="2" Score="12" Statut="V"/>
+					</Match>
+					<Match ID="4">
+						<Tireur REF="7" Score="10" Statut="D"/>
+						<Tireur REF="3" Score="12" Statut="V"/>
+					</Match>
+				</Tableau>
+				<Tableau ID="A4" Titre="Semi-finals" Taille="4">
+					<Match ID="1">
+						<Tireur REF="1" Score="12" Statut="V"/>
+						<Tireur REF="4" Score="9" Statut="D"/>
+					</Match>
+					<Match ID="2">
+						<Tireur REF="2" Score="12" Statut="V"/>
+						<Tireur REF="3" Score="10" Statut="D"/>
+					</Match>
+				</Tableau>
+				<Tableau ID="A2" Titre="Final" Taille="2">
+					<Match ID="1">
+						<Tireur REF="1" Score="12" Statut="V"/>
+						<Tireur REF="2" Score="4" Statut="D"/>
+					</Match>
+				</Tableau>
+			</SuiteDeTableaux>
+		</PhaseDeTableaux>
+	</Phases>
+</CompetitionIndividuelle>

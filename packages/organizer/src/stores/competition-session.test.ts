@@ -1,0 +1,171 @@
+import { Log } from '@fency/rules/log';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CompetitionSession, CoordinatorCallbacks } from '../coordinator.ts';
+import { createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
+import { CompetitionSessionStore } from './competition-session.svelte.ts';
+
+let capturedHandlers: CoordinatorCallbacks | null = null;
+const detachSpy = vi.fn();
+const defaultSyncImpl = async () => undefined;
+
+vi.mock('../coordinator.ts', () => ({
+	attachCompetition: (
+		_organizer: unknown,
+		_competitionId: string,
+		handlers: CoordinatorCallbacks
+	) => {
+		capturedHandlers = handlers;
+		return detachSpy;
+	}
+}));
+
+function makeFakeSession(device = 'dev-1') {
+	const log = new Log(device, []);
+	let waiting = 0;
+	let refused = 0;
+	let authExpired = false;
+	let serverEvents: string[] | null = ['e1', 'e2'];
+	let syncImpl: (immediate?: boolean) => Promise<void> = defaultSyncImpl;
+	let writeImpl: (sets: [string, unknown][]) => Promise<void> = async (sets) => {
+		for (const [key, value] of sets) log.write(key, value);
+	};
+
+	const session: CompetitionSession = {
+		log,
+		sync: (immediate) => syncImpl(immediate),
+		write: (sets) => writeImpl(sets),
+		mergeLocal: () => false,
+		waiting: () => waiting,
+		refused: () => refused,
+		authExpired: () => authExpired,
+		events: () => serverEvents
+	};
+
+	return {
+		session,
+		log,
+		setWaiting: (n: number) => {
+			waiting = n;
+		},
+		setRefused: (n: number) => {
+			refused = n;
+		},
+		setAuthExpired: (flag: boolean) => {
+			authExpired = flag;
+		},
+		setServerEvents: (next: string[] | null) => {
+			serverEvents = next;
+		},
+		setSyncImpl: (fn: (immediate?: boolean) => Promise<void>) => {
+			syncImpl = fn;
+		},
+		setWriteImpl: (fn: (sets: [string, unknown][]) => Promise<void>) => {
+			writeImpl = fn;
+		}
+	};
+}
+
+describe('CompetitionSessionStore', () => {
+	beforeEach(() => {
+		capturedHandlers = null;
+		detachSpy.mockReset();
+	});
+
+	it('connects, updates reactive state on open/sync/local-merge/error, and detaches cleanly', async () => {
+		const { organizer } = createStubOrganizer();
+		const { value: store, cleanup } = inRoot(
+			() => new CompetitionSessionStore(organizer, 'comp-1')
+		);
+
+		const stop = store.connect();
+		expect(capturedHandlers).not.toBeNull();
+		expect(store.ready).toBe(false);
+
+		const fake = makeFakeSession('laptop-a');
+		fake.log.write('e1/title', 'Men Foil');
+		capturedHandlers?.onOpen(fake.session);
+
+		expect(store.ready).toBe(true);
+		expect(store.device).toBe('laptop-a');
+		expect(store.log.get('e1/title')?.[0]?.value).toBe('Men Foil');
+
+		fake.setWaiting(3);
+		fake.setRefused(1);
+		fake.setAuthExpired(true);
+		fake.setServerEvents(['e1']);
+		await store.sync(true);
+
+		expect(store.connected).toBe(true);
+		expect(store.waiting).toBe(3);
+		expect(store.unsent).toBe(1);
+		expect(store.authExpired).toBe(true);
+		expect(store.isEventRemoved('e1')).toBe(false);
+		expect(store.isEventRemoved('e2')).toBe(true);
+
+		fake.log.write('e1/status', 'pools');
+		fake.setWaiting(4);
+		capturedHandlers?.onLocalMerge?.();
+		expect(store.log.get('e1/status')?.[0]?.value).toBe('pools');
+		expect(store.waiting).toBe(4);
+
+		capturedHandlers?.onError?.(new Error('disk full'));
+		expect(store.unsaved).toBe(true);
+
+		stop();
+		expect(detachSpy).toHaveBeenCalledTimes(1);
+		expect(store.ready).toBe(false);
+		cleanup();
+	});
+
+	it('ignores stale sync completion after detach', async () => {
+		const { organizer } = createStubOrganizer();
+		const { value: store, cleanup } = inRoot(
+			() => new CompetitionSessionStore(organizer, 'comp-1')
+		);
+		const stop = store.connect();
+		const fake = makeFakeSession();
+
+		let resolveSync!: () => void;
+		fake.setSyncImpl(
+			() =>
+				new Promise<void>((res) => {
+					resolveSync = res;
+				})
+		);
+		capturedHandlers?.onOpen(fake.session);
+
+		const pending = store.sync(true);
+		stop();
+		fake.setWaiting(99);
+		resolveSync();
+		await pending;
+
+		expect(store.waiting).toBe(0);
+		cleanup();
+	});
+
+	it('records undo snapshots on write and restores previous values on undo', async () => {
+		const { organizer } = createStubOrganizer();
+		const { value: store, cleanup } = inRoot(
+			() => new CompetitionSessionStore(organizer, 'comp-1')
+		);
+		const stop = store.connect();
+		const fake = makeFakeSession();
+		fake.log.write('e1/score', 3);
+		capturedHandlers?.onOpen(fake.session);
+
+		await store.write([['e1/score', 5]]);
+		expect(store.log.get('e1/score')?.[0]?.value).toBe(5);
+		expect(store.canUndo).toBe(true);
+		expect(store.lastChange).toEqual([['e1/score', 3]]);
+		expect(store.saving).toBe(0);
+
+		store.undo();
+		await Promise.resolve();
+		expect(store.canUndo).toBe(false);
+		expect(store.log.get('e1/score')?.[0]?.value).toBe(3);
+
+		stop();
+		cleanup();
+	});
+});

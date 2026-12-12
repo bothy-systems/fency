@@ -1,0 +1,503 @@
+// Reactive Svelte 5 controller for one event inside EventPage.
+// Owns all @fency/rules domain projections ($derived), event-scoped UI session state, and typed
+// CRDT write commands so EventPage.svelte stays a thin, declarative view shell.
+import {
+	cards,
+	conflicts,
+	fencers,
+	get,
+	initialSeeds,
+	keys,
+	plan,
+	put,
+	runnable,
+	score,
+	sourceStatus,
+	stages,
+	standings,
+	tableScore,
+	type Card,
+	type DeStage,
+	type DrawnPools,
+	type EventStage,
+	type PoolStage,
+	type Round,
+	type SourceSlice,
+	type Where
+} from '@fency/rules/competition';
+import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
+import { randomId } from '@fency/rules/id';
+import { onFreePistes } from '@fency/rules/pistes';
+import { isRankingSource } from '@fency/rules/rankings';
+import { sparringBouts, sparringStandings, sparringWrite } from '@fency/rules/sparring';
+import type { Provided } from '../organizer.ts';
+import type { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+import {
+	boutChoices,
+	branchWrites,
+	derivedWrites,
+	deTab,
+	eventParts,
+	excludeWrites,
+	exemptFrom,
+	moveWrites,
+	poolDrawWrite,
+	poolTab,
+	refreshWrites,
+	stageSummary,
+	tableauMakeWrite,
+	undoLabel
+} from './bouts.ts';
+import { cardWrite, missingFromFirstPool, splitPoolSizes, thrownValue } from './event-helpers.ts';
+import type { EventData } from './Event.svelte';
+import { giveReferees, type Place } from './give.ts';
+import { namedTab, upToTab } from './tab.ts';
+import { deTeamMatch, poolTeamMatch, type OpenTeamMatch } from './team-export.ts';
+
+const newId = (): string => randomId().slice(0, 8);
+
+export function createEventController(
+	getData: () => EventData,
+	organizer: Provided,
+	getSession: () => CompetitionSessionStore
+) {
+	const data = $derived(getData());
+	const session = $derived(getSession());
+	const eventId = $derived(data.event.id);
+	const competitionId = $derived(data.competition.id);
+
+	let tab = $state('');
+	let deriving = $state<string | null>(null);
+	let openMatch = $state<OpenTeamMatch | null>(null);
+	const chosen = $state<Record<number, string>>({});
+	const pistesPerPool = $state<Record<number, 1 | 2>>({});
+	const refused = $state<Record<string, string>>({});
+
+	const isTeam = $derived(isTeamEvent(data.event));
+	const isSparring = $derived(isSparringFormat(data.event.format));
+	const entered = $derived(fencers(session.log, eventId));
+	const present = $derived(entered.filter((fencer) => fencer.present));
+
+	/** Chosen ranking sources, or the competition country's national ranking by default. */
+	const rankings = $derived(
+		(get(session.log, 'rankings', eventId) ?? [data.competition.country ?? '']).filter(
+			isRankingSource
+		)
+	);
+	const seeding = $derived(get(session.log, 'seeding', eventId));
+
+	const eventStages = $derived(isSparring ? [] : stages(session.log, eventId));
+	const poolStages = $derived(
+		eventStages.filter((stage): stage is PoolStage => stage.kind === 'pools')
+	);
+	const deStages = $derived(eventStages.filter((stage): stage is DeStage => stage.kind === 'de'));
+	const sparringList = $derived(isSparring ? sparringBouts(session.log, eventId) : []);
+	const sparringResults = $derived(isSparring ? sparringStandings(session.log, eventId) : null);
+	const sparringFencedIds = $derived(
+		new Set(sparringList.flatMap((bout) => [bout.a.id, bout.b.id]))
+	);
+	const results = $derived(isSparring ? sparringResults : standings(session.log, eventId));
+	const entrySeeds = $derived(
+		isSparring ? new Map<string, number>() : initialSeeds(session.log, eventId)
+	);
+	const sourceInfo = $derived(sourceStatus(session.log, eventId));
+	const sourceOrder = $derived(sourceInfo?.source.order ?? []);
+	const parentEvent = $derived(
+		sourceInfo ? data.events?.find((one) => one.id === sourceInfo.source.event) : undefined
+	);
+	const list = $derived(plan(session.log, eventId));
+	const summary = $derived(stageSummary(eventStages));
+	const given = $derived(cards(session.log, eventId));
+	const working = $derived(data.referees.filter((referee) => referee.here));
+	const absent = $derived(data.referees.filter((referee) => !referee.here));
+	const clashes = $derived(conflicts(session.log, eventId));
+	const removed = $derived(session.isEventRemoved(eventId));
+	const undoing = $derived(undoLabel(organizer.i18n.t, session.lastChange, entered, eventStages));
+	const parts = $derived(
+		eventParts(
+			organizer.i18n.t,
+			eventStages,
+			present.length > 0,
+			isSparring
+				? sparringList.length > 0
+				: Boolean(results) && (results?.places.length ?? 0) + (results?.unplaced.length ?? 0) > 0,
+			isTeam,
+			isSparring
+		)
+	);
+	const upTo = $derived(
+		upToTab(
+			Boolean(results?.final),
+			eventStages,
+			isSparring ? { bouts: sparringList.length } : undefined
+		)
+	);
+	const showing = $derived(
+		[tab, upTo].find((name) => parts.some(([part]) => part === name)) ?? 'entries'
+	);
+	const activeBouts = $derived(boutChoices(organizer.i18n, eventStages, sparringList));
+	const exemptNow = $derived(exemptFrom(list, eventStages, entered));
+	const seated = $derived(data.event.mode === 'seated' || isSeatedCategory(data.event.category));
+	const missing = $derived(missingFromFirstPool(session.log, eventId, entered));
+
+	const open = (name: string): void => {
+		tab = name;
+	};
+	const away = (name: string): boolean => showing !== name;
+	const write = (sets: [string, unknown][], undone = false): Promise<void> =>
+		session.write(sets, undone);
+	const undo = (): void => {
+		session.undo();
+	};
+	const official = (where: Where): Where => ({
+		...where,
+		official: data.referees.find((referee) => referee.label === where.referee)?.id ?? ''
+	});
+	const poolPistes = (stage: PoolStage): 1 | 2 =>
+		pistesPerPool[stage.ordinal] ?? (stage.spec.wheelchair || seated ? 2 : 1);
+	const split = (count: number, round: number) => splitPoolSizes(count, round, chosen);
+	const reshape = (next: Round[]): Promise<void> => write([put('rounds', eventId, runnable(next))]);
+	const share = (wanting: Place[], what: 'referees' | 'pistes' = 'referees'): void => {
+		const writes = (
+			what === 'pistes'
+				? onFreePistes(session.log, data.competition.pistes ?? [], wanting)
+				: giveReferees(
+						summary.places,
+						poolStages,
+						working,
+						wanting,
+						data.event.weapon,
+						data.event.format
+					)
+		).map(({ place, where }) => put('where', eventId, place, where));
+		void write(writes);
+	};
+	const exclude = (fencer: string): Promise<void> =>
+		write(excludeWrites(eventId, eventStages, fencer));
+	const recordCard = (fencer: string, colour: Card['colour'], location = ''): Promise<void> =>
+		write([cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '')]);
+	const removeCard = (card: string): Promise<void> => write([put('card', eventId, card, null)]);
+	const draw = (stage: PoolStage, shuffle = false): void => {
+		const nextWrite = poolDrawWrite({
+			event: eventId,
+			stage,
+			drawId: newId(),
+			entered,
+			present,
+			exemptNow,
+			sourceOrder,
+			seeding,
+			split,
+			byNation: rankings[0] === 'fie',
+			wheelchair: poolPistes(stage) === 2,
+			shuffle
+		});
+		if (!nextWrite) return;
+		if (organizer.desktop.available) {
+			void organizer.desktop.vault.snapshotNow(
+				competitionId,
+				stage.ordinal > 1 ? 'pre-next-stage' : 'pre-pool-draw'
+			);
+		}
+		void write([nextWrite]);
+		open(poolTab(stage.ordinal));
+	};
+	const make = (stage: DeStage): void => {
+		if (organizer.desktop.available) {
+			void organizer.desktop.vault.snapshotNow(competitionId, 'pre-de-draw');
+		}
+		void write([
+			tableauMakeWrite({
+				event: eventId,
+				stage,
+				tableId: newId(),
+				present,
+				exemptNow,
+				sourceOrder,
+				seeding
+			})
+		]);
+		open(deTab(stage.ordinal));
+	};
+	const createDerived = async (
+		stage: EventStage,
+		childId: string,
+		slice: SourceSlice,
+		selected: string[]
+	): Promise<void> => {
+		const writes = derivedWrites(eventId, stage, childId, slice, selected);
+		if (!writes.length) return;
+		if (organizer.desktop.available) {
+			void organizer.desktop.vault.snapshotNow(competitionId, 'pre-next-stage');
+		}
+		await write(writes, true);
+		deriving = null;
+	};
+	const refreshSource = (): Promise<void> | false | null | undefined =>
+		sourceInfo &&
+		!summary.anyDrawn &&
+		sourceInfo.currentFencers.length >= 2 &&
+		write(
+			refreshWrites(
+				eventId,
+				entered,
+				sourceInfo.source,
+				sourceInfo.currentDraw,
+				sourceInfo.currentOrder,
+				sourceInfo.currentFencers
+			)
+		);
+	const thrown = (key: string): unknown => thrownValue(session.log, session.entries, key);
+
+	return {
+		get data() {
+			return data;
+		},
+		get session() {
+			return session;
+		},
+		get eventId() {
+			return eventId;
+		},
+		get competitionId() {
+			return competitionId;
+		},
+		get tab() {
+			return tab;
+		},
+		get deriving() {
+			return deriving;
+		},
+		set deriving(value: string | null) {
+			deriving = value;
+		},
+		get openMatch() {
+			return openMatch;
+		},
+		set openMatch(value: OpenTeamMatch | null) {
+			openMatch = value;
+		},
+		get refused() {
+			return refused;
+		},
+		get isTeam() {
+			return isTeam;
+		},
+		get isSparring() {
+			return isSparring;
+		},
+		get entered() {
+			return entered;
+		},
+		get present() {
+			return present;
+		},
+		get rankings() {
+			return rankings;
+		},
+		get seeding() {
+			return seeding;
+		},
+		get eventStages() {
+			return eventStages;
+		},
+		get poolStages() {
+			return poolStages;
+		},
+		get deStages() {
+			return deStages;
+		},
+		get sparringList() {
+			return sparringList;
+		},
+		get sparringResults() {
+			return sparringResults;
+		},
+		get sparringFencedIds() {
+			return sparringFencedIds;
+		},
+		get results() {
+			return results;
+		},
+		get entrySeeds() {
+			return entrySeeds;
+		},
+		get sourceInfo() {
+			return sourceInfo;
+		},
+		get sourceOrder() {
+			return sourceOrder;
+		},
+		get parentEvent() {
+			return parentEvent;
+		},
+		get list() {
+			return list;
+		},
+		get summary() {
+			return summary;
+		},
+		get given() {
+			return given;
+		},
+		get working() {
+			return working;
+		},
+		get absent() {
+			return absent;
+		},
+		get clashes() {
+			return clashes;
+		},
+		get removed() {
+			return removed;
+		},
+		get undoing() {
+			return undoing;
+		},
+		get parts() {
+			return parts;
+		},
+		get showing() {
+			return showing;
+		},
+		get activeBouts() {
+			return activeBouts;
+		},
+		get exemptNow() {
+			return exemptNow;
+		},
+		get missing() {
+			return missing;
+		},
+		newId,
+		open,
+		away,
+		write,
+		undo,
+		poolPistes,
+		split,
+		reshape,
+		share,
+		exclude,
+		recordCard,
+		removeCard,
+		draw,
+		make,
+		createDerived,
+		refreshSource,
+		thrown,
+		syncNamedTab() {
+			const named = namedTab(eventId);
+			if (named) tab = named;
+		},
+		syncLocalServer() {
+			if (session.ready) {
+				organizer.desktop.localServer.syncEvent(organizer, data, session.log);
+			}
+		},
+		dismissOverlay(): boolean {
+			if (!deriving) return false;
+			deriving = null;
+			return true;
+		},
+		setPoolPistes(ordinal: number, count: 1 | 2) {
+			pistesPerPool[ordinal] = count;
+		},
+		chooseSplit(round: number, sizes: string) {
+			chosen[round] = sizes;
+		},
+		moveFencer(
+			inRound: DrawnPools,
+			mover: string,
+			swap: string,
+			pool: number,
+			reason: string
+		): boolean {
+			const next = moveWrites(organizer.i18n.t, eventId, inRound, mover, swap, pool, reason.trim());
+			refused[inRound.draw] = next.refused;
+			if (next.refused) return false;
+			void write(next.writes);
+			return true;
+		},
+		pickClash(key: string, value: unknown) {
+			return write([[key, value]]);
+		},
+		restoreMissingFencers() {
+			return write(
+				missing.map((fencer): [string, unknown] => [
+					keys.fencer(eventId, fencer),
+					thrown(keys.fencer(eventId, fencer))
+				])
+			);
+		},
+		restorePools(round: number) {
+			return write([[keys.pools(eventId, round), thrown(keys.pools(eventId, round))]]);
+		},
+		discardPools(round: number) {
+			return write([put('pools', eventId, round, null)]);
+		},
+		scorePoolBout(
+			draws: string,
+			bout: { key: string; right: { id: string }; left: { id: string } },
+			hits: [number, number] | null | undefined,
+			winner: 'right' | 'left' | null | undefined
+		) {
+			return write([
+				hits && winner
+					? score(eventId, draws, bout.right.id, bout.left.id, hits, winner)
+					: [bout.key, null]
+			]);
+		},
+		setPoolStatus(draws: string, fencer: string, status: Parameters<typeof put<'out'>>[4]) {
+			return write([put('out', eventId, draws, fencer, status)]);
+		},
+		setWhere(place: string, where: Where) {
+			return write([put('where', eventId, place, official(where))]);
+		},
+		setLate(draws: string, fencer: string, pool: number | null) {
+			return write([put('late', eventId, draws, fencer, pool === null ? null : { pool })]);
+		},
+		unmove(draws: string, fencer: string) {
+			return write([put('move', eventId, draws, fencer, null)]);
+		},
+		restoreTableau(ordinal: number) {
+			return write([[keys.tableau(eventId, ordinal), thrown(keys.tableau(eventId, ordinal))]]);
+		},
+		discardTableau(ordinal: number) {
+			return write([put('tableau', eventId, ordinal, null)]);
+		},
+		branchDeBout(stage: DeStage, bout: Parameters<typeof branchWrites>[2]) {
+			if (stage.table) void write(branchWrites(eventId, stage.table, bout, official));
+		},
+		scoreDeBout(
+			stage: DeStage,
+			key: string,
+			pair: Parameters<typeof tableScore>[3],
+			hits: Parameters<typeof tableScore>[4],
+			winner: Parameters<typeof tableScore>[5] | null | undefined,
+			out?: Parameters<typeof tableScore>[6]
+		) {
+			if (!stage.table) return;
+			void write([
+				winner
+					? tableScore(eventId, stage.table.id, key, pair, hits, winner, out)
+					: put('de', eventId, stage.table.id, key, null)
+			]);
+		},
+		recordSparring(record: Parameters<typeof sparringWrite>[2]) {
+			return write([sparringWrite(eventId, newId(), record)]);
+		},
+		removeSparring(boutId: string) {
+			return write([sparringWrite(eventId, boutId, null)]);
+		},
+		openPoolTeamMatch(draws: string, bout: Parameters<typeof poolTeamMatch>[2], heading: string) {
+			openMatch = poolTeamMatch(eventId, draws, bout, heading, write);
+		},
+		openDeTeamMatch(tableId: string, bout: Parameters<typeof deTeamMatch>[2], heading: string) {
+			openMatch = deTeamMatch(eventId, tableId, bout, heading, write);
+		}
+	};
+}
+
+export type EventController = ReturnType<typeof createEventController>;

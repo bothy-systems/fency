@@ -1,0 +1,1214 @@
+/*
+ * Fency's design system: the tokens, the type, and the few pieces the site and its app share
+ * (apps/fency/docs/design.md). As it is: big text, big targets. fency.events sets
+ * data-density="compact" on <html> for the same language, tighter.
+ */
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+
+:root {
+	/* Colour: GOV.UK-inspired institutional surfaces with Fency pine green.
+	   Every pairing of text and background passes WCAG AA; body text passes AAA. */
+	--ink: #0b0c0c;
+	--ink-soft: #505a5f;
+	--rule: #b1b4b6;
+	--control-border: #505a5f;
+	--input-border: #0b0c0c;
+	--surface: #f3f2f1;
+	--hover: #e5e4e2;
+	--paper: #ffffff;
+	--card: #ffffff;
+	--accent: #00703c;
+	--accent-hover: #005a30;
+	--accent-shadow: #002d18;
+	--accent-soft: #eef8f2;
+	--accent-border: #b5dfc7;
+	--brand-green: #00703c;
+	--brand-green-on-dark: #009954;
+	--link: #005a30;
+	--link-hover: #002d18;
+	--focus: #ffdd00;
+	--sun: #a16207;
+	--sun-soft: #fdf6df;
+	--sun-ink: #7a540e;
+	--sun-border: #e5cd82;
+	--mint: #86efac;
+	--mint-soft: #eef8f2;
+	--sky: #2563eb;
+	--lilac: #7c3aed;
+	/* A podium's other two places, beside gold for first: muted metallic tones + soft tints. */
+	--silver: #94a3b8;
+	--silver-soft: #f1f3f6;
+	--silver-ink: #424b5a;
+	--silver-border: #d2d7e0;
+	--bronze: #a85d24;
+	--bronze-soft: #fbf0e6;
+	--bronze-ink: #8a3f16;
+	--bronze-border: #e3bd9f;
+	--good: #00703c;
+	--bad: #b42318;
+	--bad-soft: #fef3f2;
+	--bad-border: #f5c2be;
+	--bad-ring: color-mix(in srgb, var(--bad) 20%, transparent);
+	--scrim: rgba(11, 12, 12, 0.84);
+	--pool-self: #272b35;
+	/* Each weapon's colour in charts that compare them: three hues colour-blind readers can tell
+	   apart too, always labelled beside. */
+	--foil: #2563eb;
+	--epee: #d97706;
+	--sabre: #00703c;
+
+	/* Type: Atkinson Hyperlegible, a very legible face, for headings too. A size up from
+	   most sites, for readers over fifty, not sized for low vision. */
+	--font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+	--font-display: var(--font-body);
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	--text-xs: 0.875rem;
+	--text-sm: 1rem;
+	--text: 1.125rem;
+	--text-lg: 1.3125rem;
+	--text-xl: clamp(1.625rem, 3vw, 2.125rem);
+	--text-2xl: clamp(2.25rem, 5vw, 3.75rem);
+	--leading: 1.55;
+	--measure: 38rem;
+
+	/* Shape: crisp structural frames and sharp institutional corners; no card drop shadows. */
+	--border: 1px;
+	--radius: 0px;
+	--radius-sm: 0px;
+	--radius-xs: 0px;
+	--shadow: none;
+	--target: 3rem;
+
+	/* Space, in steps. */
+	--space-0: 0.25rem;
+	--space-1: 0.5rem;
+	--space-2: 1rem;
+	--space-3: 1.5rem;
+	--space-4: 2rem;
+	--space-5: 3rem;
+	--space-6: 4.5rem;
+	--gutter: clamp(1rem, 4vw, 2.5rem);
+	--wide: 68rem;
+}
+
+/* fency.events: the same language, tighter for a bout committee's screen full of tables. */
+:root[data-density='compact'] {
+	--accent: #00703c;
+	--text-xs: 0.75rem;
+	--text-sm: 0.8125rem;
+	--text: 0.9375rem;
+	--text-lg: 1.125rem;
+	--text-xl: 1.5rem;
+	--text-2xl: 2rem;
+	--leading: 1.45;
+	--radius: 0px;
+	--radius-sm: 0px;
+	--radius-xs: 0px;
+	--shadow: none;
+	--target: 2.25rem;
+	--space-4: 1.75rem;
+	--space-5: 2.5rem;
+	--space-6: 3.5rem;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+/* No rubber-band bounce past the top and bottom with a trackpad or mouse. Touch
+   keeps it, so pull-to-refresh still works on phones. Only the y axis: on x,
+   Chrome would also lose the two-finger swipe back. */
+@media (pointer: fine) {
+	html {
+		overscroll-behavior-y: none;
+	}
+}
+
+body {
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	font: 400 var(--text) / var(--leading) var(--font-body);
+	color: var(--ink);
+	background: var(--paper);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+	margin: 0 0 var(--space-2);
+	font-family: var(--font-display);
+	font-weight: 700;
+	line-height: 1.12;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
+h1 {
+	font-size: var(--text-2xl);
+}
+
+/* A section's heading has a section's space above it, on whatever page (#911). */
+main h2:not(:first-child),
+:where(main > section:not(:first-child)) {
+	margin-top: var(--space-5);
+}
+
+:where(h2, h3) small {
+	font: 400 var(--text-sm) / 1.2 var(--font-body);
+	color: var(--ink-soft);
+}
+
+/* What doesn't break across lines: a flag and its nation, a date. */
+.nowrap {
+	white-space: nowrap;
+}
+
+/* A table's rank, its first column of numbers, is as wide as its numbers, not a share of the
+   page (#932). */
+:is(th, td).n:first-child {
+	width: 1%;
+}
+
+/* What a table or a figure says of itself, under it or beside its heading: small and soft. */
+.footnote {
+	margin: var(--space-2) 0 0;
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+
+.foil {
+	--tone: var(--foil);
+}
+
+.epee {
+	--tone: var(--epee);
+}
+
+.sabre {
+	--tone: var(--sabre);
+}
+
+.weapon-dot {
+	display: inline-block;
+	flex-shrink: 0;
+	width: 0.55rem;
+	height: 0.55rem;
+	border-radius: 50%;
+	background: var(--tone);
+}
+
+.ui-icon {
+	display: inline-block;
+	flex-shrink: 0;
+	vertical-align: -0.15em;
+}
+
+.weapon-icon.colored {
+	color: var(--tone, currentColor);
+}
+
+@media print {
+	.no-print {
+		display: none;
+	}
+}
+
+h2 {
+	font-size: var(--text-xl);
+}
+
+h3 {
+	font-size: var(--text-lg);
+	line-height: 1.2;
+}
+
+p {
+	margin: 0 0 var(--space-2);
+	max-width: var(--measure);
+	text-wrap: pretty;
+}
+
+:where(a) {
+	color: var(--link);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+:where(a):hover {
+	color: var(--link-hover);
+	text-decoration-thickness: 3px;
+}
+
+img,
+svg {
+	display: block;
+	max-width: 100%;
+}
+
+/* Always visible, always the same: GOV.UK-style high-contrast yellow + ink keyboard focus. */
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 0;
+	box-shadow: inset 0 0 0 2px var(--ink);
+	border-radius: var(--radius-sm);
+}
+
+:where(a):focus-visible {
+	background: var(--focus);
+	color: var(--ink);
+	box-shadow:
+		0 -2px var(--focus),
+		0 4px var(--ink);
+	outline: none;
+	text-decoration: none;
+}
+
+.wrap {
+	width: min(100% - 2 * var(--gutter), var(--wide));
+	margin-inline: auto;
+}
+
+/* The one thing to press: GOV.UK pine green with tactile 2px bottom ledge. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5em;
+	min-height: var(--target);
+	padding: 0 1.05em;
+	font: 700 var(--text) / 1 var(--font-body);
+	color: var(--card);
+	text-decoration: none;
+	background: var(--accent);
+	border: 2px solid transparent;
+	border-radius: var(--radius-sm);
+	box-shadow: 0 2px 0 var(--accent-shadow);
+	cursor: pointer;
+	transition: background 0.12s ease;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+	color: var(--card);
+	background: var(--accent-hover);
+	border-color: transparent;
+}
+
+.button:active:not(:disabled, [aria-disabled='true']) {
+	transform: translateY(2px);
+	box-shadow: none;
+}
+
+.button:focus-visible {
+	background: var(--focus);
+	color: var(--ink);
+	border-color: transparent;
+	box-shadow: 0 2px 0 var(--ink);
+	outline: 3px solid transparent;
+}
+
+.button.quiet {
+	font-weight: 600;
+	color: var(--ink);
+	background: var(--surface);
+	border: 1px solid #d4d6d8;
+	box-shadow: 0 2px 0 #929191;
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+	color: var(--ink);
+	background: #dbdad9;
+	border-color: #c8c7c6;
+}
+
+.button.quiet:focus-visible {
+	background: var(--focus);
+	color: var(--ink);
+	border-color: var(--ink);
+	box-shadow: 0 2px 0 var(--ink);
+}
+
+.button.compact {
+	min-height: 2rem;
+	padding: 0 0.75em;
+	font-size: var(--text-sm);
+}
+
+button:disabled,
+button[aria-disabled='true'] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+	:root[data-density='compact'] {
+		--target: 2.75rem;
+	}
+}
+
+/* A card: a crisp white block with a hairline border. */
+.card {
+	padding: var(--space-3);
+	background: var(--card);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+}
+
+/* What's wider than its place scrolls sideways (a pool's sheet, a bracket, a table on a phone),
+   and an edge with more beyond it is shaded: the shade stays put, and the page's own colour (a
+   card's, in a card), which moves with what's scrolled, covers it once that edge is reached. */
+.scroll {
+	--edge: var(--paper);
+	overflow-x: auto;
+	background:
+		linear-gradient(to right, var(--edge) 40%, transparent) local left / 2.5rem 100% no-repeat,
+		linear-gradient(to left, var(--edge) 40%, transparent) local right / 2.5rem 100% no-repeat,
+		linear-gradient(to right, color-mix(in srgb, var(--ink) 30%, transparent), transparent) scroll
+			left / 0.9rem 100% no-repeat,
+		linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) scroll
+			right / 0.9rem 100% no-repeat;
+}
+
+:is(.card, .panel) .scroll {
+	--edge: var(--card);
+}
+
+summary {
+	font-weight: 700;
+	cursor: pointer;
+}
+
+progress {
+	width: 100%;
+	height: 0.35rem;
+	accent-color: var(--accent);
+}
+
+.wordmark {
+	font: 700 1.2rem / 1 var(--font-display);
+	letter-spacing: -0.025em;
+	text-decoration: none;
+}
+
+.wordmark em {
+	font-style: normal;
+	font-weight: 600;
+	color: var(--brand-green);
+}
+
+/* Crisp 4:3 SVG country flags with sharp 0px corners and a subtle keyline for white fields. */
+.flag-icon {
+	display: inline-block;
+	width: 1.25em;
+	height: 0.9375em;
+	vertical-align: -0.12em;
+	flex-shrink: 0;
+	object-fit: cover;
+	border-radius: 0;
+	outline: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+	outline-offset: -1px;
+}
+
+/* Gold, silver and bronze: podium places and medal counts across the site. */
+.medal {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 2rem;
+	padding: 0.06rem 0.38rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-xs);
+	font-size: 0.75rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.35;
+	text-align: center;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.medal.gold {
+	background: var(--sun-soft);
+	color: var(--sun-ink);
+	border-color: var(--sun-border);
+}
+
+.medal.silver {
+	background: var(--silver-soft);
+	color: var(--silver-ink);
+	border-color: var(--silver-border);
+}
+
+.medal.bronze {
+	background: var(--bronze-soft);
+	color: var(--bronze-ink);
+	border-color: var(--bronze-border);
+}
+
+/* Subtle row highlight for 1st, 2nd and 3rd in results tables, beside the medal badge. */
+tr.podium.gold {
+	background: var(--sun-soft);
+}
+
+tr.podium.silver {
+	background: var(--silver-soft);
+}
+
+tr.podium.bronze {
+	background: var(--bronze-soft);
+}
+
+/* Cut line in a pool ranking table, and those below it. */
+tr.cut-line td {
+	padding-block: 0.35rem;
+	border-top: 1.5px dashed var(--bad);
+	border-bottom: 1px solid var(--rule);
+	background: var(--bad-soft);
+	color: var(--bad);
+	font-size: var(--text-sm);
+	font-weight: 700;
+	text-align: center;
+}
+
+tr.eliminated {
+	color: var(--ink-soft);
+}
+
+@media print {
+	tr.podium,
+	tr.cut-line td {
+		background: none;
+	}
+}
+
+/* Fencing penalty cards: always with their name, never colour alone. */
+.penalty {
+	display: inline-block;
+	padding: 0.1em 0.55em;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	text-align: center;
+	white-space: nowrap;
+	flex-shrink: 0;
+	border: 1px solid var(--control-border);
+	border-radius: var(--radius-xs);
+}
+
+.penalty.yellow,
+.penalty.p-yellow {
+	color: var(--sun-ink);
+	background: var(--sun-soft);
+	border-color: var(--sun-border);
+}
+
+.penalty.red,
+.penalty.p-red {
+	color: var(--bad);
+	background: var(--bad-soft);
+	border-color: var(--bad-border);
+}
+
+.penalty.black,
+.penalty.p-black {
+	color: var(--card);
+	background: var(--ink);
+	border-color: var(--ink);
+}
+
+.kicker {
+	display: inline-block;
+	margin-bottom: var(--space-2);
+	padding: 0.2em 0.65em;
+	font: 600 var(--text-sm) / 1.4 var(--font-body);
+	color: var(--ink-soft);
+	background: var(--surface);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-xs);
+}
+
+.lede {
+	font-size: var(--text-lg);
+}
+
+/* Labels shown only on a phone, where a stacked table's header is hidden. */
+.phone {
+	display: none;
+}
+
+@media (max-width: 40rem) {
+	.phone {
+		display: inline;
+	}
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.skip-link {
+	position: fixed;
+	top: var(--space-1);
+	left: var(--space-1);
+	z-index: 100;
+	padding: var(--space-1) var(--space-2);
+	border: 2px solid var(--ink);
+	border-radius: var(--radius-sm);
+	background: var(--card);
+	color: var(--ink);
+	font-weight: 700;
+	text-decoration: none;
+	transform: translateY(-200%);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+	transform: translateY(0);
+	opacity: 1;
+	pointer-events: auto;
+}
+
+main[tabindex='-1']:focus:not(:focus-visible),
+.pane[tabindex='-1']:focus:not(:focus-visible) {
+	outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		scroll-behavior: auto !important;
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+@media (forced-colors: active) {
+	select,
+	input[list] {
+		appearance: auto;
+		background-image: none;
+		padding-right: 0.8em;
+	}
+
+	.button,
+	.choice-links > :is([aria-current], [aria-pressed='true']),
+	.choice-links > input[type='radio']:checked + label {
+		forced-color-adjust: auto;
+		border: 2px solid ButtonText;
+	}
+
+	:focus-visible {
+		outline: 3px solid Highlight;
+	}
+}
+
+/* Forms: a label above every field, in words; the field big enough to hit and read. */
+.field {
+	display: grid;
+	align-content: start;
+	gap: var(--space-1);
+	margin-bottom: var(--space-3);
+}
+
+.field label {
+	font-weight: 700;
+}
+
+/* A search or a page's filters: each label above its field, the fields in a row that wraps whole,
+   the words' box two wide, and the button at the fields' foot (#910). */
+.filters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(10rem, max-content));
+	align-items: end;
+	gap: var(--space-2);
+	margin-block: var(--space-3);
+}
+
+.filters .field {
+	margin: 0;
+}
+
+.filters .field:has(.input-action) {
+	min-width: 18rem;
+}
+
+.filters .words {
+	grid-column: span 2;
+}
+
+/* More of them, folded until one is set. */
+.filters details {
+	grid-column: 1 / -1;
+}
+
+.filters details[open] > .filters {
+	margin-block: var(--space-2) 0;
+}
+
+@media (max-width: 40rem) {
+	.filters {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.filters .words,
+	.filters .field:has(.input-action) {
+		min-width: 0;
+		grid-column: 1 / -1;
+	}
+}
+
+.hint {
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+}
+
+input:not([type='checkbox'], [type='radio'], [type='hidden']),
+textarea,
+select {
+	width: 100%;
+	min-height: var(--target);
+	padding: 0.6em 0.8em;
+	font: inherit;
+	color: var(--ink);
+	background: var(--card);
+	border: 2px solid var(--input-border);
+	border-radius: var(--radius-sm);
+}
+
+/* Keep dense inline score-sheet table inputs lighter so pool grids stay uncluttered. */
+:where(table) input:not([type='checkbox'], [type='radio'], [type='hidden']) {
+	border-width: 1px;
+	border-color: var(--control-border);
+}
+
+input[type='date']::-webkit-datetime-edit {
+	padding: 0;
+	line-height: 1;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator {
+	margin: 0;
+	padding: 0;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: var(--ink);
+}
+
+/* A choice from a list, or a field that suggests some: one arrow for both, drawn in ink. */
+select,
+input[list] {
+	appearance: none;
+	padding-right: 2.4em;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%230b0c0c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 0.8em center;
+	background-size: 1em;
+}
+
+[data-screen-theme='dark'] :is(select, input[list]) {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23f4f7fb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* The browser's own arrow on a suggesting field: unseen, still there to press. */
+input[list]::-webkit-calendar-picker-indicator {
+	opacity: 0;
+	cursor: pointer;
+}
+
+textarea {
+	min-height: 10em;
+	resize: vertical;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 0;
+	box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+[aria-invalid='true'] {
+	border-color: var(--bad);
+	box-shadow: 0 0 0 3px var(--bad-ring);
+}
+
+/* A message that something went wrong, needs attention, or went right. Always with words, never colour alone. */
+.error,
+.note,
+.warning,
+.callout {
+	padding: var(--space-2) var(--space-3);
+	font-weight: 600;
+	border: 1px solid var(--rule);
+	border-left-width: 4px;
+	border-radius: var(--radius-sm);
+}
+
+.error {
+	color: var(--bad);
+	background: var(--bad-soft);
+	border-color: var(--bad-border);
+	border-left-color: var(--bad);
+}
+
+.note {
+	color: var(--good);
+	background: var(--mint-soft);
+	border-color: var(--accent-border);
+	border-left-color: var(--good);
+}
+
+.warning {
+	color: var(--sun-ink);
+	background: var(--sun-soft);
+	border-color: var(--sun-border);
+	border-left-color: var(--sun);
+}
+
+.callout {
+	color: var(--ink);
+	background: var(--surface);
+	border-color: var(--rule);
+	border-left-color: var(--control-border);
+	font-weight: 400;
+}
+
+:where(.error, .note, .warning, .callout):has(button) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-2);
+}
+
+/* A narrow column for one thing at a time. */
+.narrow {
+	width: min(100% - 2 * var(--gutter), 36rem);
+	margin-inline: auto;
+}
+
+/* On a .wrap: what's in it at reading width, starting at the header's left edge, as every
+   other page does, not centred on its own (#915). */
+.column > * {
+	max-width: 36rem;
+}
+
+/* Plain links that act on something, beside a button. */
+.link-button {
+	padding: 0;
+	font: inherit;
+	font-weight: 600;
+	color: var(--link);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.link-button:hover {
+	color: var(--link-hover);
+	text-decoration-thickness: 3px;
+}
+
+.link-button.danger {
+	color: var(--bad);
+}
+
+/* Choosing a file: the browser's own button, made big enough to press. */
+input[type='file'] {
+	padding: 0.5em;
+}
+
+input[type='file']::file-selector-button {
+	margin-right: 1em;
+	padding: 0.45em 0.9em;
+	font: inherit;
+	font-weight: 600;
+	color: var(--ink);
+	background: var(--surface);
+	border: 1px solid var(--control-border);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+
+/* fency.events' tables (#822): one style on every page, ruled rows under a header, numbers in a
+   column of their own lined up on the right (.n) and all of one width. With no weight of its
+   own (:where), so a page can still set a column's width or wrapping. */
+:where(:root[data-density='compact']) :where(table) {
+	width: 100%;
+	margin-top: var(--space-2);
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+:where(:root[data-density='compact']) :where(th, td) {
+	padding: 0.45em 0.7em;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid var(--rule);
+}
+
+:where(:root[data-density='compact']) :where(thead th) {
+	font-size: var(--text-sm);
+	font-weight: 600;
+	color: var(--ink-soft);
+	border-bottom: 1px solid var(--control-border);
+}
+
+:where(:root[data-density='compact']) :where(th.n, td.n) {
+	text-align: right;
+}
+
+/* Opt in on browsing pages; running an event keeps the compact score-sheet defaults above. */
+:where(.browse-table) :where(th, td) {
+	padding: 0.85rem 0.75rem;
+	border-bottom: 1px solid var(--rule);
+}
+:where(.browse-table) :where(thead th) {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--paper);
+	font-size: var(--text-sm);
+	color: var(--ink-soft);
+	border-bottom-color: var(--control-border);
+}
+:where(.browse-table) :where(.n) {
+	white-space: nowrap;
+}
+:where(.browse-table) :where(tbody tr:hover, tbody tr:focus-within) {
+	background: var(--hover);
+}
+:where(.browse-table) :where(a) {
+	font-weight: 600;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+:where(.browse-table) :where(a:hover) {
+	text-decoration: underline;
+}
+:where(.browse-table) :where(.secondary) {
+	display: block;
+	margin-top: 0.45rem;
+	font-size: var(--text-sm);
+	line-height: 1.45;
+	color: var(--ink-soft);
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 35rem) {
+	:where(.browse-table) :where(th, td) {
+		padding-inline: 0.35rem;
+	}
+}
+
+/* A table of results stacked as cards on a phone (.stack): its header gone, each row's cells
+   running on as lines, the last of them (a place, a score) at the right. */
+@media (max-width: 40rem) {
+	:where(:root[data-density='compact']) :where(table.stack thead) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	:where(:root[data-density='compact']) :where(table.stack tr) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.15rem var(--space-2);
+		padding-block: var(--space-2);
+		border-bottom: 1px solid var(--rule);
+	}
+
+	:where(:root[data-density='compact']) :where(table.stack td, table.stack th) {
+		padding: 0;
+		border: 0;
+	}
+
+	:where(:root[data-density='compact']) :where(table.stack td:empty) {
+		display: none;
+	}
+
+	:where(:root[data-density='compact']) :where(table.stack td:last-child) {
+		margin-left: auto;
+	}
+
+	/* A row's own name, where it has one, is the card's first line. */
+	:where(:root[data-density='compact']) :where(table.stack th[scope='row']) {
+		flex-basis: 100%;
+	}
+
+	:where(:root[data-density='compact']) :where(table.stack td[data-label])::before {
+		content: attr(data-label) ' ';
+		color: var(--ink-soft);
+		font-weight: 400;
+	}
+}
+
+/* ============================================================================
+   Unified Print System (@page, base ink/paper reset, and scoped printing)
+   ============================================================================ */
+
+@media not print {
+	.print-only {
+		display: none !important;
+	}
+}
+
+@page {
+	margin: 12mm;
+}
+
+@page landscape {
+	size: landscape;
+	margin: 10mm;
+}
+
+@media print {
+	html,
+	body {
+		background: #fff !important;
+		color: #000 !important;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	*,
+	*::before,
+	*::after {
+		box-shadow: none !important;
+		text-shadow: none !important;
+	}
+
+	.no-print {
+		display: none !important;
+	}
+
+	.print-landscape {
+		page: landscape;
+	}
+
+	thead {
+		display: table-header-group;
+	}
+
+	tr {
+		break-inside: avoid;
+	}
+
+	a {
+		text-decoration: none;
+	}
+
+	/* Universal scoped printing: printScoped() marks one target with [data-print-active]
+	   and its ancestor chain with [data-print-ancestor] so modals, timetables, captain sheets,
+	   and individual event parts print cleanly in complete isolation. */
+	body[data-print-scope] > :not([data-print-active]):not([data-print-ancestor]),
+	body[data-print-scope]
+		[data-print-ancestor]
+		> :not([data-print-active]):not([data-print-ancestor]) {
+		display: none !important;
+	}
+
+	body[data-print-scope] [data-print-ancestor] {
+		display: block !important;
+		position: static !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		width: auto !important;
+		max-width: none !important;
+		min-height: 0 !important;
+		background: none !important;
+		overflow: visible !important;
+	}
+
+	body[data-print-scope] [data-print-active] {
+		position: static !important;
+		margin: 0 !important;
+		border: 0 !important;
+		max-width: none !important;
+		background: #fff !important;
+		overflow: visible !important;
+	}
+
+	body[data-print-scope='landscape'] [data-print-active],
+	body[data-print-landscape] main {
+		page: landscape;
+	}
+
+	main[data-print]:not([data-print-ancestor])
+		> :not(.print-header):not([data-print-part]):not([data-print-part-ancestor]),
+	main[data-print]
+		[data-print-part-ancestor]
+		> :not([data-print-part]):not([data-print-part-ancestor]) {
+		display: none !important;
+	}
+
+	main[data-print] [data-print-part] {
+		display: block;
+	}
+
+	main[data-print^='slips'] > .print-header,
+	main[data-print^='pools'] > .print-header {
+		display: none;
+	}
+}
+
+/* ============================================================================
+   Unified TV / Big-Screen Broadcast Tokens
+   ============================================================================ */
+
+:root {
+	--tv-bg: #0c1016;
+	--tv-surface: #151b24;
+	--tv-surface-alt: #10151d;
+	--tv-bar-bg: #121720;
+	--tv-border: #263142;
+	--tv-border-active: #3b4f6b;
+	--tv-fg: #f4f7fb;
+	--tv-muted: #9aa7ba;
+	--tv-muted-lit: #d1dae6;
+	--tv-red: #e53935;
+	--tv-green: #22c55e;
+	--tv-gold: #f5b942;
+	--tv-yellow: #facc15;
+	--tv-red-card: #c62828;
+	--tv-badge-bg: #1d2736;
+	--tv-badge-border: #354761;
+	--tv-lamp-off: #232c3a;
+	--tv-overlay: rgba(15, 23, 42, 0.9);
+	--tv-warn-border: rgba(251, 191, 36, 0.55);
+	--tv-warn-fg: #fde68a;
+	--tv-warn-dot: #fbbf24;
+}
+
+[data-screen-theme='dark'] {
+	--paper: var(--tv-bg);
+	--card: var(--tv-surface);
+	--surface: var(--tv-surface-alt);
+	--ink: var(--tv-fg);
+	--ink-soft: var(--tv-muted);
+	--rule: var(--tv-border);
+	--control-border: #5a7294;
+	--hover: #1b2432;
+	--accent: #38bdf8;
+	--accent-soft: rgba(56, 189, 248, 0.14);
+	--accent-border: rgba(56, 189, 248, 0.35);
+	--brand-green: #4ade80;
+	--sun: #f5b942;
+	--sun-soft: rgba(245, 185, 66, 0.16);
+	--sun-ink: #fde68a;
+	--sun-border: rgba(245, 185, 66, 0.48);
+	--silver: #cbd5e1;
+	--silver-soft: rgba(148, 163, 184, 0.16);
+	--silver-ink: #e2e8f0;
+	--silver-border: rgba(203, 213, 225, 0.42);
+	--bronze: #e09153;
+	--bronze-soft: rgba(217, 119, 6, 0.16);
+	--bronze-ink: #fdba74;
+	--bronze-border: rgba(224, 145, 83, 0.48);
+	--good: #4ade80;
+	--mint: rgba(34, 197, 94, 0.24);
+	--mint-soft: rgba(34, 197, 94, 0.14);
+	--bad: #f87171;
+	--bad-soft: rgba(239, 68, 68, 0.16);
+	--bad-border: rgba(248, 113, 113, 0.45);
+	--sky: #60a5fa;
+	--lilac: #a78bfa;
+	--foil: #60a5fa;
+	--epee: #fbbf24;
+	--sabre: #4ade80;
+	--pool-self: #2c384a;
+	background: var(--tv-bg);
+	color: var(--tv-fg);
+}
+
+[data-screen-theme='light'] {
+	background: var(--paper);
+	color: var(--ink);
+}
+
+[data-screen-theme] .medal {
+	font-size: 0.85em;
+	min-width: 2.35em;
+	padding: 0.08em 0.45em;
+}
+
+[data-screen-theme] tr.cut-line td {
+	font-size: 0.8em;
+	padding-block: 0.3em;
+}
+
+[data-screen-theme] .browse-table :where(th, td) {
+	padding: 0.4em 0.55em;
+}
+
+/* Wide venue TV tables split into balanced side-by-side columns so 16:9 displays
+   use available width cleanly and show twice as many rows per screen. */
+.screen-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0 clamp(1.25rem, 2.4vw, 2.5rem);
+	align-items: start;
+}
+
+.screen-split > table {
+	width: 100%;
+}
+
+[data-screen-theme] .screen-split .browse-table {
+	font-size: 0.78em;
+}
+
+[data-screen-theme] .screen-split .browse-table :where(th, td) {
+	padding: 0.24em 0.45em;
+}
+
+@media (max-width: 71.999rem) {
+	.screen-split > table + table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+@media (min-width: 72rem) {
+	.screen-split[data-cols='2'],
+	.screen-split[data-cols='3'] {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 96rem) {
+	.screen-split[data-cols='3'] {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}

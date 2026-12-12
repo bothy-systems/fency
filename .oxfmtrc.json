@@ -1,0 +1,13 @@
+{
+	"useTabs": true,
+	"singleQuote": true,
+	"trailingComma": "none",
+	"printWidth": 100,
+	"svelte": true,
+	"ignorePatterns": [
+		"pnpm-lock.yaml",
+		"desktop/.svelte-kit",
+		"desktop/build",
+		"desktop/src-tauri"
+	]
+}

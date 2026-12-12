@@ -1,0 +1,234 @@
+<script lang="ts">
+	// Per-side starter (1-2-3 / 4-5-6) and reserve lineup selectors inside TeamMatchSheet.svelte.
+	import { Badge } from '@fency/design/ui';
+	import { useI18n } from '../i18n/index.ts';
+	const { t } = useI18n();
+	import type { MatchMeta, TeamLineup } from '@fency/rules/kept';
+	import type { StarterIndex, TeamMember } from '@fency/rules/team';
+
+	const SLOTS_123 = ['1', '2', '3'] as const;
+	const SLOTS_456 = ['4', '5', '6'] as const;
+
+	let {
+		meta,
+		pair,
+		members,
+		lineups,
+		issues,
+		codes = ['', ''],
+		onupdate,
+		onclearsub,
+		onshare
+	}: {
+		meta: MatchMeta;
+		pair: [{ id: string; name: string }, { id: string; name: string }];
+		members: [TeamMember[], TeamMember[]];
+		lineups: [TeamLineup, TeamLineup];
+		issues: [string[], string[]];
+		codes?: [string, string];
+		onupdate: (
+			side: 0 | 1,
+			patch: { starterIndex?: StarterIndex; value?: string; reserve?: string | null }
+		) => void;
+		onclearsub: (side: 0 | 1) => void;
+		onshare?: (teamId: string) => void;
+	} = $props();
+
+	const slotLabels = (side: 0 | 1) => (meta.slots123 === side ? SLOTS_123 : SLOTS_456);
+	const memberLabel = (squad: TeamMember[], id: string | null | undefined) =>
+		id ? (squad.find((m) => m.id === id)?.name ?? '') : '';
+</script>
+
+<section class="lineups">
+	{#each [0, 1] as const as side (side)}
+		{@const labels = slotLabels(side)}
+		{@const team = pair[side]}
+		{@const squad = members[side]}
+		{@const lineup = lineups[side]}
+		{@const code = codes[side]}
+		{@const sub = side === 0 ? meta.sub0 : meta.sub1}
+		<div class="lineup-box">
+			<div class="lineup-head">
+				<h3>
+					{team.name}
+					<small>({labels.join('-')})</small>
+				</h3>
+				<div class="lineup-meta no-print">
+					<Badge tone={lineup.locked ? 'good' : 'warn'} pill size="xs">
+						{lineup.locked ? t('team_captain_locked_short') : t('team_captain_waiting_short')}
+					</Badge>
+					{#if code}
+						<span class="code-mini">{code}</span>
+					{/if}
+					{#if onshare}
+						<button type="button" class="qr-mini" onclick={() => onshare(team.id)}>
+							{t('team_captain_qr_short')}
+						</button>
+					{/if}
+					{#if sub}
+						<button type="button" class="link-button" onclick={() => onclearsub(side)}>
+							{t('team_sub_clear')}
+						</button>
+					{/if}
+				</div>
+			</div>
+			{#if squad.length}
+				<div class="slot-grid">
+					{#each [0, 1, 2] as const as idx (idx)}
+						<label>
+							<span class="slot-num">{labels[idx]}</span>
+							<select
+								value={lineup.starters[idx]}
+								onchange={(e) =>
+									onupdate(side, { starterIndex: idx, value: e.currentTarget.value })}
+							>
+								<option value="">–</option>
+								{#each squad as m (m.id)}
+									<option value={m.id}>{m.name}</option>
+								{/each}
+							</select>
+							<span class="slot-written print-only">{memberLabel(squad, lineup.starters[idx])}</span
+							>
+						</label>
+					{/each}
+					<label>
+						<span class="slot-num">{t('team_reserve_short')}</span>
+						<select
+							value={lineup.reserve ?? ''}
+							onchange={(e) => onupdate(side, { reserve: e.currentTarget.value || null })}
+						>
+							<option value="">–</option>
+							{#each squad as m (m.id)}
+								<option value={m.id}>{m.name}</option>
+							{/each}
+						</select>
+						<span class="slot-written print-only">{memberLabel(squad, lineup.reserve)}</span>
+					</label>
+				</div>
+				{#if issues[side].length}
+					<p class="hint warn-text no-print">{issues[side].join(' · ')}</p>
+				{/if}
+			{:else}
+				<p class="hint">{t('team_no_members_for_lineup')}</p>
+			{/if}
+		</div>
+	{/each}
+</section>
+
+<style>
+	.lineups {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+	}
+	.lineup-box {
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		background: var(--card);
+	}
+	.lineup-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1);
+		min-height: 1.75rem;
+		margin-bottom: var(--space-2);
+	}
+	.lineup-head h3 {
+		margin: 0;
+		font-size: 1rem;
+	}
+	.lineup-meta {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.78rem;
+	}
+	.code-mini {
+		padding: 0.08rem 0.4rem;
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-xs);
+		background: var(--paper);
+		font-family: var(--font-mono);
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		color: var(--ink);
+		white-space: nowrap;
+	}
+	.qr-mini {
+		padding: 0.1rem 0.45rem;
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-xs);
+		background: var(--paper);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.qr-mini:hover {
+		background: var(--hover);
+	}
+	.slot-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-1) var(--space-2);
+	}
+	@media (max-width: 36rem) {
+		.slot-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.slot-grid label {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-width: 0;
+		font-size: var(--text-sm);
+	}
+	.slot-num {
+		display: inline-grid;
+		place-items: center;
+		flex: 0 0 auto;
+		width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 999px;
+		background: var(--paper);
+		border: 1px solid var(--control-border);
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: var(--ink-soft);
+	}
+	.slot-grid select {
+		flex: 1;
+		min-width: 0;
+	}
+	.warn-text {
+		color: var(--sun-ink);
+		margin-top: var(--space-1);
+	}
+	@media print {
+		.lineups {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			margin-bottom: 8pt;
+		}
+		.lineup-box {
+			padding: 6pt 8pt;
+			border-color: #000;
+		}
+		.slot-grid select {
+			display: none;
+		}
+		.slot-written {
+			display: inline-block;
+			flex: 1;
+			min-height: 1.2em;
+			border-bottom: 0.75pt solid #000;
+			font-size: 9pt;
+		}
+	}
+</style>

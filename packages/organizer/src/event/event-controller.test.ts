@@ -1,0 +1,270 @@
+import { put } from '@fency/rules/competition';
+import { Log } from '@fency/rules/log';
+import { flushSync } from 'svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CompetitionSession, CoordinatorCallbacks } from '../coordinator.ts';
+import type { EventData } from '../data/api.ts';
+import { createDesktopGateway } from '../data/desktop.ts';
+import { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+import { createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
+import { createEventController } from './event-controller.svelte.ts';
+
+let captured: CoordinatorCallbacks | null = null;
+
+vi.mock('../coordinator.ts', () => ({
+	attachCompetition: (_org: unknown, _compId: string, handlers: CoordinatorCallbacks) => {
+		captured = handlers;
+		return vi.fn();
+	}
+}));
+
+function makeEventData(): EventData {
+	return {
+		competition: {
+			id: 'c1',
+			name: 'Spring Open',
+			slug: 'spring-open',
+			starts: '2026-05-01',
+			ends: '2026-05-02',
+			venue: 'Arena',
+			country: 'GBR',
+			published: false,
+			test: false,
+			pistes: ['1', '2']
+		},
+		event: {
+			id: 'e1',
+			weapon: 'foil',
+			gender: 'men',
+			category: 'Senior',
+			format: 'standard'
+		},
+		events: [],
+		bf: false,
+		referees: [{ id: 'r1', label: 'Ref One', club: 'Club A', here: true }]
+	};
+}
+
+function makeInMemorySession(entries: [string, unknown][] = []): CompetitionSession {
+	const log = new Log('dev-1', []);
+	for (const [k, v] of entries) log.write(k, v);
+	return {
+		log,
+		write: async (sets) => {
+			for (const [k, v] of sets) log.write(k, v);
+		},
+		mergeLocal: () => false,
+		sync: async () => undefined,
+		events: () => ['e1'],
+		authExpired: () => false,
+		refused: () => 0,
+		waiting: () => 0
+	};
+}
+
+describe('createEventController', () => {
+	beforeEach(() => {
+		captured = null;
+	});
+
+	it('projects entered/present fencers, draws pools with pre-pool snapshot, scores bouts, and undoes', async () => {
+		const snapshotNow = vi.fn(async () => null);
+		const desktop = {
+			...createDesktopGateway(false),
+			available: true,
+			vault: { ...createDesktopGateway(false).vault, snapshotNow }
+		};
+		const { organizer } = createStubOrganizer({
+			desktop,
+			account: { id: 'u1', email: 'a@example.com', name: 'Alice' }
+		});
+		const data = makeEventData();
+
+		const { value, cleanup } = inRoot(() => {
+			const session = new CompetitionSessionStore(organizer, 'c1');
+			const ctrl = createEventController(
+				() => data,
+				organizer,
+				() => session
+			);
+			return { session, ctrl };
+		});
+
+		const stop = value.session.connect();
+		const seedWrites: [string, unknown][] = [
+			put('fencer', 'e1', 'f1', {
+				given: 'Alpha',
+				family: 'One',
+				club: 'Club A',
+				nation: 'GBR',
+				licence: '',
+				rank: 1
+			}),
+			put('present', 'e1', 'f1', true),
+			put('fencer', 'e1', 'f2', {
+				given: 'Beta',
+				family: 'Two',
+				club: 'Club B',
+				nation: 'GBR',
+				licence: '',
+				rank: 2
+			}),
+			put('present', 'e1', 'f2', true),
+			put('fencer', 'e1', 'f3', {
+				given: 'Gamma',
+				family: 'Three',
+				club: 'Club C',
+				nation: 'GBR',
+				licence: '',
+				rank: 3
+			}),
+			put('present', 'e1', 'f3', true),
+			put('fencer', 'e1', 'f4', {
+				given: 'Delta',
+				family: 'Four',
+				club: 'Club D',
+				nation: 'GBR',
+				licence: '',
+				rank: 4
+			}),
+			put('present', 'e1', 'f4', true)
+		];
+		captured?.onOpen(makeInMemorySession(seedWrites));
+		flushSync();
+
+		expect(value.ctrl.entered).toHaveLength(4);
+		expect(value.ctrl.present).toHaveLength(4);
+		expect(value.ctrl.showing).toBe('entries');
+
+		// Draw pools stage 1.
+		const poolStage = value.ctrl.poolStages[0];
+		if (!poolStage) throw new Error('Expected pool stage');
+		value.ctrl.draw(poolStage);
+		flushSync();
+
+		expect(snapshotNow).toHaveBeenCalledWith('c1', 'pre-pool-draw');
+		expect(value.ctrl.showing).toBe('pools');
+		const drawn = value.ctrl.poolStages[0]?.drawn;
+		const firstBout = drawn?.pools[0]?.bouts[0];
+		if (!drawn || !firstBout) throw new Error('Expected drawn pool bout');
+
+		// Score first bout and verify undo reverts it.
+		await value.ctrl.scorePoolBout(drawn.draw, firstBout, [5, 2], 'right');
+		flushSync();
+		expect(value.ctrl.poolStages[0]?.drawn?.pools[0]?.bouts[0]?.result?.hits).toEqual([5, 2]);
+		expect(value.session.canUndo).toBe(true);
+
+		value.ctrl.undo();
+		await Promise.resolve();
+		flushSync();
+		expect(value.ctrl.poolStages[0]?.drawn?.pools[0]?.bouts[0]?.result).toBeNull();
+
+		stop();
+		cleanup();
+	});
+
+	it('records and removes disciplinary cards and manages deriving overlay', async () => {
+		const { organizer } = createStubOrganizer({
+			account: { id: 'u1', email: 'a@example.com', name: 'Alice' }
+		});
+		const data = makeEventData();
+
+		const { value, cleanup } = inRoot(() => {
+			const session = new CompetitionSessionStore(organizer, 'c1');
+			const ctrl = createEventController(
+				() => data,
+				organizer,
+				() => session
+			);
+			return { session, ctrl };
+		});
+
+		const stop = value.session.connect();
+		captured?.onOpen(
+			makeInMemorySession([
+				put('fencer', 'e1', 'f1', {
+					given: 'Alpha',
+					family: 'One',
+					club: 'Club A',
+					nation: 'GBR',
+					licence: '',
+					rank: null
+				})
+			])
+		);
+		flushSync();
+
+		await value.ctrl.recordCard('f1', 'yellow', 'Piste 1');
+		flushSync();
+		expect(value.ctrl.given).toHaveLength(1);
+		expect(value.ctrl.given[0]?.colour).toBe('yellow');
+
+		const cardId = value.ctrl.given[0]?.id;
+		if (!cardId) throw new Error('Expected card id');
+		await value.ctrl.removeCard(cardId);
+		flushSync();
+		expect(value.ctrl.given).toHaveLength(0);
+
+		expect(value.ctrl.dismissOverlay()).toBe(false);
+		value.ctrl.deriving = 'pools';
+		expect(value.ctrl.dismissOverlay()).toBe(true);
+		expect(value.ctrl.deriving).toBeNull();
+
+		stop();
+		cleanup();
+	});
+});
+
+import { readiness } from './readiness.ts';
+import { reviewSchedule } from './schedule-review.ts';
+it('waits for a legal pool and reviews absences before recommending a draw', () => {
+	const { organizer } = createStubOrganizer();
+	const { log } = makeInMemorySession();
+	const current = () => readiness(log.read(), 'e1', false, organizer.i18n.t);
+	for (const id of ['a', 'b', 'c', 'd']) {
+		log.write(
+			...put('fencer', 'e1', id, {
+				given: id,
+				family: 'Example',
+				rank: null,
+				club: '',
+				licence: '',
+				nation: ''
+			})
+		);
+		if (id === 'a' || id === 'b') log.write(...put('present', 'e1', id, true));
+	}
+	expect(current().target).toBe('check');
+	log.write(...put('present', 'e1', 'c', true));
+	expect(current()).toMatchObject({ part: 'entries', attention: true });
+	log.write(...put('present', 'e1', 'd', true));
+	expect(current()).toMatchObject({ part: 'pools', target: 'draw' });
+});
+const row = (place: string, time: string) => ({
+	place,
+	where: { time, piste: '1', referee: '' }
+});
+it('keeps manually timed assignments and detects overlap with the retained slot', () => {
+	const proposed = [row('a', '09:00'), row('b', '09:30')];
+	const existing = [row('a', '09:15')];
+	const preview = reviewSchedule(proposed, existing, true, 30);
+	expect(preview.changes).toEqual([proposed[1]]);
+	expect(preview.collisions).toHaveLength(1);
+	expect(reviewSchedule(proposed, existing, false, 30).collisions).toEqual([]);
+});
+it('warns about another event only when intervals on the same piste and day intersect', () => {
+	const slot = {
+		name: 'Junior',
+		minutes: 75,
+		where: { ...row('x', '09:00').where, date: '2027-10-01' }
+	};
+	const review = (time: string, date = '2027-10-01', piste = '1') =>
+		reviewSchedule([{ place: 'a', where: { time, date, piste, referee: '' } }], [], true, 30, [
+			slot
+		]);
+	expect(review('10:14').overlaps).toEqual(['Junior · 1 · 09:00 / 10:14']);
+	expect(review('10:15').overlaps).toEqual([]);
+	expect(review('08:30').overlaps).toEqual([]);
+	expect(review('09:00', '2027-10-02').overlaps).toEqual([]);
+	expect(review('09:00', undefined, '2').overlaps).toEqual([]);
+});

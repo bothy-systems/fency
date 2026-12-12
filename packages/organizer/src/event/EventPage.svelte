@@ -1,0 +1,521 @@
+<script lang="ts">
+	import { PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
+	import { formatBackupTime } from '../controllers/backups.svelte.ts';
+	import { keys, type DrawnPools } from '@fency/rules/competition';
+	import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
+	import { tick } from 'svelte';
+	import { useI18n } from '../i18n/index.ts';
+	const { path: pagePath, title, dates, t } = useI18n();
+	import { useOrganizer } from '../organizer.ts';
+	import { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+	import Cards from './Cards.svelte';
+	import Derive from './Derive.svelte';
+	import Elimination from './Elimination.svelte';
+	import Entries from './Entries.svelte';
+	import { readiness } from './readiness.ts';
+	import EventActions from './EventActions.svelte';
+	import EventBar from './EventBar.svelte';
+	import EventResults from './EventResults.svelte';
+	import Format from './Format.svelte';
+	import Pools from './Pools.svelte';
+	import PoolSchedule from './PoolSchedule.svelte';
+	import Questions from './Questions.svelte';
+	import Seeding from './Seeding.svelte';
+	import SourceBanner from './SourceBanner.svelte';
+	import Sparring from './Sparring.svelte';
+	import TeamEntries from './TeamEntries.svelte';
+	import TeamMatchSheet from './TeamMatchSheet.svelte';
+	import { stageTab } from './bouts.ts';
+	import { createEventController } from './event-controller.svelte.ts';
+	import { buildPrintMeta, handleEventKeydown, listenScopedEventPrint } from './event-helpers.ts';
+	import type { EventData } from './Event.svelte';
+	import type { Place } from './give.ts';
+	import { keepTab } from './tab.ts';
+
+	let { data }: { data: EventData } = $props();
+	const organizer = useOrganizer();
+	const competitionId = $derived(data.competition.id);
+	const session = $derived(new CompetitionSessionStore(organizer, competitionId));
+	import { setReservations, otherReservations } from './schedule-review.ts';
+	let starts = $state<Record<number, string>>({});
+	const reserved = $derived(
+		otherReservations(
+			session.log,
+			data.event.id,
+			(data.events ?? []).map((e) => ({ ...e, name: title(e) })),
+			data.competition.starts
+		)
+	);
+	setReservations(() => reserved);
+	const ctrl = createEventController(
+		() => data,
+		organizer,
+		() => session
+	);
+
+	$effect(() => session.connect());
+	$effect(() => ctrl.syncLocalServer());
+	$effect(() => ctrl.syncNamedTab());
+
+	function submitMove(submitted: SubmitEvent, inRound: DrawnPools) {
+		submitted.preventDefault();
+		const form = submitted.currentTarget as HTMLFormElement;
+		const moved = ctrl.moveFencer(
+			inRound,
+			form.mover.value as string,
+			form.swap.value as string,
+			Number(form.pool.value),
+			form.reason.value
+		);
+		if (moved) form.reset();
+	}
+
+	let printing = $state<string>();
+	let printedAt = $state('');
+	let mainEl: HTMLElement | undefined;
+	const printMeta = $derived(
+		buildPrintMeta(
+			dates,
+			printedAt ? t('print_printed_at', { value1: printedAt }) : '',
+			data.competition
+		)
+	);
+	async function paper(part: string) {
+		printing = part;
+		printedAt = printTimestamp();
+		await tick();
+		printPart(mainEl, part, {
+			landscape: part.startsWith('tableau'),
+			onDone: () => {
+				if (printing === part) printing = undefined;
+			}
+		});
+	}
+	$effect(() =>
+		listenScopedEventPrint(
+			() => ctrl.showing,
+			() => mainEl,
+			paper
+		)
+	);
+	let backup = $state('');
+	$effect(() => {
+		if (!organizer.desktop.available || ctrl.showing !== 'results' || !ctrl.results?.final) return;
+		const id = data.competition.id;
+		let active = true;
+		backup = '';
+		void organizer.desktop.vault
+			.status(id)
+			.then((status) => {
+				if (active && status?.lastSnapshotAt) backup = formatBackupTime(status.lastSnapshotAt);
+			})
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	});
+</script>
+
+<svelte:head><title>{title(data.event)} · {data.competition.name}</title></svelte:head>
+<svelte:document onsubmit={(submitted) => keepTab(submitted, ctrl.eventId, ctrl.showing)} />
+<svelte:window
+	onbeforeunload={(leaving) => session.saving && leaving.preventDefault()}
+	onkeydown={(ev) =>
+		handleEventKeydown(ev, {
+			canUndo: session.canUndo,
+			undo: ctrl.undo,
+			parts: ctrl.parts,
+			openTab: ctrl.open,
+			dismissOverlay: () => ctrl.dismissOverlay()
+		})}
+/>
+
+<!-- Beside a round's pools, or the tableau's ready bouts: referees for them, and free pistes. -->
+{#snippet give(wanting: Place[], label: string)}
+	{#if ctrl.working.length && wanting.some((one) => !one.where.referee)}
+		<button class="button quiet" onclick={() => ctrl.share(wanting)}>{label}</button>
+	{/if}
+	{#if data.competition.pistes?.length && wanting.some((one) => !one.where.piste)}
+		<button class="button quiet" onclick={() => ctrl.share(wanting, 'pistes')}
+			>{t('free_pistes')}</button
+		>
+	{/if}
+{/snippet}
+
+{#snippet unsigned()}
+	{#if ctrl.absent.length}
+		<p class="hint">
+			{t('given_nothing_as_41fe40', {
+				value1: ctrl.absent.map((one) => one.label).join(', ')
+			})}
+		</p>
+	{/if}
+{/snippet}
+
+<main class="wrap" data-print={printing} bind:this={mainEl}>
+	<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
+	<h1>{title(data.event)}</h1>
+	<EventBar
+		competitionId={data.competition.id}
+		parts={ctrl.parts}
+		showing={ctrl.showing}
+		ready={session.ready}
+		connected={session.connected}
+		authExpired={session.authExpired}
+		waiting={session.waiting}
+		unsent={session.unsent}
+		saving={session.saving}
+		unsaved={session.unsaved}
+		onselect={ctrl.open}
+	/>
+
+	{#if ctrl.removed}
+		<p class="error clash" role="alert">
+			{t('this_event_has_054e23')}
+			<a href={pagePath('/competitions/' + data.competition.id)}
+				>{t('the_competitions_page_5f93bf')}</a
+			>
+			{t('to_bring_it_5bea16')}
+		</p>
+	{/if}
+	{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published}
+		<p class="hint">
+			{t('event_not_published_notice')}
+			<a href={pagePath('/competitions/' + data.competition.id)}
+				>{t('publish_live_results_502ee6')}</a
+			>
+		</p>
+	{/if}
+	<Questions
+		clashes={ctrl.clashes}
+		log={session.log}
+		event={ctrl.eventId}
+		device={session.device}
+		onpick={(key, value) => ctrl.pickClash(key, value)}
+	/>
+	{#if ctrl.sourceInfo}
+		<SourceBanner
+			status={ctrl.sourceInfo}
+			competitionId={data.competition.id}
+			parentEvent={ctrl.parentEvent}
+			drawn={ctrl.summary.anyDrawn}
+			onrefresh={ctrl.refreshSource}
+		/>
+	{/if}
+	{#snippet outcome()}
+		<section aria-labelledby="results" class:away={ctrl.away('results')}>
+			{#if ctrl.results?.final}
+				<p class="closeout no-print">
+					<a href={pagePath('/competitions/' + data.competition.id)}
+						>{data.competition.published ? t('published_2ef42e') : t('not_published_c65200')}{data
+							.competition.test
+							? ' · ' + t('competition_test')
+							: ''}</a
+					>
+					{#if ctrl.clashes.length}<a href="#settle"
+							>{t('value1_to_settle_99b84c', { value1: ctrl.clashes.length })}</a
+						>{/if}
+					<a href={pagePath('/competitions/' + data.competition.id) + '#settings'}
+						>{backup ? t('backups_last_snapshot', { value1: backup }) : t('backups_title')}</a
+					>
+				</p>
+			{/if}
+			<EventResults
+				{data}
+				log={session.log}
+				isTeam={ctrl.isTeam}
+				isSparring={ctrl.isSparring}
+				results={ctrl.results}
+				poolStages={ctrl.poolStages}
+				deStages={ctrl.deStages}
+				eventStages={ctrl.eventStages}
+				entrySeeds={ctrl.entrySeeds}
+				given={ctrl.given}
+				entered={ctrl.entered}
+				{paper}
+			/>
+		</section>
+	{/snippet}
+	{#if ctrl.results?.final}{@render outcome()}{/if}
+
+	<section aria-labelledby="entries" class:away={ctrl.away('entries')}>
+		{#if ctrl.isTeam}
+			<TeamEntries
+				competitionId={data.competition.id}
+				event={ctrl.eventId}
+				eventTitle={title(data.event)}
+				events={data.events ?? []}
+				log={session.log}
+				entered={ctrl.entered}
+				present={ctrl.present}
+				seeds={ctrl.entrySeeds}
+				ready={session.ready}
+				drawnIn={ctrl.summary.drawnIn}
+				set={ctrl.write}
+				id={ctrl.newId}
+			/>
+		{:else}
+			<Entries
+				event={ctrl.eventId}
+				kind={data.event}
+				bf={data.bf}
+				payments={data.payments}
+				country={data.competition.country ?? ''}
+				rankings={ctrl.rankings}
+				seeding={ctrl.seeding}
+				entered={ctrl.entered}
+				present={ctrl.present}
+				seeds={ctrl.entrySeeds}
+				ready={session.ready}
+				drawnIn={ctrl.isSparring ? ctrl.sparringFencedIds : ctrl.summary.drawnIn}
+				drawn={ctrl.isSparring
+					? ctrl.sparringList.length > 0
+					: ctrl.poolStages.some((stage) => Boolean(stage.drawn))}
+				sparring={ctrl.isSparring}
+				{paper}
+				set={ctrl.write}
+				id={ctrl.newId}
+			/>
+		{/if}
+	</section>
+
+	{#if ctrl.isSparring && ctrl.sparringResults}
+		<section aria-labelledby="sparring" class:away={ctrl.away('sparring')}>
+			<Sparring
+				entered={ctrl.entered}
+				present={ctrl.present}
+				bouts={ctrl.sparringList}
+				standings={ctrl.sparringResults}
+				onrecord={(record) => ctrl.recordSparring(record)}
+				onremove={(boutId) => ctrl.removeSparring(boutId)}
+			/>
+		</section>
+	{:else}
+		<section aria-labelledby="format" class:away={ctrl.away('format')}>
+			<Format
+				list={ctrl.list}
+				eventStages={ctrl.eventStages}
+				team={ctrl.isTeam}
+				country={data.competition.country ?? ''}
+				reshape={ctrl.reshape}
+			/>
+		</section>
+	{/if}
+
+	{#each ctrl.eventStages as stage, stageIndex (stageTab(stage))}
+		{@const tabId = stageTab(stage)}
+		{@const prevKind = stageIndex > 0 ? (ctrl.eventStages[stageIndex - 1]?.kind ?? null) : null}
+		{@const stageLabel = ctrl.parts.find(([part]) => part === tabId)?.[1] ?? tabId}
+		{#snippet derivePanel()}
+			{#if ctrl.deriving === tabId}
+				<Derive
+					{stage}
+					{stageLabel}
+					parentEvent={data.event}
+					competitionId={data.competition.id}
+					oncreate={(childId, slice, selected) =>
+						ctrl.createDerived(stage, childId, slice, selected)}
+					onclose={() => (ctrl.deriving = null)}
+				/>
+			{/if}
+		{/snippet}
+		{#if stage.kind === 'pools'}
+			<section aria-labelledby={tabId} class:away={ctrl.away(tabId)}>
+				<Pools
+					bind:start={starts[stage.ordinal]}
+					{stage}
+					total={ctrl.poolStages.length}
+					sheetHeader={{
+						eyebrow: data.competition.name,
+						title: title(data.event),
+						meta: printMeta
+					}}
+					beforeKind={prevKind}
+					laterDrawn={ctrl.summary.laterDrawn}
+					entered={ctrl.entered}
+					present={ctrl.present}
+					drawnIn={ctrl.summary.drawnIn}
+					missing={ctrl.missing}
+					list={ctrl.list}
+					seeding={ctrl.seeding}
+					exemptNow={ctrl.exemptNow}
+					refused={ctrl.refused}
+					referees={ctrl.working.length}
+					cards={ctrl.given}
+					{unsigned}
+					split={ctrl.split}
+					thrown={(r) => Boolean(ctrl.thrown(keys.pools(ctrl.eventId, r)))}
+					choose={(r, sizes) => ctrl.chooseSplit(r, sizes)}
+					restoreFencers={() => ctrl.restoreMissingFencers()}
+					restore={(r) => ctrl.restorePools(r)}
+					discard={(r) => ctrl.discardPools(r)}
+					draw={ctrl.draw}
+					capacity={data.competition.pistes?.length ?? 0}
+					waveMinutes={(size) => defaultPoolWaveMinutes(size, data.event.weapon, data.event.format)}
+					pistesPerPool={ctrl.poolPistes(stage)}
+					onpistes={(count) => ctrl.setPoolPistes(stage.ordinal, count)}
+					score={(draws, bout, hits, winner) => ctrl.scorePoolBout(draws, bout, hits, winner)}
+					status={(draws, fencer, status) => ctrl.setPoolStatus(draws, fencer, status)}
+					where={(place, where) => ctrl.setWhere(place, where)}
+					late={(draws, fencer, pool) => ctrl.setLate(draws, fencer, pool)}
+					unmove={(draws, fencer) => ctrl.unmove(draws, fencer)}
+					move={submitMove}
+					oncard={ctrl.recordCard}
+					onback={ctrl.removeCard}
+					{give}
+					{paper}
+					sourceOrder={ctrl.sourceOrder}
+					onderive={() => (ctrl.deriving = ctrl.deriving === tabId ? null : tabId)}
+					derive={derivePanel}
+					onopenmatch={ctrl.isTeam
+						? (draws, bout, heading) => ctrl.openPoolTeamMatch(draws, bout, heading)
+						: undefined}
+				>
+					{#snippet schedule()}
+						{#if stage.drawn}
+							<PoolSchedule
+								bind:startTime={starts[stage.ordinal]}
+								{data}
+								drawn={stage.drawn}
+								round={stage.ordinal}
+								refs={ctrl.working}
+								onwrites={(writes, silent) => ctrl.write(writes, Boolean(silent))}
+							/>
+						{/if}
+					{/snippet}
+					{#if stage.stage === 1 && !stage.drawn}<Seeding
+							rankings={ctrl.rankings}
+							present={ctrl.present}
+							change={() => ctrl.open('entries')}
+						/>{/if}</Pools
+				>
+			</section>
+		{:else if stage.stage === 1 || stage.before || stage.table}
+			<section aria-labelledby={tabId} class:away={ctrl.away(tabId)}>
+				<Elimination
+					log={session.log}
+					event={ctrl.eventId}
+					{stage}
+					totalDe={ctrl.deStages.length}
+					entered={ctrl.entered}
+					present={ctrl.present}
+					drawnIn={ctrl.summary.drawnIn}
+					seeding={ctrl.seeding}
+					exemptNow={ctrl.exemptNow}
+					venuePistes={data.competition.pistes ?? []}
+					workingRefs={ctrl.working}
+					weapon={data.event.weapon}
+					format={data.event.format}
+					eventDate={data.competition.starts}
+					heading={`${data.competition.name} · ${title(data.event)}`}
+					thrown={Boolean(ctrl.thrown(keys.tableau(ctrl.eventId, stage.ordinal)))}
+					cards={ctrl.given}
+					{unsigned}
+					make={(submitted) => {
+						submitted?.preventDefault();
+						ctrl.make(stage);
+					}}
+					restore={() => ctrl.restoreTableau(stage.ordinal)}
+					discard={() => ctrl.discardTableau(stage.ordinal)}
+					where={(bout, where) => ctrl.setWhere(bout.place, where)}
+					onwrites={(writes, silent) => ctrl.write(writes, Boolean(silent))}
+					onbranch={(bout) => ctrl.branchDeBout(stage, bout)}
+					score={(key, pair, hits, winner, out) =>
+						ctrl.scoreDeBout(stage, key, pair, hits, winner, out)}
+					oncard={ctrl.recordCard}
+					onback={ctrl.removeCard}
+					{give}
+					{paper}
+					sourceOrder={ctrl.sourceOrder}
+					onderive={() => (ctrl.deriving = ctrl.deriving === tabId ? null : tabId)}
+					derive={derivePanel}
+					onopenmatch={ctrl.isTeam
+						? (tableId, bout, heading) => ctrl.openDeTeamMatch(tableId, bout, heading)
+						: undefined}
+				/>
+			</section>
+		{/if}
+	{/each}
+	{#if ctrl.present.length}
+		<section aria-labelledby="cards" class:away={ctrl.away('cards')}>
+			<Cards
+				given={ctrl.given}
+				excluded={ctrl.summary.excluded}
+				present={ctrl.present}
+				bouts={ctrl.activeBouts}
+				exclude={ctrl.exclude}
+				note={ctrl.recordCard}
+				back={ctrl.removeCard}
+			/>
+		</section>
+	{/if}
+
+	<datalist id="referees">
+		{#each ctrl.working as referee (referee.id)}<option value={referee.label}></option>{/each}
+	</datalist>
+
+	{#if !ctrl.results?.final}{@render outcome()}{/if}
+
+	{#if ctrl.openMatch}
+		<TeamMatchSheet
+			competitionId={data.competition.id}
+			event={ctrl.eventId}
+			eventTitle={title(data.event)}
+			log={session.log}
+			matchId={ctrl.openMatch.matchId}
+			heading={ctrl.openMatch.heading}
+			teams={ctrl.openMatch.teams}
+			onwrites={(writes) => ctrl.write(writes)}
+			onsyncscore={ctrl.openMatch.onsyncscore}
+			onclose={() => (ctrl.openMatch = null)}
+		/>
+	{/if}
+</main>
+{#if session.ready && !ctrl.removed}
+	<EventActions
+		parts={ctrl.parts}
+		showing={ctrl.showing}
+		undoing={ctrl.undoing}
+		next={readiness(session.log, ctrl.eventId, ctrl.isSparring, t, ctrl.eventStages)}
+		clashes={ctrl.clashes.length}
+		onopen={ctrl.open}
+		onundo={ctrl.undo}
+	/>
+{/if}
+
+<style>
+	.closeout {
+		display: flex;
+		gap: 1rem;
+		flex-wrap: wrap;
+		font-size: var(--text-sm);
+	}
+	main {
+		--wide: 104rem;
+		padding-block: var(--space-4) var(--space-6);
+	}
+	@media screen {
+		/* Leave space for the sticky controls when tabbing through a long score sheet. */
+		main:has(+ :global(.event-actions)) :global(:focus) {
+			scroll-margin-bottom: calc(var(--status-height, 0px) + 7rem);
+		}
+		.away {
+			display: none;
+		}
+	}
+	section {
+		min-width: 0;
+		margin-top: var(--space-2);
+	}
+	h1 {
+		margin-top: var(--space-2);
+	}
+	@media print {
+		main:not([data-print]) .away {
+			display: none;
+		}
+		section {
+			margin-top: var(--space-2);
+		}
+	}
+</style>

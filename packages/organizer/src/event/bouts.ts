@@ -1,0 +1,559 @@
+// Shared naming for stage tabs and bout locations (`at` on recorded cards), matching the
+// referee phone view so cards recorded on either screen appear against the same bout.
+import type { useI18n } from '../i18n/index.ts';
+import {
+	arrange,
+	deriveFromStage,
+	exemptCount,
+	parseEntries,
+	put,
+	stageSeeds,
+	tableauBouts,
+	tableScore,
+	type DeStage,
+	type Details,
+	type DrawnPools,
+	type DrawnTableau,
+	type EventSource,
+	type EventStage,
+	type Fencer,
+	type PoolStage,
+	type Round,
+	type SeedingConfig,
+	type SourceSlice,
+	type Where
+} from '@fency/rules/competition';
+import { assignBranch } from '@fency/rules/pods';
+import type { SparringBout } from '@fency/rules/sparring';
+import { at as elementAt, sure } from '@fency/rules/sure';
+import type { Place } from './give.ts';
+
+type I18n = Pick<ReturnType<typeof useI18n>, 't' | 'label'>;
+
+/** The tab id for a round of pools: 'pools' for round 1, 'pools-2' for round 2, and so on. */
+export const poolTab = (round: number) => (round === 1 ? 'pools' : `pools-${round}`);
+
+/** The tab id for a direct elimination stage: 'elimination', 'elimination-2', and so on. */
+export const deTab = (round: number) => (round === 1 ? 'elimination' : `elimination-${round}`);
+
+/** The tab id for any playable stage. */
+export const stageTab = (stage: Pick<EventStage, 'kind' | 'ordinal'>) =>
+	stage.kind === 'pools' ? poolTab(stage.ordinal) : deTab(stage.ordinal);
+
+/** A pool's name as cards record it: "Pool 1", or "Round 2, pool 1" in multi-round events. */
+export const poolName = ({ t }: Pick<I18n, 't'>, round: number, total: number, number: number) =>
+	`${total > 1 ? t('round_value1_pool_155861', { value1: round }) : t('pool_f13024')} ${number}`;
+
+/** A pool bout's location as cards record it ("Pool 1, bout 3"). */
+export const poolBoutAt = (
+	i18n: Pick<I18n, 't'>,
+	round: number,
+	total: number,
+	poolNumber: number,
+	boutNumber: number
+) =>
+	i18n.t('value1_bout_value2_860ae7', {
+		value1: poolName(i18n, round, total, poolNumber),
+		value2: boutNumber
+	});
+
+/** A direct elimination bout's location as cards record it ("Semi-finals, bout 1", "Final"). */
+export const deBoutAt = (
+	{ t, label: say }: I18n,
+	bout: { name: string; key: string; number: number },
+	ordinal = 1,
+	totalDe = 1
+) => {
+	const single =
+		bout.name === 'Final' ||
+		bout.key === '3/1' ||
+		(bout.key.startsWith('p/') && bout.key.split('/')[2] === '2');
+	const base = `${say(bout.name)}${single ? '' : t('bout_value1_49b6c0', { value1: bout.number })}`;
+	return totalDe > 1 ? `DE ${ordinal}, ${base}` : base;
+};
+
+export type BoutChoice = {
+	at: string;
+	label: string;
+	fencers: [string, string];
+};
+
+/** Every active pool, DE, or sparring bout in the event, for attaching a card on the Cards tab. */
+export function boutChoices(
+	i18n: I18n,
+	eventStages: EventStage[],
+	sparring: SparringBout[] = []
+): BoutChoice[] {
+	if (sparring.length) {
+		return sparring.map((bout, index) => {
+			const at = `${bout.round} #${sparring.length - index}`;
+			return {
+				at,
+				label: `${at} · ${bout.a.name} v ${bout.b.name}`,
+				fencers: [bout.a.id, bout.b.id]
+			};
+		});
+	}
+	const totalPools = eventStages.filter((stage) => stage.kind === 'pools').length;
+	const totalDe = eventStages.filter((stage) => stage.kind === 'de').length;
+	return eventStages.flatMap((stage): BoutChoice[] => {
+		if (stage.kind === 'pools') {
+			const drawn = stage.drawn;
+			if (!drawn) return [];
+			return drawn.pools.flatMap((pool, poolIndex) =>
+				pool.bouts.flatMap((bout, boutIndex) => {
+					if (bout.annulled) return [];
+					const at = poolBoutAt(i18n, stage.ordinal, totalPools, poolIndex + 1, boutIndex + 1);
+					return [
+						{
+							at,
+							label: `${at} · ${bout.right.name} v ${bout.left.name}`,
+							fencers: [bout.right.id, bout.left.id] as [string, string]
+						}
+					];
+				})
+			);
+		}
+		const table = stage.table;
+		if (!table) return [];
+		return tableauBouts(table).flatMap((bout) => {
+			if (bout.bye || !bout.top || !bout.bottom) return [];
+			const at = deBoutAt(i18n, bout, stage.ordinal, totalDe);
+			return [
+				{
+					at,
+					label: `${at} · ${bout.top.fencer.name} v ${bout.bottom.fencer.name}`,
+					fencers: [bout.top.fencer.id, bout.bottom.fencer.id] as [string, string]
+				}
+			];
+		});
+	});
+}
+
+/** Derived sets and places across all stages of an event. */
+export function stageSummary(eventStages: EventStage[]) {
+	const drawnIn = new Set(
+		eventStages.flatMap((stage) =>
+			stage.kind === 'pools'
+				? (stage.drawn?.pools ?? []).flatMap((pool) => pool.fencers.map((one) => one.id))
+				: (stage.table?.seeds ?? []).map((seeded) => seeded.fencer.id)
+		)
+	);
+	const excluded = new Set(
+		eventStages.flatMap((stage) =>
+			stage.kind === 'pools'
+				? (stage.drawn?.pools ?? []).flatMap((pool) =>
+						pool.fencers.filter((one) => one.out === 'excluded').map((one) => one.id)
+					)
+				: (stage.table?.unplaced ?? [])
+						.filter((row) => row.note === 'Excluded')
+						.map((row) => row.fencer.id)
+		)
+	);
+	const places = eventStages.flatMap((stage): Place[] =>
+		stage.kind === 'pools'
+			? (stage.drawn?.pools ?? []).flatMap((pool) => (pool.second ? [pool, pool.second] : [pool]))
+			: stage.table
+				? tableauBouts(stage.table)
+				: []
+	);
+	const later = eventStages
+		.slice(1)
+		.find((stage) => (stage.kind === 'pools' ? !!stage.drawn : !!stage.table));
+	const anyDrawn = eventStages.some((stage) =>
+		stage.kind === 'pools' ? !!stage.drawn : !!stage.table
+	);
+	return {
+		drawnIn,
+		excluded,
+		places,
+		laterDrawn: later ? later.kind : null,
+		anyDrawn
+	};
+}
+
+const WHAT: [RegExp, Parameters<I18n['t']>[0]][] = [
+	[/\/fencer\//, 'undo_fencer'],
+	[/\/present\//, 'undo_check_in'],
+	[/\/pools/, 'undo_draw'],
+	[/\/bout\//, 'undo_pool_score'],
+	[/\/sparring\//, 'undo_sparring_bout'],
+	[/\/out\//, 'undo_withdrawal'],
+	[/\/move\//, 'undo_move'],
+	[/\/tableau(\/\d+)?$/, 'undo_tableau'],
+	[/\/where\//, 'undo_piste_or_referee_change'],
+	[/\/dispatch\//, 'undo_autopilot'],
+	[/\/de\//, 'undo_tableau_score'],
+	[/\/(targets|format|rounds)$/, 'undo_setting']
+];
+
+/** Human label for the most recent undoable batch of log writes. */
+export function undoLabel(
+	t: I18n['t'],
+	last: [string, unknown][] | undefined,
+	people: { id: string; name: string }[] = [],
+	stages: EventStage[] = []
+): string {
+	const first = last?.[0];
+	if (!last?.length || !first) return '';
+	const key = WHAT.find(([pattern]) => pattern.test(first[0]))?.[1] ?? 'undo_change';
+	if (key === 'undo_tableau_score' && last.length === 1) {
+		for (const stage of stages) {
+			if (stage.kind !== 'de' || !stage.table) continue;
+			const table = stage.table;
+			const bout = tableauBouts(table).find((b) =>
+				first[0].endsWith('/de/' + table.id + '/' + b.key)
+			);
+			if (bout?.top && bout.bottom)
+				return [t(key, { count: 1 }), bout.top.fencer.name, bout.bottom.fencer.name].join(' · ');
+		}
+	}
+	const ids = first[0].split('/').at(-1)?.split(':') ?? [];
+	const names =
+		last.length === 1 ? people.filter((p) => ids.includes(p.id)).map((p) => p.name) : [];
+	return [t(key, { count: last.length }), ...names].join(' · ');
+}
+
+/** Log entries to populate a newly created derived event from a parent stage. */
+export function derivedWrites(
+	parentEvent: string,
+	stage: EventStage,
+	childId: string,
+	slice: SourceSlice,
+	selected: string[]
+): [string, unknown][] {
+	const built = deriveFromStage(stage, slice, selected);
+	if (!built || built.fencers.length < 2) return [];
+	return [
+		...built.fencers.flatMap(({ id, details }): [string, unknown][] => [
+			put('fencer', childId, id, details),
+			put('present', childId, id, true)
+		]),
+		put('rounds', childId, [{ kind: 'de', hits: 15, third: false }]),
+		put('source', childId, {
+			event: parentEvent,
+			stage: stage.stage,
+			draw: built.draw,
+			slice,
+			order: built.order
+		})
+	];
+}
+
+/** Log entries to refresh a derived event's entries and seeding from its parent stage. */
+export function refreshWrites(
+	event: string,
+	entered: Fencer[],
+	source: EventSource,
+	currentDraw: string,
+	currentOrder: string[],
+	currentFencers: { id: string; details: Details }[]
+): [string, unknown][] {
+	const keep = new Set(currentOrder);
+	const oldSource = new Set(source.order);
+	const removals: [string, unknown][] = entered
+		.filter((fencer) => oldSource.has(fencer.id) && !keep.has(fencer.id))
+		.flatMap((fencer): [string, unknown][] => [
+			put('fencer', event, fencer.id, null),
+			put('present', event, fencer.id, null)
+		]);
+	const additions: [string, unknown][] = currentFencers.flatMap(
+		({ id, details }): [string, unknown][] => [
+			put('fencer', event, id, details),
+			put('present', event, id, true)
+		]
+	);
+	return [
+		...removals,
+		...additions,
+		put('source', event, { ...source, draw: currentDraw, order: currentOrder })
+	];
+}
+
+/** Log writes to exclude a fencer from their active ready DE bout or latest drawn pool. */
+export function excludeWrites(
+	event: string,
+	eventStages: EventStage[],
+	fencer: string
+): [string, unknown][] {
+	for (const stage of eventStages.toReversed()) {
+		if (stage.kind !== 'de' || !stage.table) continue;
+		const bout = stage.table.ready.find((one) =>
+			[one.top, one.bottom].some((side) => side?.fencer.id === fencer)
+		);
+		if (bout && bout.top && bout.bottom)
+			return [
+				tableScore(
+					event,
+					stage.table.id,
+					bout.key,
+					[bout.top.fencer.id, bout.bottom.fencer.id],
+					null,
+					bout.top.fencer.id === fencer ? 'bottom' : 'top',
+					'excluded'
+				)
+			];
+	}
+	const latestPool = eventStages.findLast((stage) => stage.kind === 'pools' && !!stage.drawn);
+	return latestPool?.kind === 'pools' && latestPool.drawn
+		? [put('out', event, latestPool.drawn.draw, fencer, 'excluded')]
+		: [];
+}
+
+/** Visible navigation tabs for an event, in order. */
+export function eventParts(
+	t: I18n['t'],
+	eventStages: EventStage[],
+	hasPresent: boolean,
+	hasResults: boolean,
+	isTeam = false,
+	isSparring = false
+): [string, string][] {
+	if (isSparring) {
+		return (
+			[
+				['entries', t('fencers_7be305'), true],
+				['sparring', t('sparring_bouts_tab'), true],
+				['cards', t('cards_a52fcb'), hasPresent],
+				['results', t('results_219c4a'), hasResults]
+			] as [string, string, boolean][]
+		)
+			.filter(([, , there]) => there)
+			.map(([name, label]) => [name, label]);
+	}
+	const totalPools = eventStages.filter((stage) => stage.kind === 'pools').length;
+	const totalDe = eventStages.filter((stage) => stage.kind === 'de').length;
+	return (
+		[
+			['entries', isTeam ? t('team_entries_heading') : t('fencers_7be305'), true],
+			['format', t('format_2f3436'), true],
+			...eventStages.map((stage): [string, string, boolean] =>
+				stage.kind === 'pools'
+					? [
+							poolTab(stage.ordinal),
+							totalPools > 1
+								? t('round_value1_e7071d', { value1: stage.ordinal })
+								: t('pools_d46fbd'),
+							true
+						]
+					: [
+							deTab(stage.ordinal),
+							totalDe > 1
+								? t('de_round_name', { value1: stage.ordinal })
+								: t('direct_elimination_0df0c0'),
+							stage.stage === 1 || !!stage.before || !!stage.table
+						]
+			),
+			['cards', t('cards_a52fcb'), hasPresent],
+			['results', t('results_219c4a'), hasResults]
+		] as [string, string, boolean][]
+	)
+		.filter(([, , there]) => there)
+		.map(([name, label]) => [name, label]);
+}
+
+/** Validates a manual pool move or swap and returns either an error message or log writes. */
+export function moveWrites(
+	t: I18n['t'],
+	event: string,
+	inRound: DrawnPools,
+	fencer: string,
+	other: string,
+	targetPool: number,
+	reason: string
+): { refused: string; writes: [string, unknown][] } {
+	const within = (who: string) =>
+		inRound.pools.findIndex((found) => found.fencers.some((one) => one.id === who));
+	const from = within(fencer);
+	const pool = other ? within(other) : targetPool;
+	const refused =
+		from === pool
+			? t('theyre_in_that_e0c180')
+			: other
+				? ''
+				: elementAt(inRound.pools, from).fencers.length <= 3
+					? t('pool_value1_would_43a35b', { value1: from + 1 })
+					: elementAt(inRound.pools, pool).fencers.length >= 12
+						? t('pool_value1_is_a4f38c', { value1: pool + 1 })
+						: '';
+	if (refused) return { refused, writes: [] };
+	return {
+		refused: '',
+		writes: [
+			put('move', event, inRound.draw, fencer, { pool, reason }),
+			...(other ? [put('move', event, inRound.draw, other, { pool: from, reason })] : [])
+		]
+	};
+}
+
+/** Top-ranked entered fencers exempt from stage 1, kept regardless of Wave 1 check-in. */
+export function exemptFrom(list: Round[], eventStages: EventStage[], entered: Fencer[]): string[] {
+	const count = exemptCount(list);
+	if (!count || eventStages.length < 2) return [];
+	return entered
+		.filter((fencer) => fencer.rank !== null)
+		.toSorted((a, b) => sure(a.rank) - sure(b.rank) || a.id.localeCompare(b.id))
+		.slice(0, count)
+		.map((fencer) => fencer.id);
+}
+
+/** Log writes that copy a DE bout's piste and referee onto every unfinished bout in its branch. */
+export const branchWrites = (
+	event: string,
+	table: DrawnTableau,
+	bout: { key: string; where: Where },
+	resolve: (where: Where) => Where
+): [string, unknown][] =>
+	assignBranch(table, bout.key, resolve(bout.where)).map((w) =>
+		put('where', event, w.place, w.where)
+	);
+
+/** Auto-assign stop-round options available for a drawn tableau. */
+export function deStopChoices(t: I18n['t'], table: DrawnTableau) {
+	const sizes = new Set(table.tables.map((r) => r.size));
+	return [
+		...(sizes.has(32) ? [{ value: 32, label: t('de_autopilot_through_32') }] : []),
+		...(sizes.has(16) ? [{ value: 16, label: t('de_autopilot_through_16') }] : []),
+		...(sizes.has(8) ? [{ value: 8, label: t('de_autopilot_through_8') }] : []),
+		...(sizes.has(4) ? [{ value: 4, label: t('de_autopilot_through_4') }] : []),
+		{ value: 2, label: t('de_autopilot_through_all') }
+	];
+}
+
+/** Human count for a tableau partition: "2 halves", "4 quarters", or "N sections". */
+export const deSectionCount = (t: I18n['t'], count: number) =>
+	count === 2
+		? t('de_pods_count_halves')
+		: count === 4
+			? t('de_pods_count_quarters')
+			: t('de_pods_count', { value1: count });
+
+/** Human name for one section of a tableau partition: "Half 1", "Quarter 1", or "Section 1". */
+export const deSectionLabel = (t: I18n['t'], total: number, index: number) =>
+	total === 2
+		? t('de_pod_label_half', { value1: index })
+		: total === 4
+			? t('de_pod_label_quarter', { value1: index })
+			: t('de_pod_label', { value1: index });
+
+/** Builds the `pools` log write for drawing a pool round. */
+export function poolDrawWrite(opts: {
+	event: string;
+	stage: PoolStage;
+	drawId: string;
+	entered: Fencer[];
+	present: Fencer[];
+	exemptNow: string[];
+	sourceOrder: string[];
+	seeding?: SeedingConfig;
+	split: (count: number, round: number) => { sizes: number[] | undefined };
+	byNation: boolean;
+	wheelchair: boolean;
+	shuffle?: boolean;
+}): [string, unknown] | null {
+	const { order, exempt } = stageSeeds(
+		opts.stage,
+		opts.present,
+		opts.exemptNow,
+		Math.random,
+		opts.sourceOrder,
+		opts.seeding
+	);
+	const { sizes } = opts.split(order.length, opts.stage.ordinal);
+	if (!sizes) return null;
+	const byId = new Map(opts.entered.map((fencer) => [fencer.id, fencer]));
+	const arranged = arrange(
+		order.flatMap((one, index) =>
+			byId.has(one) ? [{ ...sure(byId.get(one)), seed: index + 1 }] : []
+		),
+		sizes,
+		!!opts.stage.before,
+		opts.byNation,
+		!!opts.stage.spec.banded
+	);
+	const made = opts.shuffle
+		? {
+				...arranged,
+				pools: arranged.pools.map((pool) => {
+					const copy = pool.slice();
+					for (let i = copy.length - 1; i > 0; i--) {
+						const j = Math.floor(Math.random() * (i + 1));
+						const tmp = elementAt(copy, i);
+						copy[i] = elementAt(copy, j);
+						copy[j] = tmp;
+					}
+					return copy;
+				})
+			}
+		: arranged;
+	return put('pools', opts.event, opts.stage.ordinal, {
+		id: opts.drawId,
+		sizes,
+		order,
+		after: opts.stage.before?.draw,
+		made,
+		exempt,
+		...(opts.wheelchair && { wheelchair: true })
+	});
+}
+
+/** Builds the `tableau` log write for drawing a DE stage. */
+export function tableauMakeWrite(opts: {
+	event: string;
+	stage: DeStage;
+	tableId: string;
+	present: Fencer[];
+	exemptNow: string[];
+	sourceOrder: string[];
+	seeding?: SeedingConfig;
+}): [string, unknown] {
+	const {
+		order: seeds,
+		joining,
+		exempt,
+		bypassed
+	} = stageSeeds(
+		opts.stage,
+		opts.present,
+		opts.exemptNow,
+		Math.random,
+		opts.sourceOrder,
+		opts.seeding
+	);
+	const savedExempt = opts.stage.spec.exempt ? joining : exempt;
+	return put('tableau', opts.event, opts.stage.ordinal, {
+		id: opts.tableId,
+		pools: opts.stage.before?.draw ?? '',
+		seeds,
+		third: opts.stage.spec.third,
+		...(opts.stage.spec.placement && { placement: opts.stage.spec.placement }),
+		...(opts.stage.spec.repechage && { repechage: opts.stage.spec.repechage }),
+		...(opts.stage.spec.to && { to: opts.stage.spec.to }),
+		...(bypassed.length && { bypass: bypassed }),
+		...(opts.stage.spec.fieBands && { fieBands: true }),
+		exempt: savedExempt
+	});
+}
+
+/** Parses one fencer's Details from the Entries.svelte form. */
+export function readEntryForm(
+	form: HTMLFormElement,
+	fields: readonly (readonly [string, ...unknown[]])[],
+	changing?: Fencer
+): Details | null {
+	const fieldNames = fields.map(([name]) => name);
+	const values = fieldNames.map((field) => {
+		const el = form.elements.namedItem(field);
+		return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value : '';
+	});
+	const [fencer] = parseEntries([fieldNames.join('\t'), values.join('\t')].join('\n'));
+	if (!fencer) return null;
+	const genderEl = form.elements.namedItem('gender');
+	const selectedGender = genderEl instanceof HTMLSelectElement ? genderEl.value : '';
+	if (selectedGender === 'men' || selectedGender === 'women') fencer.gender = selectedGender;
+	else if (changing?.gender && !(genderEl instanceof HTMLSelectElement))
+		fencer.gender = changing.gender;
+	const withheld = form.elements.namedItem('withheld');
+	if (withheld instanceof HTMLInputElement && withheld.checked) fencer.hidden = true;
+	return fencer;
+}

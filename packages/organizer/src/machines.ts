@@ -1,0 +1,818 @@
+// App-wide desktop scoring-machine bridge composing Cyrano (UDP) and OpenPiste OPP2 (MQTT):
+// runs once in Shell.svelte so scoring machines stay answered (NEXT, PREV, END, HELLO, live
+// piste feeds) even while the organiser navigates to Pools, DE, Entries, Venues, or other screens.
+import { getContext, setContext } from 'svelte';
+import { fromMessage as cyranoFromMessage } from '@fency/cyrano/live';
+import { answer as cyranoAnswer } from '@fency/cyrano/piste';
+import { hello as cyranoHello, parse as parseCyrano, type Message } from '@fency/cyrano/protocol';
+import {
+	OPP2_DEFAULT_HOST,
+	OPP2_DEFAULT_PORT,
+	Opp2Session,
+	opp2ToLivePiste,
+	parseTopic,
+	type Opp2Publish
+} from '@fency/opp2/opp2';
+import { onPiste } from '@fency/piste/bout';
+import { fromLog, mergeLive, type LivePiste } from '@fency/piste/live';
+import type { EventFormat, EventParticipants } from '@fency/rules/events';
+import { pistesGiven } from '@fency/rules/pistes';
+import { attachCompetition, type CompetitionSession } from './coordinator.ts';
+import { localServerPushPistes, setLivePisteOwner } from './lan.ts';
+import { desktopPushStripPistes, vaultConfigGet } from './vault.ts';
+import {
+	call,
+	CHANGED,
+	devicePrefixOf,
+	localServerStreamOf,
+	read,
+	type Competition,
+	type Organizer
+} from './organizer.ts';
+import type { useI18n } from './i18n/index.ts';
+
+export type CyranoStatus = {
+	port: number;
+	listening: boolean;
+	problem: string | null;
+	sendProblem?: string | null;
+	addresses: { kind: 'cable' | 'wifi'; network: string; ip: string }[];
+};
+
+export type Opp2Mode = 'broker' | 'client';
+
+export type Opp2ClientInfo = {
+	connId: number;
+	clientId: string;
+	ip: string;
+	piste: string | null;
+	device: string | null;
+	fwVersion: string | null;
+	connectedAtMs: number;
+	lastSeenMs: number;
+};
+
+export type Opp2Status = {
+	mode: Opp2Mode;
+	state: 'disconnected' | 'listening' | 'connecting' | 'connected';
+	host: string;
+	port: number;
+	addresses: { kind: 'cable' | 'wifi'; network: string; ip: string }[];
+	mdnsHost: string | null;
+	clientCount: number;
+	clients?: Opp2ClientInfo[];
+	problem: string | null;
+};
+
+export type Opp2Config = {
+	host: string;
+	port: number;
+	username?: string;
+	password?: string;
+};
+
+export type Opp2HostConfig = {
+	port?: number;
+	username?: string;
+	password?: string;
+};
+
+export type MachinesCompetition = {
+	competition: Competition;
+	events: {
+		id: string;
+		weapon: string;
+		participants?: EventParticipants;
+		format?: EventFormat;
+		category?: string;
+		gender?: string;
+	}[];
+	referees?: {
+		id?: string | null;
+		account?: string | null;
+		name?: string | null;
+		email?: string | null;
+		nation?: string | null;
+		licence?: string | null;
+	}[];
+};
+
+export type MachinesSnapshot = {
+	competitionId: string;
+	status: CyranoStatus | undefined;
+	opp2Status: Opp2Status | undefined;
+	data: MachinesCompetition | undefined;
+	pistes: string[];
+	idle: Record<string, boolean>;
+	live: Record<string, Message>;
+	heardAt: Record<string, number>;
+	infoAt?: Record<string, number>;
+	opp2Live: Record<string, LivePiste>;
+	opp2HeardAt: Record<string, number>;
+	opp2Warnings: Record<string, string>;
+	logBoard: LivePiste[];
+};
+
+export type MachinesBridge = {
+	snapshot: () => MachinesSnapshot;
+	subscribe: (listener: (snapshot: MachinesSnapshot) => void) => () => void;
+	/** Attach the background machine handler to `competitionId` (idempotent when unchanged). */
+	attach: (competitionId: string) => void;
+	/** Re-sync the active competition binding when account or local server settings change. */
+	refresh: () => void;
+	/** Start or rebind the Cyrano UDP listener on `port` (default 50100). */
+	startCyrano: (port?: number) => Promise<void>;
+	/** Stop the Cyrano UDP listener cleanly. */
+	stopCyrano: () => Promise<void>;
+	/** Start the built-in OpenPiste (OPP2) MQTT broker on this laptop. */
+	hostOpp2: (config?: Opp2HostConfig) => Promise<void>;
+	/** Connect to an external OpenPiste (OPP2) MQTT broker on the venue network. */
+	connectOpp2: (config: Opp2Config) => Promise<void>;
+	/** Stop the built-in broker or disconnect cleanly from an external OpenPiste broker. */
+	disconnectOpp2: () => Promise<void>;
+	/** Cleanly stop all timers, streams, and listeners on app teardown. */
+	stop: () => void;
+};
+
+type ProvidedOrganizer = Organizer & { i18n: ReturnType<typeof useI18n> };
+
+export type SavedOpp2Settings = {
+	mode: Opp2Mode;
+	enabled: boolean;
+	host: string;
+	brokerPort: number;
+	clientPort: number;
+	username: string;
+};
+
+const OPP2_STORAGE_KEY = 'fency-opp2-broker';
+
+function validPort(value: unknown): number {
+	return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 65535
+		? value
+		: OPP2_DEFAULT_PORT;
+}
+
+export function loadOpp2Settings(): SavedOpp2Settings | null {
+	try {
+		const raw = localStorage.getItem(OPP2_STORAGE_KEY);
+		if (!raw) return null;
+		const parsed: unknown = JSON.parse(raw);
+		if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+		const rec = new Map<string, unknown>(Object.entries(parsed));
+		const rawMode = rec.get('mode');
+		const enabled = rec.get('enabled') === true;
+		const host = rec.get('host');
+		const legacyPort = validPort(rec.get('port'));
+		const brokerPort = rec.has('brokerPort') ? validPort(rec.get('brokerPort')) : legacyPort;
+		const clientPort = rec.has('clientPort') ? validPort(rec.get('clientPort')) : legacyPort;
+		const username = rec.get('username');
+		const mode: Opp2Mode =
+			rawMode === 'broker' || rawMode === 'client' ? rawMode : enabled ? 'client' : 'broker';
+		return {
+			mode,
+			enabled,
+			host: typeof host === 'string' && host.trim() ? host.trim() : OPP2_DEFAULT_HOST,
+			brokerPort,
+			clientPort,
+			username: typeof username === 'string' ? username : ''
+		};
+	} catch {
+		return null;
+	}
+}
+
+function saveOpp2Settings(settings: SavedOpp2Settings) {
+	try {
+		localStorage.setItem(OPP2_STORAGE_KEY, JSON.stringify(settings));
+	} catch {
+		// Ignore private-mode storage failures.
+	}
+}
+
+const MACHINES_COMP_KEY = 'fency-machines-competition';
+const LEGACY_CYRANO_COMP_KEY = 'fency-cyrano-competition';
+
+export function readRememberedCompetition(): string {
+	try {
+		return (
+			localStorage.getItem(MACHINES_COMP_KEY) ?? localStorage.getItem(LEGACY_CYRANO_COMP_KEY) ?? ''
+		);
+	} catch {
+		return '';
+	}
+}
+
+export function writeRememberedCompetition(id: string) {
+	try {
+		localStorage.setItem(MACHINES_COMP_KEY, id);
+	} catch {
+		// Ignore storage errors.
+	}
+}
+
+const machinesContextKey = Symbol('machines');
+
+/** Provides the app-wide scoring-machine bridge to descendant views (e.g. Machines.svelte). */
+export const provideMachines = (get: () => MachinesBridge | null) =>
+	setContext(machinesContextKey, get);
+
+/** Reads the app-wide scoring-machine bridge provided by Shell.svelte, if running in the desktop app. */
+export const useMachines = () =>
+	getContext<(() => MachinesBridge | null) | undefined>(machinesContextKey);
+
+/**
+ * Starts the desktop app's single background Cyrano + OpenPiste (OPP2) listener and state store.
+ * Returns `null` outside the Tauri desktop app.
+ */
+export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBridge | null {
+	const app = globalThis.window?.__TAURI__;
+	if (!app) return null;
+
+	let competitionId = '';
+	let bindingKey = '';
+	let status: CyranoStatus | undefined;
+	let opp2Status: Opp2Status | undefined;
+	let data: MachinesCompetition | undefined;
+	let pistes: string[] = [];
+	let idle: Record<string, boolean> = {};
+	let live: Record<string, Message> = {};
+	let infoAt: Record<string, number> = {};
+	let heardAt: Record<string, number> = {};
+	let opp2Live: Record<string, LivePiste> = {};
+	let opp2HeardAt: Record<string, number> = {};
+	let opp2Warnings: Record<string, string> = {};
+	let logBoard: LivePiste[] = [];
+	let laptop: CompetitionSession | undefined;
+
+	const shown = new Map<string, string | null>();
+	const spoken = new Map<string, string>();
+	const replied = new Map<string, { reply: string; at: number }>();
+	const opp2 = new Opp2Session();
+	const listeners = new Set<(snap: MachinesSnapshot) => void>();
+
+	let queue: Promise<void> = Promise.resolve();
+	let lastPush = 0;
+	let pushTimer: ReturnType<typeof setTimeout> | undefined;
+	let detachCompetition: (() => void) | undefined;
+	let stopped = false;
+
+	const snapshot = (): MachinesSnapshot => ({
+		competitionId,
+		status,
+		opp2Status,
+		data,
+		pistes,
+		idle,
+		live,
+		heardAt,
+		infoAt,
+		opp2Live,
+		opp2HeardAt,
+		opp2Warnings,
+		logBoard
+	});
+
+	function emit() {
+		const snap = snapshot();
+		for (const listener of listeners) listener(snap);
+	}
+
+	const sendCyrano = (piste: string, text: string) =>
+		app.core.invoke('cyrano_send', { piste, text }).catch(() => {});
+
+	const publishOpp2 = (messages: Opp2Publish[]) =>
+		Promise.all(
+			messages.map((msg) =>
+				app.core
+					.invoke('opp2_publish', {
+						topic: msg.topic,
+						payload: msg.payload,
+						qos: msg.qos,
+						retain: msg.retain
+					})
+					.catch(() => {})
+			)
+		);
+
+	function allMachineSnapshots(now = Date.now()): LivePiste[] {
+		const byPiste = new Map<string, LivePiste>();
+		for (const [piste, message] of Object.entries(live)) {
+			byPiste.set(piste, cyranoFromMessage(message, heardAt[piste] ?? now));
+		}
+		for (const [piste, snap] of Object.entries(opp2Live)) {
+			const existing = byPiste.get(piste);
+			if (!existing || snap.updatedAt >= existing.updatedAt) {
+				byPiste.set(piste, snap);
+			}
+		}
+		return [...byPiste.values()];
+	}
+
+	function pushLocalServerPistes() {
+		if (!competitionId) return;
+		const now = Date.now();
+		const title = data?.competition.name ?? '';
+		const board = mergeLive(allMachineSnapshots(now), logBoard, now);
+		void desktopPushStripPistes(competitionId, title, board);
+		const lan = organizer.lan?.();
+		if (lan?.mode !== 'host' || lan.competitionId !== competitionId) return;
+		void localServerPushPistes(competitionId, title, board).catch(() => {});
+	}
+
+	const isOpp2Ready = (s: Opp2Status | undefined) =>
+		s?.state === 'connected' || s?.state === 'listening';
+
+	function announceOpp2Pistes(force = false) {
+		if (!isOpp2Ready(opp2Status) || !pistes.length) return;
+		const announcements = opp2.announceOnline(pistes, Date.now(), { force });
+		if (announcements.length) void publishOpp2(announcements);
+	}
+
+	const replayRetainedOpp2 = () => {
+		void app.core
+			.invoke<{ topic: string; payload: string; retained: boolean }[]>('opp2_replay_retained')
+			.then((messages) => {
+				if (stopped || !Array.isArray(messages)) return;
+				for (const msg of messages) {
+					if (msg && typeof msg.topic === 'string') {
+						queue = queue.then(() => heardOpp2(msg.topic, msg.payload, true)).catch(() => {});
+					}
+				}
+			})
+			.catch(() => {});
+	};
+
+	function given() {
+		if (!laptop) return;
+		const state = laptop.log.read();
+		pistes = pistesGiven(state);
+		logBoard = fromLog(state, data?.events ?? []);
+		emit();
+		pushLocalServerPistes();
+		announceOpp2Pistes(false);
+	}
+
+	function pushCloudLive(urgent = false) {
+		if (!organizer.account() || !competitionId) return;
+		const activeId = competitionId;
+		const publish = () => {
+			lastPush = Date.now();
+			pushTimer = undefined;
+			const snapshots = allMachineSnapshots(Date.now());
+			if (!snapshots.length) return;
+			void call(organizer, `/competitions/${activeId}/machines`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ pistes: snapshots })
+			}).catch(() => {});
+		};
+		const wait = urgent ? 0 : Math.max(0, 500 - (Date.now() - lastPush));
+		if (wait === 0) {
+			if (pushTimer) clearTimeout(pushTimer);
+			publish();
+		} else if (!pushTimer) {
+			pushTimer = setTimeout(publish, wait);
+		}
+	}
+
+	// A machine that speaks both protocols is served over OpenPiste alone: over both, every press
+	// was taken twice. It's no longer greeted, and gives Cyrano up within the minute.
+	const onOpenPiste = (piste: string) =>
+		isOpp2Ready(opp2Status) && Boolean(opp2.getPiste(piste)?.online);
+
+	async function heardCyrano(piste: string, text: string) {
+		if (stopped || onOpenPiste(piste)) return;
+		const message = parseCyrano(text);
+		if (!message) return;
+		heardAt = { ...heardAt, [piste]: Date.now() };
+		spoken.set(piste, message.protocol);
+		if (message.command === 'INFO') {
+			infoAt = { ...infoAt, [piste]: Date.now() };
+			const previous = live[piste];
+			live = { ...live, [piste]: message };
+			const changed =
+				!previous ||
+				previous.state !== message.state ||
+				previous.right.score !== message.right.score ||
+				previous.left.score !== message.left.score ||
+				previous.right.light !== message.right.light ||
+				previous.left.light !== message.left.light ||
+				previous.right.white !== message.right.white ||
+				previous.left.white !== message.left.white;
+			emit();
+			pushLocalServerPistes();
+			pushCloudLive(changed);
+		} else {
+			emit();
+		}
+		if (!laptop) return;
+		// A running bout's every second needs no answer (unless a team reserve swap R11/L11 was signalled).
+		const reserveSignal =
+			message.right.reserve.toUpperCase() === 'R' || message.left.reserve.toUpperCase() === 'R';
+		if (message.command === 'INFO' && !['E', 'W'].includes(message.state) && !reserveSignal) return;
+		const bouts = onPiste(laptop.log.read(), data?.events ?? [], piste, data?.referees);
+		idle = { ...idle, [piste]: !bouts.length };
+		given();
+		const said = cyranoAnswer(bouts, message, shown.get(piste) ?? null);
+		shown.set(piste, said.shown);
+		// Some machines answer a reply at once with the message that drew it, thirty times a second:
+		// the same reply goes to a piste once every two seconds.
+		const sending = said.send.join('');
+		const last = replied.get(piste);
+		if (sending && last?.reply === sending && Date.now() - last.at < 2000) return;
+		if (sending) replied.set(piste, { reply: sending, at: Date.now() });
+		// Kept on this laptop before the machine is told it's taken.
+		if (said.record.length) {
+			await laptop.write(said.record);
+			void laptop.sync(true).catch(() => {});
+		}
+		await Promise.all(said.send.map((reply) => sendCyrano(piste, reply)));
+	}
+
+	async function heardOpp2(topic: string, payload: string, retained = false) {
+		if (stopped) return;
+		const parsed = parseTopic(topic);
+		if (!parsed) return;
+		const bouts = laptop
+			? onPiste(laptop.log.read(), data?.events ?? [], parsed.piste, data?.referees)
+			: [];
+		const now = Date.now();
+		const res = opp2.onMessage(topic, payload, bouts, now, { retained });
+		if (!res.piste) return;
+
+		const piste = res.piste;
+		const pisteState = opp2.getPiste(piste);
+		if (pisteState) {
+			opp2HeardAt = { ...opp2HeardAt, [piste]: now };
+			opp2Live = { ...opp2Live, [piste]: opp2ToLivePiste(pisteState) };
+			if (laptop) idle = { ...idle, [piste]: !bouts.length };
+		}
+		if (res.mismatchWarning) {
+			opp2Warnings = { ...opp2Warnings, [piste]: res.mismatchWarning };
+		} else if (pisteState && !pisteState.fencerMismatch && opp2Warnings[piste]) {
+			const rest = { ...opp2Warnings };
+			delete rest[piste];
+			opp2Warnings = rest;
+		}
+
+		// Kept on this laptop before the apparatus is sent ACK.
+		if (laptop && res.record.length) {
+			await laptop.write(res.record);
+			void laptop.sync(true).catch(() => {});
+			given();
+		}
+		if (res.publish.length) {
+			await publishOpp2(res.publish);
+		}
+		emit();
+		if (res.liveChanged) {
+			pushLocalServerPistes();
+			pushCloudLive(res.urgent);
+		}
+	}
+
+	function loadCompetitionMeta(activeId: string) {
+		void read<MachinesCompetition>(organizer, `/competitions/${activeId}`).then(
+			(loaded) => {
+				if (stopped || competitionId !== activeId) return;
+				data = loaded;
+				given();
+				emit();
+			},
+			() => {}
+		);
+	}
+
+	function teardownCompetition() {
+		detachCompetition?.();
+		detachCompetition = undefined;
+		if (pushTimer) {
+			clearTimeout(pushTimer);
+			pushTimer = undefined;
+		}
+	}
+
+	function bindCompetition(activeId: string) {
+		const lanPrefix = activeId ? (devicePrefixOf(organizer, activeId) ?? '') : '';
+		const stream = activeId ? localServerStreamOf(organizer, activeId) : null;
+		const accountId = organizer.account()?.id ?? '';
+		const nextKey = `${activeId}|${accountId}|${lanPrefix}|${stream?.base ?? ''}|${stream?.token ?? ''}`;
+		if (nextKey === bindingKey) return;
+
+		const changedCompetition = activeId !== competitionId;
+		bindingKey = nextKey;
+		competitionId = activeId;
+		setLivePisteOwner(activeId);
+		teardownCompetition();
+		laptop = undefined;
+
+		if (changedCompetition) {
+			data = undefined;
+			pistes = [];
+			idle = {};
+			opp2Warnings = {};
+			logBoard = [];
+			shown.clear();
+			opp2.resetCompetition();
+		}
+		emit();
+
+		if (!activeId) return;
+
+		loadCompetitionMeta(activeId);
+		const openingKey = nextKey;
+		detachCompetition = attachCompetition(organizer, activeId, {
+			onOpen: (opened) => {
+				if (stopped || bindingKey !== openingKey) return;
+				laptop = opened;
+				given();
+			},
+			onSync: (immediate) => {
+				if (stopped || bindingKey !== openingKey) return;
+				void laptop?.sync(immediate).then(
+					() => {
+						if (!stopped && bindingKey === openingKey) given();
+					},
+					() => {}
+				);
+			},
+			onLocalMerge: () => {
+				if (stopped || bindingKey !== openingKey) return;
+				given();
+			}
+		});
+	}
+
+	const onChanged = () => {
+		if (competitionId) loadCompetitionMeta(competitionId);
+	};
+	window.addEventListener(CHANGED, onChanged);
+
+	const unlistenOpp2 = app.event.listen<{ topic: string; payload: string; retained: boolean }>(
+		'opp2',
+		({ payload }) => {
+			if (!payload || typeof payload.topic !== 'string') return;
+			queue = queue
+				.then(() => heardOpp2(payload.topic, payload.payload, Boolean(payload.retained)))
+				.catch(() => {});
+		}
+	);
+
+	const unlistenOpp2Status = app.event.listen<Opp2Status>('opp2-status', ({ payload }) => {
+		if (stopped || !payload || typeof payload.state !== 'string') return;
+		const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(payload);
+		opp2Status = payload;
+		emit();
+		if (becameReady) {
+			announceOpp2Pistes(true);
+			if (payload.mode === 'broker' && payload.state === 'listening') replayRetainedOpp2();
+		}
+	});
+
+	const unlistenCyrano = app.event.listen<{ piste: string; text: string }>(
+		'cyrano',
+		({ payload }) => {
+			// A score that couldn't be kept goes unanswered: the referee presses END again.
+			queue = queue.then(() => heardCyrano(payload.piste, payload.text)).catch(() => {});
+		}
+	);
+
+	const unlistenNetwork = app.event.listen('network-changed', () => {
+		if (stopped) return;
+		void app.core.invoke<CyranoStatus>('cyrano_status').then(
+			(said) => {
+				if (stopped) return;
+				status = said;
+				emit();
+			},
+			() => {}
+		);
+	});
+
+	const applyOpp2Status = (next: Opp2Status) => {
+		if (stopped || !next || typeof next !== 'object' || !('state' in next)) return;
+		const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(next);
+		opp2Status = next;
+		emit();
+		if (becameReady) {
+			announceOpp2Pistes(true);
+			if (next.mode === 'broker' && next.state === 'listening') replayRetainedOpp2();
+		}
+	};
+
+	// Register event listeners and load the runtime desktop version BEFORE querying status or
+	// starting the embedded broker so no initial messages or status transitions are missed.
+	void Promise.all([
+		unlistenOpp2.catch(() => {}),
+		unlistenOpp2Status.catch(() => {}),
+		unlistenCyrano.catch(() => {}),
+		unlistenNetwork.catch(() => {}),
+		vaultConfigGet()
+			.then((cfg) => {
+				if (!stopped && cfg?.appVersion) opp2.setSwVersion(cfg.appVersion);
+			})
+			.catch(() => {})
+	]).then(() => {
+		if (stopped) return;
+
+		void app.core.invoke<CyranoStatus>('cyrano_status').then(
+			(said) => {
+				if (stopped) return;
+				status = said;
+				emit();
+			},
+			() => {}
+		);
+
+		void app.core.invoke<Opp2Status>('opp2_status').then(
+			(said) => {
+				if (stopped || !said || typeof said !== 'object' || !('state' in said)) return;
+				applyOpp2Status(said);
+				const saved = loadOpp2Settings();
+				if (said.state === 'disconnected') {
+					if (!saved || (saved.enabled && saved.mode === 'broker')) {
+						void app.core
+							.invoke<Opp2Status>('opp2_host', {
+								port: saved?.brokerPort ?? OPP2_DEFAULT_PORT,
+								username: null,
+								password: null
+							})
+							.then(applyOpp2Status, () => {});
+					} else if (saved.enabled && saved.mode === 'client') {
+						void app.core
+							.invoke<Opp2Status>('opp2_connect', {
+								host: saved.host,
+								port: saved.clientPort,
+								username: saved.username || null,
+								password: null
+							})
+							.then(applyOpp2Status, () => {});
+					}
+				}
+			},
+			() => {}
+		);
+	});
+
+	// Every 15 seconds (the Cyrano protocol's HELLO): a machine shows it's connected meanwhile.
+	const greetingTimer = setInterval(() => {
+		// A piste not heard yet is greeted too (the desktop sends it to each address of the network):
+		// the protocol has the software speak first, and some machines stay silent until it does.
+		const greetings = [...new Set([...pistes, ...spoken.keys()])]
+			.filter((piste) => !onOpenPiste(piste))
+			.map((piste) => sendCyrano(piste, cyranoHello(piste, spoken.get(piste) ?? 'EFP1.1')));
+		void Promise.all(greetings).then(() => bridge.refresh());
+	}, 15_000);
+
+	const bridge: MachinesBridge = {
+		snapshot,
+		subscribe(listener) {
+			listeners.add(listener);
+			listener(snapshot());
+			return () => listeners.delete(listener);
+		},
+		attach(id) {
+			bindCompetition(id);
+		},
+		refresh() {
+			void app.core.invoke<CyranoStatus>('cyrano_status').then(
+				(said) => {
+					if (stopped) return;
+					status = said;
+					emit();
+				},
+				() => {}
+			);
+			void app.core.invoke<Opp2Status>('opp2_status').then(
+				(said) => {
+					if (stopped || !said || typeof said !== 'object' || !('state' in said)) return;
+					opp2Status = said;
+					emit();
+				},
+				() => {}
+			);
+			if (competitionId) bindCompetition(competitionId);
+			else pushLocalServerPistes();
+		},
+		async startCyrano(port?: number) {
+			const target = port && Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;
+			const next = await app.core.invoke<CyranoStatus>('cyrano_start', {
+				port: target ?? null
+			});
+			if (!stopped && next && typeof next === 'object') {
+				status = next;
+				emit();
+			}
+		},
+		async stopCyrano() {
+			const next = await app.core.invoke<CyranoStatus>('cyrano_stop');
+			if (!stopped && next && typeof next === 'object') {
+				status = next;
+				emit();
+			}
+		},
+		async hostOpp2(config = {}) {
+			const port =
+				config.port && Number.isInteger(config.port) && config.port > 0
+					? config.port
+					: OPP2_DEFAULT_PORT;
+			const username = config.username?.trim() ?? '';
+			const current = loadOpp2Settings();
+			saveOpp2Settings({
+				mode: 'broker',
+				enabled: true,
+				host: current?.host ?? OPP2_DEFAULT_HOST,
+				brokerPort: port,
+				clientPort: current?.clientPort ?? OPP2_DEFAULT_PORT,
+				username
+			});
+			const wasReady = isOpp2Ready(opp2Status);
+			if (wasReady) {
+				const offlines = opp2.offlineAnnouncements();
+				if (offlines.length) await publishOpp2(offlines);
+			}
+			const next = await app.core.invoke<Opp2Status>('opp2_host', {
+				port,
+				username: username || null,
+				password: config.password || null
+			});
+			if (!stopped) {
+				const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(next);
+				opp2Status = next;
+				emit();
+				if (becameReady) {
+					announceOpp2Pistes(true);
+					if (next.mode === 'broker' && next.state === 'listening') replayRetainedOpp2();
+				} else if (wasReady && isOpp2Ready(next)) {
+					announceOpp2Pistes(false);
+					if (next.mode === 'broker' && next.state === 'listening') replayRetainedOpp2();
+				}
+			}
+		},
+		async connectOpp2(config) {
+			const host = config.host.trim() || OPP2_DEFAULT_HOST;
+			const port =
+				Number.isInteger(config.port) && config.port > 0 ? config.port : OPP2_DEFAULT_PORT;
+			const username = config.username?.trim() ?? '';
+			const current = loadOpp2Settings();
+			saveOpp2Settings({
+				mode: 'client',
+				enabled: true,
+				host,
+				brokerPort: current?.brokerPort ?? OPP2_DEFAULT_PORT,
+				clientPort: port,
+				username
+			});
+			const wasReady = isOpp2Ready(opp2Status);
+			if (wasReady) {
+				const offlines = opp2.offlineAnnouncements();
+				if (offlines.length) await publishOpp2(offlines);
+			}
+			const next = await app.core.invoke<Opp2Status>('opp2_connect', {
+				host,
+				port,
+				username: username || null,
+				password: config.password || null
+			});
+			if (!stopped) {
+				const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(next);
+				opp2Status = next;
+				emit();
+				if (becameReady) announceOpp2Pistes(true);
+				else if (wasReady && isOpp2Ready(next)) announceOpp2Pistes(false);
+			}
+		},
+		async disconnectOpp2() {
+			const current = loadOpp2Settings();
+			saveOpp2Settings({
+				mode: opp2Status?.mode ?? current?.mode ?? 'broker',
+				enabled: false,
+				host: current?.host ?? opp2Status?.host ?? OPP2_DEFAULT_HOST,
+				brokerPort: current?.brokerPort ?? OPP2_DEFAULT_PORT,
+				clientPort: current?.clientPort ?? OPP2_DEFAULT_PORT,
+				username: current?.username ?? ''
+			});
+			const offlines = opp2.offlineAnnouncements();
+			if (offlines.length) await publishOpp2(offlines);
+			const next = await app.core.invoke<Opp2Status>('opp2_disconnect');
+			if (!stopped) {
+				opp2Status = next;
+				emit();
+			}
+		},
+		stop() {
+			stopped = true;
+			setLivePisteOwner('');
+			teardownCompetition();
+			clearInterval(greetingTimer);
+			window.removeEventListener(CHANGED, onChanged);
+			void unlistenCyrano.then((stop) => stop()).catch(() => {});
+			void unlistenOpp2.then((stop) => stop()).catch(() => {});
+			void unlistenOpp2Status.then((stop) => stop()).catch(() => {});
+			void unlistenNetwork.then((stop) => stop()).catch(() => {});
+			listeners.clear();
+		}
+	};
+	return bridge;
+}

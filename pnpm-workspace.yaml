@@ -1,0 +1,24 @@
+packages:
+  - desktop
+  - packages/*
+
+catalog:
+  '@sveltejs/kit': 3.4.1
+  '@sveltejs/vite-plugin-svelte': 7.3.2
+  '@types/node': 26.6.11
+  oxfmt: 0.81.0
+  oxlint: 1.96.0
+  oxlint-tsgolint: 7.0.2009
+  svelte: 5.60.0
+  svelte-check: 4.7.9
+  typescript: 6.0.3
+  uqr: 0.1.3
+  vite: 8.4.1
+  vitest: 5.1.2
+
+strictDepBuilds: true
+allowBuilds:
+  esbuild: false
+  fsevents: false
+savePrefix: ''
+engineStrict: true

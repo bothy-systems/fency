@@ -1,0 +1,136 @@
+/* Keep a single set of score inputs for both views, including partial scores and corrections. */
+@media screen {
+	[data-part^='tableau'] .bout:not(.ready, :focus-within, :hover) form input {
+		border-color: transparent;
+		background: transparent;
+	}
+	[data-part^='tableau'] .bout.resting {
+		border: 1px dashed var(--ink-soft);
+	}
+	[data-part^='tableau'].queue {
+		& .choice-links,
+		& .swaps,
+		& .progress,
+		& .wait-note,
+		& .section-heading:not(:has(+ .scroll :is(.listed, .review, .bout:focus-within))),
+		& .scroll:not(:has(.listed, .review, .bout:focus-within)),
+		& .round:not(:has(.listed, .review, .bout:focus-within)),
+		& .bout:not(.listed, .review, :focus-within) {
+			display: none;
+		}
+		& .scroll {
+			overflow: visible;
+		}
+		& .bracket,
+		& .round {
+			display: block;
+			width: 100%;
+			min-width: 0;
+		}
+		& .round {
+			margin-bottom: 1.6rem;
+		}
+		& .round h3 {
+			margin: 0 0 0.7rem;
+		}
+		& .bouts {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			align-items: start;
+			gap: 0;
+			border-top: 1px solid var(--rule);
+		}
+		& .bout {
+			box-shadow: none;
+			border-radius: 0;
+			border: none;
+			border-bottom: 1px solid var(--rule);
+			padding: 0.7rem 0.5rem;
+			scroll-margin-block: 10rem;
+		}
+		& .bout:focus-within {
+			outline: none;
+			background: var(--accent-soft);
+		}
+		& .bout form label {
+			padding: 0.3rem 0;
+			gap: 0.7rem;
+			grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+		}
+		& .bout .name {
+			font-weight: 600;
+		}
+		& .bout .bout-penalties {
+			padding: 0.25rem 0;
+			border: 0;
+		}
+		& .bout .bout-cards {
+			margin: 0;
+		}
+		& .bout details {
+			background: none;
+			padding: 0.4rem 0;
+			border: 0;
+			font-size: var(--text-sm);
+		}
+		& .bout:has(details:not([open])) .bout-penalties:not(:has(.given, .add-card)) {
+			display: none;
+		}
+		& .bout::before {
+			content: attr(data-number);
+			color: var(--ink-soft);
+			font-variant-numeric: tabular-nums;
+			font-size: var(--text-sm);
+		}
+		& .bout.review {
+			background: var(--sun-soft);
+		}
+		& .bout > form label {
+			border-top: 0;
+		}
+		@media (min-width: 62rem) {
+			& .bout {
+				display: grid;
+				grid-template-columns: 2.25rem minmax(0, 1fr) minmax(9rem, 22%);
+				align-items: center;
+				column-gap: 0.7rem;
+			}
+			& .bout::before {
+				text-align: center;
+			}
+			& .bout > form {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 0.65rem;
+				align-items: center;
+			}
+			& .bout > form label:first-child .name {
+				text-align: right;
+			}
+			& .bout > form label:last-child {
+				grid-template-columns: auto minmax(0, 1fr) 1.8rem;
+			}
+			& .bout > form label:last-child .seed {
+				grid-column: 3;
+				grid-row: 1;
+				text-align: left;
+			}
+			& .bout > form label:last-child .name {
+				grid-column: 2;
+				grid-row: 1;
+			}
+			& .bout > form label:last-child input {
+				grid-column: 1;
+				grid-row: 1;
+			}
+			& .bout > :is(.team-sheet-row, .ask, .error, .bout-penalties, details[open]) {
+				grid-column: 2/-1;
+			}
+			& .bout details:not([open]) {
+				grid-column: 3;
+				grid-row: 1;
+				overflow-wrap: anywhere;
+			}
+		}
+	}
+}

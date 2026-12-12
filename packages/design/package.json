@@ -1,0 +1,39 @@
+{
+	"name": "@fency/design",
+	"private": true,
+	"type": "module",
+	"sideEffects": [
+		"*.css"
+	],
+	"exports": {
+		"./fency.css": "./fency.css",
+		"./ui": {
+			"svelte": "./src/index.ts",
+			"default": "./src/index.ts"
+		},
+		"./controls.css": "./src/controls.css",
+		"./elo.css": "./src/elo.css"
+	},
+	"scripts": {
+		"lint": "oxlint --type-aware --deny-warnings && oxfmt --check .",
+		"format": "oxfmt . && oxlint --fix",
+		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+	},
+	"dependencies": {
+		"@fency/rules": "workspace:*",
+		"@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
+		"@lucide/svelte": "1.86.0",
+		"flag-icons": "7.6.0",
+		"uqr": "catalog:"
+	},
+	"devDependencies": {
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	},
+	"peerDependencies": {
+		"svelte": "catalog:"
+	},
+	"license": "AGPL-3.0-only"
+}

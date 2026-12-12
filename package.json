@@ -1,0 +1,27 @@
+{
+	"name": "fency",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"packageManager": "pnpm@12.10.1+sha512.ba40a37eb1a370d60fea8c4cf1d364c13bcccef518e98ad2bcee954f539d38da37458e58261a3fa55e06523450ea0ffff9f497b135be41f2c15c1642bacace6c",
+	"engines": {
+		"node": ">=26",
+		"pnpm": ">=12"
+	},
+	"scripts": {
+		"dev": "pnpm --filter @fency/desktop run dev",
+		"web:dev": "pnpm --filter @fency/desktop run web:dev",
+		"build:web": "pnpm --filter @fency/desktop run web:build",
+		"check": "pnpm -r --if-present run check",
+		"test": "pnpm -r --if-present run test",
+		"test:rust": "cargo test --manifest-path desktop/src-tauri/Cargo.toml",
+		"fie-report": "pnpm --filter @fency/rules run fie-report",
+		"format": "oxfmt ."
+	},
+	"devDependencies": {
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
+		"oxlint-tsgolint": "catalog:",
+		"typescript": "catalog:"
+	}
+}

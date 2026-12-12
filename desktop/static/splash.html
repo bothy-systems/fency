@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- The small window fency.events opens first (src-tauri/src/main.rs): it brings the newest
+     release in, if there is one, before the organiser's pages open, so they never restart.
+     Includes a Skip button so slow venue Wi-Fi or a captive portal can never trap startup. -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>fency.events</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: #ffffff;
+				--ink: #0b0c0c;
+				--soft: #505a5f;
+				--accent: #00703c;
+				--surface: #f3f2f1;
+				--rule: #b1b4b6;
+				--btn-rule: #d4d6d8;
+				--btn-shadow: #929191;
+				--focus: #111318;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #111318;
+					--ink: #f3f4f6;
+					--soft: #a1a8b3;
+					--accent: #009954;
+					--surface: #1d2129;
+					--rule: #343b48;
+					--btn-rule: #3c4454;
+					--btn-shadow: #090b0f;
+					--focus: #f3f4f6;
+				}
+			}
+			html,
+			body {
+				height: 100%;
+				margin: 0;
+			}
+			body {
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				gap: 0.75rem;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					700 1.75rem/1 'Atkinson Hyperlegible Next Variable',
+					system-ui,
+					sans-serif;
+				letter-spacing: -0.025em;
+				cursor: default;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+			em {
+				font-style: normal;
+				font-weight: 600;
+				color: var(--accent);
+			}
+			.version {
+				font:
+					500 0.75rem/1 system-ui,
+					sans-serif;
+				letter-spacing: 0.02em;
+				color: var(--soft);
+				min-height: 0.9em;
+			}
+			.bar {
+				width: 12rem;
+				height: 6px;
+				border-radius: 0;
+				background: var(--surface);
+				border: 1px solid var(--rule);
+				overflow: hidden;
+			}
+			.bar i {
+				display: block;
+				width: 30%;
+				height: 100%;
+				background: var(--accent);
+				animation: along 1.1s ease-in-out infinite alternate;
+			}
+			.bar.known i {
+				animation: none;
+				transition: width 0.2s;
+			}
+			.note {
+				font:
+					500 0.8125rem/1.2 system-ui,
+					sans-serif;
+				letter-spacing: 0;
+				color: var(--soft);
+				min-height: 1em;
+			}
+			.skip {
+				font:
+					600 0.8125rem/1 system-ui,
+					sans-serif;
+				letter-spacing: 0;
+				color: var(--ink);
+				background: var(--surface);
+				border: 1px solid var(--btn-rule);
+				border-radius: 0;
+				box-shadow: 0 2px 0 var(--btn-shadow);
+				min-height: 2rem;
+				padding: 0.4rem 0.8rem;
+				cursor: pointer;
+				opacity: 0;
+				visibility: hidden;
+				pointer-events: none;
+				transition:
+					opacity 0.2s,
+					visibility 0.2s;
+			}
+			.skip.shown {
+				opacity: 1;
+				visibility: visible;
+				pointer-events: auto;
+			}
+			.skip:focus-visible {
+				outline: 3px solid var(--focus);
+				outline-offset: 2px;
+			}
+			.skip:disabled,
+			.skip[aria-disabled='true'] {
+				opacity: 0.55;
+				cursor: default;
+			}
+			h1 {
+				margin: 0;
+				font: inherit;
+			}
+			main {
+				display: grid;
+				justify-items: center;
+				gap: 0.65rem;
+			}
+			@keyframes along {
+				from {
+					margin-left: 0;
+				}
+				to {
+					margin-left: 70%;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.bar i,
+				.skip {
+					animation: none;
+					transition: none;
+				}
+			}
+			@media (forced-colors: active) {
+				.bar i {
+					background: Highlight;
+					forced-color-adjust: none;
+				}
+				.skip:focus-visible {
+					outline-color: Highlight;
+				}
+			}
+		</style>
+	</head>
+	<body data-tauri-drag-region>
+		<main data-tauri-drag-region>
+			<h1>fency<em>.events</em></h1>
+			<div class="version" id="version"></div>
+			<div
+				class="bar"
+				id="bar"
+				role="progressbar"
+				aria-label="Opening fency.events"
+				aria-valuemin="0"
+				aria-valuemax="100"
+			>
+				<i></i>
+			</div>
+			<div class="note" id="note" role="status" aria-live="polite"></div>
+			<button type="button" class="skip" id="skip">Skip and open app</button>
+		</main>
+		<script>
+			const bar = document.getElementById('bar');
+			const note = document.getElementById('note');
+			const skip = document.getElementById('skip');
+			const versionEl = document.getElementById('version');
+			let targetVersion = '';
+			const showSkip = () => skip.classList.add('shown');
+			setTimeout(showSkip, 1500);
+			skip.addEventListener('click', () => {
+				if (skip.getAttribute('aria-disabled') === 'true') return;
+				skip.setAttribute('aria-disabled', 'true');
+				note.textContent = 'Opening app…';
+				window.__TAURI__?.core.invoke('skip_update').catch(() => {});
+			});
+			window.__TAURI__?.app
+				?.getVersion()
+				.then((ver) => {
+					if (ver) versionEl.textContent = `v${ver}`;
+				})
+				.catch(() => {});
+			window.__TAURI__?.event.listen('app-version', ({ payload }) => {
+				if (typeof payload === 'string' && payload) versionEl.textContent = `v${payload}`;
+			});
+			window.__TAURI__?.event.listen('update-available', ({ payload }) => {
+				targetVersion = String(payload || '');
+				note.textContent = `Updating to ${targetVersion}…`;
+				showSkip();
+			});
+			window.__TAURI__?.event.listen('updating', ({ payload }) => {
+				const pct = Math.max(0, Math.min(100, Math.round(payload * 100)));
+				bar.classList.add('known');
+				bar.setAttribute('aria-valuenow', String(pct));
+				bar.firstElementChild.style.width = `${pct}%`;
+				if (targetVersion) {
+					note.textContent = `Updating to ${targetVersion}… ${pct}%`;
+				}
+				showSkip();
+			});
+		</script>
+	</body>
+</html>
