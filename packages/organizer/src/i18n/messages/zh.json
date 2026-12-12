@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "侧边栏",
+	"shell_remaining": "剩余场次",
+	"shell_score": "录入比分",
+	"shell_checkin": "签到",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "查找",
 	"a_name_or_e3ac64": "姓名或注册号",
@@ -1562,7 +1566,6 @@
 	"status_bar_lock_on": "赛事锁定已开启",
 	"status_bar_mirror_ok": "USB 镜像正常",
 	"status_bar_mirror_bad": "USB 镜像已断开",
-	"status_bar_machines_ok": "裁判器监听中",
 	"status_bar_machines_err": "裁判器离线",
 	"backups_open_app_settings": "USB 备份镜像、赛事锁定、更新与诊断信息位于应用设置中。",
 	"pool_tool_col_fencer": "Fencer",

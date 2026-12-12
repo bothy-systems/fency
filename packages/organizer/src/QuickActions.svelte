@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
-	let { mac }: { mac: boolean } = $props();
+
 	let dialog: HTMLDialogElement;
 	let search: HTMLInputElement;
 	let query = $state('');
@@ -16,15 +16,26 @@
 				.every((word) => a.label.toLocaleLowerCase().includes(word))
 		)
 	);
-	function open() {
+	export function open() {
 		if (document.querySelector('dialog[open]')) return;
 		actions = Array.from(
 			document.querySelectorAll<HTMLElement>(
-				'.event-actions a,.event-actions button:not(.undo),main .browse-tabs a,#sidebar .nav-row[href],#sidebar .section-all[href],.pane-wrap .status-bar button'
+				'.event-actions .settle,.event-actions .recommendation :is(button,a),main .browse-tabs a,#sidebar .nav-row[href],#sidebar .section-all[href],#sidebar .app-settings'
 			)
 		)
-			.filter((item) => !item.matches(':disabled,[hidden]') && item.getClientRects().length)
-			.map((item) => ({ label: item.getAttribute('aria-label') || item.innerText.trim(), item }))
+			.filter(
+				(item) =>
+					!item.matches(':disabled,[hidden]') &&
+					(item.getClientRects().length || item.closest('#sidebar'))
+			)
+			.map((item) => ({
+				label:
+					item.getAttribute('aria-label') ||
+					item.querySelector('.truncate')?.textContent?.trim() ||
+					item.textContent?.trim() ||
+					'',
+				item
+			}))
 			.filter((a) => a.label);
 		query = '';
 		selected = 0;
@@ -61,9 +72,6 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<button class="launcher no-print" onclick={open} aria-haspopup="dialog"
-	>{t('ux_commands')} <kbd>{mac ? '⌘K' : 'Ctrl + K'}</kbd></button
->
 <dialog bind:this={dialog} aria-label={t('ux_commands')}>
 	<input
 		type="search"
@@ -92,7 +100,6 @@
 </dialog>
 
 <style>
-	.launcher,
 	[role='option'] {
 		display: flex;
 		align-items: center;
@@ -106,11 +113,6 @@
 		padding: 0.55rem 0.8rem;
 		cursor: pointer;
 	}
-	.launcher {
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
-	}
-	.launcher:hover,
 	[role='option']:hover,
 	[aria-selected='true'] {
 		background: var(--accent-soft);

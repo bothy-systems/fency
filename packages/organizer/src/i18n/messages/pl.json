@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Pasek boczny",
+	"shell_remaining": "Pozostałe walki",
+	"shell_score": "Wpisz wynik",
+	"shell_checkin": "Obecność",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Szukaj",
 	"a_name_or_e3ac64": "Imię i nazwisko lub numer licencji",
@@ -1635,7 +1639,6 @@
 	"status_bar_lock_on": "Blokada turnieju aktywna",
 	"status_bar_mirror_ok": "Kopia USB OK",
 	"status_bar_mirror_bad": "Kopia USB odłączona",
-	"status_bar_machines_ok": "Aparaty aktywne",
 	"status_bar_machines_err": "Aparaty offline",
 	"backups_open_app_settings": "Kopia zapasowa USB, blokada turnieju, aktualizacje i diagnostyka znajdują się w Ustawieniach aplikacji.",
 	"pool_tool_col_fencer": "Fencer",

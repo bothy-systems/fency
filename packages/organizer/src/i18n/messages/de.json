@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Seitenleiste",
+	"shell_remaining": "Verbleibende Gefechte",
+	"shell_score": "Ergebnis eingeben",
+	"shell_checkin": "Anmeldung",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Finden",
 	"a_name_or_e3ac64": "Name oder Lizenznummer",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Turniersperre aktiv",
 	"status_bar_mirror_ok": "Backup-Spiegel OK",
 	"status_bar_mirror_bad": "Backup-Spiegel getrennt",
-	"status_bar_machines_ok": "Melder aktiv",
 	"status_bar_machines_err": "Melder offline",
 	"backups_open_app_settings": "USB-Spiegel, Turniersperre, Updates und Diagnose findest du in den App-Einstellungen.",
 	"pool_tool_col_fencer": "Fencer",

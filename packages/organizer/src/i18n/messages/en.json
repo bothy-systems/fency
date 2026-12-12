@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Sidebar",
+	"shell_remaining": "Bouts remaining",
+	"shell_score": "Enter score",
+	"shell_checkin": "Check-in",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Find",
 	"a_name_or_e3ac64": "A name or a licence number",
@@ -1590,7 +1594,6 @@
 	"status_bar_lock_on": "Tournament lock on",
 	"status_bar_mirror_ok": "Backup mirror OK",
 	"status_bar_mirror_bad": "Backup mirror disconnected",
-	"status_bar_machines_ok": "Machines listening",
 	"status_bar_machines_err": "Machines offline",
 	"backups_open_app_settings": "USB backup mirror, tournament lock, updates, and diagnostics are in App settings.",
 	"pool_tool_col_fencer": "Fencer",

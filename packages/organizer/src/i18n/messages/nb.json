@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Sidepanel",
+	"shell_remaining": "Gjenstående kamper",
+	"shell_score": "Registrer resultat",
+	"shell_checkin": "Oppmøte",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Finn",
 	"a_name_or_e3ac64": "Navn eller lisensnummer",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Stevnelås på",
 	"status_bar_mirror_ok": "Sikkerhetskopi OK",
 	"status_bar_mirror_bad": "Sikkerhetskopi frakoblet",
-	"status_bar_machines_ok": "Meldere lytter",
 	"status_bar_machines_err": "Meldere frakoblet",
 	"backups_open_app_settings": "USB-sikkerhetskopi, stevnelås, oppdateringer og feilsøkingsdata finner du i Appinnstillinger.",
 	"pool_tool_col_fencer": "Fekter",

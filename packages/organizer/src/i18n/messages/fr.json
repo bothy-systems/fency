@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Barre latérale",
+	"shell_remaining": "Matchs restants",
+	"shell_score": "Saisir le score",
+	"shell_checkin": "Pointage",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Rechercher",
 	"a_name_or_e3ac64": "Un nom ou un numéro de licence",
@@ -1588,7 +1592,6 @@
 	"status_bar_lock_on": "Verrou de tournoi actif",
 	"status_bar_mirror_ok": "Miroir USB OK",
 	"status_bar_mirror_bad": "Miroir USB déconnecté",
-	"status_bar_machines_ok": "Appareils à l’écoute",
 	"status_bar_machines_err": "Appareils hors ligne",
 	"backups_open_app_settings": "Le miroir USB, le verrou de tournoi, les mises à jour et le diagnostic se trouvent dans les réglages de l’application.",
 	"pool_tool_col_fencer": "Fencer",

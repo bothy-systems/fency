@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Barra laterale",
+	"shell_remaining": "Assalti rimanenti",
+	"shell_score": "Inserisci punteggio",
+	"shell_checkin": "Presenze",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Cerca",
 	"a_name_or_e3ac64": "Un nome o un numero di tessera",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Blocco torneo attivo",
 	"status_bar_mirror_ok": "Mirror USB OK",
 	"status_bar_mirror_bad": "Mirror USB scollegato",
-	"status_bar_machines_ok": "Apparecchi in ascolto",
 	"status_bar_machines_err": "Apparecchi offline",
 	"backups_open_app_settings": "Il mirror USB, il blocco torneo, gli aggiornamenti e la diagnostica si trovano in Impostazioni app.",
 	"pool_tool_col_fencer": "Fencer",

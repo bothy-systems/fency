@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { useDeskStatus } from './controllers/status-bar.svelte.ts';
 	const status = useDeskStatus();
+	import { useEventProgress } from './navigation.ts';
+	const live = useEventProgress();
+	import type { CompetitionProgress } from './organizer.ts';
+	import { progressLine } from './competition-tab.ts';
 	import QuickActions from './QuickActions.svelte';
 	// Active Competition Focus sidebar for both the desktop app and fency.events organizer pages.
 	// A top competition switcher keeps the main navigation completely flat: overview, active events,
@@ -16,44 +20,70 @@
 	let {
 		ctrl,
 		open = false,
+		collapsed = $bindable(false),
 		isMac = false,
 		signOut
 	}: {
 		ctrl: ShellController;
 		open?: boolean;
+		collapsed?: boolean;
 		isMac?: boolean;
 		signOut?: () => unknown;
 	} = $props();
 
+	let commands: QuickActions;
 	const activeEvents = $derived(ctrl.events.filter((one) => !one.uploaded));
+	function stageLabel(stats: CompetitionProgress) {
+		if (stats.over) return '✓';
+		if (stats.sparringBouts) return t('sparring_bouts_tab') + ' ' + stats.sparringBouts;
+		if (stats.ready !== null) return t('direct_elimination_0df0c0');
+		if (stats.pools) return t('pools_d46fbd') + ' ' + stats.pools.fenced + '/' + stats.pools.bouts;
+		return t('shell_checkin') + ' ' + stats.here + '/' + stats.entered;
+	}
 </script>
 
 <nav
 	class="sidebar"
 	class:open
+	class:collapsed
 	class:app={ctrl.app}
 	class:mac={ctrl.app && isMac}
 	id="sidebar"
 	aria-label={t('your_competitions_f7d095')}
 >
 	<div class="top">
-		{#if ctrl.app}
-			<!-- Where the window is dragged from, beside/under macOS traffic lights. -->
-			<div class="drag" data-tauri-drag-region>
-				<span class="wordmark" data-tauri-drag-region
-					>{t('fency_f11a5b')}<em>{t('events_2478cc')}</em></span
-				>
-			</div>
-		{/if}
-		<CompetitionSwitcher {ctrl} />
+		<div class="title-row">
+			<button
+				type="button"
+				class="toggle"
+				aria-controls="navigation"
+				aria-expanded={!collapsed}
+				title={t('shell_sidebar')}
+				aria-label={t('shell_sidebar')}
+				onclick={() => (collapsed = !collapsed)}><Icon name="panel" size={17} /></button
+			>
+			{#if ctrl.app}
+				<!-- Where the window is dragged from, beside/under macOS traffic lights. -->
+				<div class="drag" data-tauri-drag-region>
+					<span class="wordmark" data-tauri-drag-region
+						>{t('fency_f11a5b')}<em>{t('events_2478cc')}</em></span
+					>
+				</div>
+			{/if}
+		</div>
+		<div class="switch"><CompetitionSwitcher {ctrl} /></div>
 	</div>
 
-	<div class="body">
-		{#if ctrl.app}<QuickActions mac={isMac} />{/if}
+	<div class="body" id="navigation">
+		<button class="nav-row launcher no-print" onclick={() => commands.open()} aria-haspopup="dialog"
+			><Icon name="search" size={15} />{t('ux_commands')}
+			<kbd>{isMac ? '⌘K' : 'Ctrl + K'}</kbd></button
+		>
+
 		{#if ctrl.activeCompetition}
 			{@const compBase = `/competitions/${ctrl.activeCompetition.id}`}
 			<div class="section">
-				<a class="nav-row" href={pagePath(compBase)} aria-current={ctrl.here(compBase)}>
+				<a class="nav-row" href={pagePath(compBase) + '#events'} aria-current={ctrl.here(compBase)}>
 					<span class="row-icon"><Icon name="overview" size={15} /></span>
 					<span class="truncate">{t('sidebar_overview')}</span>
 				</a>
@@ -62,45 +92,42 @@
 			<div class="section">
 				<div class="section-head">
 					<span class="section-title">{t('events_8d14f6')}</span>
-					<a
-						class="section-plus"
-						href={pagePath(compBase)}
-						aria-label={t('add_an_event_e72b77')}
-						title={t('add_an_event_e72b77')}
-					>
-						<Icon name="plus" size={14} />
-					</a>
+					{#if activeEvents.length}<a
+							class="section-plus"
+							href={pagePath(compBase) + '#add-event'}
+							aria-label={t('add_an_event_e72b77')}
+							title={t('add_an_event_e72b77')}
+						>
+							<Icon name="plus" size={14} />
+						</a>{/if}
 				</div>
 				{#if activeEvents.length}
 					<ul class="nav-list">
 						{#each activeEvents as event (event.id)}
 							{@const eventTitle = title(event)}
+							{@const stats =
+								live.current?.id === event.id ? live.current.progress : event.progress}
 							{@const eventHref = `${compBase}/events/${event.id}`}
 							<li>
 								<a
 									class="nav-row"
 									href={pagePath(eventHref)}
 									aria-current={ctrl.here(eventHref)}
-									title={eventTitle}
+									title={stats ? eventTitle + ' · ' + progressLine(t, stats) : eventTitle}
 								>
 									<span class="row-icon"><WeaponIcon weapon={event.weapon} size={15} /></span>
 									<span class="truncate">{eventTitle}</span>
-									{#if event.progress}
-										{@const stats = event.progress}
-										<span class="row-meta" aria-hidden="true"
-											>{stats.over
-												? '✓'
-												: stats.pools && stats.ready === null
-													? stats.pools.fenced + '/' + stats.pools.bouts
-													: (stats.ready ?? stats.here + '/' + stats.entered)}</span
-										>
+									{#if stats && (stats.entered || stats.over) && (activeEvents.length > 1 || live.current?.id !== event.id)}
+										<span class="row-meta stage" aria-hidden="true">{stageLabel(stats)}</span>
 									{/if}
 								</a>
 							</li>
 						{/each}
 					</ul>
 				{:else}
-					<a class="nav-row new" href={pagePath(compBase)}>+ {t('add_an_event_e72b77')}</a>
+					<a class="nav-row new" href={pagePath(compBase) + '#add-event'}
+						>+ {t('add_an_event_e72b77')}</a
+					>
 				{/if}
 			</div>
 		{/if}
@@ -112,15 +139,6 @@
 					<a class="section-all" href={pagePath('/venues')} aria-current={ctrl.here('/venues')}
 						>{t('derive_preset_all', { value1: ctrl.venues.length })}</a
 					>
-				{:else}
-					<a
-						class="section-plus"
-						href={pagePath('/venues/new')}
-						aria-label={t('venue_add')}
-						title={t('venue_add')}
-					>
-						<Icon name="plus" size={14} />
-					</a>
 				{/if}
 			</div>
 
@@ -222,6 +240,7 @@
 
 	<SidebarFooter {ctrl} {signOut} />
 </nav>
+<QuickActions bind:this={commands} />
 
 <style>
 	.sidebar {
@@ -241,14 +260,33 @@
 		max-height: 100dvh;
 	}
 	.top {
-		padding: var(--space-2);
-		border-bottom: 1px solid var(--rule);
+		padding: var(--space-1);
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-1);
+		gap: 0.25rem;
 		flex-shrink: 0;
 	}
+	.title-row {
+		display: flex;
+		align-items: center;
+	}
+	.toggle {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border: 0;
+		color: var(--ink-soft);
+		background: transparent;
+		cursor: pointer;
+	}
+	.toggle:hover {
+		background: var(--hover);
+		color: var(--ink);
+	}
 	.drag {
+		flex: 1;
+		padding-inline-end: 0.55rem;
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
@@ -256,11 +294,11 @@
 	}
 	.sidebar.mac .top {
 		/* Leave room for macOS traffic lights under titleBarStyle: Overlay. */
-		padding-top: 0.75rem;
+		padding-top: 0.25rem;
 	}
 	.sidebar.mac .drag {
 		min-height: 1.5rem;
-		padding-inline-start: 4.5rem;
+		padding-inline-start: 0;
 	}
 	.wordmark {
 		font-size: var(--text-xs);
@@ -275,11 +313,14 @@
 	.body {
 		flex: 1 1 auto;
 		overflow-y: auto;
-		padding: var(--space-2) var(--space-1);
+		padding: 0 var(--space-1) var(--space-1);
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
+		gap: 0;
 		min-height: 0;
+	}
+	.section + .section {
+		margin-top: var(--space-2);
 	}
 	.section {
 		display: flex;
@@ -335,7 +376,18 @@
 		flex-direction: column;
 		gap: 0.1rem;
 	}
+	.nav-row:has(.stage) {
+		flex-wrap: wrap;
+		row-gap: 0;
+	}
+	.row-meta.stage {
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		margin-inline-start: auto;
+	}
 	.nav-row {
+		min-height: var(--target);
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
@@ -347,6 +399,20 @@
 	}
 	.sidebar.app a {
 		cursor: default;
+	}
+	.launcher {
+		background: transparent;
+		border: 0;
+		border-inline-start: 3px solid transparent;
+		font: inherit;
+		color: var(--ink-soft);
+		text-align: start;
+		cursor: pointer;
+	}
+	.launcher kbd {
+		margin-inline-start: auto;
+		font: inherit;
+		font-size: var(--text-xs);
 	}
 	.nav-row:hover {
 		background: var(--hover);
@@ -391,7 +457,33 @@
 			padding-block: 0.65rem;
 		}
 	}
+	@media (width > 48rem) {
+		.mac .title-row {
+			flex-direction: row-reverse;
+		}
+		.mac .drag {
+			padding-inline-start: 4.8rem;
+		}
+		.collapsed .top {
+			padding-inline: 0;
+			align-items: center;
+		}
+		.collapsed.mac .top {
+			padding-top: 2rem;
+		}
+		.collapsed :is(.switch, .drag, .section),
+		.collapsed :global(.sidebar-footer),
+		.collapsed .launcher {
+			display: none;
+		}
+		.collapsed .body {
+			padding: 0;
+		}
+	}
 	@media (max-width: 48rem) {
+		.title-row {
+			display: none;
+		}
 		.nav-row {
 			min-height: var(--target);
 		}

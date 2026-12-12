@@ -17,6 +17,7 @@ export type CompetitionTab =
 export function tabFromHash(raw: string): CompetitionTab | null {
 	const name = raw.replace(/^#/, '');
 	switch (name) {
+		case 'add-event':
 		case 'events':
 		case 'visibility':
 		case 'account':
@@ -93,4 +94,17 @@ export function progressLine(
 							value3: pools.bouts
 						})
 					: t('value1_here_of_915109', { value1: here, value2: entered });
+}
+
+/** Follow the sidebar shortcut once the event list and its disclosure are mounted. */
+export function revealAddEvent() {
+	if (window.location.hash !== '#add-event') return;
+	const target = document.getElementById('add-event');
+	if (!target) return;
+	if (target instanceof HTMLDetailsElement) target.open = true;
+	target.scrollIntoView({ block: 'start' });
+	target
+		.querySelector<HTMLElement>('select,input:not([type=hidden])')
+		?.focus({ preventScroll: true });
+	history.replaceState(history.state, '', '#events');
 }

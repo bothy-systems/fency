@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Barra lateral",
+	"shell_remaining": "Assaltos restantes",
+	"shell_score": "Inserir resultado",
+	"shell_checkin": "Presenças",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Procurar",
 	"a_name_or_e3ac64": "Um nome ou número de licença",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Bloqueio de torneio ativo",
 	"status_bar_mirror_ok": "Cópia USB OK",
 	"status_bar_mirror_bad": "Cópia USB desligada",
-	"status_bar_machines_ok": "Aparelhos à escuta",
 	"status_bar_machines_err": "Aparelhos offline",
 	"backups_open_app_settings": "A cópia USB, o bloqueio de torneio, as atualizações e o diagnóstico estão em Definições da app.",
 	"pool_tool_col_fencer": "Fencer",

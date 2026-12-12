@@ -6,6 +6,7 @@
 	const organizer = useOrganizer();
 
 	let {
+		undo,
 		height = $bindable(0),
 		competitionId,
 		parts,
@@ -19,6 +20,7 @@
 		unsaved,
 		onselect
 	}: {
+		undo?: import('svelte').Snippet;
 		height?: number;
 		competitionId: string;
 		parts: [string, string][];
@@ -53,18 +55,38 @@
 					(hostUplink?.status === 'idle' && hostUplink.syncing) ||
 					(hostUplink?.status === 'online' && hostUplink.syncing && shownWaiting > 0)))
 	);
+	let tabs: HTMLElement;
+	$effect(() => {
+		const current = tabs.querySelector<HTMLElement>('a[href="#' + CSS.escape(showing) + '"]');
+		if (!current) return;
+		function reveal() {
+			if (!current) return;
+			const item = current.getBoundingClientRect();
+			const view = tabs.getBoundingClientRect();
+			if (item.left < view.left || item.right > view.right - 12)
+				tabs.scrollBy({ left: item.left - view.left - (view.width - item.width) / 2 });
+		}
+		const resize = new ResizeObserver(reveal);
+		resize.observe(tabs);
+		return () => resize.disconnect();
+	});
 </script>
 
 <div class="bar" bind:offsetHeight={height}>
-	<nav class="browse-tabs" aria-label={t('parts_of_this_827921')}>
-		{#each parts as [name, label] (name)}
-			<a
-				href="#{name}"
-				aria-current={showing === name ? 'page' : undefined}
-				onclick={() => onselect(name)}>{label}</a
-			>
-		{/each}
-	</nav>
+	<div class="tabs" class:withUndo={!!undo}>
+		<nav bind:this={tabs} class="browse-tabs" aria-label={t('parts_of_this_827921')}>
+			{#each parts as [name, label] (name)}
+				<a
+					href="#{name}"
+					aria-current={showing === name ? 'page' : undefined}
+					onclick={() => onselect(name)}>{label}</a
+				>
+			{/each}
+		</nav>
+		{#if undo}<aside class="tab-undo no-print" aria-label={t('next_label')}>
+				{@render undo()}
+			</aside>{/if}
+	</div>
 	{#if !ready || unsaved || shownSaving || signedIn}
 		<p
 			class="status"
@@ -113,6 +135,27 @@
 		margin: var(--space-3) calc(-1 * var(--pane-edge, var(--space-5))) var(--space-3);
 		padding: var(--space-1) var(--pane-edge, var(--space-5)) 0;
 		background: var(--paper);
+	}
+	.withUndo {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		border-bottom: 1px solid var(--rule);
+	}
+	.withUndo nav {
+		min-width: 0;
+		flex: auto;
+		border-bottom: 0;
+	}
+	.tab-undo {
+		width: clamp(6rem, 32%, 27rem);
+		flex-shrink: 0;
+		padding-bottom: 2px;
+	}
+	@media (max-width: 60rem) {
+		.tab-undo {
+			width: 6rem;
+		}
 	}
 	.bar nav {
 		margin: 0;

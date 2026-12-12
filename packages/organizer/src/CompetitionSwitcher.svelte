@@ -52,7 +52,7 @@
 			onclick={() => (open = !open)}
 		>
 			<span class="switcher-text">
-				<span class="switcher-kicker">{t('competition_449303')}</span>
+				<span class="sr-only">{t('competition_449303')}</span>
 				<span class="switcher-name" title={ctrl.activeCompetition.name}
 					>{ctrl.activeCompetition.name}</span
 				>
@@ -116,16 +116,16 @@
 		justify-content: space-between;
 		gap: var(--space-1);
 		padding: 0.45rem 0.65rem;
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		background: var(--card);
+		border: 0;
+		min-height: var(--target);
+		background: transparent;
 		color: var(--ink);
 		font: inherit;
 		text-align: start;
 		cursor: pointer;
 	}
 	.switcher-btn:hover {
-		border-color: var(--ink);
+		background: var(--hover);
 	}
 	.switcher-text {
 		display: flex;
@@ -133,16 +133,8 @@
 		min-width: 0;
 		gap: 0.08rem;
 	}
-	.switcher-kicker {
-		font-size: 0.68rem;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-soft);
-		line-height: 1.1;
-	}
 	.switcher-name {
-		font-size: var(--text-sm);
+		font-size: var(--text);
 		font-weight: 700;
 		color: var(--ink);
 		overflow: hidden;
@@ -230,8 +222,8 @@
 		align-items: center;
 		justify-content: center;
 		padding: 0.5rem 0.65rem;
-		border: 1px solid var(--accent);
-		background: var(--card);
+		border: 0;
+		background: transparent;
 		color: var(--accent);
 		font-weight: 600;
 		text-decoration: none;

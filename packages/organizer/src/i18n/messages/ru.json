@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Боковая панель",
+	"shell_remaining": "Осталось боёв",
+	"shell_score": "Ввести счёт",
+	"shell_checkin": "Регистрация",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Найти",
 	"a_name_or_e3ac64": "Имя или номер лицензии",
@@ -1635,7 +1639,6 @@
 	"status_bar_lock_on": "Блокировка турнира вкл.",
 	"status_bar_mirror_ok": "USB-копия ОК",
 	"status_bar_mirror_bad": "USB-копия отключена",
-	"status_bar_machines_ok": "Аппараты активны",
 	"status_bar_machines_err": "Аппараты офлайн",
 	"backups_open_app_settings": "USB-зеркалирование, блокировка турнира, обновления и диагностика находятся в настройках приложения.",
 	"pool_tool_col_fencer": "Fencer",

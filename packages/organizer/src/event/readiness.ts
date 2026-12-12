@@ -90,10 +90,17 @@ export function readiness(
 	}
 	if (current?.kind === 'de' && current.table && !current.table.finished) {
 		const table = current.table;
+		const ready = table.ready.find((b) => !b.bye);
+		const final =
+			table.remaining === 1 &&
+			ready &&
+			[...table.tables, ...table.final].some(
+				(round) => round.size === 2 && round.bouts.includes(ready)
+			);
 		return {
 			part: stageTab(current),
-			say: t('ux_remaining', { value1: table.remaining }),
-			target: table.ready.some((b) => !b.bye) ? 'score' : undefined,
+			say: final ? t('final_f4ed8f') : t('shell_remaining') + ' · ' + table.remaining,
+			target: ready ? 'score' : undefined,
 			attention: table.remaining === 1
 		};
 	}

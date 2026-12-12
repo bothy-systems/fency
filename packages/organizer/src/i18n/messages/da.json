@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Sidepanel",
+	"shell_remaining": "Resterende kampe",
+	"shell_score": "Indtast resultat",
+	"shell_checkin": "Fremmøde",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Find",
 	"a_name_or_e3ac64": "Et navn eller et licensnummer",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Stævnelås aktiv",
 	"status_bar_mirror_ok": "Backup-spejl OK",
 	"status_bar_mirror_bad": "Backup-spejl afbrudt",
-	"status_bar_machines_ok": "Meldeapparater lytter",
 	"status_bar_machines_err": "Meldeapparater offline",
 	"backups_open_app_settings": "USB-backup-spejl, stævnelås, opdateringer og diagnosticering findes i App-indstillinger.",
 	"pool_tool_col_fencer": "Fægter",

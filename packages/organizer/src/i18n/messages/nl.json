@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Zijbalk",
+	"shell_remaining": "Resterende partijen",
+	"shell_score": "Score invoeren",
+	"shell_checkin": "Aanmelden",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Zoeken",
 	"a_name_or_e3ac64": "Een naam of bondsnummer",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Toernooivergrendeling aan",
 	"status_bar_mirror_ok": "USB-kopie OK",
 	"status_bar_mirror_bad": "USB-kopie losgekoppeld",
-	"status_bar_machines_ok": "Melders actief",
 	"status_bar_machines_err": "Melders offline",
 	"backups_open_app_settings": "USB-back-upkopie, toernooivergrendeling, updates en diagnose vind je in App-instellingen.",
 	"pool_tool_col_fencer": "Fencer",

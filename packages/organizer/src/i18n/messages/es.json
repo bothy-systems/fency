@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Barra lateral",
+	"shell_remaining": "Asaltos pendientes",
+	"shell_score": "Introducir resultado",
+	"shell_checkin": "Registro",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Buscar",
 	"a_name_or_e3ac64": "Un nombre o un número de licencia",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Bloqueo de torneo activo",
 	"status_bar_mirror_ok": "Copia espejo OK",
 	"status_bar_mirror_bad": "Copia espejo desconectada",
-	"status_bar_machines_ok": "Aparatos escuchando",
 	"status_bar_machines_err": "Aparatos sin conexión",
 	"backups_open_app_settings": "La copia espejo USB, el bloqueo de torneo, las actualizaciones y el diagnóstico están en Ajustes de la app.",
 	"pool_tool_col_fencer": "Fencer",

@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Oldalsáv",
+	"shell_remaining": "Hátralévő asszók",
+	"shell_score": "Eredmény megadása",
+	"shell_checkin": "Jelenlét",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Keresés",
 	"a_name_or_e3ac64": "Név vagy engedélyszám",
@@ -1576,7 +1580,6 @@
 	"status_bar_lock_on": "Versenyzár aktív",
 	"status_bar_mirror_ok": "USB tükrözés OK",
 	"status_bar_mirror_bad": "USB tükrözés leválasztva",
-	"status_bar_machines_ok": "Gépfigyelés aktív",
 	"status_bar_machines_err": "Gépek offline",
 	"backups_open_app_settings": "Az USB biztonsági tükrözés, a versenyzár, a frissítések és a diagnosztika az Alkalmazásbeállításokban találhatók.",
 	"pool_tool_col_fencer": "Fencer",

@@ -13,6 +13,8 @@
 	import Derive from './Derive.svelte';
 	import Elimination from './Elimination.svelte';
 	import Entries from './Entries.svelte';
+	import { useEventProgress } from '../navigation.ts';
+	import { UndoAction } from '@fency/design/ui';
 	import { readiness } from './readiness.ts';
 	import EventActions from './EventActions.svelte';
 	import EventBar from './EventBar.svelte';
@@ -59,6 +61,47 @@
 		(heading, lines) => confirmChange.ask(heading, lines)
 	);
 
+	const live = useEventProgress();
+	$effect(() => {
+		if (!session.ready || ctrl.removed) return;
+		const last = ctrl.eventStages.findLast((s) => (s.kind === 'pools' ? s.drawn : s.table));
+		live.current = {
+			id: ctrl.eventId,
+			progress: {
+				entered: ctrl.entered.length,
+				here: ctrl.present.length,
+				over: !!ctrl.results?.final,
+				pools:
+					last?.kind === 'pools' && last.drawn
+						? { round: last.ordinal, fenced: last.drawn.fenced, bouts: last.drawn.bouts }
+						: null,
+				ready:
+					last?.kind === 'de' ? (last.table?.ready.filter((b) => !b.bye).length ?? null) : null,
+				sparringBouts: ctrl.isSparring ? ctrl.sparringList.length : undefined
+			}
+		};
+		return () => {
+			live.current = null;
+		};
+	});
+	const next = $derived(
+		session.ready && !ctrl.removed
+			? readiness(session.log, ctrl.eventId, ctrl.isSparring, t, ctrl.eventStages)
+			: null
+	);
+	const destination = $derived(ctrl.parts.find(([part]) => part === next?.part)?.[1]);
+	const recommend = $derived(
+		next &&
+			destination &&
+			!ctrl.clashes.length &&
+			(ctrl.showing !== next.part ||
+				next.target === 'score' ||
+				next.target === 'barrage' ||
+				(next.target === 'check' && next.attention))
+	);
+	const needsBar = $derived(recommend || ctrl.changed || ctrl.clashes.length > 0);
+	const mac =
+		typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 	$effect(() => session.connect());
 	$effect(() => ctrl.syncLocalServer());
 	$effect(() => ctrl.syncNamedTab());
@@ -146,6 +189,19 @@
 	{/if}
 {/snippet}
 
+{#snippet undo()}
+	{#if ctrl.undoing}
+		<UndoAction
+			label={t('undo_a8283a')}
+			subject={ctrl.undoing.short}
+			description={t('undo_value1_77c6d6', {
+				value1: ctrl.undoing.detail + ' · ' + title(data.event)
+			})}
+			{mac}
+			onclick={ctrl.undo}
+		/>
+	{/if}
+{/snippet}
 <main
 	class="wrap"
 	style:--event-bar-height={barHeight + 'px'}
@@ -155,6 +211,7 @@
 	<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
 	<h1>{title(data.event)}</h1>
 	<EventBar
+		undo={next && !needsBar && ctrl.undoing ? undo : undefined}
 		bind:height={barHeight}
 		competitionId={data.competition.id}
 		parts={ctrl.parts}
@@ -473,17 +530,15 @@
 	cancel={t('warn_edit_cancel')}
 	confirm={t('warn_edit_confirm')}
 />
-{#if session.ready && !ctrl.removed}
+{#if next && needsBar}
 	<EventActions
-		parts={ctrl.parts}
+		label={recommend ? destination : undefined}
 		showing={ctrl.showing}
-		undoing={ctrl.undoing}
-		eventTitle={title(data.event)}
+		undo={ctrl.undoing ? undo : undefined}
 		changed={ctrl.changed}
-		next={readiness(session.log, ctrl.eventId, ctrl.isSparring, t, ctrl.eventStages)}
+		{next}
 		clashes={ctrl.clashes.length}
 		onopen={ctrl.open}
-		onundo={ctrl.undo}
 	/>
 {/if}
 

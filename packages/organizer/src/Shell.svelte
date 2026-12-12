@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The organiser's pages as an app, on the site and in the fency.events app alike: the active
-	// competition sidebar beside the working page, plus the desktop status bar and settings modal.
+	// competition sidebar beside the working page, plus the desktop alerts and settings modal.
 	import type { Snippet } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
@@ -8,6 +8,7 @@
 	import { provideMachines } from './machines.ts';
 	import { useOrganizer } from './organizer.ts';
 	import AppSettings from './AppSettings.svelte';
+	import { provideEventProgress } from './navigation.ts';
 	import Sidebar from './Sidebar.svelte';
 	import { createStatusBarController, provideDeskStatus } from './controllers/status-bar.svelte.ts';
 	import StatusBar from './StatusBar.svelte';
@@ -16,6 +17,7 @@
 	const organizer = useOrganizer();
 	const ctrl = createShellController(organizer);
 	const app = ctrl.app;
+	let collapsed = $state(false);
 	let statusHeight = $state(0);
 	const isMac =
 		typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
@@ -27,6 +29,8 @@
 		() => ctrl.machinesBridge
 	);
 	provideDeskStatus(status);
+	const progress = $state<Parameters<typeof provideEventProgress>[0]>({ current: null });
+	provideEventProgress(progress);
 	$effect(() => (app ? status.connectVault() : undefined));
 	$effect(() => (app ? status.connectGlobal() : undefined));
 	$effect(() => (app ? status.connectClock() : undefined));
@@ -53,6 +57,7 @@
 </script>
 
 <svelte:window
+	onhashchange={() => (menu = false)}
 	onkeydown={(ev) => {
 		if (ev.defaultPrevented) return;
 		const mod = (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey;
@@ -72,7 +77,7 @@
 	}}
 />
 
-<div class="shell" class:app class:mac={app && isMac}>
+<div class="shell" class:collapsed class:app class:mac={app && isMac}>
 	{#if app}
 		<a class="skip-link" href="#organizer-main">{t('a11y_skip_to_main')}</a>
 	{/if}
@@ -84,7 +89,7 @@
 		aria-controls="sidebar"
 		onclick={() => (menu = !menu)}>{ctrl.openName ?? t('your_competitions_f7d095')}</button
 	>
-	<Sidebar {ctrl} open={menu} {isMac} {signOut} />
+	<Sidebar bind:collapsed {ctrl} open={menu} {isMac} {signOut} />
 	<div class="pane-wrap">
 		{#if app && isMac}
 			<div class="title-drag no-print" data-tauri-drag-region></div>
@@ -110,15 +115,27 @@
 	.shell {
 		--pane-top: 0px;
 		display: grid;
-		grid-template-columns: 16rem minmax(0, 1fr);
+		--rail: 16rem;
+		grid-template-columns: var(--rail) minmax(0, 1fr);
 		min-height: 100dvh;
 		/* The sidebar's colour and rule run the page's length, however long the page beside it. */
 		background: linear-gradient(
 			to right,
-			var(--surface) calc(16rem - 1px),
-			var(--rule) calc(16rem - 1px) 16rem,
-			transparent 16rem
+			var(--surface) calc(var(--rail) - 1px),
+			var(--rule) calc(var(--rail) - 1px) var(--rail),
+			transparent var(--rail)
 		);
+	}
+	@media (width > 48rem) {
+		.shell.collapsed {
+			--rail: 2.75rem;
+		}
+		.shell.collapsed.mac .title-drag {
+			height: 2rem;
+		}
+		.shell.collapsed.mac {
+			--pane-top: 2rem;
+		}
 	}
 	.shell.mac {
 		--pane-top: 1.5rem;

@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "サイドバー",
+	"shell_remaining": "残り試合",
+	"shell_score": "スコアを入力",
+	"shell_checkin": "受付",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "検索",
 	"a_name_or_e3ac64": "氏名またはライセンス番号",
@@ -1564,7 +1568,6 @@
 	"status_bar_lock_on": "大会ロック有効",
 	"status_bar_mirror_ok": "USBミラー正常",
 	"status_bar_mirror_bad": "USBミラー未接続",
-	"status_bar_machines_ok": "審判機待機中",
 	"status_bar_machines_err": "審判機オフライン",
 	"backups_open_app_settings": "USBバックアップミラー、大会ロック、アップデート、診断情報はアプリ設定にあります。",
 	"pool_tool_col_fencer": "Fencer",

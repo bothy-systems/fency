@@ -8,7 +8,7 @@
 	import { tick } from 'svelte';
 	import { buildTimetable } from '@fency/rules/schedule';
 	import AddEvent from './AddEvent.svelte';
-	import { keepCompetitionTab, progressLine } from './competition-tab.ts';
+	import { keepCompetitionTab, progressLine, revealAddEvent } from './competition-tab.ts';
 	import CompetitionSettings from './CompetitionSettings.svelte';
 	import StaffHandoff from './StaffHandoff.svelte';
 	import CompetitionStaff from './CompetitionStaff.svelte';
@@ -56,6 +56,14 @@
 			return false;
 		});
 	});
+	let showAccount = $state(false);
+	function revealForm() {
+		showAccount = window.location.hash === '#account';
+		revealAddEvent();
+	}
+	$effect(() => {
+		if (ctrl.tab === 'events' && ctrl.data && ctrl.ready) revealForm();
+	});
 	function revealCreated(node: HTMLElement) {
 		if (organizer.desktop.available) node.scrollIntoView({ block: 'nearest' });
 	}
@@ -81,7 +89,12 @@
 	></svelte:head
 >
 <svelte:document onsubmit={(submitted) => keepCompetitionTab(submitted, id, ctrl.tab)} />
-<svelte:window onhashchange={ctrl.onHash} />
+<svelte:window
+	onhashchange={() => {
+		ctrl.onHash();
+		if (ctrl.ready) revealForm();
+	}}
+/>
 
 {#if ctrl.failed && !ctrl.data}<Unreachable onretry={ctrl.retry} />{/if}
 
@@ -261,7 +274,7 @@
 						<p class="empty">{t('no_events_yet_d091b9')}</p>
 					{/if}
 
-					<svelte:element this={live ? 'details' : 'div'}
+					<svelte:element this={live ? 'details' : 'div'} id="add-event"
 						>{#if live}<summary>{t('add_an_event_e72b77')}</summary
 							>{/if}{#key id + ':' + ctrl.creation}<AddEvent
 								competitionId={id}
@@ -276,7 +289,7 @@
 				</section>
 
 				<aside class="management">
-					{#if !ctrl.signedIn && organizer.lan?.()?.mode !== 'client'}
+					{#if (!organizer.desktop.available || showAccount) && !ctrl.signedIn && organizer.lan?.()?.mode !== 'client'}
 						<!-- On this device alone until someone signs in: other people come with an account. -->
 						<section class="panel" id="account" aria-labelledby="account-title">
 							<h2 id="account-title">{t('local_only')}</h2>
@@ -396,6 +409,13 @@
 {/if}
 
 <style>
+	#add-event {
+		scroll-margin-block-start: 10rem;
+	}
+	details#add-event :global(.add-event:not(.multiple) .panel-head h3) {
+		display: none;
+	}
+	.columns:has(.management:empty),
 	.columns:has(:global(.add-event.multiple)) {
 		grid-template-columns: minmax(0, 1fr);
 	}

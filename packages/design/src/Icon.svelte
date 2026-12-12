@@ -26,6 +26,7 @@
 		| 'machines'
 		| 'payout'
 		| 'settings'
+		| 'panel'
 		| 'undo'
 		| 'plus';
 </script>
@@ -33,6 +34,7 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import type { LucideProps } from '@lucide/svelte';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -62,6 +64,7 @@
 	import WeaponIcon from './WeaponIcon.svelte';
 
 	const ICONS: Record<Exclude<IconName, WeaponIconName>, Component<LucideProps>> = {
+		panel: PanelLeft,
 		results: Trophy,
 		videos: CirclePlay,
 		compare: ArrowLeftRight,

@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Странична лента",
+	"shell_remaining": "Оставащи срещи",
+	"shell_score": "Въведете резултат",
+	"shell_checkin": "Регистрация",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Търсене",
 	"a_name_or_e3ac64": "Име или номер на лиценз",
@@ -1587,7 +1591,6 @@
 	"status_bar_lock_on": "Заключването за турнир е активно",
 	"status_bar_mirror_ok": "Архивното огледало работи",
 	"status_bar_mirror_bad": "Архивното огледало не е свързано",
-	"status_bar_machines_ok": "Апаратите слушат",
 	"status_bar_machines_err": "Апаратите са офлайн",
 	"backups_open_app_settings": "USB архивното огледало, заключването за турнир, обновленията и диагностиката са в Настройки на приложението.",
 	"pool_tool_col_fencer": "Фехтовач",

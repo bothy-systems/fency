@@ -1,4 +1,8 @@
 {
+	"shell_sidebar": "Sidopanel",
+	"shell_remaining": "Återstående matcher",
+	"shell_score": "Ange resultat",
+	"shell_checkin": "Närvaro",
 	"value1_fencyevents_8ca481": "{value1} · fency.events",
 	"find_822b2a": "Sök",
 	"a_name_or_e3ac64": "Ett namn eller licensnummer",
@@ -1588,7 +1592,6 @@
 	"status_bar_lock_on": "Tävlingslås på",
 	"status_bar_mirror_ok": "Säkerhetskopiering OK",
 	"status_bar_mirror_bad": "Säkerhetskopiering frånkopplad",
-	"status_bar_machines_ok": "Apparater lyssnar",
 	"status_bar_machines_err": "Apparater offline",
 	"backups_open_app_settings": "USB-säkerhetskopiering, tävlingslås, uppdateringar och diagnostik finns under Appinställningar.",
 	"pool_tool_col_fencer": "Fäktare",

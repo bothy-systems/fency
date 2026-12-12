@@ -13,79 +13,107 @@
 		ctrl: ShellController;
 		signOut?: () => unknown;
 	} = $props();
+	import { useDeskStatus } from './controllers/status-bar.svelte.ts';
+	const status = useDeskStatus();
+	const client = $derived(ctrl.lanMode === 'client');
+	let expanded = $state(false);
 </script>
 
-{#if ctrl.lanMode === 'client' || !ctrl.account || signOut || ctrl.app}
-	<footer class="sidebar-footer" class:app={ctrl.app}>
-		{#if ctrl.lanMode === 'client'}
-			<div class="lan-banner">
-				<span class="lan-dot" aria-hidden="true"></span>
-				<span class="truncate"
-					>{t('local_server_joined_banner', { value1: ctrl.openName ?? 'LAN' })}</span
+{#if client || !ctrl.account || signOut || ctrl.app}
+	<footer class="sidebar-footer">
+		{#if ctrl.app}
+			{#if status.localServer?.running}
+				<a
+					href={pagePath(
+						status.localServerCompId
+							? '/competitions/' + status.localServerCompId + '#local-server'
+							: '/competitions'
+					)}
+					onclick={(ev) => status.jumpToCompHash(ev, status.localServerCompId, '#local-server')}
 				>
-			</div>
-			<div class="util-grid" class:single={!ctrl.canLeaveLan || !ctrl.app}>
-				{#if ctrl.canLeaveLan}
-					<button type="button" class="util-btn" onclick={ctrl.leaveLan}
-						>{t('local_server_leave')}</button
-					>
+					<Icon name="live" size={15} />{t('local_server_title')} · {t('venue_recent', {
+						value1: status.activePeers,
+						value2: status.peerCount
+					})}</a
+				>
+			{/if}
+			{#if status.config?.tournamentLock}<span class="lock">{t('status_bar_lock_on')}</span>{/if}
+		{/if}
+		<button
+			class="account"
+			type="button"
+			aria-expanded={expanded}
+			onclick={() => (expanded = !expanded)}
+		>
+			<span class="dot" class:online={client || (ctrl.account && status.online)}></span>
+			<span class="truncate"
+				>{client
+					? t('local_server_joined_banner', { value1: ctrl.openName ?? 'LAN' })
+					: ctrl.account
+						? ctrl.accountLabel
+						: t('local_only')}</span
+			>
+			<Icon name="chevronsUpDown" size={14} />
+		</button>
+		{#if expanded}
+			<div class="utilities">
+				{#if client}
+					{#if ctrl.canLeaveLan}<button type="button" onclick={ctrl.leaveLan}
+							>{t('local_server_leave')}</button
+						>{/if}
+				{:else}
+					{#if !ctrl.account}
+						{#if ctrl.canSignIn}<button type="button" onclick={ctrl.signIn}
+								>{t('local_sign_in')}</button
+							>
+						{:else}<a href={pagePath('/sign-in?next=/competitions')}>{t('local_sign_in')}</a>{/if}
+					{:else if signOut}
+						<button type="button" onclick={signOut}>{t('sign_out_48f0d3')}</button>
+					{/if}
+					{#if ctrl.app && !status.localServer?.running}
+						<a
+							href={pagePath('/join')}
+							aria-current={ctrl.here('/join')}
+							title={t('local_server_join_title')}>{t('local_server_title')}</a
+						>
+					{/if}
 				{/if}
 				{#if ctrl.app}
-					<button
-						type="button"
-						class="util-btn"
-						onclick={() => ctrl.openSettings(false)}
-						title={t('app_settings_title')}
-					>
-						<Icon name="settings" size={14} />
-						<span>{t('comp_tab_settings')}</span>
-					</button>
+					{#if status.lan?.mode === 'host' && status.uplink?.status === 'online'}
+						<span
+							>{status.uplink.syncing
+								? t('local_server_uplink_syncing')
+								: t('local_server_uplink_online')}</span
+						>
+					{/if}
+					{#if status.mirrorConfigured && status.mirrorOk}
+						<span
+							>{status.config?.mirror.lastMirroredAt
+								? t('status_bar_mirror_ok')
+								: t('venue_mirror_wait')}</span
+						>
+					{/if}
+					{#if status.pendingUpdate}<button type="button" onclick={() => ctrl.openSettings(false)}
+							>{t('status_bar_update_ready', { value1: status.pendingUpdate })}</button
+						>{/if}
 				{/if}
 			</div>
-		{:else}
-			{#if !ctrl.account}
-				{#if ctrl.canSignIn}
-					<button type="button" class="signin-btn" onclick={ctrl.signIn}>
-						<span class="truncate">{t('local_sign_in')}</span>
-					</button>
-				{:else}
-					<a class="signin-btn" href={pagePath('/sign-in?next=/competitions')}>
-						<span class="truncate">{t('local_sign_in')}</span>
-					</a>
-				{/if}
-			{:else if signOut}
-				<div class="account-row">
-					<div class="account-who">
-						<span class="avatar" aria-hidden="true">{ctrl.accountInitials}</span>
-						<span class="account-name" title={ctrl.accountLabel}>{ctrl.accountLabel}</span>
-					</div>
-					<button type="button" class="signout-btn" onclick={signOut}>{t('sign_out_48f0d3')}</button
-					>
-				</div>
-			{/if}
-
-			{#if ctrl.app}
-				<div class="util-grid">
-					<a
-						class="util-btn"
-						href={pagePath('/join')}
-						aria-current={ctrl.here('/join')}
-						title={t('local_server_join_title')}
-					>
-						<Icon name="live" size={14} />
-						<span class="truncate">{t('local_server_title')}</span>
-					</a>
-					<button
-						type="button"
-						class="util-btn"
-						onclick={() => ctrl.openSettings(false)}
-						title={t('app_settings_title')}
-					>
-						<Icon name="settings" size={14} />
-						<span class="truncate">{t('comp_tab_settings')}</span>
-					</button>
-				</div>
-			{/if}
+		{/if}
+		{#if ctrl.app}
+			<button
+				type="button"
+				class="app-settings"
+				onclick={() => ctrl.openSettings(false)}
+				title={status.pendingUpdate
+					? t('status_bar_update_ready', { value1: status.pendingUpdate })
+					: t('app_settings_title')}
+			>
+				<Icon name="settings" size={15} />{t('app_settings_title')}
+				{#if status.pendingUpdate}<span
+						class="update"
+						aria-label={t('status_bar_update_ready', { value1: status.pendingUpdate })}
+					></span>{/if}
+			</button>
 		{/if}
 	</footer>
 {/if}
@@ -93,141 +121,73 @@
 <style>
 	.sidebar-footer {
 		margin-top: auto;
-		padding: var(--space-2);
 		border-top: 1px solid var(--rule);
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		flex-shrink: 0;
+		padding: var(--space-1);
+		max-height: 45dvh;
+		overflow: auto;
+		flex: none;
+		font-size: var(--text-sm);
 	}
-	.sidebar-footer.app a {
-		cursor: default;
-	}
-	.signin-btn {
+	button,
+	a,
+	.lock,
+	.utilities > span {
 		display: flex;
 		align-items: center;
-		justify-content: center;
+		gap: 0.5rem;
+		min-height: var(--target);
 		width: 100%;
-		padding: 0.45rem 0.65rem;
-		border: 1px solid var(--accent);
-		background: var(--card);
-		color: var(--accent);
-		font: inherit;
-		font-size: var(--text-xs);
-		font-weight: 600;
-		text-decoration: none;
-		cursor: pointer;
-	}
-	.signin-btn:hover {
-		background: var(--accent-soft);
-	}
-	.account-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-	.account-who {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		min-width: 0;
-		flex: 1 1 auto;
-	}
-	.avatar {
-		width: 1.5rem;
-		height: 1.5rem;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		background: var(--accent);
-		color: var(--paper);
-		font-size: 0.7rem;
-		font-weight: 700;
-		flex-shrink: 0;
-	}
-	.account-name {
-		font-size: var(--text-xs);
-		font-weight: 600;
-		color: var(--ink);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.signout-btn {
-		padding: 0.15rem 0.3rem;
 		border: 0;
 		background: transparent;
-		color: var(--ink-soft);
 		font: inherit;
-		font-size: var(--text-xs);
-		font-weight: 600;
-		cursor: pointer;
-		flex-shrink: 0;
-	}
-	.signout-btn:hover {
+		text-align: start;
 		color: var(--ink);
-		text-decoration: underline;
-	}
-	.lan-banner {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		font-size: var(--text-xs);
-		font-weight: 600;
-		color: var(--ink);
-	}
-	.lan-dot {
-		width: 0.45rem;
-		height: 0.45rem;
-		border-radius: 50%;
-		background: var(--good);
-		flex-shrink: 0;
-	}
-	.util-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.4rem;
-	}
-	.util-grid.single {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.util-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.35rem;
-		padding: 0.4rem 0.45rem;
-		border: 1px solid var(--rule);
-		background: var(--card);
-		color: var(--ink);
-		font: inherit;
-		font-size: var(--text-xs);
-		font-weight: 600;
 		text-decoration: none;
-		cursor: pointer;
-		min-width: 0;
+		padding: 0.35rem calc(0.55rem + 3px);
+		overflow-wrap: anywhere;
 	}
-	.util-btn:hover {
-		border-color: var(--ink);
+	button,
+	a {
+		cursor: pointer;
+	}
+	button:hover,
+	a:hover {
 		background: var(--hover);
 	}
-	.util-btn[aria-current='page'] {
-		background: var(--accent-soft);
-		border-color: var(--accent);
+	.account,
+	.utilities > span {
+		color: var(--ink-soft);
+		font-size: var(--text-xs);
 	}
 	.truncate {
-		flex: 1 1 auto;
-		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		flex: 1;
+	}
+	.dot,
+	.update {
+		width: 0.45rem;
+		height: 0.45rem;
+		flex: none;
+		border-radius: 50%;
+		background: currentColor;
+		margin-inline: calc((15px - 0.45rem) / 2);
+	}
+	.online,
+	.update {
+		color: var(--good);
+	}
+	.update {
+		margin-inline-start: auto;
+	}
+	.utilities {
+		padding-inline-start: calc(15px + 0.5rem);
+		font-size: var(--text-xs);
 	}
 	@media (max-width: 48rem) {
-		.util-btn,
-		.signin-btn {
-			min-height: var(--target);
+		.sidebar-footer {
+			max-height: none;
 		}
 	}
 </style>
