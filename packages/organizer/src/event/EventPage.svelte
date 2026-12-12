@@ -35,6 +35,9 @@
 	let { data }: { data: EventData } = $props();
 	const organizer = useOrganizer();
 	const competitionId = $derived(data.competition.id);
+	const visibilityUrl = $derived(
+		pagePath('/competitions/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
+	);
 	const session = $derived(new CompetitionSessionStore(organizer, competitionId));
 	import { setReservations, otherReservations } from './schedule-review.ts';
 	let starts = $state<Record<number, string>>({});
@@ -72,6 +75,7 @@
 
 	let printing = $state<string>();
 	let printedAt = $state('');
+	let barHeight = $state(0);
 	let mainEl: HTMLElement | undefined;
 	const printMeta = $derived(
 		buildPrintMeta(
@@ -152,10 +156,16 @@
 	{/if}
 {/snippet}
 
-<main class="wrap" data-print={printing} bind:this={mainEl}>
+<main
+	class="wrap"
+	style:--event-bar-height={barHeight + 'px'}
+	data-print={printing}
+	bind:this={mainEl}
+>
 	<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
 	<h1>{title(data.event)}</h1>
 	<EventBar
+		bind:height={barHeight}
 		competitionId={data.competition.id}
 		parts={ctrl.parts}
 		showing={ctrl.showing}
@@ -178,12 +188,10 @@
 			{t('to_bring_it_5bea16')}
 		</p>
 	{/if}
-	{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published}
+	{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published && ctrl.showing !== 'results'}
 		<p class="hint">
 			{t('event_not_published_notice')}
-			<a href={pagePath('/competitions/' + data.competition.id)}
-				>{t('publish_live_results_502ee6')}</a
-			>
+			<a href={visibilityUrl}>{t('aud_review')}</a>
 		</p>
 	{/if}
 	<Questions
@@ -204,20 +212,23 @@
 	{/if}
 	{#snippet outcome()}
 		<section aria-labelledby="results" class:away={ctrl.away('results')}>
-			{#if ctrl.results?.final}
+			{#if ctrl.results?.final || organizer.account()}
 				<p class="closeout no-print">
-					<a href={pagePath('/competitions/' + data.competition.id)}
-						>{data.competition.published ? t('published_2ef42e') : t('not_published_c65200')}{data
-							.competition.test
+					<a href={visibilityUrl}
+						>{t('aud_review')} · {data.competition.published
+							? t('published_2ef42e')
+							: t('not_published_c65200')}{data.competition.test
 							? ' · ' + t('competition_test')
 							: ''}</a
 					>
 					{#if ctrl.clashes.length}<a href="#settle"
 							>{t('value1_to_settle_99b84c', { value1: ctrl.clashes.length })}</a
 						>{/if}
-					<a href={pagePath('/competitions/' + data.competition.id) + '#settings'}
-						>{backup ? t('backups_last_snapshot', { value1: backup }) : t('backups_title')}</a
-					>
+					{#if ctrl.results?.final}<a
+							href={pagePath('/competitions/' + data.competition.id) + '#settings'}
+							>{backup ? t('backups_last_snapshot', { value1: backup }) : t('backups_title')}</a
+						>
+					{/if}
 				</p>
 			{/if}
 			<EventResults

@@ -6,6 +6,7 @@
 	const organizer = useOrganizer();
 
 	let {
+		height = $bindable(0),
 		competitionId,
 		parts,
 		showing,
@@ -18,6 +19,7 @@
 		unsaved,
 		onselect
 	}: {
+		height?: number;
 		competitionId: string;
 		parts: [string, string][];
 		showing: string;
@@ -53,7 +55,7 @@
 	);
 </script>
 
-<div class="bar">
+<div class="bar" bind:offsetHeight={height}>
 	<nav class="browse-tabs" aria-label={t('parts_of_this_827921')}>
 		{#each parts as [name, label] (name)}
 			<a

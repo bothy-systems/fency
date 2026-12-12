@@ -285,6 +285,8 @@
 						</section>
 					{:else if ctrl.signedIn}
 						<CompetitionVisibility
+							events={ctrl.data.events}
+							session={ctrl.session}
 							{competition}
 							dateLine={[dates(competition), competition.venue].filter(Boolean).join(' · ')}
 							onPublish={ctrl.act('publish')}
@@ -301,7 +303,10 @@
 					dateLine={[dates(competition), competition.venue].filter(Boolean).join(' · ')}
 					starts={competition.starts}
 					published={competition.published}
-					onOpenLive={() => ctrl.openTab('events')}
+					onOpenLive={() => {
+						ctrl.openTab('events');
+						window.history.replaceState(window.history.state, '', '#visibility');
+					}}
 				/>
 			</div>
 		{:else if ctrl.tab === 'entries' && ctrl.showEntriesPreview}

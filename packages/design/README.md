@@ -18,6 +18,8 @@ The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--ru
 - `Badge`: semantic status tag or pill (`neutral`, `accent`, `good`, `warn`, `bad`), always
   labelled in words and paired with matching `.badge` classes in `controls.css`.
 - `ConfirmChange` uses the shared modal for a final review of a sensitive change. Dismissing it cancels the request.
+- `Disclosure` keeps the summary and optional detail visible and mounts the contents while expanded. Keep draft form fields outside it.
+- `ListViewport` keeps controls attached to a long list below a measured navigation offset. Short lists and narrow windows scroll normally.
 - `ChoiceMatrix` aligns checkboxes with row and column selectors. Unavailable combinations stay visible and are excluded from bulk selection. Optional previews share the header and each row, then stack below the matrix at narrow widths.
 - `ChoiceTable` pairs native radio rows with aligned numeric columns and an optional recommendation badge.
 - `CopyButton`: copy-to-clipboard action with timed confirmation, timer cleanup on unmount and

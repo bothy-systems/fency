@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
+	import { ListViewport } from '@fency/design/ui';
 	import { tick, untrack } from 'svelte';
 	import type { BfMember } from '@fency/rules/bf';
 	import {
@@ -175,122 +176,126 @@
 	open={drawn ? false : undefined}
 >
 	{#if drawn}<summary>{t('the_list_of_a8a260')}</summary>{/if}
-	{#if entered.length > 0 || anySeeded || (paper && entered.length)}
-		<div class="list-controls no-print">
-			{#if entered.length > 0}
-				<label class="finding">
-					{t('find_822b2a')}
-					<input
-						data-check
-						type="search"
-						bind:this={search}
-						onkeydown={checkMatch}
-						bind:value={finding}
-						placeholder={t('a_name_or_e3ac64')}
-					/>
-				</label>
-			{/if}
-			<select class="scope" aria-label={t('here_aa3b17')} bind:value={filter}>
-				<option value="all">{t('fency_overview_filter_all')} ({entered.length})</option>
-				<option value="here">{t('here_aa3b17')} ({present.length})</option>
-				<option value="missing"
-					>{t('ux_missing', { value1: entered.length - present.length })}</option
-				>
-			</select>
-			{#if anySeeded}
-				<label class="sorting">
-					{t('sort_by')}
-					<select bind:value={sort}>
-						<option value="name">{t('name_dcd1d5')}</option>
-						<option value="seeding">{t('sort_by_seeding')}</option>
+	<ListViewport offset="calc(var(--pane-top, 0px) + var(--event-bar-height, 0px))">
+		{#snippet controls()}
+			{#if entered.length > 0 || anySeeded || (paper && entered.length)}
+				<div class="list-controls no-print">
+					{#if entered.length > 0}
+						<label class="finding">
+							{t('find_822b2a')}
+							<input
+								data-check
+								type="search"
+								bind:this={search}
+								onkeydown={checkMatch}
+								bind:value={finding}
+								placeholder={t('a_name_or_e3ac64')}
+							/>
+						</label>
+					{/if}
+					<select class="scope" aria-label={t('here_aa3b17')} bind:value={filter}>
+						<option value="all">{t('fency_overview_filter_all')} ({entered.length})</option>
+						<option value="here">{t('here_aa3b17')} ({present.length})</option>
+						<option value="missing"
+							>{t('ux_missing', { value1: entered.length - present.length })}</option
+						>
 					</select>
-				</label>
+					{#if anySeeded}
+						<label class="sorting">
+							{t('sort_by')}
+							<select bind:value={sort}>
+								<option value="name">{t('name_dcd1d5')}</option>
+								<option value="seeding">{t('sort_by_seeding')}</option>
+							</select>
+						</label>
+					{/if}
+					{#if paper && entered.length}
+						<button
+							type="button"
+							class="button quiet print-btn"
+							onclick={() => {
+								finding = '';
+								filter = 'all';
+								paper('entries');
+							}}
+						>
+							{t('desk_print')}
+						</button>
+					{/if}
+				</div>
 			{/if}
-			{#if paper && entered.length}
+		{/snippet}
+		{#if filtered && !listed.length}<p role="status">
+				{t('fencers_7be305')} · 0
 				<button
-					type="button"
-					class="button quiet print-btn"
+					class="link-button"
 					onclick={() => {
 						finding = '';
 						filter = 'all';
-						paper('entries');
-					}}
+					}}>{t('fency_overview_filter_all')}</button
 				>
-					{t('desk_print')}
-				</button>
-			{/if}
-		</div>
-	{/if}
-	{#if filtered && !listed.length}<p role="status">
-			{t('fencers_7be305')} · 0
-			<button
-				class="link-button"
-				onclick={() => {
-					finding = '';
-					filter = 'all';
-				}}>{t('fency_overview_filter_all')}</button
-			>
-		</p>{/if}
-	{#if entered.length}
-		<div data-part="entries" class="scroll">
-			<table class="entries">
-				<thead>
-					<tr>
-						<th scope="col">{t('here_aa3b17')}</th>
-						{#if anySeeded}<th scope="col" class="rank">{t('seed_column')}</th>{/if}
-						<th scope="col">{t('fencer_464e1e')}</th>
-						{#if anyRanked}<th scope="col" class="rank">{t('ranking_2ef9d5')}</th>{/if}
-						<th scope="col" class="sig-col print-only">{t('print_signature_column')}</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each listed as fencer (fencer.id)}
-						{@const flag = checkBf ? bfStatus(fencer, bfRecords[fencer.licence], t) : null}
-						<tr class:here={fencer.present || drawnIn.has(fencer.id)}>
-							<td>
-								<label class="attendance">
-									<input
-										type="checkbox"
-										checked={fencer.present || drawnIn.has(fencer.id)}
-										disabled={drawnIn.has(fencer.id)}
-										aria-label={t('value1_is_here_5c4f35', { value1: fencer.name })}
-										onchange={(change) =>
-											set([put('present', event, fencer.id, change.currentTarget.checked)])}
-									/>
-								</label>
-							</td>
-							{#if anySeeded}<td class="rank">{seeds.get(fencer.id) ?? '\u2014'}</td>{/if}
-							<td class="who">
-								<!-- The name changes them: the button says whose, as the row does. -->
-								<div class="who-head">
-									<button
-										class="name"
-										aria-label={t('change_value1_a6091e', { value1: fencer.name })}
-										onclick={() => change(fencer.id)}
-										><strong><span class="family">{fencer.family}</span> {fencer.given}</strong
-										></button
-									>
-									{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span>{/if}
-									{#if flag}
-										<span class="bf-flag {flag.tone}" title={flag.detail}>{flag.label}</span>
-									{/if}
-									<PaymentBadge status={payments?.[fencer.id]} />
-								</div>
-								<small>{[fencer.club, fencer.nation].filter(Boolean).join(' · ')}</small>
-								{#if flag && (flag.tone === 'bad' || flag.tone === 'warn')}
-									<small class="bf-note {flag.tone}">{flag.detail}</small>
-								{/if}
-								{#if fencer.hidden}<small>{t('name_not_published_c841d3')}</small>{/if}
-								{#if drawnIn.has(fencer.id)}<small>{t('in_the_draw_523a4c')}</small>{/if}
-							</td>
-							{#if anyRanked}<td class="rank">{rankOf(fencer)}</td>{/if}
-							<td class="sig-col print-only"></td>
+			</p>{/if}
+		{#if entered.length}
+			<div data-part="entries" class="scroll">
+				<table class="entries">
+					<thead>
+						<tr>
+							<th scope="col">{t('here_aa3b17')}</th>
+							{#if anySeeded}<th scope="col" class="rank">{t('seed_column')}</th>{/if}
+							<th scope="col">{t('fencer_464e1e')}</th>
+							{#if anyRanked}<th scope="col" class="rank">{t('ranking_2ef9d5')}</th>{/if}
+							<th scope="col" class="sig-col print-only">{t('print_signature_column')}</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	{/if}
+					</thead>
+					<tbody>
+						{#each listed as fencer (fencer.id)}
+							{@const flag = checkBf ? bfStatus(fencer, bfRecords[fencer.licence], t) : null}
+							<tr class:here={fencer.present || drawnIn.has(fencer.id)}>
+								<td>
+									<label class="attendance">
+										<input
+											type="checkbox"
+											checked={fencer.present || drawnIn.has(fencer.id)}
+											disabled={drawnIn.has(fencer.id)}
+											aria-label={t('value1_is_here_5c4f35', { value1: fencer.name })}
+											onchange={(change) =>
+												set([put('present', event, fencer.id, change.currentTarget.checked)])}
+										/>
+									</label>
+								</td>
+								{#if anySeeded}<td class="rank">{seeds.get(fencer.id) ?? '\u2014'}</td>{/if}
+								<td class="who">
+									<!-- The name changes them: the button says whose, as the row does. -->
+									<div class="who-head">
+										<button
+											class="name"
+											aria-label={t('change_value1_a6091e', { value1: fencer.name })}
+											onclick={() => change(fencer.id)}
+											><strong><span class="family">{fencer.family}</span> {fencer.given}</strong
+											></button
+										>
+										{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span>{/if}
+										{#if flag}
+											<span class="bf-flag {flag.tone}" title={flag.detail}>{flag.label}</span>
+										{/if}
+										<PaymentBadge status={payments?.[fencer.id]} />
+									</div>
+									<small>{[fencer.club, fencer.nation].filter(Boolean).join(' · ')}</small>
+									{#if flag && (flag.tone === 'bad' || flag.tone === 'warn')}
+										<small class="bf-note {flag.tone}">{flag.detail}</small>
+									{/if}
+									{#if fencer.hidden}<small>{t('name_not_published_c841d3')}</small>{/if}
+									{#if drawnIn.has(fencer.id)}<small>{t('in_the_draw_523a4c')}</small>{/if}
+								</td>
+								{#if anyRanked}<td class="rank">{rankOf(fencer)}</td>{/if}
+								<td class="sig-col print-only"></td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	</ListViewport>
 	{#if fixed}
 		<p class="hint">{t('their_club_and_80a5d7')}</p>
 	{/if}
@@ -374,18 +379,6 @@
 		min-height: var(--target);
 		font-size: var(--text-sm);
 	}
-	.list-controls {
-		background: var(--paper);
-		padding-block: var(--space-1);
-	}
-	@media screen and (min-width: 65rem) and (min-height: 40rem) {
-		.list-controls {
-			position: sticky;
-			top: calc(var(--pane-top, 0px) + 6rem);
-			z-index: 1;
-		}
-	}
-
 	.family {
 		text-transform: uppercase;
 	}
@@ -503,9 +496,10 @@
 		background: var(--mint-soft);
 	}
 	.list-controls {
+		width: 100%;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		margin-bottom: var(--space-2);
+		gap: var(--space-1) var(--space-2);
+		padding-block: var(--space-1);
 	}
 	.finding,
 	.sorting {
@@ -518,9 +512,9 @@
 	.finding {
 		flex: 1 1 14rem;
 		min-width: 0;
-		max-width: 24rem;
 	}
 	.finding input {
+		font-weight: 400;
 		min-width: 0;
 	}
 	.sorting select {

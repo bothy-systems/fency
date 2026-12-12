@@ -1,6 +1,7 @@
 <script lang="ts">
 	// "Add one fencer" / edit fencer form extracted from Entries.svelte, with smart locale/event
 	// autocomplete for inline fencer lookup, club-to-region autofill, region/division, nation, and USA ratings.
+	import { untrack } from 'svelte';
 	import { Autocomplete, type AutocompleteOption } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
@@ -81,8 +82,10 @@
 		rating: fencer?.rating ?? ''
 	});
 	let draft = $state<Draft>(draftFrom());
+	// Sync may replace a fencer object while the organiser is typing.
+	const editingId = $derived(changing?.id);
 	$effect(() => {
-		draft = draftFrom(changing);
+		draft = editingId ? untrack(() => draftFrom(changing)) : draftFrom();
 	});
 
 	const regionCountry = $derived(draft.nation.trim().toUpperCase() || country);
