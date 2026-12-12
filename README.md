@@ -1,26 +1,28 @@
 <p><a href="https://fency.events/run"><img src=".github/fency-events.png" alt="fency.events" width="252"></a></p>
 
-**Free, open-source fencing tournament software.** Run pools, direct elimination and team events on one laptop without an account or venue Wi-Fi.
+**Free, open-source fencing tournament software.** Manage entries, draw pools, seed direct elimination and publish results for individual and team competitions. The desktop app runs offline without an account.
 
 ## Download the desktop app
 
 [![Download for Windows x64 (EXE)](.github/windows.svg)](https://fency.events/download/windows) [![Download for macOS, Apple silicon and Intel (DMG)](.github/mac.svg)](https://fency.events/download/mac) [![Download for Linux x64 (AppImage)](.github/linux.svg)](https://fency.events/download/linux)
 
-**[Try Fency in your browser](https://fency.events/competitions/new)** · [See the spectator view](https://fency.events/live/fency-demo-open) · [Event guide and fees](https://fency.events/run)
+**[Start a competition online](https://fency.events/competitions/new)** · [See the spectator view](https://fency.events/live/fency-demo-open) · [Event guide and fees](https://fency.events/run)
 
-## Run a club night in your browser
+## Run a competition in your browser
+
+Import your own entries or use the sample draw below to check club separation, pool rankings and direct elimination seeding.
 
 1. [Create a competition](https://fency.events/competitions/new) and add an individual event. You can stay signed out.
-2. Copy the [sample CSV](https://raw.githubusercontent.com/bothy-systems/fency/main/examples/club-night.csv), including the header. Choose **Import fencers → Paste a list**, import the 12 fencers and select **Everyone is here**.
+2. Copy the [sample CSV](https://raw.githubusercontent.com/bothy-systems/fency/main/examples/competition.csv), including the header. Choose **Import fencers → Paste a list**, import the 12 fencers and select **Everyone is here**.
 3. Open **Pools → Draw the pools**. With club separation on, each pool of six gets two fencers from each club.
 
 ![Pool 1 with all 15 bouts scored, two fencers per club and the final indicators](.github/pools.png)
 
-Try reversing a 5–3 score. Check how the victory totals and indicators change, then finish both pools and select **Direct elimination → Create tableau**.
+Before seeding direct elimination, check the pool rankings against the signed sheets. Correcting a reversed 5–3 result changes both fencers’ victory totals and indicators. Once both pools are complete, select **Direct elimination → Create tableau**.
 
 ![The 12-fencer draw with four byes, a 15–14 semi-final and the final ready to score](.github/tableau.png)
 
-Already have an entry list? Import CSV, FIE XML or Engarde `.fff` files. Export results as FIE XML, Sport:80 CSV or USA Fencing CSV.
+Import entries from CSV, FIE XML or Engarde `.fff` files. Export results as FIE XML, Sport:80 CSV or USA Fencing CSV.
 
 ## At the venue
 
