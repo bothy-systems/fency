@@ -26,12 +26,14 @@
 		| 'machines'
 		| 'payout'
 		| 'settings'
+		| 'undo'
 		| 'plus';
 </script>
 
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import type { LucideProps } from '@lucide/svelte';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Award from '@lucide/svelte/icons/award';
@@ -84,6 +86,7 @@
 		machines: Monitor,
 		payout: CreditCard,
 		settings: Settings,
+		undo: Undo2,
 		plus: Plus
 	};
 

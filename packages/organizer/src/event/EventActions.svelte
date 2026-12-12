@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Icon } from '@fency/design/ui';
+	import { Icon, UndoAction } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { focusTask, type Readiness } from './readiness.ts';
@@ -43,7 +43,11 @@
 </script>
 
 {#if clashes || recommend || undoing || changed}
-	<aside class="event-actions no-print" aria-label={t('next_label')}>
+	<aside
+		class="event-actions no-print"
+		class:solo={!clashes && !recommend && !changed}
+		aria-label={t('next_label')}
+	>
 		<div class="actions">
 			{#if clashes}
 				<a class="settle" href="#settle"
@@ -100,22 +104,15 @@
 			{/if}
 			{#if changed}<span role="alert">{t('review_changed')}</span>{/if}
 			{#if undoing}
-				<button
-					type="button"
-					class="undo"
-					title={t('undo_value1_77c6d6', { value1: undoing.detail + ' · ' + eventTitle })}
-					aria-label={t('undo_value1_77c6d6', { value1: undoing.detail + ' · ' + eventTitle })}
-					onclick={onundo}
-					aria-keyshortcuts={mac ? 'Meta+Z' : 'Control+Z'}
-				>
-					<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"
-						><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2" /></svg
-					>
-					<span class="undo-label"
-						>{t('undo_a8283a')}<span class="subject"> · {undoing.short}</span></span
-					>
-					<kbd aria-hidden="true">{mac ? '⌘Z' : 'Ctrl Z'}</kbd>
-				</button>
+				<div class="undo">
+					<UndoAction
+						label={t('undo_a8283a')}
+						subject={undoing.short}
+						description={t('undo_value1_77c6d6', { value1: undoing.detail + ' · ' + eventTitle })}
+						{mac}
+						onclick={onundo}
+					/>
+				</div>
 			{/if}
 		</div>
 	</aside>
@@ -134,7 +131,6 @@
 	}
 	.actions,
 	.recommendation,
-	.undo,
 	.settle {
 		display: flex;
 		align-items: center;
@@ -185,30 +181,19 @@
 		font-size: inherit;
 		min-height: var(--target);
 	}
-	.undo-label {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
 	.undo {
-		max-width: min(44%, 26rem);
-		margin-left: auto;
-		padding: 0.35rem 0.6rem;
-		min-height: var(--target);
-		border: 0;
-
-		background: var(--paper);
-		color: var(--ink);
-		font: inherit;
-		cursor: pointer;
+		margin-inline-start: auto;
+		width: min(46%, 30rem);
+		min-width: 0;
 	}
-	.undo:hover {
-		background: var(--hover);
+	.solo {
+		box-shadow: none;
 	}
-	kbd {
-		color: var(--ink-soft);
-		font: inherit;
-		font-size: var(--text-xs);
+	.solo .actions {
+		padding-block: var(--space-1);
+	}
+	.solo .undo {
+		width: 100%;
 	}
 	.settle {
 		color: var(--bad);
@@ -217,8 +202,10 @@
 		padding: var(--space-1) var(--space-2);
 	}
 	@container (max-width: 42rem) {
-		.subject,
-		kbd,
+		.undo {
+			width: 9rem;
+		}
+
 		.symbol {
 			display: none;
 		}
@@ -230,7 +217,7 @@
 			padding: var(--space-1) var(--space-2);
 		}
 		.recommendation {
-			flex-basis: 15rem;
+			flex-basis: 12rem;
 		}
 	}
 </style>

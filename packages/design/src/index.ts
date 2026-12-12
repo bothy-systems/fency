@@ -35,6 +35,7 @@ export { default as ScoreToolbar } from './ScoreToolbar.svelte';
 export { default as ScreenFrame } from './ScreenFrame.svelte';
 export { default as SegmentedTabs, type SegmentedTab } from './SegmentedTabs.svelte';
 export { default as ShareBar } from './ShareBar.svelte';
+export { default as UndoAction } from './UndoAction.svelte';
 export { default as WeaponIcon } from './WeaponIcon.svelte';
 export { acquireWakeLock, printPart, printScoped, printTimestamp } from './print.ts';
 export { default as StatusRow } from './StatusRow.svelte';
