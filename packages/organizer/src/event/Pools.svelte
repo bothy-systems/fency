@@ -146,7 +146,7 @@
 	});
 </script>
 
-<h2 id={tabId} class:tab-heading={total === 1}>
+<h2 id={tabId} class="tab-heading">
 	{total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
 </h2>
 {@render children?.()}
@@ -226,36 +226,46 @@
 			})}
 		</p>
 	{/each}
-	<div class="work-tools no-print" class:quietTools={incomplete && drawn.fenced < drawn.bouts}>
-		<button class="button quiet" onclick={() => paper(`pools${tag}`)}
-			>{t('print_the_pool_076170')}</button
-		>
-		{@render give(
+	{#snippet assignments()}{@render give(
 			drawn.pools.flatMap((pool) => (pool.second ? [pool, pool.second] : [pool])),
 			t('give_the_pools_998bb2')
 		)}
-		<PoolActions
-			context={total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
-			{drawn}
-			startMove={() => mover?.show()}
-			{savedPoolScores}
-			discard={() => discard(round)}
-		/>
-		<!-- Saving a score on blur must not move the draw controls between pointerdown and click. -->
-		{#if stage.barrage && !stage.barrage.complete}
-			<a class="button" href="#barrage-{stage.barrage.draw}">{t('pools_see_barrage')}</a>
-		{:else if drawn.fenced || drawn.out.length}
-			<a class="button {drawn.fenced === drawn.bouts ? '' : 'quiet'}" href="#ranking{tag}"
-				>{t('pools_see_ranking')}</a
-			>
-		{/if}
-	</div>
+	{/snippet}
+	<PoolIndex
+		{tag}
+		{schedule}
+		{assignments}
+		printSheets={() => paper(`pools${tag}`)}
+		{drawn}
+		{round}
+		bind:view
+		bind:incomplete
+	>
+		{#snippet actions()}
+			{#if stage.barrage && !stage.barrage.complete}
+				<a class="link-button" href="#barrage-{stage.barrage.draw}">{t('pools_see_barrage')}</a>
+			{:else if (incomplete || drawn.bouts > 6) && (drawn.fenced || drawn.out.length)}
+				<a class="link-button" href="#ranking{tag}">{t('pools_see_ranking')}</a>
+			{/if}
+			<PoolActions
+				context={total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
+				{drawn}
+				startMove={() => mover?.show()}
+				{savedPoolScores}
+				discard={() => discard(round)}
+			/>
+		{/snippet}
+	</PoolIndex>
 	{#key drawn.draw}
 		<PoolMove bind:this={mover} {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
 	{/key}
-	{@render schedule?.()}
-	<PoolIndex {drawn} {round} bind:view bind:incomplete />
-	<div data-view={view} class="pools-grid pools" class:incomplete data-part="pools{tag}">
+	<div
+		data-view={view}
+		class="pools-grid pools"
+		class:quietTools={incomplete && drawn.fenced < drawn.bouts}
+		class:incomplete
+		data-part="pools{tag}"
+	>
 		{#each drawn.pools as pool, number (number)}
 			<Pool
 				compact={incomplete && view === 'bouts'}
@@ -503,14 +513,20 @@
 		.pools[data-view='bouts'] :global(.body > div:first-child > .scroll) {
 			display: none;
 		}
-		.pools[data-view='sheet'] :global(.body),
-		.pools[data-view='bouts']:not(.incomplete) :global(.body) {
+		.pools[data-view='sheet'] :global(.body) {
 			display: block;
+		}
+		.pools[data-view='bouts'] :global(.body) {
+			display: flex;
+			flex-direction: column-reverse;
+			gap: 0;
+		}
+		.pools[data-view='bouts'] :global(h4.standard) {
+			display: none;
 		}
 	}
 
 	@media screen {
-		.quietTools ~ :global(.pool-schedule),
 		.quietTools ~ :global([data-part^='ranking']:not(:has(:target))),
 		.quietTools ~ :global([data-part^='ranking']:not(:has(:target)) + .tools) {
 			display: none;
@@ -536,7 +552,7 @@
 		font-size: var(--text-sm);
 	}
 	.pools {
-		margin-top: var(--space-3);
+		margin-top: var(--space-2);
 	}
 	.late {
 		margin-top: var(--space-2);

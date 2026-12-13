@@ -212,7 +212,16 @@
 	class:compact
 	class:complete={pool.scored.length === active}
 >
-	<PoolHeader {number} place={pool.place} where={pool.where} {slots} {sheetHeader} {onwhere} />
+	<PoolHeader
+		{number}
+		place={pool.place}
+		where={pool.where}
+		{slots}
+		{sheetHeader}
+		{onwhere}
+		{active}
+		scored={pool.scored.length}
+	/>
 	{#if compact && !slots && (pool.where.piste || pool.where.time || pool.where.referee)}<small
 			class="meta no-print"
 			>{[
@@ -223,18 +232,6 @@
 				.filter(Boolean)
 				.join(' · ')}</small
 		>{/if}
-	<div class="progress">
-		<span
-			>{pool.scored.length === active && active
-				? t('pool_all_in', { value1: active })
-				: t('value1_of_value2_87ac7f', { value1: pool.scored.length, value2: active })}</span
-		>
-		<progress
-			value={pool.scored.length}
-			max={active || 1}
-			aria-label={t('pool_value1_29a55d', { value1: number })}
-		></progress>
-	</div>
 	<div class="body">
 		<div>
 			<Sheet
@@ -276,7 +273,7 @@
 		</div>
 
 		<div>
-			<h4>
+			<h4 class:standard={pool.rule !== 'fallback'}>
 				{t('bouts_in_the_ac6d52', {
 					value1: pool.rule === 'fallback' ? t('our_own_order_137fa3') : ''
 				})}
@@ -366,6 +363,9 @@
 		font-weight: 700;
 	}
 
+	.body {
+		margin-top: var(--space-2);
+	}
 	.status {
 		margin-top: var(--space-2);
 		font-size: var(--text-sm);
@@ -558,7 +558,6 @@
 		}
 		.team-sheet-row,
 		.with,
-		.progress,
 		ol label :global(.score-input),
 		.status,
 		.ask,

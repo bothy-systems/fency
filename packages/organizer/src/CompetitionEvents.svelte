@@ -69,22 +69,20 @@
 	);
 </script>
 
-<div class="events-head">
-	<h2 id="events-title">
-		{t('events_8d14f6')}
-		{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
-	</h2>
-	{#if options.length > 1}<div class="views" role="group" aria-labelledby="events-title">
-			{#each options as option (option.key)}
-				<button
-					type="button"
-					class:attention={option.key === 'attention'}
-					aria-pressed={filter === option.key}
-					onclick={() => (filter = option.key)}>{option.label} <span>{option.count}</span></button
-				>
-			{/each}
-		</div>{/if}
-</div>
+<h2 id="events-title" class="tab-heading">
+	{t('events_8d14f6')}
+	{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
+</h2>
+{#if options.length > 1}<div class="views" role="group" aria-labelledby="events-title">
+		{#each options as option (option.key)}
+			<button
+				type="button"
+				class:attention={option.key === 'attention'}
+				aria-pressed={filter === option.key}
+				onclick={() => (filter = option.key)}>{option.label} <span>{option.count}</span></button
+			>
+		{/each}
+	</div>{/if}
 {#if events.length}
 	<ul>
 		{#each visible as event (event.id)}
@@ -134,8 +132,14 @@
 				{:else if task}
 					<a class="task" href={url + '#' + task.part}>
 						<span
-							>{task.short ?? task.say}{#if task.pool && slot?.assignment?.pool !== task.pool}
-								· {t('pool_value1_29a55d', { value1: task.pool })}{/if}</span
+							>{[
+								task.short ?? task.say,
+								task.pool && slot?.assignment?.pool !== task.pool
+									? t('pool_value1_29a55d', { value1: task.pool })
+									: ''
+							]
+								.filter(Boolean)
+								.join(' · ')}</span
 						><span aria-hidden="true">→</span>
 					</a>
 				{:else}<small>{event.progress ? howFar(event.progress) : ''}</small>{/if}
@@ -225,19 +229,13 @@
 		list-style: none;
 	}
 
-	.events-head,
 	.views {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-3);
-	}
-	.events-head {
-		justify-content: space-between;
+
 		margin-bottom: var(--space-2);
-	}
-	.events-head h2 {
-		margin: 0;
 	}
 	.views button {
 		background: none;

@@ -23,6 +23,8 @@
 		where,
 		slots = null,
 		sheetHeader,
+		active,
+		scored,
 		onwhere
 	}: {
 		number: number;
@@ -30,6 +32,8 @@
 		where: Where;
 		slots?: PoolSlot[] | null;
 		sheetHeader?: PoolSheetHeader;
+		active: number;
+		scored: number;
 		onwhere: (place: string, where: Where) => void;
 	} = $props();
 </script>
@@ -38,7 +42,21 @@
 	<PrintHeader eyebrow={sheetHeader.eyebrow} title={sheetHeader.title} meta={sheetHeader.meta} />
 {/if}
 <header>
-	<h3>{t('pool_value1_29a55d', { value1: number })}</h3>
+	<div class="identity">
+		<h3>{t('pool_value1_29a55d', { value1: number })}</h3>
+		<div class="progress no-print">
+			<span
+				>{scored === active && active
+					? t('pool_all_in', { value1: active })
+					: t('value1_of_value2_87ac7f', { value1: scored, value2: active })}</span
+			>
+			<progress
+				value={scored}
+				max={active || 1}
+				aria-label={t('pool_value1_29a55d', { value1: number })}
+			></progress>
+		</div>
+	</div>
 	{#if slots}
 		<div class="where-slots">
 			{#each slots as group (group.slot)}
@@ -109,14 +127,38 @@
 </header>
 
 <style>
+	.progress {
+		margin: 0;
+		gap: 0.2rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.progress progress {
+		height: 3px;
+		width: 100%;
+	}
+
 	header {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-1) var(--space-3);
 	}
+	.identity {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+		margin-right: auto;
+	}
 	header h3 {
-		margin: 0 auto 0 0;
+		margin: 0;
+	}
+	@container (max-width: 32rem) {
+		.where {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--space-0);
+		}
 	}
 	.where-slots {
 		display: flex;
@@ -145,11 +187,11 @@
 	.where.time-field input {
 		width: 4.75rem;
 	}
-	@container (max-width: 26rem) {
+	@container (max-width: 50rem) {
 		header {
-			align-items: end;
+			gap: var(--space-1) var(--space-2);
 		}
-		header h3 {
+		.identity {
 			flex-basis: 100%;
 		}
 	}

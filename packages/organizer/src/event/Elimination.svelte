@@ -159,7 +159,7 @@
 	);
 </script>
 
-<h2 id={ctrl.tabId} class="ranked" class:tab-heading={totalDe === 1 || queue}>
+<h2 id={ctrl.tabId} class="ranked tab-heading">
 	{totalDe > 1 ? t('de_round_name', { value1: stage.ordinal }) : t('direct_elimination_0df0c0')}
 </h2>
 {#if !ctrl.table && thrown}

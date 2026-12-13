@@ -151,8 +151,7 @@
 	}
 </script>
 
-<details class="work-fold pool-schedule work-section">
-	<summary>{t('pool_schedule_heading')}</summary>
+<div class="pool-schedule">
 	<div class="schedule-fields">
 		<label>
 			<span>{t('pool_schedule_start_label')}</span>
@@ -210,12 +209,9 @@
 	{#if statusMessage}
 		<p class="hint" role="status">{statusMessage}</p>
 	{/if}
-</details>
+</div>
 
 <style>
-	.pool-schedule {
-		margin-top: var(--space-2);
-	}
 	.pool-schedule .hint {
 		margin: var(--space-2) 0 0;
 	}

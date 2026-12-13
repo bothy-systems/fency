@@ -73,14 +73,7 @@
 	bind:this={sectionEl}
 >
 	<PrintHeader eyebrow={competition.name} title={t('timetable_title')} meta={printMeta} />
-	<div class="panel-head no-print">
-		<h2 id="timetable-title">{t('timetable_title')}</h2>
-		{#if rows.length}
-			<button type="button" class="button quiet" onclick={printTimetable}>
-				{t('timetable_print') + (count !== rows.length ? ' (' + rows.length + ')' : '')}
-			</button>
-		{/if}
-	</div>
+	<h2 class="tab-heading no-print" id="timetable-title">{t('timetable_title')}</h2>
 	{#if !rows.length}
 		<p class="hint">{t('timetable_empty')}</p>
 	{:else}
@@ -94,7 +87,9 @@
 						placeholder={t('timetable_search')}
 						aria-label={t('timetable_search')}
 					/>
-					<span class="total" role="status">{count} / {rows.length}</span>
+					<span class="total" class:sr-only={count === rows.length} role="status"
+						>{count} / {rows.length}</span
+					>
 					{#if flags.size}
 						<div class="warnings no-print">
 							<label
@@ -103,6 +98,9 @@
 							{#if issues.size}<span>{t('schedule_estimate')}</span>{/if}
 						</div>
 					{/if}
+					<button type="button" class="button quiet print-timetable" onclick={printTimetable}>
+						{t('timetable_print') + (count !== rows.length ? ' (' + rows.length + ')' : '')}
+					</button>
 				</div>
 			{/snippet}
 			{#if !count}<p class="no-print empty">
@@ -165,7 +163,10 @@
 											class="no-print matched">{found.names.join(', ')}</strong
 										>{/if}</td
 								>
-								<td class="ref" class:busy={issue?.officials.size}
+								<td
+									class="ref"
+									class:unassigned={!row.referee && !assistants.length}
+									class:busy={issue?.officials.size}
 									><span class="mobile">{t('timetable_col_referee')} · </span>{row.referee ||
 										'–'}{#each assistants as name (name)}
 										<span class:no-print={!issue?.officials.has(name)}>· {name}</span>{/each}</td
@@ -194,11 +195,15 @@
 		font-size: var(--text-sm);
 	}
 	.lookup input[type='search'] {
-		flex: 1 1 14rem;
+		flex: 1 1 12rem;
 		min-width: 0;
 		max-width: 28rem;
 		font-size: inherit;
 		min-height: 2.375rem;
+	}
+	.print-timetable {
+		margin-inline-start: auto;
+		font-size: inherit;
 	}
 	.total {
 		color: var(--ink-soft);
@@ -251,7 +256,19 @@
 			padding-inline-start: var(--space-2);
 		}
 	}
-	@media screen and (max-width: 48rem) {
+	@media screen {
+		.timetable-panel {
+			container-type: inline-size;
+		}
+	}
+	@container (max-width: 48rem) {
+		.warnings {
+			order: 1;
+			flex-basis: 100%;
+		}
+		.ref.unassigned {
+			display: none;
+		}
 		table,
 		tbody {
 			display: block;

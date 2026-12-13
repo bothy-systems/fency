@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick, type Snippet } from 'svelte';
 	import { nextScore } from './score-navigation.ts';
 	import { ScoreToolbar } from '@fency/design/ui';
 	import type { DrawnPools } from '@fency/rules/competition';
@@ -6,10 +7,25 @@
 	const { t } = useI18n();
 	let {
 		drawn,
+		actions: more,
+		tag,
+		schedule,
+		assignments,
+		printSheets,
 		round,
 		view = $bindable(),
 		incomplete = $bindable()
-	}: { drawn: DrawnPools; round: number; view: string; incomplete: boolean } = $props();
+	}: {
+		actions: Snippet;
+		tag: string;
+		schedule?: Snippet;
+		assignments: Snippet;
+		printSheets: () => void;
+		drawn: DrawnPools;
+		round: number;
+		view: string;
+		incomplete: boolean;
+	} = $props();
 	$effect(() => {
 		try {
 			view = localStorage.getItem('fency-pool-view') ?? 'all';
@@ -33,10 +49,11 @@
 	);
 	function caption(i: number) {
 		const piste = drawn.pools[i]?.where.piste;
+		const remaining = outstanding[i];
 		return [
 			t('pool_value1_29a55d', { value1: i + 1 }),
 			piste && t('piste_value1_53dc37', { value1: piste }),
-			outstanding[i] || '✓'
+			remaining ? t('ux_remaining', { value1: remaining }) : '✓'
 		]
 			.filter(Boolean)
 			.join(' · ');
@@ -47,9 +64,31 @@
 		(field ?? el)?.scrollIntoView({ block: 'center' });
 		field?.focus({ preventScroll: true });
 	}
+	let scheduleDraw = $state<string>();
+	async function toggleSchedule(draw: string) {
+		scheduleDraw = scheduleDraw === draw ? undefined : draw;
+		if (!scheduleDraw) return;
+		await tick();
+		// The toolbar can be pinned while the start of the round is offscreen.
+		document.getElementById('schedule' + tag)?.scrollIntoView({ block: 'nearest' });
+	}
+	const expanded = $derived(scheduleDraw === drawn.draw);
+	const initialAssignments = $derived(!drawn.fenced && !drawn.out.length);
 </script>
 
 <ScoreToolbar>
+	{#snippet actions()}{#if initialAssignments}{@render assignments()}{/if}
+		<button class="link-button" onclick={printSheets}>{t('print_the_pool_076170')}</button>
+		{#if schedule}
+			<button
+				type="button"
+				class="link-button schedule-toggle"
+				aria-expanded={expanded}
+				aria-controls="schedule{tag}"
+				onclick={() => toggleSchedule(drawn.draw)}>{t('pool_schedule_heading')}</button
+			>
+		{/if}
+		{@render more()}{/snippet}
 	<select
 		aria-label={t('pools_ux_view')}
 		value={view}
@@ -63,7 +102,7 @@
 		<label><input type="checkbox" bind:checked={incomplete} /> {t('ux_incomplete')}</label>
 	{/if}
 	{#if showJumps}
-		{@const many = outstanding.filter((n) => n || !incomplete).length > 4}
+		{@const many = outstanding.filter((n) => n || !incomplete).length > 2}
 		<select
 			class="picker"
 			class:many
@@ -92,14 +131,46 @@
 	{/if}
 </ScoreToolbar>
 
+{#if schedule}
+	<div
+		id="schedule{tag}"
+		class="schedule no-print"
+		hidden={!expanded}
+		role="region"
+		aria-label={t('pool_schedule_heading')}
+	>
+		{#if !initialAssignments}<div class="work-tools assignments">
+				{@render assignments()}
+			</div>{/if}
+		{@render schedule()}
+	</div>
+{/if}
+
 <style>
+	@media screen {
+		.schedule-toggle::after {
+			content: '▾' / '';
+			margin-left: var(--space-1);
+		}
+		.schedule-toggle[aria-expanded='true']::after {
+			content: '▴' / '';
+		}
+		.schedule {
+			scroll-margin-top: calc(var(--pane-top, 0px) + var(--event-bar-height, 3.6rem) + 7rem);
+			padding-block: var(--space-2);
+			border-bottom: 1px solid var(--rule);
+		}
+		.assignments:empty {
+			display: none;
+		}
+	}
 	.picker:not(.many) {
 		display: none;
 	}
 	.done {
 		color: var(--ink-soft);
 	}
-	@media (max-width: 64rem) {
+	@media (max-width: 90rem) {
 		.jump {
 			display: none;
 		}
@@ -109,7 +180,7 @@
 		.picker {
 			flex: 1;
 			min-width: 5rem;
-			max-width: 12rem;
+			max-width: 8rem;
 		}
 	}
 	select {
@@ -121,7 +192,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		margin-inline: 0.5rem auto;
+		margin-inline-end: var(--space-1);
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
@@ -133,7 +204,7 @@
 	.jump:focus-visible {
 		background: var(--accent-soft);
 	}
-	button {
+	button.jump {
 		font: inherit;
 		cursor: pointer;
 		color: var(--accent);

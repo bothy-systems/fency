@@ -58,7 +58,7 @@
 		{t('ranking_after_value1_ff5216', {
 			value1: total > 1 ? t('round_value1_c8a753', { value1: round }) : t('the_pools_ce5934')
 		})}
-		<small
+		<small class:tab-heading={drawn.pools.length === 1 && !afterPools}
 			>{drawn.fenced === drawn.bouts
 				? t('every_bout_is_4bd582')
 				: t('value1_of_value2_87ac7f', {

@@ -1,10 +1,15 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	let { children, scroll = false }: { children: Snippet; scroll?: boolean } = $props();
+	let {
+		children,
+		actions,
+		scroll = false
+	}: { children: Snippet; actions?: Snippet; scroll?: boolean } = $props();
 </script>
 
 <div class="score-toolbar no-print" class:scroll>
 	{@render children()}
+	{#if actions}<div class="work-tools actions">{@render actions()}</div>{/if}
 </div>
 
 <style>
@@ -17,6 +22,19 @@
 		margin-bottom: var(--space-1);
 		border-bottom: 1px solid var(--rule);
 		background: var(--paper);
+	}
+	/* A sticky toolbar is a stacking context. Its dialog must cover the tabs and action bar too. */
+	.score-toolbar:has(:global([aria-modal='true'])) {
+		z-index: 50;
+	}
+	.actions {
+		margin: 0 0 0 auto;
+		gap: var(--space-1) var(--space-3);
+	}
+	.actions :global(> .link-button) {
+		display: inline-flex;
+		align-items: center;
+		margin-inline-start: 0;
 	}
 	.scroll {
 		flex-wrap: nowrap;
