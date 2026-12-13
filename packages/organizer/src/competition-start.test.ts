@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { duration, isToday, localDay, saturday } from './competition-start.ts';
+import {
+	duration,
+	isToday,
+	localDay,
+	saturday,
+	setupDay,
+	setupPeriod
+} from './competition-start.ts';
 
 it('keeps Saturday as the default but gives Next Saturday a distinct date across years', () => {
 	const date = new Date(2022, 11, 31, 23, 59);
@@ -15,4 +22,26 @@ it('includes both days of a weekend even across a daylight saving change', () =>
 	expect(isToday(period, period.ends)).toBe(true);
 	expect(isToday(period, '2026-03-30')).toBe(false);
 	expect(duration({ ...period, ends: '' })).toBe(1);
+});
+
+it('suggests local club dates, tournament Saturdays and completed weekends', () => {
+	const now = new Date(2027, 0, 1, 0, 15);
+	expect(setupDay(now, false, false)).toBe('2027-01-02');
+	expect(setupDay(now, false, true)).toBe('2027-01-01');
+	expect(setupDay(now, true, false, undefined, 2)).toBe('2026-12-30');
+});
+it('repeats the same weekday without suggesting the original weekend', () => {
+	const source = { starts: '2026-12-19', ends: '2026-12-20' };
+	expect(setupDay(new Date(2026, 11, 13), false, false, source)).toBe('2026-12-26');
+	expect(setupDay(new Date(2026, 11, 26), false, false, source)).toBe('2026-12-26');
+	expect(setupDay(new Date(2026, 11, 13), false, true, { starts: '2026-12-09', ends: '' })).toBe(
+		'2026-12-16'
+	);
+});
+it('previews an inclusive calendar range only for valid durations', () => {
+	expect(setupPeriod('2028-02-28', 3)?.ends).toBe('2028-03-01');
+	expect(setupPeriod('2026-12-31', 2)?.ends).toBe('2027-01-01');
+	for (const days of [undefined, 0, 32, 1.5])
+		expect(setupPeriod('2026-12-01', days)).toBeUndefined();
+	expect(setupPeriod('', 2)).toBeUndefined();
 });

@@ -1714,6 +1714,7 @@
 	"start_opened": "Zuletzt geöffnet",
 	"start_saturday": "Nächster Samstag",
 	"start_clean": "Nur Einstellungen und ausgewählte Wettbewerbsarten werden übernommen. Meldungen, Ergebnisse, Zahlungen, Veröffentlichung und Zugangscodes bleiben beim Original.",
+	"setup_end_yesterday": "Ende gestern",
 	"start_past": "Frühere Ergebnisse hinzufügen",
 	"setup_many": "Mehrere Wettbewerbe",
 	"setup_one": "Ein Wettbewerb",

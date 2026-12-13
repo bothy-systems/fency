@@ -1714,6 +1714,7 @@
 	"start_opened": "Última abertura",
 	"start_saturday": "Próximo sábado",
 	"start_clean": "Só são copiados os dados de configuração e os tipos de prova escolhidos. Inscrições, resultados, pagamentos, publicação e códigos de acesso ficam na competição original.",
+	"setup_end_yesterday": "Terminar ontem",
 	"start_past": "Adicionar resultados anteriores",
 	"setup_many": "Várias provas",
 	"setup_one": "Uma prova",

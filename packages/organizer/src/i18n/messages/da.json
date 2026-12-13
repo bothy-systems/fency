@@ -1714,6 +1714,7 @@
 	"start_opened": "Sidst åbnet",
 	"start_saturday": "Næste lørdag",
 	"start_clean": "Kun opsætning og valgte disciplinstyper kopieres. Tilmeldinger, resultater, betalinger, offentliggørelse og adgangskoder bliver i den oprindelige konkurrence.",
+	"setup_end_yesterday": "Slut i går",
 	"start_past": "Tilføj tidligere resultater",
 	"setup_many": "Flere discipliner",
 	"setup_one": "Én disciplin",

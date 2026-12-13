@@ -1691,6 +1691,7 @@
 	"start_opened": "前回開いた日時",
 	"start_saturday": "次の土曜日",
 	"start_clean": "設定と選択した種目の種類のみ引き継ぎます。参加者、得点、支払い、公開状態、アクセスコードは元の大会に残ります。",
+	"setup_end_yesterday": "昨日を最終日にする",
 	"start_past": "過去の結果を追加",
 	"setup_many": "複数の種目",
 	"setup_one": "単一の種目",

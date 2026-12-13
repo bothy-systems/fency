@@ -1717,6 +1717,7 @@
 	"start_opened": "Last opened",
 	"start_saturday": "Next Saturday",
 	"start_clean": "Only setup and selected event types carry over. Entrants, scores, payments, publication and access codes stay with the original.",
+	"setup_end_yesterday": "End yesterday",
 	"start_past": "Add past results",
 	"setup_many": "Multiple events",
 	"setup_one": "Single event",

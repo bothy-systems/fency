@@ -1715,6 +1715,7 @@
 	"start_opened": "Dernière ouverture",
 	"start_saturday": "Samedi prochain",
 	"start_clean": "Seuls la configuration et les types d’épreuves choisis sont repris. Les inscrits, scores, paiements, publications et codes d’accès restent dans la compétition d’origine.",
+	"setup_end_yesterday": "Fin hier",
 	"start_past": "Ajouter des résultats passés",
 	"setup_many": "Plusieurs épreuves",
 	"setup_one": "Une épreuve",

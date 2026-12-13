@@ -3,7 +3,7 @@
 	import { Autocomplete, JurisdictionSelect, NationSelect } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	import { guessNation, orderedNations } from '@fency/rules/nations';
-	const { t, locale } = useI18n();
+	const { t, locale, dates, nameOf } = useI18n();
 	import { COMPETITION_SCOPES, type CompetitionScope } from '@fency/rules/events';
 	import { filterJurisdictionOptions } from '@fency/rules/geography';
 	import type { Venue } from './organizer.ts';
@@ -20,20 +20,23 @@
 		details,
 		venues = [],
 		compact = false,
-		initialDays = 1
+		past
 	}: {
 		details?: Values | null;
 		venues?: Venue[];
 		compact?: boolean;
-		initialDays?: number;
+		past?: boolean;
 	} = $props();
 
-	let start = $state<HTMLInputElement>();
-	import { localDay, saturday, duration } from './competition-start.ts';
+	import { localDay, saturday, duration, setupDay, setupPeriod } from './competition-start.ts';
+	let editedName = $state<string>();
+	let editedDate = $state<string>();
+	let editedDays = $state<number | null>();
+	const source = $derived(
+		details?.starts ? { starts: details.starts, ends: details.ends ?? '' } : undefined
+	);
 	const days = $derived(
-		details?.starts && details.ends
-			? duration({ starts: details.starts, ends: details.ends })
-			: initialDays
+		editedDays === undefined ? (source ? duration(source) : 1) : (editedDays ?? undefined)
 	);
 	let pickedCountry = $state<string | null>(null);
 	const countryValue = $derived(
@@ -48,6 +51,25 @@
 	const scopeValue = $derived<CompetitionScope>(
 		pickedScope ?? (details?.scope === 'club' ? 'club' : 'tournament')
 	);
+	// Keep a past date entered before the validation prompt. Null requests the rolling shortcut.
+	let editedPast = $state<string | null>();
+	const start = $derived.by(() => {
+		const now = new Date();
+		if (past) {
+			if (editedPast !== undefined)
+				return editedPast ?? setupDay(now, true, false, undefined, days);
+			const entered = editedDate && setupPeriod(editedDate, days);
+			if (entered && entered.ends < localDay(now)) return entered.starts;
+			return setupDay(now, true, false, undefined, days);
+		}
+		return (
+			editedDate ??
+			(past === undefined
+				? details?.starts || saturday(now)
+				: setupDay(now, false, scopeValue === 'club', source, days))
+		);
+	});
+	const period = $derived(setupPeriod(start, days));
 	let typedVenue = $state<string | null>(null);
 	const venueValue = $derived(typedVenue !== null ? typedVenue : (details?.venue ?? ''));
 	const matchedVenue = $derived(
@@ -70,34 +92,35 @@
 		const matched = venues.find(
 			(one) => one.name.trim().toLowerCase() === value.trim().toLowerCase()
 		);
-		if (matched?.country) pickedCountry = matched.country;
-		if (matched?.jurisdiction) pickedJurisdiction = matched.jurisdiction;
+		if (matched) useLocation(matched);
 	}
-
-	function pickDay(day: string) {
-		if (!start) return;
-		start.value = day;
-		start.dispatchEvent(new Event('input', { bubbles: true }));
-	}
-	function pickVenue(saved: Venue) {
-		typedVenue = saved.name;
+	function useLocation(saved: Venue) {
 		if (saved.country) pickedCountry = saved.country;
-		if (saved.jurisdiction) pickedJurisdiction = saved.jurisdiction;
+		pickedJurisdiction = saved.jurisdiction ?? '';
 	}
 </script>
 
 <div class={compact ? 'field-grid pair' : 'stack'}>
 	<div class="field">
 		<label for="name">{t('the_competitions_name_cca4a3')}</label>
-		<input id="name" name="name" required maxlength="100" defaultValue={details?.name ?? ''} />
+		<input
+			id="name"
+			name="name"
+			required
+			maxlength="100"
+			value={editedName ?? details?.name ?? ''}
+			oninput={(e) => (editedName = e.currentTarget.value)}
+		/>
 	</div>
 	<div class="field">
 		<label for="scope">{t('competition_scope_label')}</label>
-		<span class="hint" id="scope-hint">{t('competition_scope_hint')}</span>
+		{#if !compact || scopeValue === 'club'}<span class="hint" id="scope-hint"
+				>{t('competition_scope_hint')}</span
+			>{/if}
 		<select
 			id="scope"
 			name="scope"
-			aria-describedby="scope-hint"
+			aria-describedby={!compact || scopeValue === 'club' ? 'scope-hint' : undefined}
 			value={scopeValue}
 			onchange={(changed) => {
 				pickedScope = changed.currentTarget.value === 'club' ? 'club' : 'tournament';
@@ -113,7 +136,9 @@
 </div>
 <div class="field">
 	<label for="venue">{t('where_it_is_751c66')}</label>
-	<span class="hint" id="venue-hint">{t('the_hall_and_87f936')}</span>
+	<span class="hint" hidden={compact && !!matchedVenue} id="venue-hint"
+		>{t('the_hall_and_87f936')}</span
+	>
 	{#if venues.length > 0 && venues.length <= 6 && (!compact || !matchedVenue)}
 		<div class="venue-picks" role="group" aria-label={t('saved_venues_pick')}>
 			{#each venues as saved (saved.id)}
@@ -121,7 +146,10 @@
 					type="button"
 					class="venue-chip"
 					aria-pressed={matchedVenue?.id === saved.id}
-					onclick={() => pickVenue(saved)}
+					onclick={() => {
+						typedVenue = saved.name;
+						useLocation(saved);
+					}}
 				>
 					<span>{saved.name}</span>
 					{#if saved.pistes.length}
@@ -158,73 +186,95 @@
 		{/if}
 	{/if}
 </div>
-<div class={compact ? 'field-grid pair' : 'stack'}>
-	<div class="field">
-		<label for="country">{t('country_701d02')}</label>
-		<span class="hint" id="country-hint">{t('competition_country_hint')}</span>
-		<NationSelect
-			id="country"
-			name="country"
-			ariaDescribedby="country-hint"
-			value={countryValue}
-			{nations}
-			emptyLabel="–"
-			suggestedLabel={t('country_group_nearby')}
-			allLabel={t('country_group_all')}
-			onchange={(picked) => {
-				pickedCountry = picked.currentTarget.value;
-				pickedJurisdiction = '';
-			}}
-		/>
-	</div>
-	{#if jurisdictionOptions.length}
+{#snippet geography()}
+	<div class={compact ? 'field-grid pair' : 'stack'}>
 		<div class="field">
-			<label for="jurisdiction"
-				>{countryValue === 'GBR'
-					? t('region_or_home_nation')
-					: countryValue === 'USA'
-						? t('division_field')
-						: t('region_field')}</label
-			>
-			<span class="hint" id="jurisdiction-hint">{t('competition_region_hint')}</span>
-			<JurisdictionSelect
-				id="jurisdiction"
-				name="jurisdiction"
-				ariaDescribedby="jurisdiction-hint"
-				value={jurisdictionValue}
-				options={jurisdictionOptions}
+			<label for="country">{t('country_701d02')}</label>
+			<span class="hint" id="country-hint">{t('competition_country_hint')}</span>
+			<NationSelect
+				id="country"
+				name="country"
+				ariaDescribedby="country-hint"
+				value={countryValue}
+				{nations}
 				emptyLabel="–"
-				onchange={(picked) => (pickedJurisdiction = picked.currentTarget.value)}
+				suggestedLabel={t('country_group_nearby')}
+				allLabel={t('country_group_all')}
+				onchange={(picked) => {
+					pickedCountry = picked.currentTarget.value;
+					pickedJurisdiction = '';
+				}}
 			/>
 		</div>
-	{/if}
-</div>
+		{#if jurisdictionOptions.length}
+			<div class="field">
+				<label for="jurisdiction"
+					>{countryValue === 'GBR'
+						? t('region_or_home_nation')
+						: countryValue === 'USA'
+							? t('division_field')
+							: t('region_field')}</label
+				>
+				<span class="hint" id="jurisdiction-hint">{t('competition_region_hint')}</span>
+				<JurisdictionSelect
+					id="jurisdiction"
+					name="jurisdiction"
+					ariaDescribedby="jurisdiction-hint"
+					value={jurisdictionValue}
+					options={jurisdictionOptions}
+					emptyLabel="–"
+					onchange={(picked) => (pickedJurisdiction = picked.currentTarget.value)}
+				/>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+{#if compact}
+	<details class="region">
+		<summary
+			>{[
+				countryValue ? nameOf(countryValue) : t('country_701d02'),
+				jurisdictionOptions.find((o) => o.id === jurisdictionValue)?.label
+			]
+				.filter(Boolean)
+				.join(' · ')}</summary
+		>
+		{@render geography()}
+	</details>
+{:else}{@render geography()}{/if}
 <div class={compact ? 'field-grid pair dates' : 'days'}>
 	<div class="field">
 		<label for="starts">{t('first_day_6c0f6d')}</label>
 		<input
-			bind:this={start}
 			id="starts"
 			name="starts"
 			type="date"
 			required
-			defaultValue={details?.starts || saturday(new Date())}
+			value={start}
+			oninput={(e) => {
+				if (past) editedPast = e.currentTarget.value;
+				else editedDate = e.currentTarget.value;
+			}}
 		/>
 		<div class="date-options">
-			<button
-				type="button"
-				class="link-button"
-				onclick={() => {
-					pickDay(localDay(new Date()));
-				}}>{t('ux_today')}</button
-			>
-			<button
-				type="button"
-				class="link-button"
-				onclick={() => {
-					pickDay(saturday(new Date(), true));
-				}}>{t('start_saturday')}</button
-			>
+			{#if past}<button type="button" class="link-button" onclick={() => (editedPast = null)}
+					>{t('setup_end_yesterday')}</button
+				>
+			{:else}<button
+					type="button"
+					class="link-button"
+					onclick={() => {
+						editedDate = localDay(new Date());
+					}}>{t('ux_today')}</button
+				>
+				<button
+					type="button"
+					class="link-button"
+					onclick={() => {
+						editedDate = saturday(new Date(), true);
+					}}>{t('start_saturday')}</button
+				>
+			{/if}
 		</div>
 	</div>
 	<div class="field">
@@ -237,12 +287,33 @@
 			max="31"
 			required
 			inputmode="numeric"
-			defaultValue={days}
+			value={days}
+			oninput={(e) => (editedDays = e.currentTarget.valueAsNumber || null)}
 		/>
+		{#if past !== undefined && period}<span class="hint range" role="status">{dates(period)}</span
+			>{/if}
 	</div>
 </div>
 
 <style>
+	.region {
+		margin-bottom: var(--space-3);
+	}
+	.region summary {
+		color: var(--accent);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.region[open] summary {
+		margin-bottom: var(--space-2);
+	}
+	.range {
+		display: block;
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+	}
+
 	.stack {
 		display: contents;
 	}
@@ -290,7 +361,6 @@
 		color: var(--ink);
 		background: var(--card);
 		border: 1px solid var(--control-border);
-		border-radius: var(--radius-xs);
 		cursor: pointer;
 	}
 

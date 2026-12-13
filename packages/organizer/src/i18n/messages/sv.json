@@ -1715,6 +1715,7 @@
 	"start_opened": "Senast öppnad",
 	"start_saturday": "Nästa lördag",
 	"start_clean": "Endast inställningar och valda grentyper kopieras. Anmälningar, resultat, betalningar, publicering och åtkomstkoder stannar i originalet.",
+	"setup_end_yesterday": "Slut i går",
 	"start_past": "Lägg till tidigare resultat",
 	"setup_many": "Flera grenar",
 	"setup_one": "En gren",

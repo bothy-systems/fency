@@ -7,6 +7,14 @@ import { isDescendant, resolveJurisdiction } from './geography.ts';
 const isDate = (text: string) =>
 	/^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
 
+/** Compare the organizer's calendar day using server time and the browser's UTC offset.
+ * Date.getTimezoneOffset() is positive west of UTC. Old clients use UTC. */
+export function competitionToday(form: FormData, now = Date.now()) {
+	const offset = Number(form.get('timezoneOffset'));
+	const minutes = Number.isInteger(offset) && offset >= -840 && offset <= 720 ? offset : 0;
+	return new Date(now - minutes * 60000).toISOString().slice(0, 10);
+}
+
 /**
  * A competition's name, place, scope and dates as a form sent them, and what's wrong with them if
  * anything. It can't start before `earliest`: today for a new one, and for one being changed
@@ -21,7 +29,7 @@ export function readDetails(
 			| 'choose_the_day_d5a07f'
 			| 'that_day_has_34b035'
 	) => string,
-	earliest = new Date().toISOString().slice(0, 10)
+	earliest = competitionToday(form)
 ) {
 	const text = (name: string) => String(form.get(name) ?? '').trim();
 	const rawScope = text('scope');

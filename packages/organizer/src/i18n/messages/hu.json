@@ -1703,6 +1703,7 @@
 	"start_opened": "Legutóbb megnyitva",
 	"start_saturday": "Következő szombat",
 	"start_clean": "Csak a beállítások és a kiválasztott versenyszámtípusok kerülnek át. A nevezések, eredmények, fizetések, közzététel és hozzáférési kódok az eredeti versenynél maradnak.",
+	"setup_end_yesterday": "Tegnap ért véget",
 	"start_past": "Korábbi eredmények hozzáadása",
 	"setup_many": "Több versenyszám",
 	"setup_one": "Egy versenyszám",

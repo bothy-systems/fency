@@ -43,3 +43,26 @@ export function lastVisit(): { id: string; at: number } | undefined {
 	}
 	return undefined;
 }
+
+/** Repeats keep their weekday. A past competition ends yesterday. */
+export function setupDay(now: Date, past: boolean, club: boolean, source?: Period, days = 1) {
+	const result = new Date(now);
+	if (past) {
+		result.setDate(
+			result.getDate() - (Number.isInteger(days) && days >= 1 && days <= 31 ? days : 1)
+		);
+	} else if (source?.starts && Number.isFinite(Date.parse(source.starts))) {
+		const weekday = new Date(source.starts).getUTCDay();
+		result.setDate(result.getDate() + ((weekday - now.getDay() + 7) % 7));
+		if (isToday(source, localDay(result)))
+			result.setDate(result.getDate() + 7 * Math.ceil(duration(source) / 7));
+	} else if (!club) return saturday(now);
+	return localDay(result);
+}
+export function setupPeriod(starts: string, days: number | undefined) {
+	if (!starts || !days || !Number.isInteger(days) || days < 1 || days > 31) return;
+	const end = new Date(starts);
+	if (!Number.isFinite(end.getTime())) return;
+	end.setUTCDate(end.getUTCDate() + days - 1);
+	return { starts, ends: end.toISOString().slice(0, 10) };
+}

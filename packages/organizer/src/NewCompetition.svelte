@@ -5,7 +5,7 @@
 	import { formPayload, organizerScope, type CreateCompetitionAnswer } from './data/api.ts';
 	import { Resource } from './data/resource.svelte.ts';
 	import { isTeamFormat, TEAM_FORMATS } from '@fency/rules/events';
-	import { lastVisit, duration } from './competition-start.ts';
+	import { lastVisit } from './competition-start.ts';
 	import { readRememberedCompetition } from './machines.ts';
 	import Details from './Details.svelte';
 	import { useOrganizer } from './organizer.ts';
@@ -27,10 +27,9 @@
 	const recent = $derived(sources?.competitions.find((one) => one.id === recentId));
 	let completed = $state(false);
 	let choosing = $state(false);
-	let draftName = $state('');
-	let draftDate = $state('');
-	let draftDays = $state<number>();
 	let template = $state<CompetitionDetailData>();
+	let copied = $state<string[]>([]);
+	const available = $derived(template?.events.filter((e) => !copied.includes(e.id)) ?? []);
 	let selected = $state<string[]>([]);
 	let busy = $state(false);
 	let created = $state('');
@@ -43,10 +42,7 @@
 				sources = await organizer.api.competitions.list();
 				choosing = true;
 			} else {
-				const next = id ? await organizer.api.competitions.get(id) : undefined;
-				if (next && (!draftName || draftName === template?.competition.name))
-					draftName = next.competition.name;
-				template = next;
+				template = id ? await organizer.api.competitions.get(id) : undefined;
 				choosing = true;
 				selected = template?.events.map((e) => e.id) ?? [];
 				form = undefined;
@@ -59,6 +55,7 @@
 	}
 	async function setUp(event: SubmitEvent) {
 		const { body } = formPayload(event);
+		body.set('timezoneOffset', String(new Date().getTimezoneOffset()));
 		if (busy) return;
 		busy = true;
 		failed = false;
@@ -71,7 +68,7 @@
 				}
 				created = answer.id;
 			}
-			for (const row of template?.events ?? []) {
+			for (const row of available) {
 				if (!selected.includes(row.id)) continue;
 				const fields = new FormData();
 				for (const key of [
@@ -89,6 +86,7 @@
 					failed = true;
 					return;
 				}
+				copied.push(row.id);
 				selected = selected.filter((id) => id !== row.id);
 			}
 			await organizer.goto(pagePath('/competitions/' + created));
@@ -125,7 +123,7 @@
 			{#if !created}
 				<div class="options">
 					{#if !choosing}
-						{#if recent && !completed}
+						{#if recent}
 							<button
 								type="button"
 								class="link-button"
@@ -133,7 +131,7 @@
 								onclick={() => load(recent.id)}>{t('ux_repeat')} · {recent.name}</button
 							>
 						{/if}
-						{#if !sources || sources.competitions.length > (recent && !completed ? 1 : 0)}<button
+						{#if !sources || sources.competitions.length > (recent ? 1 : 0)}<button
 								type="button"
 								class="link-button"
 								disabled={busy}
@@ -144,21 +142,27 @@
 							>{t('ux_duplicate')}<select
 								disabled={busy}
 								value={template?.competition.id ?? ''}
-								onchange={(e) => load(e.currentTarget.value)}
+								onchange={async (e) => {
+									const select = e.currentTarget;
+									await load(select.value);
+									select.value = template?.competition.id ?? '';
+								}}
 								><option value="">{t('set_up_a_acd45b')}</option>
 								{#each sources.competitions as c (c.id)}<option value={c.id}
 										>{c.name} · {c.starts}</option
 									>{/each}</select
 							></label
 						>{/if}
-					{#if desktop && !template}
+					{#if desktop}
 						<button
 							type="button"
 							class="link-button"
 							aria-pressed={completed}
 							disabled={busy}
-							onclick={() => (completed = !completed)}
-							>{completed ? t('set_up_a_acd45b') : t('start_past')}</button
+							onclick={() => {
+								completed = !completed;
+								form = undefined;
+							}}>{completed ? t('set_up_a_acd45b') : t('start_past')}</button
 						>
 					{/if}
 				</div>
@@ -166,37 +170,40 @@
 		{/if}
 	</div>
 	{#if running}{#if failed}<p role="alert" class="error">{t('try_again_5b5ded')}</p>{/if}
-		<form
-			class="work-section"
-			onsubmit={setUp}
-			oninput={(e) => {
-				if (!(e.target instanceof HTMLInputElement)) return;
-				if (e.target.name === 'name') draftName = e.target.value;
-				if (e.target.name === 'starts') draftDate = e.target.value;
-				if (e.target.name === 'days') draftDays = e.target.valueAsNumber || undefined;
-			}}
-		>
+		<form class="work-section" onsubmit={setUp}>
 			{#if desktop && completed}<input type="hidden" name="over" value="on" />{/if}
 			{#if template}<p class="hint">{t('start_clean')}</p>{/if}
 			{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
 			<fieldset disabled={busy || !!created}>
-				{#key template}<Details
-						details={form ??
-							(template
-								? { ...template.competition, name: draftName, starts: draftDate, ends: '' }
-								: undefined)}
-						compact={desktop}
-						initialDays={draftDays ?? (template ? duration(template.competition) : 1)}
-						{venues}
-					/>{/key}
+				<Details details={template?.competition} compact={desktop} past={completed} {venues} />
 				{#if !desktop}<label class="check over">
-						<input type="checkbox" name="over" checked={form?.over} />
+						<input
+							type="checkbox"
+							name="over"
+							bind:checked={completed}
+							onchange={() => (form = undefined)}
+						/>
 						{t('its_been_fenced_31ad57')}
 					</label>{/if}
 			</fieldset>
-			{#if template}<fieldset disabled={busy}>
-					<legend>{t('events_8d14f6')} · {t('ux_selected')} {selected.length}</legend>
-					{#each template.events as e (e.id)}<label class="event-choice"
+			{#if available.length}<fieldset disabled={busy} aria-labelledby="repeat-events">
+					<div class="repeat-row">
+						<strong id="repeat-events"
+							>{t('events_8d14f6')} · {t('ux_selected')}
+							{selected.length} / {available.length}</strong
+						>
+						{#if available.length > 1}<button
+								type="button"
+								class="link-button"
+								onclick={() =>
+									(selected =
+										selected.length === available.length ? [] : available.map((e) => e.id))}
+								>{selected.length === available.length
+									? t('pistes_clear_all')
+									: t('org_reg_all_events')}</button
+							>{/if}
+					</div>
+					{#each available as e (e.id)}<label class="event-choice"
 							><input type="checkbox" value={e.id} bind:group={selected} /><strong
 								>{title(e)}</strong
 							>
@@ -214,7 +221,13 @@
 						>{/each}
 				</fieldset>{/if}
 			<div class="filter-actions">
-				<button class="button" disabled={busy}>{t('set_it_up_a044b6')}</button>
+				<button class="button" disabled={busy}
+					>{created
+						? failed
+							? t('try_again_5b5ded')
+							: t('saving_23e392')
+						: t('set_it_up_a044b6')}</button
+				>
 			</div>
 		</form>{/if}
 </main>
@@ -257,7 +270,19 @@
 		min-width: 0;
 	}
 	.options select {
+		width: 100%;
 		max-width: 100%;
+	}
+	.repeat-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding-bottom: var(--space-2);
+	}
+	.repeat-row button {
+		font-size: var(--text-sm);
 	}
 	.event-choice {
 		display: grid;
@@ -265,12 +290,20 @@
 		gap: var(--space-2);
 		align-items: center;
 		border-top: 1px solid var(--rule);
-		padding-block: var(--space-2);
+		padding-block: var(--space-1);
+		min-height: 2.5rem;
 	}
 	.event-choice input {
 		margin: 0;
 	}
 	@media (max-width: 32rem) {
+		.options label {
+			flex-basis: 100%;
+		}
+		.setup-title .options {
+			width: 100%;
+			gap: var(--space-2);
+		}
 		.event-choice {
 			grid-template-columns: auto 1fr;
 		}
