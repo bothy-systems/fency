@@ -6,6 +6,9 @@ const sheetCells = 'td[data-missing] input:enabled';
 const boutFields =
 	'li[data-missing] form .score-input:enabled, .bout.ready:not(.review) form .score-input:enabled, .bout-row[data-missing] input:enabled';
 
+const scorePair = (input: HTMLInputElement) =>
+	input.closest<HTMLElement>('td[data-pair]')?.dataset.pair ?? input.form;
+
 function blanks(root: Element, selector: string) {
 	return [...root.querySelectorAll<HTMLInputElement>(selector)].filter(
 		(input) => !input.value && visible(input)
@@ -33,7 +36,23 @@ export function nextScore(root: Element) {
 		const invalid = fields.find((field) => !field.validity.valid) ?? fields.at(-1);
 		if (invalid) return invalid;
 	}
-	return blanks(root, sheetCells + ', ' + boutFields)[0];
+	// A half-entered 0 is still a score. Match opposite sheet cells by bout,
+	// never by their position in the transposed grid.
+	const fields = [
+		...root.querySelectorAll<HTMLInputElement>(
+			sheetCells + ', td.pending[data-pair] input:enabled, ' + boutFields
+		)
+	].filter(visible);
+	const started = new Set(
+		fields
+			.filter((input) => input.value !== '')
+			.map(scorePair)
+			.filter(Boolean)
+	);
+	return (
+		fields.find((input) => !input.value && started.has(scorePair(input))) ??
+		fields.find((input) => !input.value)
+	);
 }
 
 export function focusScore(field?: HTMLElement | null) {

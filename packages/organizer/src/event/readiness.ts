@@ -210,10 +210,27 @@ export function readiness(
 	};
 }
 
-export function focusTask(task: Readiness) {
+/** Distinguish a request to resume work from a plain tab or a specific timetable slot. */
+export function resumesWork(task: Readiness) {
+	return (
+		task.target === 'score' ||
+		task.target === 'barrage' ||
+		task.target === 'redraw' ||
+		task.target === 'late'
+	);
+}
+export function taskHash(task: Readiness) {
+	return '#' + task.part + (resumesWork(task) ? '/next' : '');
+}
+
+export function focusTask(task: Readiness, pool?: number) {
 	const section = document.querySelector(
 		'main section:not(.away)[aria-labelledby="' + task.part + '"]'
 	);
+	// A named pool button must stay in that pool. Resuming an event searches all pools.
+	const scope = pool
+		? (section?.querySelector('[id^="pool-card-"][id$="-' + pool + '"]') ?? section)
+		: section;
 	const selector =
 		task.target === 'redraw'
 			? '[data-redraw]'
@@ -225,8 +242,8 @@ export function focusTask(task: Readiness) {
 						? '[data-add]'
 						: '[data-check]';
 	const field =
-		(task.target === 'score' || task.target === 'barrage') && section
-			? nextScore(section)
+		(task.target === 'score' || task.target === 'barrage') && scope
+			? nextScore(scope)
 			: Array.from(section?.querySelectorAll<HTMLElement>(selector) ?? []).find(
 					(el) => el.getClientRects().length
 				);

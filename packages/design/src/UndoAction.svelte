@@ -104,8 +104,11 @@
 		.subject {
 			display: none;
 		}
+		.button.compact {
+			padding-inline: var(--space-1);
+		}
 	}
-	@container (max-width: 10rem) {
+	@container (max-width: 9rem) {
 		.verb {
 			display: none;
 		}

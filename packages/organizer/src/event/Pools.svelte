@@ -251,6 +251,7 @@
 		)}
 	{/snippet}
 	<PoolIndex
+		{target}
 		{tag}
 		{schedule}
 		{assignments}

@@ -310,13 +310,27 @@ export function undoLabel(
 				if (stage.kind === 'pools') {
 					const index =
 						stage.drawn?.pools.findIndex((p) => key.endsWith('/where/' + p.place)) ?? -1;
-					if (index >= 0)
-						subject = poolName(
-							i18n,
-							stage.ordinal,
-							stages.filter((s) => s.kind === 'pools').length,
-							index + 1
-						);
+					const pool = stage.drawn?.pools[index];
+					if (!pool) continue;
+					const name = poolName(
+						i18n,
+						stage.ordinal,
+						stages.filter((s) => s.kind === 'pools').length,
+						index + 1
+					);
+					const { time, piste, referee } = pool.where;
+					const fields = [
+						(time ?? '') !== (prior && 'time' in prior ? (prior.time ?? '') : '') &&
+							t('time_33b934'),
+						piste !== (prior && 'piste' in prior ? (prior.piste ?? '') : '') && t('piste_15e643'),
+						referee !== (prior && 'referee' in prior ? (prior.referee ?? '') : '') &&
+							t('referee_24d350')
+					].filter(Boolean);
+					if (fields.length) {
+						const short = [name, ...fields].join(' · ');
+						return { short, detail: action + ' · ' + short };
+					}
+					subject = name;
 				}
 			}
 		} else {

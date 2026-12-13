@@ -5,6 +5,7 @@
 	const live = useEventProgress();
 	import type { CompetitionProgress } from './organizer.ts';
 
+	import { taskHash } from './event/readiness.ts';
 	import { eventTasks } from './event/event-list.ts';
 	import QuickActions from './QuickActions.svelte';
 	// Active Competition Focus sidebar for both the desktop app and fency.events organizer pages.
@@ -117,11 +118,17 @@
 							{@const detail =
 								task?.short ?? task?.say ?? (event.progress ? stageLabel(event.progress) : '')}
 
+							{@const explain =
+								activeEvents.length > 1 &&
+								live.current &&
+								live.current.id !== event.id &&
+								task &&
+								(task.attention || task.target === 'score' || task.target === 'barrage')}
 							{@const eventHref = `${compBase}/events/${event.id}`}
 							<li>
 								<a
 									class="nav-row"
-									href={pagePath(eventHref) + (task ? '#' + task.part : '')}
+									href={pagePath(eventHref) + (task ? taskHash(task) : '')}
 									onclick={(e) => {
 										if (
 											task &&
@@ -141,11 +148,13 @@
 									title={detail ? eventTitle + ' · ' + detail : eventTitle}
 								>
 									<span class="row-icon"><WeaponIcon weapon={event.weapon} size={15} /></span>
-									<span class="truncate">{eventTitle}</span>{#if detail}<span
-											hidden
-											id="stage-{event.id}">{detail}</span
-										>{/if}
-									{#if activeEvents.length > 1 && (task?.attention || task?.part === 'results' || (!task && event.progress?.over))}
+									<span class="event-copy">
+										<span class="truncate">{eventTitle}</span>
+										{#if detail}<span hidden={!explain} class="event-detail" id="stage-{event.id}"
+												>{detail}</span
+											>{/if}
+									</span>
+									{#if activeEvents.length > 1 && !explain && (task?.attention || task?.part === 'results' || (!task && event.progress?.over))}
 										<span class="row-meta stage" aria-hidden="true"
 											>{task?.attention ? '!' : '✓'}</span
 										>
@@ -405,6 +414,25 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.1rem;
+	}
+	.event-copy {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+		gap: var(--space-0);
+	}
+	.event-detail {
+		font-size: var(--text-xs);
+		line-height: 1.35;
+		color: var(--ink-soft);
+		overflow-wrap: anywhere;
+	}
+	.urgent .event-detail {
+		color: var(--sun-ink);
+		font-weight: 600;
+	}
+	.event-detail::first-letter {
+		text-transform: uppercase;
 	}
 	.nav-row.urgent .stage {
 		color: var(--sun-ink);

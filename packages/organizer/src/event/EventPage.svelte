@@ -18,7 +18,7 @@
 	import EventUndo from './EventUndo.svelte';
 	import { poolDrafts, providePoolDrafts } from './pool-drafts.ts';
 	import { focusUndoneScore, keepScoreVisible } from './score-navigation.ts';
-	import { focusTask, readiness, redrawMessage } from './readiness.ts';
+	import { focusTask, readiness, redrawMessage, resumesWork } from './readiness.ts';
 	import EventActions from './EventActions.svelte';
 	import EventBar from './EventBar.svelte';
 
@@ -78,7 +78,13 @@
 			log: session.log,
 			task: next,
 			id: ctrl.eventId,
-			open: ctrl.open
+			open(part) {
+				ctrl.open(part);
+				if (next?.part === part && resumesWork(next)) {
+					const task = next;
+					void tick().then(() => focusTask(task));
+				}
+			}
 		};
 		return () => {
 			live.current = null;
@@ -115,9 +121,10 @@
 			// Keep timetable and ranking links explicit. Resume an active round at the
 			// first outstanding score, even when the previous pool is now complete.
 			if (
-				next?.pool &&
+				next &&
 				next.part === ctrl.showing &&
-				(hash === part + '/next' || ((!hash || hash === part) && next.progress?.fenced))
+				(hash === part + '/next' ||
+					(next.pool && (!hash || hash === part) && next.progress?.fenced))
 			) {
 				focusTask(next);
 			} else revealSlot(ctrl.showing);

@@ -4,7 +4,7 @@
 	import { tick } from 'svelte';
 	import type { CompetitionController } from './controllers/competition.svelte.ts';
 	import { phase } from './event/event-list.ts';
-	import type { Readiness } from './event/readiness.ts';
+	import { taskHash, type Readiness } from './event/readiness.ts';
 	import type { Competition, CompetitionProgress } from './organizer.ts';
 	import { progressLine } from './competition-tab.ts';
 	import { useI18n } from './i18n/index.ts';
@@ -130,7 +130,7 @@
 				</div>
 				{#if event.uploaded}<small>{t('results_uploaded_df621e')}</small>
 				{:else if task}
-					<a class="task" href={url + '#' + task.part + (task.pool ? '/next' : '')}>
+					<a class="task" href={url + taskHash(task)}>
 						<span
 							>{[
 								task.short ?? task.say,

@@ -61,7 +61,15 @@ export function poolDrafts(organizer: Provided, event: string, log: () => State)
 					if (stale.has(bout.key) && read(bout, stage.spec.hits)) stale.delete(bout.key);
 		for (const key of stale) clear(key);
 	}
-	return { save, read, clear, prune };
+	function viewFor(drawn: DrawnPools, target: number) {
+		if (!entries.size) return;
+		for (const pool of drawn.pools)
+			for (const bout of pool.bouts) {
+				const pending = read(bout, target);
+				if (pending) return pending.view;
+			}
+	}
+	return { save, read, clear, prune, viewFor };
 }
 
 export const [usePoolDrafts, providePoolDrafts] = createContext<ReturnType<typeof poolDrafts>>();

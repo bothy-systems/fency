@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { usePoolDrafts } from './pool-drafts.ts';
+	import { tick, onMount, type Snippet } from 'svelte';
 	import { focusScore, nextScore } from './score-navigation.ts';
 	import { ScoreToolbar } from '@fency/design/ui';
 	import type { DrawnPools } from '@fency/rules/competition';
@@ -7,6 +8,7 @@
 	const { t } = useI18n();
 	let {
 		drawn,
+		target,
 		actions: more,
 		tag,
 		schedule,
@@ -22,13 +24,17 @@
 		assignments: Snippet;
 		printSheets: () => void;
 		drawn: DrawnPools;
+		target: number;
 		round: number;
 		view: string;
 		incomplete: boolean;
 	} = $props();
-	$effect(() => {
+	const drafts = usePoolDrafts();
+	onMount(() => {
+		// Another event can change the preferred view while this bout is unfinished.
 		try {
-			view = localStorage.getItem('fency-pool-view') ?? 'all';
+			const preferred = localStorage.getItem('fency-pool-view') ?? 'all';
+			view = preferred === 'all' ? preferred : (drafts.viewFor(drawn, target) ?? preferred);
 		} catch {
 			/* Optional desk preference. */
 		}

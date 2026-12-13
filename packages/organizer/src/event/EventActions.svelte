@@ -26,6 +26,7 @@
 		onopen: (part: string) => void;
 	} = $props();
 	async function follow(event: MouseEvent) {
+		const pool = showing === next.part ? next.pool : undefined;
 		// A native fragment jump after the tab opens would steal focus from the score field.
 		if (next.target === 'score' && event.currentTarget instanceof HTMLAnchorElement) {
 			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -34,7 +35,7 @@
 		}
 		onopen(next.part);
 		await tick();
-		focusTask(next);
+		focusTask(next, pool);
 	}
 </script>
 
@@ -108,7 +109,7 @@
 		overflow-wrap: anywhere;
 	}
 	.recommendation {
-		flex: 1 1 20rem;
+		flex: 1 1 15rem;
 		min-width: 0;
 		min-height: var(--target);
 		gap: var(--space-2);
@@ -129,7 +130,7 @@
 	}
 	.undo {
 		margin-inline-start: auto;
-		width: min(46%, 30rem);
+		flex: 0 1 min(48%, 30rem);
 		min-width: 0;
 	}
 	.settle {
@@ -138,9 +139,14 @@
 		font-weight: 700;
 		padding: var(--space-1) var(--space-2);
 	}
-	@container (max-width: 42rem) {
+	@container (max-width: 48rem) {
+		.recommendation {
+			gap: var(--space-1);
+		}
+	}
+	@container (max-width: 36rem) {
 		.undo {
-			width: 6rem;
+			flex-basis: 9.25rem;
 		}
 
 		.actions,
@@ -152,6 +158,11 @@
 		}
 		.recommendation {
 			flex-basis: 10rem;
+		}
+	}
+	@container (max-width: 24rem) {
+		.undo {
+			flex-basis: 5.5rem;
 		}
 	}
 </style>

@@ -19,22 +19,36 @@
 	);
 	export function open() {
 		if (!canOpenShellDialog()) return;
-		actions = Array.from(
-			document.querySelectorAll<HTMLElement>(
-				'.event-actions .settle,.event-actions .recommendation :is(button,a),main .browse-tabs a,#sidebar .nav-row[href],#sidebar .section-all[href],#sidebar .app-settings'
+		const primary = document.querySelector<HTMLElement>(
+			'.event-actions .settle, .event-actions .recommendation :is(button,a)'
+		);
+		const destination = primary?.getAttribute('href');
+		// A selector list returns document order, which would always put the sidebar first.
+		const candidates = [
+			...(primary ? [primary] : []),
+			...document.querySelectorAll<HTMLElement>('main .browse-tabs a:not([aria-current="page"])'),
+			...document.querySelectorAll<HTMLElement>(
+				'#sidebar .nav-row[href],#sidebar .section-all[href],#sidebar .app-settings'
 			)
-		)
+		];
+		actions = candidates
+			.filter(
+				(item) => !destination || item === primary || item.getAttribute('href') !== destination
+			)
 			.filter(
 				(item) =>
 					!item.matches(':disabled,[hidden]') &&
 					(item.getClientRects().length || item.closest('#sidebar'))
 			)
 			.map((item) => ({
-				detail: item.dataset.stage,
+				detail:
+					item === primary && !destination
+						? item.closest('.recommendation')?.querySelector('strong')?.textContent?.trim()
+						: item.dataset.stage,
 				label:
 					item.getAttribute('aria-label') ||
 					item.querySelector('.truncate')?.textContent?.trim() ||
-					item.textContent?.trim() ||
+					item.textContent?.replace(/\s*→$/, '').trim() ||
 					'',
 				item
 			}))
@@ -42,6 +56,7 @@
 		query = '';
 		selected = 0;
 		dialog.showModal();
+		document.getElementById('commands')?.scrollTo(0, 0);
 		search.focus();
 	}
 	function choose(index: number) {
@@ -80,7 +95,10 @@
 		type="search"
 		bind:this={search}
 		bind:value={query}
-		oninput={() => (selected = 0)}
+		oninput={() => {
+			selected = 0;
+			document.getElementById('commands')?.scrollTo(0, 0);
+		}}
 		aria-label={t('ux_search')}
 		placeholder={t('ux_search')}
 		role="combobox"
