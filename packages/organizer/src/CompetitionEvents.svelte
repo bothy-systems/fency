@@ -112,6 +112,7 @@
 					{#if !event.uploaded}<button
 							type="button"
 							onclick={async () => {
+								ctrl.cancelRemoval();
 								editing = event.id;
 								await tick();
 								document.getElementById('category-' + event.id)?.focus();
@@ -129,7 +130,7 @@
 				{#if confirming}
 					<form class="edit" onsubmit={ctrl.act('remove')}>
 						<input type="hidden" name="id" value={event.id} />
-						<label class="sure"
+						<label class="check"
 							><input type="checkbox" name="sure" value="yes" required /><span role="alert"
 								>{t('this_event_has_2f2074')}</span
 							></label
@@ -281,8 +282,5 @@
 			grid-column: 1/-1;
 			padding-inline: calc(var(--space-2) * 2 + 16px) var(--space-2);
 		}
-	}
-	.sure {
-		margin-bottom: var(--space-3);
 	}
 </style>

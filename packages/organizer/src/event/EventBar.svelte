@@ -18,6 +18,7 @@
 		unsent,
 		saving,
 		unsaved,
+		onretry,
 		onselect
 	}: {
 		undo?: import('svelte').Snippet;
@@ -32,6 +33,7 @@
 		unsent: number;
 		saving: number;
 		unsaved: boolean;
+		onretry: () => void;
 		onselect: (name: string) => void;
 	} = $props();
 
@@ -94,11 +96,17 @@
 				(!shownConnected || shownAuthExpired || shownWaiting > 0 || unsaved || unsent > 0)}
 		>
 			<span role="status">
-				{#if !ready}
-					{t('opening_this_laptops_bc820f')}
-				{:else if unsaved}
+				{#if unsaved}
 					<strong>{t('this_laptop_couldnt_3f25c8')}</strong>
-					{t('reload_the_page_14b7cb')}
+					{#if ready}
+						<button type="button" class="link-button retry" onclick={onretry}
+							>{t('try_again_5b5ded')}</button
+						>
+					{:else}
+						{t('reload_the_page_14b7cb')}
+					{/if}
+				{:else if !ready}
+					{t('opening_this_laptops_bc820f')}
 				{:else if shownSaving}
 					{t('saving_23e392')}
 				{:else if shownAuthExpired}
@@ -159,6 +167,9 @@
 	}
 	.bar nav {
 		margin: 0;
+	}
+	.retry::first-letter {
+		text-transform: uppercase;
 	}
 	.bar .status {
 		margin: var(--space-1) 0 0;

@@ -1,6 +1,6 @@
 // Shared naming for stage tabs and bout locations (`at` on recorded cards), matching the
 // referee phone view so cards recorded on either screen appear against the same bout.
-import { kindOf, readAs } from '@fency/rules/kept';
+import { kindOf, readAs, type State } from '@fency/rules/kept';
 import type { useI18n } from '../i18n/index.ts';
 import {
 	arrange,
@@ -242,7 +242,8 @@ export function undoLabel(
 	people: Fencer[],
 	stages: EventStage[],
 	sparring: SparringBout[],
-	cards: { id: string; name: string }[] = []
+	cards: { id: string; name: string }[] = [],
+	applied?: State
 ) {
 	const first = last?.[0];
 	if (!first || !last) return null;
@@ -252,6 +253,15 @@ export function undoLabel(
 	const saved = readAs(key, first[1]);
 	const prior = saved && typeof saved === 'object' ? saved : null;
 	const person = (id: string) => people.find((p) => p.id === id)?.name ?? '';
+	// Undo describes the action being reversed. Redo describes the action to reapply.
+	if (
+		last.length === 1 &&
+		(kind === 'pools' || kind === 'tableau') &&
+		(applied ? applied.get(key)?.[0]?.value : first[1]) === null
+	) {
+		const label = t(kind === 'pools' ? 'throw_this_draw_a31050' : 'throw_this_tableau_e66e86');
+		return { short: label, detail: label };
+	}
 	const action = t(WHAT.find(([pattern]) => pattern.test(key))?.[1] ?? 'undo_change', {
 		count: last.length
 	});

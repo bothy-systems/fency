@@ -10,6 +10,8 @@ import { vaultSetUnsyncedCount } from './vault.ts';
 export { notifyLocalEntries, onLogEntries, type LogEntriesEventDetail };
 
 export type OpenOptions = {
+	/** Ends a retired coordinator's exchanges, including responses still in flight. */
+	signal?: AbortSignal;
 	/**
 	 * Optional LAN device prefix issued by a fency.local (e.g. `<hostAccount>.d-k7m4np`).
 	 * When set, entries are written under `<devicePrefix>-<tab8>/000001` and `ours` matches
@@ -23,7 +25,13 @@ export type OpenOptions = {
 	isLanHost?: boolean;
 };
 
-export type CompetitionSession = Awaited<ReturnType<typeof openCompetition>>;
+export type CompetitionSession = Omit<
+	Awaited<ReturnType<typeof openCompetition>>,
+	'hasUnsaved' | 'retryLocal'
+> & {
+	hasUnsaved?: () => boolean;
+	retryLocal?: () => Promise<boolean>;
+};
 
 /**
  * Opens a competition on this page as `account` (or this device, before anyone signs in: ./local.ts),
@@ -46,11 +54,50 @@ export async function openCompetition(
 	const store = await open(`competition-${id}`);
 	const entries = await store.all();
 	const cleaned = entries.map(cleanEntry);
+	options.signal?.throwIfAborted();
 	await store.add(
 		cleaned.filter((entry, index) => entry !== entries[index]),
 		device
 	);
 	const log = new Log(device, cleaned);
+	// A failed append is already in the in-memory log. Merging its ID again won't
+	// recover it, and writing the key again would change its replacement links.
+	const unsaved = new Map<string, Entry>();
+	let saving = 0;
+	async function persist(batch: Entry[]) {
+		saving++;
+		try {
+			await store.add(batch, device);
+		} catch (error) {
+			for (const entry of batch) unsaved.set(entry.id, entry);
+			throw error;
+		} finally {
+			saving--;
+		}
+	}
+	function persisted(batch: Entry[]) {
+		for (const entry of batch) unsaved.delete(entry.id);
+	}
+	// A returning page may start a sync during a background retry. Share that
+	// append and only retire its snapshot, preserving concurrent failed writes.
+	let retrying: Promise<void> | undefined;
+	async function retryLocal() {
+		options.signal?.throwIfAborted();
+		if (unsaved.size && !retrying) {
+			const batch = [...unsaved.values()];
+			retrying = store
+				.add(batch, device)
+				.then(
+					() => persisted(batch),
+					() => {}
+				)
+				.finally(() => {
+					retrying = undefined;
+				});
+		}
+		if (retrying) await retrying;
+		return !saving && !unsaved.size;
+	}
 	const sent = new Set<string>();
 	const ours = (entry: Entry) => entry.id.startsWith(prefix) && !sent.has(entry.id);
 	const reportUnsynced = () => {
@@ -68,16 +115,21 @@ export async function openCompetition(
 	let delay = 1500;
 
 	async function sync() {
+		// Keep cloud backup available even if local storage is still unavailable.
+		if (unsaved.size) await retryLocal();
+		options.signal?.throwIfAborted();
 		if (Date.now() < retryAt) throw new Error('Waiting to retry the log');
 		const mine = log.entries.filter(ours);
 		const result = await exchangeLogChunked({
 			after: read,
 			entries: mine,
-			post,
+			post: (init) => post({ ...init, signal: options.signal }),
 			onChunkAck: async ({ sent: batch, received, next, refused: chunkRefused }) => {
+				// A deleted or renamed competition must not be recreated by a late reply.
+				options.signal?.throwIfAborted();
 				const fresh = log.merge(received);
 				if (fresh.length) {
-					await store.add(fresh, device);
+					await persist(fresh);
 				}
 				// Refused entries remain on this laptop, but must not hold up the rest.
 				for (const entry of batch) sent.add(entry.id);
@@ -139,11 +191,19 @@ export async function openCompetition(
 			const added = sets.map(([key, value]) =>
 				log.write(key, cleanEntry({ value: JSON.parse(JSON.stringify(value)) }).value)
 			);
-			await store.add(added, device);
-			reportUnsynced();
+			try {
+				await persist(added);
+			} finally {
+				reportUnsynced();
+			}
 		},
+		/** True while this session has entries that failed to save on this device. */
+		hasUnsaved: () => unsaved.size > 0,
+		/** Retry without contacting the server. True once all local appends are durable. */
+		retryLocal,
 		/** Merges entries already persisted by another controller in the same window (e.g. snapshot restore). */
 		mergeLocal: (incoming: Entry[]) => {
+			persisted(incoming);
 			const merged = log.merge(incoming).length > 0;
 			if (merged) reportUnsynced();
 			return merged;

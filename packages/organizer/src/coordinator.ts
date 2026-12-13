@@ -46,9 +46,10 @@ type CoordinatorEntry = {
 	matched: MatchedLan | null;
 	session: CompetitionSession | undefined;
 	opening: Promise<CompetitionSession>;
+	lifetime: AbortController;
 	subscribers: Set<SubscriberRecord>;
-	timer: ReturnType<typeof setInterval>;
-	stopStream: () => void;
+	resume: () => void;
+	pause: () => void;
 	stopLocalEntries: () => void;
 	disposeTimer: ReturnType<typeof setTimeout> | undefined;
 	disposed: boolean;
@@ -60,16 +61,36 @@ const coordinators = new Map<string, CoordinatorEntry>();
 function disposeEntry(entry: CoordinatorEntry) {
 	if (entry.disposed) return;
 	entry.disposed = true;
+	entry.lifetime.abort();
 	if (entry.disposeTimer) {
 		clearTimeout(entry.disposeTimer);
 		entry.disposeTimer = undefined;
 	}
-	clearInterval(entry.timer);
-	entry.stopStream();
+	entry.pause();
 	entry.stopLocalEntries();
 	if (coordinators.get(entry.key) === entry) {
 		coordinators.delete(entry.key);
 	}
+}
+
+// Keep only the local log alive after the last page leaves. A returning page can
+// reclaim it, but a delete, prefix rename or account switch must end the retries.
+function retireWhenSaved(entry: CoordinatorEntry, delay = GRACE_MS) {
+	entry.disposeTimer = setTimeout(() => {
+		entry.disposeTimer = undefined;
+		if (entry.disposed || entry.subscribers.size) return;
+		entry.pause();
+		if (!entry.session?.retryLocal || entry.organizer.account()?.id !== entry.accountId) {
+			disposeEntry(entry);
+			return;
+		}
+		const finish = (saved: boolean) => {
+			if (entry.disposed || entry.subscribers.size || entry.disposeTimer) return;
+			if (saved) disposeEntry(entry);
+			else retireWhenSaved(entry, Math.min(delay * 2, 60_000));
+		};
+		void entry.session.retryLocal().then(finish, () => finish(false));
+	}, delay);
 }
 
 function subscribeToOpening(entry: CoordinatorEntry, record: SubscriberRecord) {
@@ -152,12 +173,12 @@ function createEntry(
 		}
 	};
 
-	const opening = openCompetition(
-		competitionId,
-		accountId,
-		logOf(organizer, competitionId),
-		matched ? { devicePrefix: matched.devicePrefix, isLanHost: matched.mode === 'host' } : {}
-	);
+	const lifetime = new AbortController();
+	const opening = openCompetition(competitionId, accountId, logOf(organizer, competitionId), {
+		signal: lifetime.signal,
+		devicePrefix: matched?.devicePrefix,
+		isLanHost: matched?.mode === 'host'
+	});
 
 	const stopLocalEntries = onLogEntries((detail) => {
 		if (entry.disposed || detail.id !== competitionId) return;
@@ -176,13 +197,23 @@ function createEntry(
 		}
 	});
 
-	const timer = setInterval(() => notifySync(false), syncIntervalMs(3000));
-	const stopStream = matched
-		? subscribeLocalServerStream(matched.base, competitionId, matched.token, {
+	let timer: ReturnType<typeof setInterval> | undefined;
+	let stopStream: (() => void) | undefined;
+	function resume() {
+		if (timer !== undefined) return;
+		timer = setInterval(() => notifySync(false), syncIntervalMs(3000));
+		if (matched)
+			stopStream = subscribeLocalServerStream(matched.base, competitionId, matched.token, {
 				onLog: () => notifySync(true),
 				onRevoked: () => organizer.leaveLan?.()
-			})
-		: () => {};
+			});
+	}
+	function pause() {
+		clearInterval(timer);
+		timer = undefined;
+		stopStream?.();
+		stopStream = undefined;
+	}
 
 	const entry: CoordinatorEntry = {
 		key,
@@ -192,13 +223,15 @@ function createEntry(
 		matched,
 		session: undefined,
 		opening,
+		lifetime,
 		subscribers,
-		timer,
-		stopStream,
+		resume,
+		pause,
 		stopLocalEntries,
 		disposeTimer: undefined,
 		disposed: false
 	};
+	resume();
 
 	void opening.then(
 		(opened) => {
@@ -238,9 +271,10 @@ export function attachCompetition(
 	let entry = coordinators.get(key);
 	if (!entry || entry.disposed) {
 		entry = createEntry(key, organizer, competitionId, accountId, matched);
-	} else if (entry.disposeTimer) {
+	} else {
 		clearTimeout(entry.disposeTimer);
 		entry.disposeTimer = undefined;
+		entry.resume();
 	}
 
 	const record: SubscriberRecord = { callbacks, detached: false, entry };
@@ -253,9 +287,7 @@ export function attachCompetition(
 		const current = record.entry;
 		current.subscribers.delete(record);
 		if (current.subscribers.size === 0 && !current.disposed) {
-			current.disposeTimer = setTimeout(() => {
-				if (current.subscribers.size === 0) disposeEntry(current);
-			}, GRACE_MS);
+			retireWhenSaved(current);
 		}
 	};
 }

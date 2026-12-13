@@ -41,7 +41,19 @@ type Event = {
 	participants?: EventParticipants;
 	format?: EventFormat;
 };
-type Kept = Competition & { events: Event[] };
+type Kept = Competition & { events: Event[]; removedEvents?: Event[] };
+
+// As in the server's event index, changing the fencing mode does not create another event.
+const sameEvent = (one: Event, kind: NonNullable<ReturnType<typeof kindOf>>) => {
+	const norm = normalizeEventFormat(one.participants, one.format);
+	return (
+		one.weapon === kind.weapon &&
+		one.gender === kind.gender &&
+		one.category === kind.category &&
+		norm.participants === kind.participants &&
+		norm.format === kind.format
+	);
+};
 type I18n = Pick<ReturnType<typeof useI18n>, 't' | 'title'>;
 
 const KEY = 'fency-local';
@@ -91,6 +103,10 @@ const localVenues = (): Venue[] => {
 };
 const keepVenues = (all: Venue[]) => localStorage.setItem(VENUES_KEY, JSON.stringify(all));
 const venueByName = (name: string) => localVenues().find((one) => named(one.name) === named(name));
+const listedCompetition = ({ removedEvents: _removed, ...one }: Kept) => ({
+	...one,
+	place: venueByName(one.venue)?.id ?? null
+});
 const pistesAt = (venue: string) => venueByName(venue)?.pistes ?? [];
 const change = (id: string, changed: (one: Kept) => Kept | null) =>
 	keep(competitions().flatMap((one) => (one.id === id ? (changed(one) ?? []) : [one])));
@@ -147,10 +163,7 @@ function handleVenues(path: string, posted: boolean, form: FormData, { t }: I18n
 	const venue = localVenues().find((one) => one.id === id);
 	if (!venue) return answer({ gone: true }, 404);
 	if (!posted) {
-		const all = competitions().map((one) => ({
-			...one,
-			place: venueByName(one.venue)?.id ?? null
-		}));
+		const all = competitions().map(listedCompetition);
 		const linked = all.filter((one) => one.place === venue.id);
 		const others = all.filter((one) => one.place !== venue.id);
 		return answer({ venue, competitions: [...linked, ...others] });
@@ -243,10 +256,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 	if (path === '/competitions') {
 		if (!posted)
 			return answer({
-				competitions: competitions().map((one) => ({
-					...one,
-					place: venueByName(one.venue)?.id ?? null
-				})),
+				competitions: competitions().map(listedCompetition),
 				refereeing: []
 			});
 		const { details, problem } = readDetails(
@@ -267,7 +277,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		return answer({ id: made.id });
 	}
 	if (!competition) return answer({ gone: true }, 404);
-	const { events, ...stored } = competition;
+	const { events, removedEvents = [], ...stored } = competition;
 	const matched = venueByName(stored.venue);
 	const shown = { ...stored, place: matched?.id ?? null, pistes: matched?.pistes ?? [] };
 	if (path.endsWith('/log'))
@@ -302,20 +312,17 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 			form.get('participants')
 		);
 		if (!kind) return answer({ problem: t('give_the_age_cb7201') }, 400);
-		const added = { id: randomId(), ...kind };
-		const same = (one: Event) => {
-			const norm = normalizeEventFormat(one.participants, one.format);
-			return (
-				one.weapon === added.weapon &&
-				one.gender === added.gender &&
-				one.category === added.category &&
-				norm.participants === added.participants &&
-				norm.format === added.format
-			);
-		};
-		if (events.some(same))
-			return answer({ problem: t('already_has_event', { event: title(added) }) }, 400);
-		change(competition.id, (one) => ({ ...one, events: [...one.events, added] }));
+		if (events.some((one) => sameEvent(one, kind)))
+			return answer({ problem: t('already_has_event', { event: title(kind) }) }, 400);
+		// The vault's entries are keyed by event id. Reuse that address without reseeding the rounds.
+		const restored = removedEvents.find((one) => sameEvent(one, kind));
+		const added = { id: restored?.id ?? randomId(), ...kind };
+		change(competition.id, (one) => ({
+			...one,
+			events: [...one.events, added],
+			removedEvents: one.removedEvents?.filter((kept) => kept.id !== added.id)
+		}));
+		if (restored) return answer({ done: 'added', id: added.id });
 		if (added.participants === 'team') {
 			const store = await open(`competition-${competition.id}`);
 			const localLog = new Log(`${LOCAL}.init`, await store.all());
@@ -335,7 +342,11 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 			return answer({ removing }, 400);
 		change(competition.id, (one) => ({
 			...one,
-			events: one.events.filter((kept) => kept.id !== removing)
+			events: one.events.filter((kept) => kept.id !== removing),
+			removedEvents: [
+				...(one.removedEvents ?? []),
+				...one.events.filter((kept) => kept.id === removing)
+			]
 		}));
 		return answer({ done: 'removed' });
 	}
@@ -351,17 +362,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 			renaming.participants
 		);
 		if (!kind) return answer({ problem: t('give_the_age_cb7201') }, 400);
-		if (
-			events.some((one) => {
-				const norm = normalizeEventFormat(one.participants, one.format);
-				return (
-					one.id !== renaming.id &&
-					title(one) === title(kind) &&
-					norm.participants === kind.participants &&
-					norm.format === kind.format
-				);
-			})
-		)
+		if ([...events, ...removedEvents].some((one) => one.id !== renaming.id && sameEvent(one, kind)))
 			return answer({ problem: t('already_has_event', { event: title(kind) }) }, 400);
 		change(competition.id, (one) => ({
 			...one,

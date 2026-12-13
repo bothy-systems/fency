@@ -5,6 +5,45 @@ import type { Entry } from '@fency/rules/log';
 import { attachCompetition, type CompetitionSession } from '../coordinator.ts';
 import type { Provided } from '../organizer.ts';
 
+type Change = {
+	before: [string, unknown][];
+	expected: Map<string, string>;
+	original: Map<string, string>;
+};
+
+class History {
+	undo = $state.raw<Change[]>([]);
+	redo = $state.raw<Change[]>([]);
+}
+
+// Page navigation remounts the store. Keep history only for this live session and event.
+const histories = new WeakMap<CompetitionSession, Map<string, History>>();
+function historyFor(session: CompetitionSession, event?: string) {
+	if (!event) return new History();
+	let events = histories.get(session);
+	if (!events) histories.set(session, (events = new Map()));
+	let history = events.get(event);
+	if (!history) events.set(event, (history = new History()));
+	return history;
+}
+
+function snapshot(prior: State, current: State, sets: [string, unknown][]): Change | undefined {
+	const before: [string, unknown][] = [];
+	const expected = new Map<string, string>();
+	const original = new Map<string, string>();
+	for (const [key] of sets) {
+		const old = prior.get(key);
+		const entry = current.get(key)?.[0];
+		// Resolving a conflict cannot be undone by restoring just one side.
+		if (!entry || (old?.length ?? 0) > 1) return;
+		if (expected.has(key)) continue;
+		before.push([key, old?.[0]?.value ?? null]);
+		if (old?.[0]) original.set(key, old[0].id);
+		expected.set(key, entry.id);
+	}
+	if (before.length) return { before, expected, original };
+}
+
 export class CompetitionSessionStore {
 	log = $state.raw<State>(new Map());
 	device = $state<string | undefined>(undefined);
@@ -17,15 +56,14 @@ export class CompetitionSessionStore {
 	saving = $state(0);
 	unsaved = $state(false);
 	serverEvents = $state.raw<readonly string[] | null>(null);
-	private undoStack = $state.raw<
-		{ before: [string, unknown][]; expected: Map<string, string>; original: Map<string, string> }[]
-	>([]);
+	private history = $state.raw(new History());
 
 	private session: CompetitionSession | undefined;
 
 	constructor(
 		private readonly organizer: Provided,
-		readonly competitionId: string
+		readonly competitionId: string,
+		private readonly eventId?: string
 	) {}
 
 	get entries(): readonly Entry[] | undefined {
@@ -37,11 +75,15 @@ export class CompetitionSessionStore {
 	}
 
 	get lastChange(): [string, unknown][] | undefined {
-		return this.available(this.log);
+		return this.available(this.log, this.history.undo);
 	}
 
-	private available(log: State) {
-		const top = this.undoStack.at(-1);
+	get nextChange() {
+		return this.available(this.log, this.history.redo);
+	}
+
+	private available(log: State, stack: Change[]) {
+		const top = stack.at(-1);
 		if (!top) return;
 		for (const [key, id] of top.expected) {
 			const entries = log.get(key);
@@ -59,11 +101,12 @@ export class CompetitionSessionStore {
 		const detach = attachCompetition(this.organizer, this.competitionId, {
 			onOpen: (opened) => {
 				this.session = opened;
+				this.history = historyFor(opened, this.eventId);
 				this.lastSyncedAt = null;
 				this.device = opened.log.device;
 				this.log = opened.log.read();
 				this.ready = true;
-				this.unsaved = false;
+				this.unsaved = opened.hasUnsaved?.() ?? false;
 			},
 			onSync: (immediate) => {
 				void this.sync(immediate);
@@ -95,6 +138,7 @@ export class CompetitionSessionStore {
 			if (this.session !== current) return;
 			this.connected = false;
 		}
+		this.unsaved = current.hasUnsaved?.() ?? this.unsaved;
 		this.waiting = current.waiting();
 		this.unsent = current.refused();
 		this.authExpired = current.authExpired();
@@ -106,45 +150,47 @@ export class CompetitionSessionStore {
 
 	async write(sets: [string, unknown][], undone = false): Promise<void> {
 		if (!sets.length || !this.session) return;
-		const prior = this.session.log.read();
-		const kept = this.session.write(sets);
-		this.log = this.session.log.read();
+		const current = this.session;
+		const prior = current.log.read();
+		const kept = current.write(sets);
+		this.log = current.log.read();
 		if (!undone) {
-			const before: [string, unknown][] = [];
-			const expected = new Map<string, string>();
-			const original = new Map<string, string>();
-			for (const [key] of sets) {
-				const old = prior.get(key);
-				const entry = this.log.get(key)?.[0];
-				if (!entry || expected.has(key)) continue;
-				before.push([key, old?.[0]?.value ?? null]);
-				if (old?.length === 1 && old[0]) original.set(key, old[0].id);
-				expected.set(key, entry.id);
-			}
-			// Resolving a conflict cannot be undone by writing just one side of it.
-			if (before.length && !before.some(([key]) => (prior.get(key)?.length ?? 0) > 1))
-				this.undoStack = [...this.undoStack, { before, expected, original }];
+			const change = snapshot(prior, this.log, sets);
+			this.history.redo = [];
+			if (change) this.history.undo = [...this.history.undo, change];
 		}
 		this.saving++;
 		try {
 			await kept;
-			await this.sync(true);
+			if (this.session === current) await this.sync(true);
 		} catch {
-			this.unsaved = true;
+			if (this.session === current) this.unsaved = current.hasUnsaved?.() ?? true;
 		} finally {
 			this.saving--;
 		}
 	}
 
 	undo(): void {
-		const top = this.undoStack.at(-1);
-		if (!top || !this.session || !this.available(this.session.log.read())) return;
-		this.undoStack = this.undoStack.slice(0, -1);
+		this.travel('undo', 'redo');
+	}
+
+	redo(): void {
+		this.travel('redo', 'undo');
+	}
+
+	private travel(from: 'undo' | 'redo', to: 'undo' | 'redo') {
+		const stack = this.history[from];
+		const top = stack.at(-1);
+		const prior = this.session?.log.read();
+		if (!top || !prior || !this.available(prior, stack)) return;
+		this.history[from] = stack.slice(0, -1);
+		// The session updates its in-memory log synchronously, before persistence.
 		void this.write(top.before, true);
-		// Undo writes fresh entries. Relink only the exact versions it restored, so a
-		// second Undo can never reach across an intervening edit from another desk.
+		const reverse = snapshot(prior, this.log, top.before);
+		if (reverse) this.history[to] = [...this.history[to], reverse];
+		// Relink only versions restored by this operation, never another desk's edit.
 		for (const [key, id] of top.original) {
-			const previous = this.undoStack.findLast((item) => item.expected.has(key));
+			const previous = this.history[from].findLast((item) => item.expected.has(key));
 			const restored = this.log.get(key)?.[0];
 			if (previous?.expected.get(key) === id && restored) previous.expected.set(key, restored.id);
 		}

@@ -92,6 +92,87 @@ describe('CompetitionCoordinator (attachCompetition)', () => {
 		vi.useRealTimers();
 	});
 
+	it('retries only local saves after detaching, stopping the stream and disposing once saved', async () => {
+		const { session } = makeSession();
+		const retry = vi
+			.fn<() => Promise<boolean>>()
+			.mockResolvedValueOnce(false)
+			.mockResolvedValue(true);
+		session.retryLocal = retry;
+		session.sync = vi.fn(async () => {});
+		mocks.openCompetitionSpy.mockResolvedValue(session);
+		const { organizer } = createStubOrganizer({
+			lan: {
+				mode: 'client',
+				base: 'http://localhost',
+				token: 'tok',
+				devicePrefix: 'desk',
+				competitionId: 'retry'
+			}
+		});
+		const callbacks = { onOpen: vi.fn(), onSync: vi.fn() };
+		const detach = attachCompetition(organizer, 'retry', callbacks);
+		await Promise.resolve();
+		detach();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(mocks.stopStreamSpy).toHaveBeenCalledTimes(1);
+		expect(mocks.logEntriesListener).not.toBeNull();
+		expect(retry).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(retry).toHaveBeenCalledTimes(2);
+		expect(session.sync).not.toHaveBeenCalled();
+		expect(callbacks.onSync).toHaveBeenCalledTimes(1);
+		expect(mocks.logEntriesListener).toBeNull();
+	});
+
+	it('reclaims the live log and resumes polling during a background save', async () => {
+		const { session } = makeSession();
+		const saving = Promise.withResolvers<boolean>();
+		session.retryLocal = vi
+			.fn<() => Promise<boolean>>()
+			.mockReturnValueOnce(saving.promise)
+			.mockResolvedValue(true);
+		mocks.openCompetitionSpy.mockResolvedValue(session);
+		const { organizer } = createStubOrganizer();
+		const callbacks = { onOpen: vi.fn(), onSync: vi.fn() };
+		const detach = attachCompetition(organizer, 'reclaim', callbacks);
+		await Promise.resolve();
+		detach();
+		await vi.advanceTimersByTimeAsync(2000);
+		const again = attachCompetition(organizer, 'reclaim', callbacks);
+		saving.resolve(true);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(mocks.openCompetitionSpy).toHaveBeenCalledTimes(1);
+		expect(callbacks.onOpen).toHaveBeenCalledTimes(2);
+		expect(callbacks.onSync).toHaveBeenLastCalledWith(false);
+		again();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(mocks.logEntriesListener).toBeNull();
+	});
+
+	it.each(['delete', 'rename', 'switch account'])(
+		'cancels detached retries on %s',
+		async (transition) => {
+			const { session } = makeSession();
+			session.retryLocal = vi.fn(async () => false);
+			mocks.openCompetitionSpy.mockResolvedValue(session);
+			const { organizer, signals } = createStubOrganizer();
+			const detach = attachCompetition(organizer, 'abandoned', {
+				onOpen: vi.fn(),
+				onSync: vi.fn()
+			});
+			await Promise.resolve();
+			detach();
+			await vi.advanceTimersByTimeAsync(2000);
+			if (transition === 'delete') mocks.vaultDeletedListener?.('abandoned');
+			else if (transition === 'rename') mocks.logRenamedListener?.('abandoned');
+			else signals.account.value = { id: 'other', name: '', email: '' };
+			await vi.advanceTimersByTimeAsync(30000);
+			expect(session.retryLocal).toHaveBeenCalledTimes(1);
+			expect(mocks.logEntriesListener).toBeNull();
+		}
+	);
+
 	it('shares one openCompetition session across subscribers and reuses it within the grace period', async () => {
 		const fake = makeSession();
 		mocks.openCompetitionSpy.mockResolvedValue(fake.session);

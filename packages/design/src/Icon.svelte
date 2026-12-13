@@ -28,6 +28,7 @@
 		| 'settings'
 		| 'panel'
 		| 'undo'
+		| 'redo'
 		| 'plus';
 </script>
 
@@ -35,6 +36,7 @@
 	import type { Component } from 'svelte';
 	import type { LucideProps } from '@lucide/svelte';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Redo2 from '@lucide/svelte/icons/redo-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -90,6 +92,7 @@
 		payout: CreditCard,
 		settings: Settings,
 		undo: Undo2,
+		redo: Redo2,
 		plus: Plus
 	};
 

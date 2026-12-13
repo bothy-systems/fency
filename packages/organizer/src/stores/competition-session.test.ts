@@ -182,4 +182,61 @@ describe('CompetitionSessionStore', () => {
 		stop();
 		cleanup();
 	});
+
+	it('replays atomic changes across remounts, isolates events and invalidates redo on a new branch', async () => {
+		const { organizer } = createStubOrganizer();
+		const fake = makeFakeSession();
+		function mount(event: string) {
+			const store = new CompetitionSessionStore(organizer, 'comp-1', event);
+			const stop = store.connect();
+			capturedHandlers?.onOpen(fake.session);
+			return { store, stop };
+		}
+		const first = mount('foil');
+		await first.store.write([
+			['a', 1],
+			['b', 2]
+		]);
+		await first.store.write([['b', 3]]);
+		first.store.undo();
+		first.store.undo();
+		expect(fake.log.read().get('b')?.[0]?.value).toBeNull();
+		first.stop();
+		const other = mount('sabre');
+		expect(other.store.nextChange).toBeUndefined();
+		other.stop();
+		const { store, stop } = mount('foil');
+		store.redo();
+		expect(store.log.get('a')?.[0]?.value).toBe(1);
+		expect(store.log.get('b')?.[0]?.value).toBe(2);
+		store.redo();
+		expect(store.log.get('b')?.[0]?.value).toBe(3);
+		store.undo();
+		await store.write([['a', 4]]);
+		expect(store.nextChange).toBeUndefined();
+		store.undo();
+		store.undo();
+		expect(store.log.get('a')?.[0]?.value).toBeNull();
+		stop();
+	});
+
+	it('never redoes part of a batch after a different desk edits one of the restored keys', async () => {
+		const { organizer } = createStubOrganizer();
+		const store = new CompetitionSessionStore(organizer, 'comp-1');
+		const stop = store.connect();
+		const fake = makeFakeSession();
+		capturedHandlers?.onOpen(fake.session);
+		await store.write([
+			['a', 1],
+			['b', 2]
+		]);
+		store.undo();
+		fake.log.write('b', 9);
+		store.redo();
+		expect(fake.log.read().get('b')?.[0]?.value).toBe(9);
+		expect(fake.log.read().get('a')?.[0]?.value).toBeNull();
+		capturedHandlers?.onLocalMerge?.();
+		expect(store.nextChange).toBeUndefined();
+		stop();
+	});
 });

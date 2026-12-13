@@ -116,7 +116,18 @@ export function createEventController(
 	const clashes = $derived(conflicts(session.log, eventId));
 	const removed = $derived(session.isEventRemoved(eventId));
 	const undoing = $derived(
-		undoLabel(organizer.i18n, session.lastChange, entered, eventStages, sparringList, given)
+		undoLabel(
+			organizer.i18n,
+			session.lastChange,
+			entered,
+			eventStages,
+			sparringList,
+			given,
+			session.log
+		)
+	);
+	const redoing = $derived(
+		undoLabel(organizer.i18n, session.nextChange, entered, eventStages, sparringList, given)
 	);
 	const parts = $derived(
 		eventParts(
@@ -175,17 +186,19 @@ export function createEventController(
 		}
 		return true;
 	}
-	async function undo() {
+	async function replay(direction: 'undo' | 'redo') {
 		changed = false;
-		const sets = session.lastChange;
-		if (!sets || !undoing) return;
+		const pending = () => (direction === 'undo' ? session.lastChange : session.nextChange);
+		const sets = pending();
+		const action = direction === 'undo' ? undoing : redoing;
+		if (!sets || !action || removed || !session.ready) return;
 		const lines = preview(sets);
-		if (
-			lines.length &&
-			!(await reviewed(sets, t('undo_value1_77c6d6', { value1: undoing.short }), lines))
-		)
-			return;
-		if (session.lastChange === sets) session.undo();
+		const heading =
+			direction === 'undo'
+				? t('undo_value1_77c6d6', { value1: action.short })
+				: t('redo_action') + ' · ' + action.short;
+		if (lines.length && !(await reviewed(sets, heading, lines))) return;
+		if (pending() === sets) session[direction]();
 		else changed = true;
 	}
 	async function recordScore(sets: [string, unknown][]) {
@@ -408,6 +421,9 @@ export function createEventController(
 		get changed() {
 			return changed;
 		},
+		get redoing() {
+			return redoing;
+		},
 		get undoing() {
 			return undoing;
 		},
@@ -430,7 +446,8 @@ export function createEventController(
 		open,
 		away,
 		write,
-		undo,
+		undo: () => replay('undo'),
+		redo: () => replay('redo'),
 		poolPistes,
 		split,
 		reshape,

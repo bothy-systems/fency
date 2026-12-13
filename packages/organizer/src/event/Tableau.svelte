@@ -131,7 +131,15 @@
 			Number(input.value) * 10 <= target
 		)
 			return;
-		if (top === '' || bottom === '') return;
+		if (top === '' || bottom === '') {
+			// On leaving a completed score, a one-sided deletion is not a correction.
+			// Keep partial input for a new score, including one replacing a withdrawal.
+			if (bout.hits) {
+				delete drafts[bout.key];
+				restore();
+			}
+			return;
+		}
 		const hits: [number, number] = [Number(top), Number(bottom)];
 		const problem = checkScore(hits, hits[0] >= hits[1] ? 'left' : 'right', target);
 		if (problem) problems[bout.key] = problem;
@@ -153,6 +161,12 @@
 		else onscore(bout, null);
 	}
 </script>
+
+{#snippet useRecord(key: string)}
+	<button type="button" class="link-button" onclick={() => clearDraft(key)}
+		>{t('de_use_record')}</button
+	>
+{/snippet}
 
 <nav class="choice-links" aria-label={t('direct_elimination_0df0c0')}>
 	{#each rounds as round (round.id)}
@@ -221,7 +235,8 @@
 								data-bout={bout.key}
 								data-number={bout.number}
 								class:resting={resting.has(bout.key)}
-								class:listed={matches.has(bout.key)}
+								class:listed={matches.has(bout.key) ||
+									(!!bout.winner && (!!level[bout.key] || !!problems[bout.key]))}
 								class:bye={bout.bye}
 								class:ready={!bout.bye &&
 									!!bout.top &&
@@ -264,9 +279,7 @@
 									<p class="ask" role="alert" tabindex="-1">
 										{t('de_received_change')}
 										{bout.hits?.join(' – ')}
-										<button type="button" class="link-button" onclick={() => clearDraft(bout.key)}
-											>{t('de_use_record')}</button
-										>
+										{@render useRecord(bout.key)}
 									</p>
 								{:else if level[bout.key] && bout.top && bout.bottom}
 									<PriorityChoice
@@ -277,8 +290,12 @@
 											clearDraft(bout.key);
 										}}
 									/>
+									{#if bout.winner}<p class="ask">{@render useRecord(bout.key)}</p>{/if}
 								{:else if problems[bout.key]}
-									<p class="error" role="alert">{problems[bout.key]}</p>
+									<p class="error" role="alert">
+										{problems[bout.key]}
+										{#if bout.winner}{@render useRecord(bout.key)}{/if}
+									</p>
 								{:else if bout.hits && bout.hits[0] === bout.hits[1] && bout.winner}
 									<p class="ask">
 										{t('value1_won_on_02b8be', { value1: bout[bout.winner]!.fencer.name })}

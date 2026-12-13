@@ -41,7 +41,7 @@
 	const visibilityUrl = $derived(
 		pagePath('/competitions/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
 	);
-	const session = $derived(new CompetitionSessionStore(organizer, competitionId));
+	const session = $derived(new CompetitionSessionStore(organizer, competitionId, data.event.id));
 	import { setReservations, otherReservations } from './schedule-review.ts';
 	let starts = $state<Record<number, string>>({});
 	const reserved = $derived(
@@ -149,10 +149,12 @@
 <svelte:head><title>{title(data.event)} · {data.competition.name}</title></svelte:head>
 <svelte:document onsubmit={(submitted) => keepTab(submitted, ctrl.eventId, ctrl.showing)} />
 <svelte:window
-	onbeforeunload={(leaving) => session.saving && leaving.preventDefault()}
+	onbeforeunload={(leaving) => (session.saving || session.unsaved) && leaving.preventDefault()}
 	onkeydown={(ev) =>
 		handleEventKeydown(ev, {
 			canUndo: session.canUndo,
+			canRedo: !!session.nextChange,
+			redo: ctrl.redo,
 			undo: ctrl.undo,
 			parts: ctrl.parts,
 			openTab: ctrl.open,
@@ -183,15 +185,23 @@
 {/snippet}
 
 {#snippet undo()}
-	{#if ctrl.undoing}
+	{@const action = ctrl.undoing ?? ctrl.redoing}
+	{#if action}
 		<UndoAction
 			label={t('undo_a8283a')}
-			subject={ctrl.undoing.short}
+			subject={action.short}
 			description={t('undo_value1_77c6d6', {
-				value1: ctrl.undoing.detail + ' · ' + title(data.event)
+				value1: action.detail + ' · ' + title(data.event)
 			})}
 			{mac}
-			onclick={ctrl.undo}
+			onclick={ctrl.undoing ? ctrl.undo : undefined}
+			redo={ctrl.redoing
+				? {
+						label: t('redo_action'),
+						description: [t('redo_action'), ctrl.redoing.detail, title(data.event)].join(' · '),
+						run: ctrl.redo
+					}
+				: undefined}
 		/>
 	{/if}
 {/snippet}
@@ -204,7 +214,7 @@
 	<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
 	<h1>{title(data.event)}</h1>
 	<EventBar
-		undo={next && !needsBar && ctrl.undoing ? undo : undefined}
+		undo={next && !needsBar && (ctrl.undoing || ctrl.redoing) ? undo : undefined}
 		bind:height={barHeight}
 		competitionId={data.competition.id}
 		parts={ctrl.parts}
@@ -216,6 +226,7 @@
 		unsent={session.unsent}
 		saving={session.saving}
 		unsaved={session.unsaved}
+		onretry={() => session.sync(true)}
 		onselect={ctrl.open}
 	/>
 
@@ -530,7 +541,7 @@
 	<EventActions
 		label={recommend ? destination : undefined}
 		showing={ctrl.showing}
-		undo={ctrl.undoing ? undo : undefined}
+		undo={ctrl.undoing || ctrl.redoing ? undo : undefined}
 		changed={ctrl.changed}
 		{next}
 		clashes={ctrl.clashes.length}

@@ -3,6 +3,7 @@
 	// or AskFRED / Sport:80 CSV/TSV, paste quick roster lines, or build teams grouped
 	// by club/nation from another individual event in the same competition.
 	import { FileDropzone, SegmentedTabs, type SegmentedTab } from '@fency/design/ui';
+	import { ImportFile } from './import-file.svelte.ts';
 	import { useI18n } from '../i18n/index.ts';
 	const { title, t } = useI18n();
 	import { fencers, put } from '@fency/rules/competition';
@@ -57,8 +58,7 @@
 	);
 
 	let mode = $state<'file' | 'paste' | 'event'>('file');
-	let fileText = $state('');
-	let fileName = $state('');
+	const file = new ImportFile();
 	let pastedText = $state('');
 	let pickedSource = $state('');
 	let groupBy = $state<'club' | 'nation'>('club');
@@ -80,7 +80,7 @@
 			const src = sourceEvents.find((one) => one.id === activeSourceId);
 			return { teams: src ? buildTeamsFromFencers(src.entered, groupBy, 4) : [] };
 		}
-		const text = mode === 'file' ? fileText : pastedText;
+		const text = mode === 'file' ? file.text : pastedText;
 		const res = parseTeamImport(text);
 		return { teams: res.teams, error: res.error };
 	});
@@ -92,21 +92,15 @@
 	);
 	const hasWork = $derived(plan.newTeams.length > 0 || plan.addMembers.length > 0);
 
-	async function readFile(picked: File) {
-		const bytes = await picked.arrayBuffer();
-		const start = new TextDecoder('ascii').decode(bytes.slice(0, 200));
-		const encoding = /encoding="([\w-]+)"/.exec(start)?.[1] ?? 'utf-8';
-		fileText = new TextDecoder(encoding).decode(bytes);
-		fileName = picked.name;
-		mode = 'file';
-		notice = '';
+	function readFile(picked: File) {
 		openState = true;
+		notice = '';
+		return file.read(picked);
 	}
 
 	function clearDraft() {
-		fileText = '';
-		fileName = '';
-		pastedText = '';
+		if (mode === 'file') file.clear();
+		if (mode === 'paste') pastedText = '';
 	}
 
 	function commit() {
@@ -163,7 +157,7 @@
 	{#if mode === 'file'}
 		<FileDropzone
 			accept=".xml,.csv,.tsv,.txt,text/xml,application/xml,text/csv,text/plain"
-			fileName={fileText ? fileName : ''}
+			fileName={file.text ? file.name : ''}
 			regionLabel={t('team_import_heading')}
 			inputLabel={t('team_import_drop_cta')}
 			buttonLabel={t('team_import_drop_cta')}
@@ -199,7 +193,9 @@
 		</div>
 	{/if}
 
-	{#if parsed.error}
+	{#if mode === 'file' && file.failed}
+		<p class="error" role="alert">{file.name} · {t('import_choose_other')}</p>
+	{:else if parsed.error}
 		<p class="error" role="alert">{parsed.error}</p>
 	{:else if parsed.teams.length}
 		<div class="preview">

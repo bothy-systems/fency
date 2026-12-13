@@ -49,7 +49,12 @@
 	<h2 id="venue-status-heading">{t('readiness_heading')}</h2>
 	<StatusRow label={t('venue_records')}>
 		{#if session.unsaved}<strong class="bad">{t('this_laptop_couldnt_3f25c8')}</strong>
-			{t('reload_the_page_14b7cb')}
+			{#if session.ready}<button
+					type="button"
+					class="link-button"
+					onclick={() => session.sync(true)}>{t('try_again_5b5ded')}</button
+				>
+			{:else}{t('reload_the_page_14b7cb')}{/if}
 		{:else if !session.ready}{t('opening_this_laptops_bc820f')}
 		{:else if session.unsent}<strong class="bad">{t('changes_not_accepted')}</strong>
 			{t('changes_not_accepted_help')}

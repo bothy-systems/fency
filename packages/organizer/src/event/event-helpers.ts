@@ -80,6 +80,8 @@ export function handleEventKeydown(
 	ev: KeyboardEvent,
 	actions: {
 		canUndo: boolean;
+		canRedo: boolean;
+		redo: () => void;
 		undo: () => void;
 		parts: readonly [string, string][];
 		openTab: (name: string) => void;
@@ -92,13 +94,20 @@ export function handleEventKeydown(
 		return;
 	}
 	const mod = ev.metaKey || ev.ctrlKey;
-	if (mod && !ev.altKey && !ev.shiftKey) {
-		const lower = ev.key.toLowerCase();
-		if (lower === 'z' && !isEditableTarget(ev.target) && actions.canUndo) {
-			ev.preventDefault();
-			actions.undo();
-			return;
-		}
+	if (ev.isComposing) return;
+	if (!mod || ev.altKey) return void onward(ev);
+	const lower = ev.key.toLowerCase();
+	if (lower === 'z' || (lower === 'y' && ev.ctrlKey && !ev.shiftKey)) {
+		const target = ev.target;
+		const check = target instanceof HTMLInputElement && ['checkbox', 'radio'].includes(target.type);
+		if (!check && isEditableTarget(target)) return;
+		const redo = ev.shiftKey || lower === 'y';
+		if (!(redo ? actions.canRedo : actions.canUndo)) return;
+		ev.preventDefault();
+		if (!ev.repeat) (redo ? actions.redo : actions.undo)();
+		return;
+	}
+	if (!ev.shiftKey) {
 		if (lower === 'f') {
 			const search = [
 				...document.querySelectorAll<HTMLInputElement>('main input[type="search"]')

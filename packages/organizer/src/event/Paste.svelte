@@ -2,6 +2,7 @@
 	// Adding many fencers at once: upload a file (CSV, FIE XML, Engarde .fff) or paste
 	// from a spreadsheet, preview & adjust column mappings live, then commit in one batch.
 	import { FileDropzone, SegmentedTabs } from '@fency/design/ui';
+	import { ImportFile } from './import-file.svelte.ts';
 	import { useI18n } from '../i18n/index.ts';
 	import {
 		detectColumns,
@@ -35,11 +36,9 @@
 	} = $props();
 
 	let mode = $state<'file' | 'paste'>('file');
-	let fileText = $state('');
-	let fileName = $state('');
+	const file = new ImportFile();
 	let pastedText = $state('');
 	let unnamed = $state(false);
-	let emptyWarning = $state(false);
 	let dropzone = $state<{ open: () => void } | null>(null);
 
 	const modeTabs = $derived([
@@ -56,7 +55,7 @@
 	});
 
 	let openState = $state<boolean>();
-	const activeText = $derived(mode === 'file' ? fileText : pastedText);
+	const activeText = $derived(mode === 'file' ? file.text : pastedText);
 	const inspected = $derived(inspectEntries(activeText));
 
 	// Editable column mapping and header-row toggle for tabular inputs; reset whenever input changes.
@@ -135,30 +134,21 @@
 		}
 	}
 
-	async function readFile(picked: File) {
-		const bytes = await picked.arrayBuffer();
-		const start = new TextDecoder('ascii').decode(bytes.slice(0, 200));
-		const encoding = /encoding="([\w-]+)"/.exec(start)?.[1] ?? 'utf-8';
-		const text = new TextDecoder(encoding).decode(bytes);
-		mode = 'file';
-		fileName = picked.name;
-		fileChanges = {};
-		fileText = text;
-		brought = '';
-		emptyWarning = inspectEntries(text).format === 'empty';
+	function readFile(picked: File) {
 		openState = true;
+		fileChanges = {};
+		brought = '';
+		return file.read(picked);
 	}
 
 	function clearDraft() {
 		if (mode === 'file') {
-			fileText = '';
+			file.clear();
 			fileChanges = {};
-			fileName = '';
 		} else {
 			pastedText = '';
 			pasteChanges = {};
 		}
-		emptyWarning = false;
 	}
 
 	function commit(submitted: SubmitEvent) {
@@ -207,20 +197,14 @@
 </script>
 
 {#snippet body()}
-	<SegmentedTabs
-		items={modeTabs}
-		bind:value={mode}
-		variant="tabs"
-		label={t('import_heading')}
-		onchange={() => (emptyWarning = false)}
-	/>
+	<SegmentedTabs items={modeTabs} bind:value={mode} variant="tabs" label={t('import_heading')} />
 
 	{#if mode === 'file'}
 		<FileDropzone
 			bind:this={dropzone}
 			id="file"
 			accept=".csv,.xml,.fff,.txt,text/csv,text/xml,application/xml,text/plain"
-			showDropzone={!fileText}
+			showDropzone={inspected.format === 'empty'}
 			regionLabel={t('bring_in_a_6cb7e2')}
 			inputLabel={t('or_bring_them_566355')}
 			buttonLabel={t('import_drop_cta')}
@@ -228,7 +212,9 @@
 			hint={t('import_formats')}
 			onfile={readFile}
 		/>
-		{#if emptyWarning}
+		{#if file.failed}
+			<p class="error" role="alert">{file.name} · {t('import_choose_other')}</p>
+		{:else if file.name && inspected.format === 'empty'}
 			<p class="error" role="alert">{t('import_empty_file')}</p>
 		{/if}
 	{:else}
@@ -246,7 +232,7 @@
 		{#key inspected}<ImportPreview
 				{inspected}
 				{mode}
-				{fileName}
+				fileName={file.name}
 				{kind}
 				{columns}
 				{headed}
