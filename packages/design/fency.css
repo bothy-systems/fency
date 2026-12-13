@@ -6,6 +6,12 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next';
 
 :root {
+	--profile-navy: #12213e;
+	--profile-gold: #ffdb72;
+	--profile-rust: #98401e;
+	--profile-rule: #12213e33;
+	--club-paper: #fffaf0;
+	--club-coral: #ff6544;
 	/* Colour: GOV.UK-inspired institutional surfaces with Fency pine green.
 	   Every pairing of text and background passes WCAG AA; body text passes AAA. */
 	--ink: #0b0c0c;
