@@ -22,11 +22,22 @@
 	const jurisdictionOptions = $derived(countryValue ? filterJurisdictionOptions(countryValue) : []);
 	const nations = $derived(orderedNations({ locale, preferred: [form?.country, pickedCountry] }));
 
+	let saving = $state(false);
+	let failed = $state(false);
 	async function create(event: SubmitEvent) {
 		const { body } = formPayload(event);
-		const { ok, answer } = await organizer.api.venues.create(body);
-		if (ok) await organizer.goto(pagePath(`/venues/${answer.id}`));
-		else form = answer;
+		if (saving) return;
+		saving = true;
+		failed = false;
+		try {
+			const { ok, answer } = await organizer.api.venues.create(body);
+			if (ok) await organizer.goto(pagePath(`/venues/${answer.id}`));
+			else form = answer;
+		} catch {
+			failed = true;
+		} finally {
+			saving = false;
+		}
 	}
 	let running = $state(false);
 	$effect(() => {
@@ -40,7 +51,7 @@
 	<h1>{t('venue_add')}</h1>
 	{#if running}
 		<form class="work-section" onsubmit={create}>
-			{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
+			{#if !failed && form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
 			<div class="field">
 				<label for="venue-name">{t('venue_name_label')}</label>
 				<input
@@ -94,7 +105,10 @@
 				<PistesEditor initial={form?.pistes ?? []} idPrefix="new-venue-pistes" />
 			</div>
 			<div class="filter-actions">
-				<button class="button">{t('venue_save_button')}</button>
+				{#if failed}<p class="error" role="alert">{t('this_laptop_couldnt_3f25c8')}</p>{/if}
+				<button class="button" disabled={saving}
+					>{saving ? t('saving_23e392') : t('venue_save_button')}</button
+				>
 			</div>
 		</form>
 	{/if}

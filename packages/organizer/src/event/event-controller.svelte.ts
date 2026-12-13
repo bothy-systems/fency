@@ -27,6 +27,7 @@ import {
 	type Where
 } from '@fency/rules/competition';
 import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
+import { readAs } from '@fency/rules/kept';
 import { randomId } from '@fency/rules/id';
 import { onFreePistes } from '@fency/rules/pistes';
 import { isRankingSource } from '@fency/rules/rankings';
@@ -506,6 +507,16 @@ export function createEventController(
 		},
 		restorePools(round: number) {
 			return write([[keys.pools(eventId, round), thrown(keys.pools(eventId, round))]]);
+		},
+		// Count only when discard is open. Moving a fencer can hide a saved score
+		// from the current pool sheets without removing it from this draw.
+		savedPoolScores(drawId: string) {
+			const prefix = `event/${eventId}/bout/${drawId}/`;
+			let count = 0;
+			for (const [key, entries] of session.log) {
+				if (key.startsWith(prefix) && readAs(key, entries[0]?.value)) count++;
+			}
+			return count;
 		},
 		async discardPools(round: number) {
 			await write([put('pools', eventId, round, null)]);

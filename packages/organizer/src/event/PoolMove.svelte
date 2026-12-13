@@ -1,31 +1,45 @@
 <script lang="ts">
 	// Manual pool fencer move / swap form (with required reason) for drawn multi-pool rounds.
+	import { tick } from 'svelte';
 	import { InputAction } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { DrawnPools } from '@fency/rules/competition';
 
 	let {
-		open = $bindable(false),
 		drawn,
 		tag,
 		refused,
 		onmove
 	}: {
-		open?: boolean;
 		drawn: DrawnPools;
 		tag: string;
 		refused?: string;
 		onmove: (submitted: SubmitEvent, inRound: DrawnPools) => unknown;
 	} = $props();
+	// Keep the form and any previous refusal scoped to the draw it describes.
+	let open = $state(false);
+	let submitted = $state(false);
+	let who: HTMLSelectElement;
+	export async function show() {
+		open = true;
+		await tick();
+		who?.focus();
+	}
 </script>
 
 <details bind:open class="work-fold move work-section" hidden={drawn.pools.length < 2 || !open}>
 	<summary>{t('move_a_fencer_22ddfe')}</summary>
-	<form onsubmit={(submitted) => onmove(submitted, drawn)}>
+	<form
+		oninput={() => (submitted = false)}
+		onsubmit={(event) => {
+			submitted = true;
+			onmove(event, drawn);
+		}}
+	>
 		<div class="field">
 			<label for="mover{tag}">{t('who_c17b94')}</label>
-			<select id="mover{tag}" name="mover" required>
+			<select bind:this={who} id="mover{tag}" name="mover" required>
 				<option value=""></option>
 				{#each drawn.pools as pool, number (number)}
 					{#each pool.fencers as fencer (fencer.id)}
@@ -71,13 +85,13 @@
 		<div class="field">
 			<label for="reason{tag}">{t('why_d3ae14')}</label>
 			<InputAction>
-				<input id="reason{tag}" name="reason" required maxlength="200" />
+				<input id="reason{tag}" name="reason" required pattern=".*\S.*" maxlength="200" />
 				<button class="button quiet">{t('move_them_77000c')}</button>
 			</InputAction>
 		</div>
 	</form>
 	<p class="hint">{t('a_pool_keeps_7b3de7')}</p>
-	{#if refused}<p class="error" role="alert">{refused}</p>{/if}
+	{#if submitted && refused}<p class="error" role="alert">{refused}</p>{/if}
 </details>
 
 <style>

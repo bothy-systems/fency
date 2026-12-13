@@ -132,7 +132,12 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		const currentId = id;
 		const { form: sent, body } = formPayload(event);
 		if (action === 'createVenue') {
-			const result = await organizer.api.venues.create(body);
+			const result = await organizer.api.venues.create(body).catch(() => undefined);
+			if (currentId !== id) return;
+			if (!result) {
+				form = { problem: t('this_laptop_couldnt_3f25c8') };
+				return;
+			}
 			if (!result.ok) {
 				form = { problem: result.answer.problem };
 				return;
@@ -142,7 +147,6 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		}
 		added = [];
 		const batch = action === 'add' ? body.getAll('batch') : [];
-		const multiple = body.has('multiple');
 		body.delete('multiple');
 		body.delete('batch');
 		let ok = false;
@@ -161,10 +165,9 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 				if (!ok || currentId !== id) break;
 				if (action === 'add' && answer.id) savedIds.push(answer.id);
 			}
-		} catch (error) {
-			if (action !== 'add') throw error;
+		} catch {
 			ok = false;
-			answer = { problem: t('try_again_5b5ded') };
+			answer = { problem: t('this_laptop_couldnt_3f25c8') };
 			void competitionResource.refresh();
 		}
 		if (currentId !== id) return;
@@ -190,7 +193,7 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		done = answer?.done;
 		// Only reset creation/confirmation forms; controlled update forms track loaded data directly.
 		await tick();
-		if (RESET_ACTIONS.has(action) && (ok || !multiple)) {
+		if (RESET_ACTIONS.has(action) && ok) {
 			sent.reset();
 			if (action === 'add') creation++;
 		}

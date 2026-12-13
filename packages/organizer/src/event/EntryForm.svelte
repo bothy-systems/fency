@@ -21,7 +21,12 @@
 	import { readEntryForm } from './bouts.ts';
 	import FromCountry from './FromCountry.svelte';
 
-	import { entryFields, type entryDraft } from './entry-draft.ts';
+	import {
+		entryFields,
+		suggestedFields,
+		type SuggestedFields,
+		type entryDraft
+	} from './entry-draft.ts';
 	let {
 		saved,
 		directory = $bindable(),
@@ -76,6 +81,7 @@
 	const original = resume?.original ?? JSON.stringify(initial);
 	let draft = $state(resume?.fields ?? initial);
 	let expanded = $state(resume?.expanded ?? false);
+	let suggested = $state.raw<SuggestedFields | undefined>(resume?.suggested);
 	let confirmation: ReturnType<typeof ConfirmChange>;
 	const dirty = $derived(JSON.stringify(draft) !== original);
 	const stale = $derived.by(() => {
@@ -87,7 +93,14 @@
 		return fixed && protectedFields.some((key) => draft[key] !== live[key]);
 	});
 	$effect(() => {
-		if (dirty) saved.save({ id: changing?.id, original, fields: $state.snapshot(draft), expanded });
+		if (dirty)
+			saved.save({
+				id: changing?.id,
+				original,
+				fields: $state.snapshot(draft),
+				expanded,
+				suggested
+			});
 		else saved.clear();
 	});
 	export async function discard() {
@@ -97,7 +110,10 @@
 	}
 	async function close() {
 		if (!(await discard())) return;
-		if (!changing) draft = entryFields();
+		if (!changing) {
+			draft = entryFields();
+			suggested = undefined;
+		}
 		oncancel();
 	}
 	const regionCountry = $derived(draft.nation.trim().toUpperCase() || country);
@@ -239,13 +255,20 @@
 		suppressLookupFor = [given, family].filter(Boolean).join(' ');
 		draft.family = family;
 		draft.given = given;
-		if (picked.club) draft.club = picked.club;
-		if (picked.nation) draft.nation = picked.nation;
-		if (picked.homeNation) draft.homeNation = picked.homeNation;
-		if (picked.licence) draft.licence = picked.licence;
-		if (picked.rating) draft.rating = picked.rating;
-		const region = picked.region || lookupClubRegion(picked.club, clubRegions);
-		if (region) draft.division = region;
+		const next = {
+			club: picked.club || '',
+			nation: picked.nation || '',
+			homeNation: picked.homeNation ?? '',
+			licence: picked.licence || '',
+			rating: picked.rating ?? '',
+			division: picked.region || lookupClubRegion(picked.club, clubRegions) || ''
+		};
+		// A replacement match may lack details. Retire the previous match's autofill
+		// without clearing fields the organiser has since typed by hand.
+		for (const field of suggestedFields) {
+			if (next[field] || suggested?.[field] === draft[field]) draft[field] = next[field];
+		}
+		suggested = next;
 		if (draft.division || draft.rating || draft.homeNation) expanded = true;
 		inlineMatches = [];
 	}
@@ -263,7 +286,10 @@
 		inlineMatches = [];
 		saved.clear();
 		restored = false;
-		if (!changing) draft = entryFields();
+		if (!changing) {
+			draft = entryFields();
+			suggested = undefined;
+		}
 		if (changing) oncancel();
 		else form.family.focus();
 	}
@@ -426,7 +452,8 @@
 							autocomplete={fieldAutocomplete(field)}
 							inputmode={ranked(field) ? 'numeric' : undefined}
 							oninvalid={() => flushSync(() => (expanded = true))}
-							pattern={ranked(field) ? '[0-9]*' : undefined}
+							pattern={ranked(field) ? '0*[1-9][0-9]*' : undefined}
+							title={ranked(field) ? label + ' > 0' : undefined}
 							placeholder={fieldPlaceholder(field)}
 							bind:value={draft[field]}
 							disabled={fieldDisabled}

@@ -8,19 +8,16 @@
 		context,
 		drawn,
 		startMove,
+		savedPoolScores,
 		discard
 	}: {
 		context: string;
 		drawn: DrawnPools;
 		startMove: () => void;
+		savedPoolScores: (draw: string) => number;
 		discard: () => Promise<boolean>;
 	} = $props();
 	let asking = $state<string>();
-	// Withdrawals annul bouts for ranking, but their saved scores still belong to the draw.
-	const savedScores = $derived(
-		drawn.pools.reduce((count, pool) => count + pool.bouts.filter((bout) => bout.result).length, 0)
-	);
-
 	let failed = $state(false);
 	async function ask(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 		// WebKit doesn't focus buttons on click. Commit any pending edit before showing the score count.
@@ -65,6 +62,7 @@
 	>
 {/if}
 {#if asking === drawn.draw}
+	{@const savedScores = savedPoolScores(drawn.draw)}
 	<Modal
 		eyebrow={context}
 		title={t('throw_this_draw_a31050')}

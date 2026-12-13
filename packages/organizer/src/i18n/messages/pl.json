@@ -895,6 +895,7 @@
 	"format_move_down": "Przesuń {value1} w dół",
 	"pistes_empty": "Nie dodano jeszcze żadnych plansz.",
 	"pistes_add_numbered": "Dodaj numerowane plansze",
+	"pistes_invalid_range": "Podaj rosnący zakres od 1 do 999. Maksymalnie {value1} plansz na obiekt.",
 	"pistes_range_from": "Numer pierwszej planszy",
 	"pistes_range_to": "Numer ostatniej planszy",
 	"pistes_range_sep": "do",

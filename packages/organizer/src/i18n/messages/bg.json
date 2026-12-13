@@ -849,6 +849,7 @@
 	"format_move_down": "Преместване на {value1} надолу",
 	"pistes_empty": "Все още няма добавени пътеки.",
 	"pistes_add_numbered": "Добавяне на номерирани пътеки",
+	"pistes_invalid_range": "Въведете възходящ диапазон от 1 до 999. Максимум {value1} пътеки за място.",
 	"pistes_range_from": "Първи номер на пътека",
 	"pistes_range_to": "Последен номер на пътека",
 	"pistes_range_sep": "до",

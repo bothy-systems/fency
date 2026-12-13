@@ -825,6 +825,7 @@
 	"format_move_down": "下移{value1}",
 	"pistes_empty": "尚未添加剑道。",
 	"pistes_add_numbered": "添加编号剑道",
+	"pistes_invalid_range": "请按升序输入 1 至 999 之间的编号。每个场馆最多可设 {value1} 条剑道。",
 	"pistes_range_from": "起始剑道编号",
 	"pistes_range_to": "结束剑道编号",
 	"pistes_range_sep": "至",

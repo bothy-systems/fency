@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { searchText } from './event/roster.ts';
 	import { tick } from 'svelte';
+	import { canOpenShellDialog } from './navigation.ts';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
 
@@ -17,7 +18,7 @@
 		)
 	);
 	export function open() {
-		if (document.querySelector('dialog[open]')) return;
+		if (!canOpenShellDialog()) return;
 		actions = Array.from(
 			document.querySelectorAll<HTMLElement>(
 				'.event-actions .settle,.event-actions .recommendation :is(button,a),main .browse-tabs a,#sidebar .nav-row[href],#sidebar .section-all[href],#sidebar .app-settings'
@@ -52,8 +53,9 @@
 	}
 	async function keys(e: KeyboardEvent) {
 		if (e.isComposing || e.defaultPrevented) return;
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+		if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
+			if (e.repeat) return;
 			if (dialog.open) dialog.close();
 			else open();
 			return;

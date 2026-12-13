@@ -50,7 +50,15 @@
 
 	const act = (action: string) => async (event: SubmitEvent) => {
 		const { form: sent, body } = formPayload(event);
-		const { ok, answer } = await organizer.api.venues.action(id, action, body);
+		const venueId = id;
+		const result = await organizer.api.venues.action(id, action, body).catch(() => undefined);
+		if (id !== venueId) return;
+		if (!result) {
+			done = undefined;
+			form = { problem: t('this_laptop_couldnt_3f25c8') };
+			return;
+		}
+		const { ok, answer } = result;
 		if (answer?.gone) return organizer.goto(pagePath('/venues'));
 		if (ok) await resource.settled();
 		form = ok ? undefined : answer;

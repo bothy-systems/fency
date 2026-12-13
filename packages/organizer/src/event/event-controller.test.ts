@@ -1,5 +1,5 @@
 import type { ChangeLine } from '@fency/design/ui';
-import { put, tableau, keys } from '@fency/rules/competition';
+import { put, tableau, keys, score } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -182,6 +182,17 @@ describe('createEventController', () => {
 		flushSync();
 		expect(value.ctrl.changed).toBe(true);
 		expect(value.session.log.get(firstBout.key)?.[0]?.value).toEqual({ hits: [5, 4], winner: 0 });
+
+		// The discarded draw includes hidden bouts, excludes cleared scores,
+		// and cannot collect scores from another event or a similarly named draw.
+		await value.session.write([
+			score('e1', drawn.draw, 'moved', 'away', [5, 1], 'right'),
+			score('e2', drawn.draw, 'a', 'b', [5, 1], 'right'),
+			score('e1', drawn.draw + '2', 'a', 'b', [5, 1], 'right')
+		]);
+		expect(value.ctrl.savedPoolScores(drawn.draw)).toBe(2);
+		await value.session.write([[firstBout.key, null]]);
+		expect(value.ctrl.savedPoolScores(drawn.draw)).toBe(1);
 
 		stop();
 		cleanup();

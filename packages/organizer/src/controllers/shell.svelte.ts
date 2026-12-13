@@ -3,6 +3,7 @@ import { rememberVisit } from '../competition-start.ts';
 // Shares organizer.cache Resources with inner pages (deduplicating concurrent GETs via QueryCache)
 // and isolates local-account claiming, window title sync, and Tauri chrome actions from Shell.svelte.
 import { untrack } from 'svelte';
+import { canOpenShellDialog } from '../navigation.ts';
 import { organizerScope } from '../data/api.ts';
 import { Resource } from '../data/resource.svelte.ts';
 import { claimLocal, hasLocal } from '../local.ts';
@@ -114,6 +115,8 @@ export function createShellController(organizer: Provided) {
 	);
 
 	const openSettings = (autoCheck = false): void => {
+		// Native app menu commands can arrive while a desk decision is still pending.
+		if (!settingsOpen && !canOpenShellDialog()) return;
 		if (autoCheck) settingsCheckNonce += 1;
 		settingsOpen = true;
 	};

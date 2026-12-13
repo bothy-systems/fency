@@ -37,9 +37,11 @@ export function poolScores(
 		if (problem) problems[bout.key] = problem;
 		else {
 			if (preview) return;
-			if (bout.result) restore(bout, form);
 			if (hits[0] === hits[1]) level[bout.key] = hits;
-			else onscore(bout, hits, hits[0] > hits[1] ? 'right' : 'left');
+			else {
+				if (bout.result) restore(bout, form);
+				onscore(bout, hits, hits[0] > hits[1] ? 'right' : 'left');
+			}
 		}
 	}
 

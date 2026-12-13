@@ -895,6 +895,7 @@
 	"format_move_down": "Переместить «{value1}» вниз",
 	"pistes_empty": "Дорожки пока не добавлены.",
 	"pistes_add_numbered": "Добавить пронумерованные дорожки",
+	"pistes_invalid_range": "Введите диапазон от 1 до 999 по возрастанию. Максимум {value1} дорожек на площадке.",
 	"pistes_range_from": "Номер первой дорожки",
 	"pistes_range_to": "Номер последней дорожки",
 	"pistes_range_sep": "по",

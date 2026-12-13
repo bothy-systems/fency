@@ -850,6 +850,7 @@
 	"format_move_down": "Descendre {value1}",
 	"pistes_empty": "Aucune piste ajoutée pour le moment.",
 	"pistes_add_numbered": "Ajouter des pistes numérotées",
+	"pistes_invalid_range": "Saisissez une plage croissante entre 1 et 999. Maximum de {value1} pistes par site.",
 	"pistes_range_from": "Premier numéro de piste",
 	"pistes_range_to": "Dernier numéro de piste",
 	"pistes_range_sep": "à",

@@ -827,6 +827,7 @@
 	"format_move_down": "{value1}を下に移動",
 	"pistes_empty": "ピストはまだ登録されていません。",
 	"pistes_add_numbered": "番号ピストを追加",
+	"pistes_invalid_range": "1から999までの範囲で昇順に入力してください。1会場につき最大{value1}ピストです。",
 	"pistes_range_from": "開始ピスト番号",
 	"pistes_range_to": "終了ピスト番号",
 	"pistes_range_sep": "〜",

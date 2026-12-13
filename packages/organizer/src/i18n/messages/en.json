@@ -852,6 +852,7 @@
 	"format_move_down": "Move {value1} down",
 	"pistes_empty": "No pistes added yet.",
 	"pistes_add_numbered": "Add numbered pistes",
+	"pistes_invalid_range": "Enter an ascending range from 1 to 999. A venue can have up to {value1} pistes.",
 	"pistes_range_from": "First piste number",
 	"pistes_range_to": "Last piste number",
 	"pistes_range_sep": "to",

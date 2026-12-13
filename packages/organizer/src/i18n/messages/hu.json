@@ -838,6 +838,7 @@
 	"format_move_down": "{value1} mozgatása lejjebb",
 	"pistes_empty": "Még nincs hozzáadott pást.",
 	"pistes_add_numbered": "Számozott pástok hozzáadása",
+	"pistes_invalid_range": "Adj meg egy növekvő tartományt 1 és 999 között. Helyszínenként legfeljebb {value1} pást lehet.",
 	"pistes_range_from": "Első pást száma",
 	"pistes_range_to": "Utolsó pást száma",
 	"pistes_range_sep": "–",

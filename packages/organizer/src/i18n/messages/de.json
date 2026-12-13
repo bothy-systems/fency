@@ -849,6 +849,7 @@
 	"format_move_down": "{value1} nach unten verschieben",
 	"pistes_empty": "Noch keine Bahnen hinzugefügt.",
 	"pistes_add_numbered": "Nummerierte Bahnen hinzufügen",
+	"pistes_invalid_range": "Aufsteigenden Bereich zwischen 1 und 999 angeben. Höchstens {value1} Bahnen pro Veranstaltungsort.",
 	"pistes_range_from": "Erste Bahnnummer",
 	"pistes_range_to": "Letzte Bahnnummer",
 	"pistes_range_sep": "bis",

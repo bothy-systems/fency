@@ -4,7 +4,7 @@
 import { stages, tableauBouts } from './competition.ts';
 import type { State } from './kept.ts';
 
-const MOST = 100;
+export const MAX_PISTES = 100;
 const same = (piste: string) => piste.trim().toLowerCase();
 
 /**
@@ -16,14 +16,14 @@ export function readPistes(text: string) {
 		const run = /^\s*(\d{1,3})\s*[-–]\s*(\d{1,3})\s*$/.exec(part);
 		if (!run) return [part.trim()];
 		const [from, to] = [Number(run[1]), Number(run[2])];
-		return to < from || to - from >= MOST
+		return to < from || to - from >= MAX_PISTES
 			? [part.trim()]
 			: Array.from({ length: to - from + 1 }, (_, index) => String(from + index));
 	});
 	const kept = new Map<string, string>();
 	for (const piste of named)
 		if (piste && piste.length <= 40 && !kept.has(same(piste))) kept.set(same(piste), piste);
-	return [...kept.values()].slice(0, MOST);
+	return [...kept.values()].slice(0, MAX_PISTES);
 }
 
 const number = (piste: string | undefined) => (/^\d+$/.test(piste ?? '') ? Number(piste) : NaN);

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Top competition switcher popover inside the organizer sidebar.
 	import { Icon } from '@fency/design/ui';
+	import { tick } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
 	import type { ShellController } from './controllers/shell.svelte.ts';
 
@@ -19,22 +20,44 @@
 
 	$effect(() => {
 		if (!open) return;
-		const onPointerDown = (ev: PointerEvent) => {
+		const outside = (ev: Event) => {
 			if (rootEl && ev.target instanceof Node && !rootEl.contains(ev.target)) {
 				open = false;
 			}
 		};
 		const onKeyDown = (ev: KeyboardEvent) => {
-			if (ev.key === 'Escape') {
-				ev.stopPropagation();
+			if (
+				ev.key === 'Escape' ||
+				((ev.metaKey || ev.ctrlKey) && ['k', ','].includes(ev.key.toLowerCase()))
+			) {
+				if (ev.key === 'Escape') {
+					ev.preventDefault();
+					ev.stopPropagation();
+				}
 				open = false;
 				triggerBtn?.focus();
+			} else if (rootEl && ev.target instanceof Node && rootEl.contains(ev.target)) {
+				if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return;
+				const items = [...rootEl.querySelectorAll<HTMLAnchorElement>('[role=menuitem]')];
+				const index = ev.target instanceof HTMLAnchorElement ? items.indexOf(ev.target) : -1;
+				const last = items.length - 1;
+				const target = {
+					ArrowDown: index === last ? 0 : index + 1,
+					ArrowUp: index <= 0 ? last : index - 1,
+					Home: 0,
+					End: last
+				}[ev.key];
+				if (target === undefined) return;
+				ev.preventDefault();
+				items[target]?.focus();
 			}
 		};
-		window.addEventListener('pointerdown', onPointerDown);
+		window.addEventListener('pointerdown', outside);
+		window.addEventListener('focusin', outside);
 		window.addEventListener('keydown', onKeyDown, true);
 		return () => {
-			window.removeEventListener('pointerdown', onPointerDown);
+			window.removeEventListener('pointerdown', outside);
+			window.removeEventListener('focusin', outside);
 			window.removeEventListener('keydown', onKeyDown, true);
 		};
 	});
@@ -49,6 +72,18 @@
 			aria-expanded={open}
 			aria-haspopup="menu"
 			aria-controls="competition-switcher-menu"
+			onkeydown={async (event) => {
+				if (open || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+				if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+				event.preventDefault();
+				open = true;
+				await tick();
+				const items = rootEl?.querySelectorAll<HTMLAnchorElement>('[role=menuitem]');
+				if (items) items[event.key === 'ArrowUp' ? items.length - 1 : 0]?.focus();
+			}}
+			onmousedown={(event) => {
+				if (event.button === 0) triggerBtn?.focus({ preventScroll: true });
+			}}
 			onclick={() => (open = !open)}
 		>
 			<span class="switcher-text">

@@ -55,6 +55,12 @@
 		() => t('de_received_change')
 	);
 
+	function resetScore(bout: Pool['bouts'][number], element: HTMLElement) {
+		const form = element.closest('li')?.querySelector('form');
+		if (form) cancel(bout, form);
+		sheet?.clearPending(bout.key);
+	}
+
 	const active = $derived(pool.bouts.filter((bout) => !bout.annulled).length);
 	const slots = $derived(
 		pool.second
@@ -82,12 +88,13 @@
 
 {#snippet boutItem(bout: Pool['bouts'][number], order: number)}
 	{@const at = poolBoutAt({ t }, round, total, number, order + 1)}
+	{@const needsAttention = !!level[bout.key] || !!problems[bout.key]}
 	<li
 		value={order + 1}
 		data-pool-bout={bout.key}
 		data-missing={!bout.annulled && !bout.result ? '' : undefined}
 		class:annulled={bout.annulled}
-		class:needsAttention={!!level[bout.key] || !!problems[bout.key]}
+		class:needsAttention
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
@@ -99,11 +106,12 @@
 			<label>
 				<span
 					class:struck={bout.right.out}
-					class:winner={bout.result?.winner === 'right' && !bout.annulled}>{bout.right.name}</span
+					class:winner={!needsAttention && bout.result?.winner === 'right' && !bout.annulled}
+					>{bout.right.name}</span
 				>
 				<ScoreInput
 					invalidMessage={t('score_digits')}
-					oncancel={(form) => cancel(bout, form)}
+					oncancel={(form) => resetScore(bout, form)}
 					compact
 					name="right"
 					max={target}
@@ -114,7 +122,7 @@
 			<label>
 				<ScoreInput
 					invalidMessage={t('score_digits')}
-					oncancel={(form) => cancel(bout, form)}
+					oncancel={(form) => resetScore(bout, form)}
 					compact
 					name="left"
 					max={target}
@@ -123,7 +131,8 @@
 				/>
 				<span
 					class:struck={bout.left.out}
-					class:winner={bout.result?.winner === 'left' && !bout.annulled}>{bout.left.name}</span
+					class:winner={!needsAttention && bout.result?.winner === 'left' && !bout.annulled}
+					>{bout.left.name}</span
 				>
 			</label>
 		</form>
@@ -132,16 +141,14 @@
 				prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
 				names={[bout.right.name, bout.left.name]}
 				oncancel={(prompt) => {
-					const form = prompt.closest('li')?.querySelector('form');
-					if (form) cancel(bout, form);
-					sheet?.clearPending(bout.key);
+					resetScore(bout, prompt);
 					void continueScoring(prompt, true);
 				}}
 				onpick={(index, prompt) => {
 					void continueScoring(prompt);
-					sheet?.clearPending(bout.key);
-					onscore(bout, level[bout.key]!, index === 0 ? 'right' : 'left');
-					delete level[bout.key];
+					const hits = level[bout.key]!;
+					resetScore(bout, prompt);
+					onscore(bout, hits, index === 0 ? 'right' : 'left');
 				}}
 			/>
 		{:else if problems[bout.key]}
@@ -151,6 +158,15 @@
 				{t('value1_won_on_02b8be', {
 					value1: bout.result.winner === 'right' ? bout.right.name : bout.left.name
 				})}
+			</p>
+		{/if}
+		{#if bout.result && needsAttention}
+			<p class="ask">
+				<button
+					type="button"
+					class="link-button"
+					onclick={(event) => resetScore(bout, event.currentTarget)}>{t('de_use_record')}</button
+				>
 			</p>
 		{/if}
 		{#if onopenmatch && !bout.annulled}
@@ -231,7 +247,11 @@
 					delete level[bout.key];
 					onscore(bout, hits, winner);
 				}}
-				onlevel={(key, hits) => (hits ? (level[key] = hits) : delete level[key])}
+				onlevel={(key, hits) => {
+					delete problems[key];
+					if (hits) level[key] = hits;
+					else delete level[key];
+				}}
 			/>
 			<details class="status">
 				<summary

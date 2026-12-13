@@ -70,12 +70,14 @@ export async function onward(pressed: KeyboardEvent) {
 	if (row?.matches('.review')) return move(row.querySelector<HTMLElement>('.ask') ?? undefined);
 	if (!sheet && pair && !pair.disabled) {
 		// A correction can replace both values. Stay inside the form until the second side is reviewed.
-		if (box.closest('form[data-correcting]') && box.matches('[name=top], [name=right]')) {
+		const correcting = box.closest('form[data-correcting]');
+		if (correcting && box.matches('[name=top], [name=right]')) {
 			move(pair);
 			pair.select();
 			return;
 		}
-		if (!pair.value) return move(pair);
+		// Clearing both sides of a recorded score needs the same review as a mouse blur.
+		if (!pair.value && (!correcting || box.value)) return move(pair);
 	}
 	// Blur commits sheet changes and ambiguous single digits (1 vs 10–15). Never move
 	// through a confirmation, a received correction, a validation failure or priority.
@@ -112,11 +114,19 @@ export async function continueScoring(prompt: HTMLElement, cancelled = false) {
 	const part = prompt.closest(
 		'section[aria-labelledby^="pools"], section[aria-labelledby^="elimination"]'
 	);
-	const box =
-		origins.get(prompt) ??
-		prompt
-			.closest('li[data-pool-bout], .bout')
-			?.querySelector<HTMLInputElement>('input.score-input:enabled');
+	const row = prompt.closest<HTMLElement>('li[data-pool-bout], .bout');
+	const field =
+		origins.get(prompt) ?? row?.querySelector<HTMLInputElement>('input.score-input:enabled');
+	// A priority decision can be initiated with the mouse while only the sheet is visible.
+	let box = field;
+	if (row?.dataset.poolBout && (!box || !visible(box))) {
+		const cells = row
+			.closest('article.pool')
+			?.querySelectorAll<HTMLInputElement>('td[data-pair] input:enabled');
+		box = [...(cells ?? [])].find(
+			(cell) => cell.closest('td')?.dataset.pair === row.dataset.poolBout && visible(cell)
+		);
+	}
 	if (!part || !box) return;
 	await tick();
 	if (

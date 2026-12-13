@@ -23,9 +23,23 @@ export function entryFields(fencer?: Fencer) {
 		withheld: fencer?.hidden ?? false
 	};
 }
+export const suggestedFields = [
+	'club',
+	'nation',
+	'homeNation',
+	'licence',
+	'rating',
+	'division'
+] as const;
+export type SuggestedFields = Pick<
+	ReturnType<typeof entryFields>,
+	(typeof suggestedFields)[number]
+>;
+
 export const entryDraft = draftChannel<{
 	id?: string;
 	original: string;
 	fields: ReturnType<typeof entryFields>;
 	expanded: boolean;
+	suggested?: SuggestedFields;
 }>();

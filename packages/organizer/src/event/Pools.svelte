@@ -1,13 +1,5 @@
 <script lang="ts">
 	import PoolActions from './PoolActions.svelte';
-	import { tick } from 'svelte';
-	let moving = $state(false);
-	async function startMove() {
-		moving = true;
-		await tick();
-		document.getElementById('mover' + tag)?.focus();
-	}
-
 	import { canStart } from './readiness.ts';
 	import { InputAction } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
@@ -30,6 +22,7 @@
 	import Pool from './Pool.svelte';
 	import type { PoolSheetHeader } from './PoolHeader.svelte';
 	import PoolMove from './PoolMove.svelte';
+	let mover = $state<ReturnType<typeof PoolMove>>();
 	import PoolRanking from './PoolRanking.svelte';
 	type Sheet = DrawnPools['pools'][number];
 	let {
@@ -54,6 +47,7 @@
 		choose,
 		restoreFencers,
 		restore,
+		savedPoolScores,
 		discard,
 		draw,
 		pistesPerPool = 1,
@@ -99,6 +93,7 @@
 		choose: (round: number, sizes: string) => unknown;
 		restoreFencers: () => unknown;
 		restore: (round: number) => unknown;
+		savedPoolScores: (draw: string) => number;
 		discard: (round: number) => Promise<boolean>;
 		draw: (stage: PoolStage, shuffle?: boolean) => unknown;
 		pistesPerPool?: 1 | 2;
@@ -242,7 +237,8 @@
 		<PoolActions
 			context={total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
 			{drawn}
-			{startMove}
+			startMove={() => mover?.show()}
+			{savedPoolScores}
 			discard={() => discard(round)}
 		/>
 		<!-- Saving a score on blur must not move the draw controls between pointerdown and click. -->
@@ -254,7 +250,9 @@
 			>
 		{/if}
 	</div>
-	<PoolMove bind:open={moving} {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
+	{#key drawn.draw}
+		<PoolMove bind:this={mover} {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
+	{/key}
 	{@render schedule?.()}
 	<PoolIndex {drawn} {round} bind:view bind:incomplete />
 	<div data-view={view} class="pools-grid pools" class:incomplete data-part="pools{tag}">

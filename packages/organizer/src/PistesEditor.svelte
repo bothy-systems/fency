@@ -4,7 +4,7 @@
 	// Submits a compact `pistes` hidden field compatible with the existing API and offline store.
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
-	import { readPistes, writePistes } from '@fency/rules/pistes';
+	import { MAX_PISTES, readPistes, writePistes } from '@fency/rules/pistes';
 
 	let {
 		initial = [],
@@ -17,8 +17,8 @@
 	} = $props();
 
 	let edited = $state<string[]>();
-	let rangeFrom = $state('');
-	let rangeTo = $state('');
+	let rangeFrom = $state<string>();
+	let rangeTo = $state<string>();
 	let named = $state('');
 	const pistes = $derived(edited ?? initial);
 	const initialKey = $derived(initial.join('\n'));
@@ -26,6 +26,8 @@
 	$effect(() => {
 		void initialKey;
 		edited = undefined;
+		rangeFrom = undefined;
+		rangeTo = undefined;
 		named = '';
 	});
 
@@ -34,27 +36,55 @@
 		for (const one of pistes) {
 			if (/^\d+$/.test(one)) max = Math.max(max, Number(one));
 		}
-		return max + 1;
+		return max >= 999 ? 1 : max + 1;
 	});
 
-	const shownFrom = $derived(rangeFrom || String(nextStart));
-	const shownTo = $derived(rangeTo || String(nextStart === 1 ? 12 : Math.min(999, nextStart + 7)));
+	const shownFrom = $derived(rangeFrom ?? String(nextStart));
+	const shownTo = $derived(rangeTo ?? String(nextStart === 1 ? 12 : Math.min(999, nextStart + 7)));
 
 	const merge = (extra: string[]) => readPistes([...pistes, ...extra].join(', '));
 
+	// Untouched numbers are suggestions. Once edited, Save includes the pending range just like a typed name.
+	const pending = $derived(Boolean(rangeFrom || rangeTo));
+	const from = $derived(Number(shownFrom));
+	const to = $derived(Number(shownTo));
+	const valid = $derived(
+		Number.isInteger(from) && Number.isInteger(to) && from >= 1 && to >= from && to <= 999
+	);
+	const range = $derived(
+		valid && to - from < MAX_PISTES
+			? Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
+			: []
+	);
+	const names = $derived(readPistes(named));
+	const combined = $derived([...pistes, ...(pending ? range : []), ...names]);
+	const exceedsLimit = (items: string[]) =>
+		new Set(items.map((p) => p.toLowerCase())).size > MAX_PISTES;
+	const tooMany = $derived(exceedsLimit(combined));
+	const problem = $derived(
+		(pending && (!valid || !range.length)) || tooMany
+			? t('pistes_invalid_range', { value1: MAX_PISTES })
+			: ''
+	);
+	let end: HTMLInputElement;
+	$effect(() => {
+		end.setCustomValidity(problem);
+	});
 	function addRange() {
-		const from = Math.floor(Number(shownFrom));
-		const to = Math.floor(Number(shownTo));
-		if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to < from) return;
-		edited = merge([`${from}-${to}`]);
-		rangeFrom = '';
-		rangeTo = '';
+		if (!valid || !range.length || exceedsLimit([...pistes, ...range, ...names])) {
+			end.setCustomValidity(t('pistes_invalid_range', { value1: MAX_PISTES }));
+			end.reportValidity();
+			end.setCustomValidity(problem);
+			return;
+		}
+		edited = merge(range);
+		rangeFrom = undefined;
+		rangeTo = undefined;
 	}
 
 	function addNamed() {
-		const extra = readPistes(named);
-		if (!extra.length) return;
-		edited = merge(extra);
+		if (!names.length || tooMany) return;
+		edited = merge(names);
 		named = '';
 	}
 
@@ -64,6 +94,9 @@
 
 	function clearAll() {
 		edited = [];
+		rangeFrom = undefined;
+		rangeTo = undefined;
+		named = '';
 	}
 
 	function onKey(action: () => void) {
@@ -74,7 +107,7 @@
 		};
 	}
 
-	const submitted = $derived(named.trim() ? merge(readPistes(named)) : pistes);
+	const submitted = $derived(readPistes(combined.join(', ')));
 </script>
 
 <fieldset class="pistes-editor" aria-label={showLegend ? undefined : t('pistes_label')}>
@@ -107,6 +140,7 @@
 		<p class="hint empty">{t('pistes_empty')}</p>
 	{/if}
 
+	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 	<div class="adders">
 		<div class="adder">
 			<label for="{idPrefix}-from">{t('pistes_add_numbered')}</label>
@@ -124,6 +158,7 @@
 				<span class="sep">{t('pistes_range_sep')}</span>
 				<input
 					id="{idPrefix}-to"
+					bind:this={end}
 					type="number"
 					min="1"
 					max="999"

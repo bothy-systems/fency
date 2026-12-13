@@ -850,6 +850,7 @@
 	"format_move_down": "Flytta ner {value1}",
 	"pistes_empty": "Inga pister tillagda ännu.",
 	"pistes_add_numbered": "Lägg till numrerade pister",
+	"pistes_invalid_range": "Ange ett stigande intervall från 1 till 999. Högst {value1} pister per plats.",
 	"pistes_range_from": "Första pistnummer",
 	"pistes_range_to": "Sista pistnummer",
 	"pistes_range_sep": "till",

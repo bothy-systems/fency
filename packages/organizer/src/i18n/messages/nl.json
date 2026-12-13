@@ -849,6 +849,7 @@
 	"format_move_down": "{value1} omlaag verplaatsen",
 	"pistes_empty": "Nog geen lopers toegevoegd.",
 	"pistes_add_numbered": "Genummerde lopers toevoegen",
+	"pistes_invalid_range": "Voer een oplopende reeks tussen 1 en 999 in. Maximaal {value1} lopers per locatie.",
 	"pistes_range_from": "Eerste lopernummer",
 	"pistes_range_to": "Laatste lopernummer",
 	"pistes_range_sep": "t/m",

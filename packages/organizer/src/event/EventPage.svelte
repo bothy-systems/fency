@@ -414,6 +414,7 @@
 					choose={(r, sizes) => ctrl.chooseSplit(r, sizes)}
 					restoreFencers={() => ctrl.restoreMissingFencers()}
 					restore={(r) => ctrl.restorePools(r)}
+					savedPoolScores={ctrl.savedPoolScores}
 					discard={(r) => ctrl.discardPools(r)}
 					draw={ctrl.draw}
 					capacity={data.competition.pistes?.length ?? 0}

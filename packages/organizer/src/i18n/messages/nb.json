@@ -849,6 +849,7 @@
 	"format_move_down": "Flytt {value1} ned",
 	"pistes_empty": "Ingen pister lagt til ennå.",
 	"pistes_add_numbered": "Legg til nummererte pister",
+	"pistes_invalid_range": "Angi et stigende intervall fra 1 til 999. Maksimalt {value1} pister per sted.",
 	"pistes_range_from": "Første pistenummer",
 	"pistes_range_to": "Siste pistenummer",
 	"pistes_range_sep": "til",
