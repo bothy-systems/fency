@@ -56,7 +56,7 @@
 	const labels = $derived(
 		new Map([
 			['csv', t('results_action_csv')],
-			['sport80.csv', t('results_action_sport80')],
+			['british-fencing.csv', t('results_action_sport80')],
 			['usafencing.csv', t('results_action_usfa')],
 			['xml', t('results_action_fie_xml')],
 			['dt-audit.txt', t('results_dt_audit_report')]
@@ -101,7 +101,7 @@
 	category={data.event.category}
 	print={() => paper('results')}
 	csv={(text) => download('csv', 'text/csv', text)}
-	sport80={(text) => download('sport80.csv', 'text/csv', text, '-')}
+	sport80={(text) => download('british-fencing.csv', 'text/csv', text, '-')}
 	usfa={(text) => download('usafencing.csv', 'text/csv', text, '-')}
 	xml={isSparring
 		? undefined
