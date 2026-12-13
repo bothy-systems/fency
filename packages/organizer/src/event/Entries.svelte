@@ -60,7 +60,10 @@
 	import RosterPrivacy from './RosterPrivacy.svelte';
 	let adding = $state(false);
 	let lookup = $state('');
-	async function startAdd() {
+	export function canAdd() {
+		return ready && !composing;
+	}
+	export async function startAdd() {
 		lookup = !entered.some(rosterMatches(finding)) ? finding.trim() : '';
 		adding = true;
 		finding = '';
@@ -245,7 +248,7 @@
 							</select>
 						</label>
 					{/if}
-					<button type="button" class="button quiet" disabled={!ready} onclick={startAdd}
+					<button type="button" class="button quiet" data-add disabled={!ready} onclick={startAdd}
 						>{t('import_add_one')}</button
 					>
 					{#if paper || hereCount}

@@ -28,7 +28,7 @@ export type Readiness = {
 	short?: string;
 	attention?: boolean;
 	progress?: { fenced: number; bouts: number };
-	target?: 'score' | 'draw' | 'check' | 'barrage';
+	target?: 'score' | 'draw' | 'check' | 'add' | 'barrage';
 	pool?: number;
 };
 /** Project the same task on the overview and event screen using actual stage eligibility. */
@@ -122,24 +122,35 @@ export function readiness(
 			: { part: 'format', say: t('format_2f3436') };
 	const exempt = exemptFrom(plan(log, id), list, entered);
 	const eligible = stageSeeds(next, present, exempt, () => 0).order.length;
+	const missing = entered.filter((f) => !f.present && !exempt.includes(f.id)).length;
 	if (!canStart(next, eligible)) {
 		if (current) return { part: stageTab(current), say: t('ux_review'), attention: true };
+		if (!present.length && missing >= minimumFor(next))
+			return {
+				part: 'entries',
+				target: 'check',
+				short: t('shell_checkin') + ' · ' + count,
+				say: t('next_check_in', { value1: entered.length })
+			};
+		const needed = minimumFor(next) - eligible;
+		// Only recommend checking people in when the eligible roster can actually fill the draw.
+		const add = needed > missing;
+		const stage = next.kind === 'pools' ? t('pools_d46fbd') : t('direct_elimination_0df0c0');
+		const action = add
+			? t(team ? 'draw_add_teams' : 'draw_add_fencers', { count: needed - missing })
+			: t(team ? 'draw_check_teams' : 'draw_check_fencers', { count: needed });
 		return {
 			part: 'entries',
-			target: 'check',
-			attention: present.length > 0,
-			short: present.length ? undefined : t('shell_checkin') + ' · ' + entered.length,
-			say: present.length
-				? t('ux_need', { value1: minimumFor(next) - eligible })
-				: t('next_check_in', { value1: entered.length })
+			target: add ? 'add' : 'check',
+			attention: true,
+			say: stage + ' · ' + action
 		};
 	}
-	const missing = entered.filter((f) => !f.present && !exempt.includes(f.id)).length;
 	if (!current && missing)
 		return {
 			part: 'entries',
 			target: 'check',
-			say: t('ux_missing', { value1: missing }),
+			say: t('shell_checkin') + ' · ' + count,
 			attention: true
 		};
 	return {
@@ -164,7 +175,8 @@ export function focusTask(task: Readiness) {
 	const section = document.querySelector(
 		'main section:not(.away)[aria-labelledby="' + task.part + '"]'
 	);
-	const selector = task.target === 'draw' ? '[data-draw]' : '[data-check]';
+	const selector =
+		task.target === 'draw' ? '[data-draw]' : task.target === 'add' ? '[data-add]' : '[data-check]';
 	const field =
 		(task.target === 'score' || task.target === 'barrage') && section
 			? nextScore(section)

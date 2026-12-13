@@ -1696,7 +1696,22 @@
 	"organizer_resend_code": "Send a new code",
 	"organizer_code_resent": "Sent a new code. Earlier codes no longer work.",
 	"ux_remaining": "Remaining · {value1}",
-	"ux_need": "Still needed · {value1}",
+	"draw_add_fencers": {
+		"one": "Add {count} more fencer",
+		"other": "Add {count} more fencers"
+	},
+	"draw_add_teams": {
+		"one": "Add {count} more team",
+		"other": "Add {count} more teams"
+	},
+	"draw_check_fencers": {
+		"one": "Check in {count} more fencer",
+		"other": "Check in {count} more fencers"
+	},
+	"draw_check_teams": {
+		"one": "Check in {count} more team",
+		"other": "Check in {count} more teams"
+	},
 	"ux_missing": "Missing · {value1}",
 	"ux_review": "Review",
 	"ux_score": "Next score",

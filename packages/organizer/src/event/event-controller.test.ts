@@ -277,7 +277,7 @@ it('refreshes just the affected event and omits imported events from next action
 	);
 	const after = project(log.read(), events);
 	expect(after.get('e1')).toBe(restored.get('e1'));
-	expect(after.get('e2')).toMatchObject({ target: 'check' });
+	expect(after.get('e2')).toMatchObject({ target: 'add', say: 'Pools · Add 2 more fencers' });
 	expect(project(log.read(), events.slice(1)).has('e1')).toBe(false);
 });
 it('waits for a legal pool and reviews absences before recommending a draw', () => {
@@ -296,12 +296,34 @@ it('waits for a legal pool and reviews absences before recommending a draw', () 
 			})
 		);
 		if (id === 'a' || id === 'b') log.write(...put('present', 'e1', id, true));
+		if (id === 'a') {
+			expect(current()).toMatchObject({ target: 'add', say: 'Pools · Add 2 more fencers' });
+			expect(readiness(log.read(), 'e1', false, organizer.i18n.t, undefined, true).say).toBe(
+				'Pools · Add 2 more teams'
+			);
+		}
+		if (id === 'b')
+			expect(current()).toMatchObject({ target: 'add', say: 'Pools · Add 1 more fencer' });
 	}
-	expect(current().target).toBe('check');
+	expect(current()).toMatchObject({ target: 'check', say: 'Pools · Check in 1 more fencer' });
+	expect(readiness(log.read(), 'e1', false, organizer.i18n.t, undefined, true).say).toBe(
+		'Pools · Check in 1 more team'
+	);
+
 	log.write(...put('present', 'e1', 'c', true));
-	expect(current()).toMatchObject({ part: 'entries', attention: true });
+	expect(current()).toMatchObject({
+		part: 'entries',
+		attention: true,
+		say: 'Check-in · 3 here of 4 entered'
+	});
 	log.write(...put('present', 'e1', 'd', true));
 	expect(current()).toMatchObject({ part: 'pools', target: 'draw' });
+	log.write(...put('rounds', 'e1', [{ kind: 'de', hits: 15, third: false }]));
+	for (const id of ['b', 'c', 'd']) log.write(...put('present', 'e1', id, false));
+	expect(current()).toMatchObject({
+		target: 'check',
+		say: 'Direct elimination · Check in 1 more fencer'
+	});
 });
 const row = (place: string, time: string) => ({
 	place,

@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Send en ny kode",
 	"organizer_code_resent": "Ny kode er sendt. Tidligere koder fungerer ikke lenger.",
 	"ux_remaining": "Gjenstår · {value1}",
-	"ux_need": "Trenger fortsatt · {value1}",
+	"draw_add_fencers": {
+		"one": "Legg til {count} fekter til",
+		"other": "Legg til {count} fektere til"
+	},
+	"draw_add_teams": {
+		"one": "Legg til {count} lag til",
+		"other": "Legg til {count} lag til"
+	},
+	"draw_check_fencers": {
+		"one": "Sjekk inn {count} fekter til",
+		"other": "Sjekk inn {count} fektere til"
+	},
+	"draw_check_teams": {
+		"one": "Sjekk inn {count} lag til",
+		"other": "Sjekk inn {count} lag til"
+	},
 	"ux_missing": "Fraværende · {value1}",
 	"ux_review": "Se gjennom",
 	"ux_score": "Neste resultat",

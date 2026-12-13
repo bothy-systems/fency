@@ -1670,7 +1670,22 @@
 	"organizer_resend_code": "新しいコードを送信",
 	"organizer_code_resent": "新しいコードを送信しました。以前のコードは無効になります。",
 	"ux_remaining": "残り · {value1}",
-	"ux_need": "あと必要 · {value1}",
+	"draw_add_fencers": {
+		"one": "あと{count}名の選手を追加",
+		"other": "あと{count}名の選手を追加"
+	},
+	"draw_add_teams": {
+		"one": "あと{count}チームを追加",
+		"other": "あと{count}チームを追加"
+	},
+	"draw_check_fencers": {
+		"one": "あと{count}名の選手の受付を完了",
+		"other": "あと{count}名の選手の受付を完了"
+	},
+	"draw_check_teams": {
+		"one": "あと{count}チームの受付を完了",
+		"other": "あと{count}チームの受付を完了"
+	},
 	"ux_missing": "未受付 · {value1}",
 	"ux_review": "確認",
 	"ux_score": "次のスコア",

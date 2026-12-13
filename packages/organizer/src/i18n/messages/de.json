@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Neuen Code senden",
 	"organizer_code_resent": "Ein neuer Code wurde gesendet. Frühere Codes funktionieren nicht mehr.",
 	"ux_remaining": "Verbleibend · {value1}",
-	"ux_need": "Noch benötigt · {value1}",
+	"draw_add_fencers": {
+		"one": "Noch {count} Fechter hinzufügen",
+		"other": "Noch {count} Fechter hinzufügen"
+	},
+	"draw_add_teams": {
+		"one": "Noch {count} Team hinzufügen",
+		"other": "Noch {count} Teams hinzufügen"
+	},
+	"draw_check_fencers": {
+		"one": "Noch {count} Fechter einchecken",
+		"other": "Noch {count} Fechter einchecken"
+	},
+	"draw_check_teams": {
+		"one": "Noch {count} Team einchecken",
+		"other": "Noch {count} Teams einchecken"
+	},
 	"ux_missing": "Abwesend · {value1}",
 	"ux_review": "Prüfen",
 	"ux_score": "Nächstes Ergebnis",

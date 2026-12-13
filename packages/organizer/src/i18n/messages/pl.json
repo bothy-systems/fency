@@ -1741,7 +1741,30 @@
 	"organizer_resend_code": "Wyślij nowy kod",
 	"organizer_code_resent": "Wysłano nowy kod. Poprzednie kody już nie działają.",
 	"ux_remaining": "Pozostało · {value1}",
-	"ux_need": "Jeszcze potrzeba · {value1}",
+	"draw_add_fencers": {
+		"one": "Dodaj jeszcze {count} zawodnika",
+		"few": "Dodaj jeszcze {count} zawodników",
+		"many": "Dodaj jeszcze {count} zawodników",
+		"other": "Dodaj jeszcze {count} zawodników"
+	},
+	"draw_add_teams": {
+		"one": "Dodaj jeszcze {count} drużynę",
+		"few": "Dodaj jeszcze {count} drużyny",
+		"many": "Dodaj jeszcze {count} drużyny",
+		"other": "Dodaj jeszcze {count} drużyny"
+	},
+	"draw_check_fencers": {
+		"one": "Potwierdź obecność jeszcze {count} zawodnika",
+		"few": "Potwierdź obecność jeszcze {count} zawodników",
+		"many": "Potwierdź obecność jeszcze {count} zawodników",
+		"other": "Potwierdź obecność jeszcze {count} zawodników"
+	},
+	"draw_check_teams": {
+		"one": "Potwierdź obecność jeszcze {count} drużyny",
+		"few": "Potwierdź obecność jeszcze {count} drużyn",
+		"many": "Potwierdź obecność jeszcze {count} drużyn",
+		"other": "Potwierdź obecność jeszcze {count} drużyn"
+	},
 	"ux_missing": "Nieobecni · {value1}",
 	"ux_review": "Sprawdź",
 	"ux_score": "Następny wynik",

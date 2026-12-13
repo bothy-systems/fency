@@ -13,6 +13,7 @@
 		changed,
 		clashes,
 		next,
+		onadd,
 		onopen
 	}: {
 		undo?: Snippet;
@@ -21,6 +22,7 @@
 		changed: boolean;
 		clashes: number;
 		next: Readiness;
+		onadd: () => void;
 		onopen: (part: string) => void;
 	} = $props();
 	async function follow(event: MouseEvent) {
@@ -61,6 +63,8 @@
 						>{next.pool ? t('pool_value1_29a55d', { value1: next.pool }) : t('ux_score')}
 						<span aria-hidden="true">→</span></button
 					>
+				{:else if next.target === 'add'}
+					<button class="button compact" onclick={onadd}>{t('add_this_fencer_858b00')}</button>
 				{:else if next.target === 'check' && next.attention}
 					<button
 						class="button compact"

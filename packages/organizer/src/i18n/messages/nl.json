@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Stuur een nieuwe code",
 	"organizer_code_resent": "Nieuwe code verzonden. Eerdere codes werken niet meer.",
 	"ux_remaining": "Resterend · {value1}",
-	"ux_need": "Nog nodig · {value1}",
+	"draw_add_fencers": {
+		"one": "Nog {count} schermer toevoegen",
+		"other": "Nog {count} schermers toevoegen"
+	},
+	"draw_add_teams": {
+		"one": "Nog {count} team toevoegen",
+		"other": "Nog {count} teams toevoegen"
+	},
+	"draw_check_fencers": {
+		"one": "Nog {count} schermer inchecken",
+		"other": "Nog {count} schermers inchecken"
+	},
+	"draw_check_teams": {
+		"one": "Nog {count} team inchecken",
+		"other": "Nog {count} teams inchecken"
+	},
 	"ux_missing": "Afwezig · {value1}",
 	"ux_review": "Controleren",
 	"ux_score": "Volgende score",

@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Invia un nuovo codice",
 	"organizer_code_resent": "Nuovo codice inviato. I codici precedenti non funzionano più.",
 	"ux_remaining": "Rimanenti · {value1}",
-	"ux_need": "Ancora necessari · {value1}",
+	"draw_add_fencers": {
+		"one": "Aggiungi ancora {count} schermidore",
+		"other": "Aggiungi ancora {count} schermidori"
+	},
+	"draw_add_teams": {
+		"one": "Aggiungi ancora {count} squadra",
+		"other": "Aggiungi ancora {count} squadre"
+	},
+	"draw_check_fencers": {
+		"one": "Conferma la presenza di {count} altro schermidore",
+		"other": "Conferma la presenza di altri {count} schermidori"
+	},
+	"draw_check_teams": {
+		"one": "Conferma la presenza di {count} altra squadra",
+		"other": "Conferma la presenza di altre {count} squadre"
+	},
 	"ux_missing": "Assenti · {value1}",
 	"ux_review": "Verifica",
 	"ux_score": "Prossimo risultato",

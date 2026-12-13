@@ -1694,7 +1694,22 @@
 	"organizer_resend_code": "Skicka en ny kod",
 	"organizer_code_resent": "En ny kod har skickats. Tidigare koder fungerar inte längre.",
 	"ux_remaining": "Återstår · {value1}",
-	"ux_need": "Behövs ännu · {value1}",
+	"draw_add_fencers": {
+		"one": "Lägg till ytterligare {count} fäktare",
+		"other": "Lägg till ytterligare {count} fäktare"
+	},
+	"draw_add_teams": {
+		"one": "Lägg till ytterligare {count} lag",
+		"other": "Lägg till ytterligare {count} lag"
+	},
+	"draw_check_fencers": {
+		"one": "Checka in ytterligare {count} fäktare",
+		"other": "Checka in ytterligare {count} fäktare"
+	},
+	"draw_check_teams": {
+		"one": "Checka in ytterligare {count} lag",
+		"other": "Checka in ytterligare {count} lag"
+	},
 	"ux_missing": "Frånvarande · {value1}",
 	"ux_review": "Granska",
 	"ux_score": "Nästa resultat",

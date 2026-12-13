@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Enviar un código nuevo",
 	"organizer_code_resent": "Se ha enviado un código nuevo. Los códigos anteriores ya no funcionan.",
 	"ux_remaining": "Pendientes · {value1}",
-	"ux_need": "Faltan · {value1}",
+	"draw_add_fencers": {
+		"one": "Añadir {count} tirador más",
+		"other": "Añadir {count} tiradores más"
+	},
+	"draw_add_teams": {
+		"one": "Añadir {count} equipo más",
+		"other": "Añadir {count} equipos más"
+	},
+	"draw_check_fencers": {
+		"one": "Confirmar la presencia de {count} tirador más",
+		"other": "Confirmar la presencia de {count} tiradores más"
+	},
+	"draw_check_teams": {
+		"one": "Confirmar la presencia de {count} equipo más",
+		"other": "Confirmar la presencia de {count} equipos más"
+	},
 	"ux_missing": "Ausentes · {value1}",
 	"ux_review": "Revisar",
 	"ux_score": "Siguiente resultado",

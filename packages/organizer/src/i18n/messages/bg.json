@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Изпрати нов код",
 	"organizer_code_resent": "Изпратен е нов код. Предишните кодове вече не работят.",
 	"ux_remaining": "Остават · {value1}",
-	"ux_need": "Необходими още · {value1}",
+	"draw_add_fencers": {
+		"one": "Добавете още {count} фехтовач",
+		"other": "Добавете още {count} фехтовачи"
+	},
+	"draw_add_teams": {
+		"one": "Добавете още {count} отбор",
+		"other": "Добавете още {count} отбора"
+	},
+	"draw_check_fencers": {
+		"one": "Отбележете още {count} присъстващ фехтовач",
+		"other": "Отбележете още {count} присъстващи фехтовачи"
+	},
+	"draw_check_teams": {
+		"one": "Отбележете още {count} присъстващ отбор",
+		"other": "Отбележете още {count} присъстващи отбора"
+	},
 	"ux_missing": "Отсъстващи · {value1}",
 	"ux_review": "Проверка",
 	"ux_score": "Следващ резултат",

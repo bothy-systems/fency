@@ -1668,7 +1668,18 @@
 	"organizer_resend_code": "发送新验证码",
 	"organizer_code_resent": "已发送新验证码。此前的验证码已失效。",
 	"ux_remaining": "剩余 · {value1}",
-	"ux_need": "还需要 · {value1}",
+	"draw_add_fencers": {
+		"other": "再添加 {count} 名选手"
+	},
+	"draw_add_teams": {
+		"other": "再添加 {count} 支队伍"
+	},
+	"draw_check_fencers": {
+		"other": "再为 {count} 名选手签到"
+	},
+	"draw_check_teams": {
+		"other": "再为 {count} 支队伍签到"
+	},
 	"ux_missing": "未签到 · {value1}",
 	"ux_review": "检查",
 	"ux_score": "下一个比分",

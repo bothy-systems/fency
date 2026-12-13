@@ -162,6 +162,7 @@
 			<span>{t('team_name_label')}</span>
 			<input
 				id="team-name"
+				data-add={!ctrl.editing ? true : undefined}
 				name="teamName"
 				required
 				maxlength="80"

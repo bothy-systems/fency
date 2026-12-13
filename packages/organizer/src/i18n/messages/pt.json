@@ -1693,7 +1693,22 @@
 	"organizer_resend_code": "Enviar um novo código",
 	"organizer_code_resent": "Novo código enviado. Os códigos anteriores deixaram de funcionar.",
 	"ux_remaining": "Restantes · {value1}",
-	"ux_need": "Ainda necessários · {value1}",
+	"draw_add_fencers": {
+		"one": "Adicionar mais {count} esgrimista",
+		"other": "Adicionar mais {count} esgrimistas"
+	},
+	"draw_add_teams": {
+		"one": "Adicionar mais {count} equipa",
+		"other": "Adicionar mais {count} equipas"
+	},
+	"draw_check_fencers": {
+		"one": "Confirmar a presença de mais {count} esgrimista",
+		"other": "Confirmar a presença de mais {count} esgrimistas"
+	},
+	"draw_check_teams": {
+		"one": "Confirmar a presença de mais {count} equipa",
+		"other": "Confirmar a presença de mais {count} equipas"
+	},
 	"ux_missing": "Ausentes · {value1}",
 	"ux_review": "Rever",
 	"ux_score": "Próximo resultado",

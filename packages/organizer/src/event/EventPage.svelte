@@ -89,6 +89,7 @@
 			(ctrl.showing !== next.part ||
 				next.target === 'score' ||
 				next.target === 'barrage' ||
+				(next.target === 'add' && roster?.canAdd()) ||
 				(next.target === 'check' && next.attention && (roster?.canReviewAbsence() ?? true)))
 	);
 	const needsBar = $derived(recommend || ctrl.changed || ctrl.clashes.length > 0);
@@ -533,6 +534,7 @@
 		{next}
 		clashes={ctrl.clashes.length}
 		onopen={ctrl.open}
+		onadd={() => roster?.startAdd()}
 	/>
 {/if}
 

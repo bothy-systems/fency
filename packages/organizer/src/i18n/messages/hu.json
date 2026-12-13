@@ -1682,7 +1682,22 @@
 	"organizer_resend_code": "Új kód küldése",
 	"organizer_code_resent": "Új kódot küldtünk. A korábbi kódok már nem érvényesek.",
 	"ux_remaining": "Hátralévő · {value1}",
-	"ux_need": "Még szükséges · {value1}",
+	"draw_add_fencers": {
+		"one": "Még {count} vívó hozzáadása",
+		"other": "Még {count} vívó hozzáadása"
+	},
+	"draw_add_teams": {
+		"one": "Még {count} csapat hozzáadása",
+		"other": "Még {count} csapat hozzáadása"
+	},
+	"draw_check_fencers": {
+		"one": "Még {count} vívó jelenlétének igazolása",
+		"other": "Még {count} vívó jelenlétének igazolása"
+	},
+	"draw_check_teams": {
+		"one": "Még {count} csapat jelenlétének igazolása",
+		"other": "Még {count} csapat jelenlétének igazolása"
+	},
 	"ux_missing": "Hiányzik · {value1}",
 	"ux_review": "Ellenőrzés",
 	"ux_score": "Következő eredmény",
