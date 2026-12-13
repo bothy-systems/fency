@@ -1,0 +1,31 @@
+import type { Fencer } from '@fency/rules/competition';
+
+import { draftChannel } from './desk-drafts.svelte.ts';
+
+/** Keep raw input, including incomplete dates and rankings. Parsing belongs to submission. */
+export function entryFields(fencer?: Fencer) {
+	return {
+		family: fencer?.family ?? '',
+		given: fencer?.given ?? '',
+		club: fencer?.club ?? '',
+		division: fencer?.division ?? '',
+		nation: fencer?.nation ?? '',
+		homeNation: fencer?.homeNation ?? '',
+		licence: fencer?.licence ?? '',
+		rating: fencer?.rating ?? '',
+		dob: fencer?.dob ?? '',
+		rank: String(fencer?.rank ?? ''),
+		second: String(fencer?.second ?? ''),
+		third: String(fencer?.third ?? ''),
+		fourth: String(fencer?.fourth ?? ''),
+		fifth: String(fencer?.fifth ?? ''),
+		gender: fencer?.gender ?? '',
+		withheld: fencer?.hidden ?? false
+	};
+}
+export const entryDraft = draftChannel<{
+	id?: string;
+	original: string;
+	fields: ReturnType<typeof entryFields>;
+	expanded: boolean;
+}>();

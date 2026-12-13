@@ -3,12 +3,12 @@
 	const { t } = useI18n();
 	import { ActionMenu, ListViewport } from '@fency/design/ui';
 	import { tick, untrack } from 'svelte';
-	import type { BfMember } from '@fency/rules/bf';
+	import { rosterMembers } from './roster-members.svelte.ts';
 	import { PLACES, put, type Fencer, type SeedingConfig } from '@fency/rules/competition';
 	import type { Gender, Weapon } from '@fency/rules/events';
 	import type { RankingSource } from '@fency/rules/rankings';
-	import { bfStatus, fetchBfBatch, isBfCompetition, isBfLicence } from './bf.ts';
-	import { orderRoster, rosterMatches } from './roster.ts';
+	import { bfStatus, isBfCompetition } from './bf.ts';
+	import { orderRoster, rankOf, rosterMatches } from './roster.ts';
 	import EntryForm from './EntryForm.svelte';
 	import Paste from './Paste.svelte';
 	import PaymentBadge, { type PaymentBadgeStatus } from './PaymentBadge.svelte';
@@ -54,7 +54,12 @@
 		id: () => string;
 	} = $props();
 	import RosterPrivacy from './RosterPrivacy.svelte';
-	let adding = $state(false);
+	import { entryDraft } from './entry-draft.ts';
+	const organizer = useOrganizer();
+	const saved = untrack(() => entryDraft(organizer, event));
+	const resumed = saved.read();
+	let form = $state<ReturnType<typeof EntryForm>>();
+	let adding = $state(!!resumed && !resumed.id);
 	let lookup = $state('');
 	export function canAdd() {
 		return ready && !composing;
@@ -125,7 +130,7 @@
 	// The sign-in sheet includes everyone, without changing the desk's active search or check-in scope.
 	const rows = $derived(printing ? ordered : listed);
 	// What the event looks up in fency.events' public records, for an event of its kind.
-	const organizer = useOrganizer();
+
 	const ask = (path: string) => organizer.api.lookup.query(path, kind);
 	// A box for each of the event's rankings, and for any a fencer has a place in already.
 	const shown = $derived(
@@ -135,21 +140,25 @@
 			...entered.map((fencer) => PLACES.findLastIndex((place) => fencer[place]) + 1)
 		)
 	);
-	let editing = $state<string | null>(null);
+	let editing = $state<string | null>(resumed?.id ?? null);
+	$effect(() => {
+		if (ready && editing && !changing) {
+			saved.clear();
+			editing = null;
+		}
+	});
 	const changing = $derived(entered.find((fencer) => fencer.id === editing));
 	const composing = $derived(adding || !!changing || !entered.length);
 	export function canReviewAbsence() {
 		return !composing && filter !== 'missing';
 	}
 	const fixed = $derived(!!changing && drawn);
-	/** A fencer's place in the first ranking, or in brackets the next they have one in. */
-	const rankOf = (fencer: Fencer) => {
-		const later = PLACES.slice(1).find((place) => fencer[place]);
-		return fencer.rank ?? (later ? `(${fencer[later]})` : '\u2014');
-	};
-
 	async function change(fencer: string) {
-		editing = fencer;
+		if (fencer !== editing) {
+			if (form && !(await form.discard())) return;
+			adding = false;
+			editing = fencer;
+		}
 		await tick();
 		document.getElementById('family')?.focus();
 	}
@@ -165,18 +174,7 @@
 		);
 	// Automatically check GBR licences against British Fencing for UK competitions only, max 4 at a time.
 	const checkBf = $derived(bf && isBfCompetition(country));
-	let bfRecords = $state<Record<string, BfMember | null | false | undefined>>({});
-	$effect(() => {
-		if (!checkBf || !ready) return;
-		const missing = [
-			...new Set(entered.filter(isBfLicence).map((fencer) => fencer.licence))
-		].filter((licence) => !untrack(() => licence in bfRecords));
-		if (!missing.length) return;
-		for (const licence of missing) bfRecords[licence] = undefined;
-		fetchBfBatch(missing, ask, (licence, record) => {
-			bfRecords[licence] = record;
-		});
-	});
+	const bfRecords = rosterMembers(() => (checkBf && ready ? entered : []), ask);
 </script>
 
 <div class="check-summary">
@@ -198,29 +196,33 @@
 <svelte:element
 	this={drawn ? 'details' : 'div'}
 	class="entries-list"
-	open={drawn ? false : undefined}
+	open={drawn ? !!resumed : undefined}
 >
 	{#if drawn}<summary>{t('the_list_of_a8a260')}</summary>{/if}
-	{#if composing}
-		<EntryForm
-			{event}
-			gender={kind.gender}
-			{bf}
-			{country}
-			{shown}
-			{entered}
-			{changing}
-			{fixed}
-			{ready}
-			{drawnIn}
-			{set}
-			{id}
-			{ask}
-			{lookup}
-			bind:directory
-			onstart={() => (adding = true)}
-			oncancel={closeForm}
-		/>
+	{#if composing && ready && (!editing || changing)}
+		{#key editing}
+			<EntryForm
+				bind:this={form}
+				{saved}
+				{event}
+				gender={kind.gender}
+				{bf}
+				{country}
+				{shown}
+				{entered}
+				{changing}
+				{fixed}
+				{ready}
+				{drawnIn}
+				{set}
+				{id}
+				{ask}
+				{lookup}
+				bind:directory
+				onstart={() => (adding = true)}
+				oncancel={closeForm}
+			/>
+		{/key}
 	{/if}
 	<ListViewport offset="calc(var(--pane-top, 0px) + var(--event-bar-height, 0px))">
 		{#snippet controls()}

@@ -2,7 +2,13 @@
 	import { tick } from 'svelte';
 	import type { EntryColumn } from '@fency/rules/competition';
 	import { useI18n } from '../i18n/index.ts';
-	import { badRank, type ImportReview, type ReviewRow, type Correction } from './import-review.ts';
+	import {
+		badRank,
+		type ImportReview,
+		type ReviewRow,
+		type Correction,
+		type EditingRow
+	} from './import-review.ts';
 	const { t } = useI18n();
 	let {
 		review,
@@ -15,9 +21,9 @@
 		columns: readonly EntryColumn[];
 		labels: Map<EntryColumn, string>;
 		onchangeRow: (index: number, change: Correction) => void;
-		editing?: number;
+		editing?: EditingRow;
 	} = $props();
-	let draft = $state<string[]>([]);
+	const draft = $derived(editing?.cells ?? []);
 	const pending = $derived(
 		review.review.filter(
 			(row) =>
@@ -35,8 +41,7 @@
 		)
 	);
 	async function edit(row: ReviewRow) {
-		draft = [...row.cells];
-		editing = row.index;
+		editing = { index: row.index, cells: [...row.cells] };
 		await tick();
 		const form = document.getElementById('edit-import-' + row.index);
 		const field =
@@ -121,7 +126,7 @@
 					>{/if}
 			{/if}
 		</div>
-		{#if editing === row.index}
+		{#if editing?.index === row.index}
 			<form id="edit-import-{row.index}" class="edit" onsubmit={(e) => save(e, row.index)}>
 				{#each columns as column, i (i)}
 					{#if column}<label
@@ -150,8 +155,10 @@
 		{#each pending as row (row.index)}{@render line(row)}{/each}{/if}
 	{#if resolved.length}
 		<details
+			open={resolved.some((r) => r.index === editing?.index)}
 			ontoggle={(e) => {
-				if (!e.currentTarget.open && resolved.some((r) => r.index === editing)) editing = undefined;
+				if (!e.currentTarget.open && resolved.some((r) => r.index === editing?.index))
+					editing = undefined;
 			}}
 		>
 			<summary>{t('import_reviewed')} · {resolved.length}</summary>

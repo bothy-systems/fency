@@ -3,6 +3,7 @@ export class ImportFile {
 	name = $state('');
 	text = $state('');
 	failed = $state(false);
+	loading = $state(false);
 	private version = 0;
 
 	clear() {
@@ -10,10 +11,12 @@ export class ImportFile {
 		this.name = '';
 		this.text = '';
 		this.failed = false;
+		this.loading = false;
 	}
 
 	async read(picked: File) {
 		this.clear();
+		this.loading = true;
 		const version = this.version;
 		try {
 			const bytes = await picked.arrayBuffer();
@@ -26,5 +29,6 @@ export class ImportFile {
 			this.failed = true;
 		}
 		this.name = picked.name;
+		this.loading = false;
 	}
 }

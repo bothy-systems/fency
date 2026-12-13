@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Live preview & column-mapping table for an uploaded or pasted entry list before committing.
-	import { badRank, type ImportReview, type Correction } from './import-review.ts';
+	import { badRank, type ImportReview, type Correction, type EditingRow } from './import-review.ts';
 	import ImportCorrections from './ImportCorrections.svelte';
 	import { useI18n } from '../i18n/index.ts';
 	import type {
@@ -23,6 +23,7 @@
 		onchangeRow,
 		preview,
 		unnamed = $bindable(),
+		editing = $bindable(),
 		oncolumn,
 		onheaded,
 		onchoose,
@@ -39,6 +40,7 @@
 		onchangeRow: (index: number, change: Correction) => void;
 		preview: ReturnType<typeof mergeEntries>;
 		unnamed: boolean;
+		editing?: EditingRow;
 		oncolumn: (index: number, next: EntryColumn) => void;
 		onheaded: (next: boolean) => void;
 		onchoose: () => void;
@@ -47,7 +49,7 @@
 	} = $props();
 
 	const parsed = $derived(review.entries);
-	let editing = $state<number>();
+
 	const previewLimit = $derived(review.review.length ? 3 : 5);
 
 	const COLUMN_OPTIONS = $derived<[EntryColumn, string][]>([

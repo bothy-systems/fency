@@ -10,8 +10,9 @@
 	let {
 		cancel,
 		confirm,
+		destructive = false,
 		eyebrow = ''
-	}: { cancel: string; confirm: string; eyebrow?: string } = $props();
+	}: { cancel: string; confirm: string; destructive?: boolean; eyebrow?: string } = $props();
 	let review = $state<{ title: string; lines: ChangeLine[] }>();
 	let resolve: ((result: boolean) => void) | undefined;
 	function finish(result = false) {
@@ -62,8 +63,14 @@
 			{/if}
 		{/each}
 		<div class="actions">
-			<button type="button" class="button quiet" onclick={() => finish()}>{cancel}</button>
-			<button type="button" class="button" onclick={() => finish(true)}>{confirm}</button>
+			<button type="button" class="button" class:quiet={!destructive} onclick={() => finish()}
+				>{cancel}</button
+			>
+			<button
+				type="button"
+				class={destructive ? 'link-button danger' : 'button'}
+				onclick={() => finish(true)}>{confirm}</button
+			>
 		</div>
 	</Modal>
 {/if}

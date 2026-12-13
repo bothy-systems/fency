@@ -8,6 +8,7 @@ import {
 	type InspectedEntries
 } from '@fency/rules/competition';
 
+export type EditingRow = { index: number; cells: string[] };
 export type Correction = { cells?: string[]; skip?: boolean };
 export type Corrections = Record<number, Correction>;
 export type ReviewRow = {
@@ -36,7 +37,8 @@ export function reviewImport(
 	columns: readonly EntryColumn[],
 	headed: boolean,
 	changes: Corrections,
-	entered: Fencer[] = []
+	entered: Fencer[] = [],
+	editing?: number
 ) {
 	const rows: ReviewRow[] = [];
 	const entries: Details[] = [];
@@ -103,7 +105,8 @@ export function reviewImport(
 					r.duplicate !== undefined ||
 					r.paired ||
 					r.skipped ||
-					r.corrected
+					r.corrected ||
+					r.index === editing
 			)
 		: [];
 	review.sort((a, b) => (a.duplicate ?? a.index) - (b.duplicate ?? b.index));

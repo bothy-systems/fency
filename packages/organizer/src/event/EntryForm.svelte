@@ -2,7 +2,7 @@
 	// "Add one fencer" / edit fencer form extracted from Entries.svelte, with smart locale/event
 	// autocomplete for inline fencer lookup, club-to-region autofill, region/division, nation, and USA ratings.
 	import { flushSync, untrack } from 'svelte';
-	import { Autocomplete, type AutocompleteOption } from '@fency/design/ui';
+	import { ConfirmChange, Autocomplete, type AutocompleteOption } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
 	import { PLACES, put, type Fencer } from '@fency/rules/competition';
@@ -21,7 +21,9 @@
 	import { readEntryForm } from './bouts.ts';
 	import FromCountry from './FromCountry.svelte';
 
+	import { entryFields, type entryDraft } from './entry-draft.ts';
 	let {
+		saved,
 		directory = $bindable(),
 		lookup,
 		onstart,
@@ -40,6 +42,7 @@
 		ask,
 		oncancel
 	}: {
+		saved: ReturnType<typeof entryDraft>;
 		directory?: HTMLInputElement;
 		lookup: string;
 		onstart: () => void;
@@ -67,34 +70,36 @@
 		t('ranking_fifth')
 	];
 
-	type Draft = {
-		family: string;
-		given: string;
-		club: string;
-		division: string;
-		nation: string;
-		homeNation: string;
-		licence: string;
-		rating: string;
-	};
-	const draftFrom = (fencer?: Fencer): Draft => ({
-		family: fencer?.family ?? '',
-		given: fencer?.given ?? '',
-		club: fencer?.club ?? '',
-		division: fencer?.division ?? '',
-		nation: fencer?.nation ?? '',
-		homeNation: fencer?.homeNation ?? '',
-		licence: fencer?.licence ?? '',
-		rating: fencer?.rating ?? ''
+	const initial = untrack(() => entryFields(changing));
+	const resume = untrack(() => saved.read());
+	let restored = $state(!!resume);
+	const original = resume?.original ?? JSON.stringify(initial);
+	let draft = $state(resume?.fields ?? initial);
+	let expanded = $state(resume?.expanded ?? false);
+	let confirmation: ReturnType<typeof ConfirmChange>;
+	const dirty = $derived(JSON.stringify(draft) !== original);
+	const stale = $derived.by(() => {
+		if (!changing) return false;
+		const live = entryFields(changing);
+		if (JSON.stringify(live) !== original) return true;
+		// A second desk may have drawn pools since the form was opened.
+		const protectedFields = ['club', 'division', 'rating', ...PLACES] as const;
+		return fixed && protectedFields.some((key) => draft[key] !== live[key]);
 	});
-	let expanded = $state(false);
-	let draft = $state<Draft>(draftFrom());
-	// Sync may replace a fencer object while the organiser is typing.
-	const editingId = $derived(changing?.id);
 	$effect(() => {
-		draft = editingId ? untrack(() => draftFrom(changing)) : draftFrom();
+		if (dirty) saved.save({ id: changing?.id, original, fields: $state.snapshot(draft), expanded });
+		else saved.clear();
 	});
-
+	export async function discard() {
+		if (dirty && !(await confirmation.ask(t('entry_discard_question'), []))) return false;
+		saved.clear();
+		return true;
+	}
+	async function close() {
+		if (!(await discard())) return;
+		if (!changing) draft = entryFields();
+		oncancel();
+	}
 	const regionCountry = $derived(draft.nation.trim().toUpperCase() || country);
 	const isUsa = $derived(regionCountry.trim().toUpperCase() === 'USA');
 	const showRating = $derived(
@@ -248,6 +253,7 @@
 	function add(submitted: SubmitEvent) {
 		submitted.preventDefault();
 		const form = submitted.currentTarget as HTMLFormElement;
+		if (stale) return;
 		const fencer = readEntryForm(form, FIELDS, changing);
 		if (!fencer) return;
 		if (!changing) onstart();
@@ -255,13 +261,22 @@
 		form.reset();
 		suppressLookupFor = '';
 		inlineMatches = [];
-		draft = draftFrom();
+		saved.clear();
+		restored = false;
+		if (!changing) draft = entryFields();
 		if (changing) oncancel();
 		else form.family.focus();
 	}
 </script>
 
 <!-- One place to add a fencer: found by name in a country's results, or typed in. -->
+<ConfirmChange
+	destructive
+	eyebrow={changing?.name ?? t('import_add_one')}
+	bind:this={confirmation}
+	confirm={t('entry_discard')}
+	cancel={t('card_cancel')}
+/>
 <section
 	oninput={() => {
 		if (!changing) onstart();
@@ -271,8 +286,11 @@
 >
 	<div class="form-title">
 		<h3 id="adding">{changing?.name ?? t('import_add_one')}</h3>
-		{#if !changing && entered.length}<button type="button" class="link-button" onclick={oncancel}
-				>{t('derive_close')}</button
+		{#if restored && dirty && !stale}<small role="status">{t('entry_resumed')}</small>{/if}
+		{#if !changing && (entered.length || dirty)}<button
+				type="button"
+				class="link-button"
+				onclick={close}>{dirty ? t('entry_discard') : t('derive_close')}</button
 			>{/if}
 	</div>
 	{#if !changing}
@@ -290,6 +308,8 @@
 				{ask}
 			/>
 		</fieldset>
+	{/if}
+	{#if stale}<p class="error" role="alert">{t('entry_stale')}</p>
 	{/if}
 	<form id="fencer" onsubmit={add}>
 		<div class="entry-fields" class:compact={!expanded && !changing}>
@@ -408,7 +428,7 @@
 							oninvalid={() => flushSync(() => (expanded = true))}
 							pattern={ranked(field) ? '[0-9]*' : undefined}
 							placeholder={fieldPlaceholder(field)}
-							value={changing?.[field] ?? ''}
+							bind:value={draft[field]}
 							disabled={fieldDisabled}
 						/>
 					{/if}
@@ -421,7 +441,7 @@
 						id="entry-gender"
 						name="gender"
 						aria-label={t('derive_gender_field')}
-						value={changing?.gender ?? ''}
+						bind:value={draft.gender}
 						disabled={!ready}
 					>
 						<option value=""></option>
@@ -433,7 +453,7 @@
 		</div>
 
 		<div class="filter-actions">
-			<button class="button quiet" disabled={!ready}
+			<button class="button quiet" disabled={!ready || stale}
 				>{changing ? t('save_the_change_d4566a') : t('add_this_fencer_858b00')}</button
 			>
 			{#if !changing}
@@ -444,28 +464,24 @@
 					onclick={() => (expanded = !expanded)}>{t('more_d47d7c')} {expanded ? '−' : '+'}</button
 				>
 			{:else}
-				<button type="button" class="link-button" onclick={oncancel}>
+				<button type="button" class="link-button" onclick={close}>
 					{t('leave_them_as_32512b')}
 				</button>
 			{/if}
-			{#if changing && !drawnIn.has(changing.id)}
+			{#if changing && !stale && !drawnIn.has(changing.id)}
 				<button
 					type="button"
 					class="link-button danger"
 					aria-label={t('remove_value1_0ab4d0', { value1: changing.name })}
 					onclick={() => {
+						saved.clear();
 						void set([put('fencer', event, changing.id, null)]);
 						oncancel();
 					}}>{t('remove_c3812f')}</button
 				>
 			{/if}
 			<label class="check withheld">
-				<input
-					type="checkbox"
-					name="withheld"
-					checked={changing?.hidden ?? false}
-					disabled={!ready}
-				/>
+				<input type="checkbox" name="withheld" bind:checked={draft.withheld} disabled={!ready} />
 				<span>{t('name_not_published_b5ee23')}</span>
 				<span class="sr-only"> ({t('keep_their_name_ec9a9b')})</span>
 			</label>
@@ -482,8 +498,14 @@
 	.form-title {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		flex-wrap: wrap;
 		gap: var(--space-2);
+	}
+	.form-title small {
+		color: var(--ink-soft);
+	}
+	.form-title button {
+		margin-inline-start: auto;
 	}
 	.entry-form h3 {
 		font-size: var(--text);

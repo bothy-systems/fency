@@ -1,4 +1,4 @@
-import { compareRank, type Fencer, type SeedingConfig } from '@fency/rules/competition';
+import { PLACES, compareRank, type Fencer, type SeedingConfig } from '@fency/rules/competition';
 
 /** Fold name punctuation and accents consistently at check-in and in the ready queue. */
 export const searchText = (text: string) =>
@@ -44,3 +44,9 @@ export function orderRoster(
 			(seeds.get(a.id) ?? Infinity) - (seeds.get(b.id) ?? Infinity) || compareRank(a, b, seeding)
 	);
 }
+
+/** A fencer's place in the first ranking, or in brackets the next they have one in. */
+export const rankOf = (fencer: Fencer) => {
+	const later = PLACES.slice(1).find((place) => fencer[place]);
+	return fencer.rank ?? (later ? `(${fencer[later]})` : '\u2014');
+};
