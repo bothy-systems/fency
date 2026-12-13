@@ -13,6 +13,9 @@
 	// Native toggle events are queued. Install dismissal handlers before the next keypress.
 	function toggle(event: MouseEvent) {
 		event.preventDefault();
+		// Safari may leave the previous input focused. Commit its edit before
+		// evaluating menu actions such as discarding a draw with scores.
+		if (!open) trigger.focus({ preventScroll: true });
 		open = !open;
 	}
 	function close() {
@@ -57,14 +60,15 @@
 		position();
 		document.addEventListener('pointerdown', outside);
 		document.addEventListener('focusin', outside);
-		document.addEventListener('click', select, true);
+		// Let the action run before dismissing its menu and restoring focus.
+		document.addEventListener('click', select);
 		document.addEventListener('keydown', escape, true);
 		window.addEventListener('resize', position);
 		window.addEventListener('scroll', position, true);
 		return () => {
 			document.removeEventListener('pointerdown', outside);
 			document.removeEventListener('focusin', outside);
-			document.removeEventListener('click', select, true);
+			document.removeEventListener('click', select);
 			document.removeEventListener('keydown', escape, true);
 			window.removeEventListener('resize', position);
 			window.removeEventListener('scroll', position, true);
@@ -75,6 +79,10 @@
 <details class="action-menu no-print" bind:this={root} bind:open>
 	<summary
 		bind:this={trigger}
+		onmousedown={(event) => {
+			// A blur can reflow the toolbar. Transfer focus on click, after pointerup.
+			if (event.button === 0) event.preventDefault();
+		}}
 		onclick={toggle}
 		class:compact
 		aria-label={compact ? label : undefined}
@@ -148,6 +156,8 @@
 	}
 	div :global(.danger) {
 		color: var(--bad);
+	}
+	div :global(.danger:not(:first-child)) {
 		border-top: 1px solid var(--rule);
 	}
 	div :global(:disabled) {

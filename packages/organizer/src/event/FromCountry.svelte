@@ -67,6 +67,7 @@
 	// Asked as it's typed (debounced) or immediately on submit: the newest answer only.
 	let asked = 0;
 	async function search(words: string, from: string, nth: number) {
+		if (nth !== asked) return;
 		searching = true;
 		failed = false;
 		bfFailed = false;
@@ -133,16 +134,15 @@
 	$effect(() => {
 		const words = typed.trim();
 		const from = nation;
-		if (words.length < 3) {
-			asked++;
-			found = [];
-			searching = false;
-			searched = false;
-			failed = false;
-			bfFailed = false;
-			return;
-		}
+		// Never leave a previous query's Add buttons live during the debounce.
 		const nth = ++asked;
+		found = [];
+		searched = false;
+		failed = false;
+		bfFailed = false;
+		searching = words.length >= 3;
+		if (words.length < 3) return;
+		added = '';
 		const timer = setTimeout(() => void search(words, from, nth), 200);
 		return () => clearTimeout(timer);
 	});

@@ -4,17 +4,11 @@
 	import { ActionMenu, ListViewport } from '@fency/design/ui';
 	import { tick, untrack } from 'svelte';
 	import type { BfMember } from '@fency/rules/bf';
-	import {
-		compareRank,
-		PLACES,
-		put,
-		type Fencer,
-		type SeedingConfig
-	} from '@fency/rules/competition';
+	import { PLACES, put, type Fencer, type SeedingConfig } from '@fency/rules/competition';
 	import type { Gender, Weapon } from '@fency/rules/events';
 	import type { RankingSource } from '@fency/rules/rankings';
 	import { bfStatus, fetchBfBatch, isBfCompetition, isBfLicence } from './bf.ts';
-	import { rosterMatches } from './roster.ts';
+	import { orderRoster, rosterMatches } from './roster.ts';
 	import EntryForm from './EntryForm.svelte';
 	import Paste from './Paste.svelte';
 	import PaymentBadge, { type PaymentBadgeStatus } from './PaymentBadge.svelte';
@@ -35,6 +29,7 @@
 		drawnIn,
 		drawn,
 		sparring = false,
+		printing = false,
 		paper,
 		set,
 		id
@@ -53,6 +48,7 @@
 		drawnIn: Set<string>;
 		drawn: boolean;
 		sparring?: boolean;
+		printing?: boolean;
 		paper?: (part: string) => unknown;
 		set: (sets: [string, unknown][]) => unknown;
 		id: () => string;
@@ -72,16 +68,27 @@
 		directory?.focus();
 	}
 	async function closeForm() {
+		const edited = editing;
 		adding = false;
 		lookup = '';
 		editing = null;
 		await tick();
+		// A corrected name or licence may no longer match the original search.
+		const updated = entered.find((f) => f.id === edited);
+		if (updated && !rosterMatches(finding)(updated)) finding = '';
 		search?.focus();
 	}
 	let finding = $state('');
 	let filter = $state<'all' | 'here' | 'missing'>('all');
 	let directory = $state<HTMLInputElement>();
 	let search = $state<HTMLInputElement>();
+	// Removing or undoing the last entry hides the search controls.
+	$effect(() => {
+		if (!entered.length) {
+			finding = '';
+			filter = 'all';
+		}
+	});
 	const filtered = $derived(!!finding.trim() || filter !== 'all');
 	function review() {
 		if (composing) return;
@@ -105,20 +112,18 @@
 
 	let sort = $state<'name' | 'seeding'>('name');
 	const anySeeded = $derived(seeds.size > 0);
+	const ordered = $derived(orderRoster(entered, sort, seeds, seeding));
 	const listed = $derived.by(() => {
 		const matches = rosterMatches(finding);
-		const matching = entered.filter(
+		return ordered.filter(
 			(fencer) =>
 				fencer.id === editing ||
 				((filter === 'all' || (filter === 'here') === (fencer.present || drawnIn.has(fencer.id))) &&
 					matches(fencer))
 		);
-		if (sort !== 'seeding' || !anySeeded) return matching;
-		return matching.toSorted(
-			(a, b) =>
-				(seeds.get(a.id) ?? Infinity) - (seeds.get(b.id) ?? Infinity) || compareRank(a, b, seeding)
-		);
 	});
+	// The sign-in sheet includes everyone, without changing the desk's active search or check-in scope.
+	const rows = $derived(printing ? ordered : listed);
 	// What the event looks up in fency.events' public records, for an event of its kind.
 	const organizer = useOrganizer();
 	const ask = (path: string) => organizer.api.lookup.query(path, kind);
@@ -254,15 +259,7 @@
 					{#if paper || hereCount}
 						<ActionMenu label={t('more_d47d7c')} align="end">
 							{#if paper}
-								<button
-									type="button"
-									class="link-button"
-									onclick={() => {
-										finding = '';
-										filter = 'all';
-										paper('entries');
-									}}
-								>
+								<button type="button" class="link-button" onclick={() => paper('entries')}>
 									{t('desk_print')}
 								</button>
 							{/if}
@@ -274,7 +271,7 @@
 				</div>
 			{/if}
 		{/snippet}
-		{#if filtered && !listed.length}<p role="status">
+		{#if filtered && !rows.length}<p role="status">
 				{t('find_fencer_none')}
 				<button
 					class="link-button"
@@ -285,8 +282,8 @@
 					}}>{t('import_clear')}</button
 				>
 			</p>{/if}
-		{#if listed.length}
-			<div data-part="entries" class="scroll">
+		{#if entered.length}
+			<div data-part="entries" class="scroll" hidden={!rows.length}>
 				<table class="entries">
 					<thead>
 						<tr>
@@ -298,7 +295,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each listed as fencer (fencer.id)}
+						{#each rows as fencer (fencer.id)}
 							{@const flag = checkBf ? bfStatus(fencer, bfRecords[fencer.licence], t) : null}
 							<tr class:here={fencer.present || drawnIn.has(fencer.id)}>
 								<td>

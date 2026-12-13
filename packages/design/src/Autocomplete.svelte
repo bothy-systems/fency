@@ -36,6 +36,7 @@
 		ariaInvalid,
 		limit = 24,
 		minChars = 0,
+		preferAbove = false,
 		filter = true,
 		onselect,
 		oninput,
@@ -64,6 +65,7 @@
 		ariaInvalid?: boolean | 'true' | 'false';
 		limit?: number;
 		minChars?: number;
+		preferAbove?: boolean;
 		filter?: boolean;
 		onselect?: (option: AutocompleteOption) => void;
 		oninput?: (value: string) => void;
@@ -169,7 +171,8 @@
 		const left = Math.max(vLeft + margin, Math.min(rect.left, vLeft + vw - width - margin));
 		const spaceBelow = vTop + vh - rect.bottom - 10;
 		const spaceAbove = rect.top - vTop - 10;
-		const flipAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+		const flipAbove =
+			(preferAbove && spaceAbove >= 120) || (spaceBelow < 180 && spaceAbove > spaceBelow);
 		const maxHeight = Math.min(260, Math.max(120, flipAbove ? spaceAbove : spaceBelow));
 
 		if (flipAbove) {

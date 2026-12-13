@@ -37,6 +37,10 @@
 	// The sheet is typed as it's written on paper: each fencer's own box against an opponent, V or
 	// D and their hits ("V" alone is a win at the target). A bout is scored once both its boxes are.
 	let halves = $state<Record<string, [Half | null, Half | null]>>({});
+	/** Cancelled priority reviews leave the stored result unchanged, so clear the draft on selection. */
+	export function clearPending(key: string) {
+		delete halves[key];
+	}
 	let unread = $state('');
 	let active = $state('');
 	const boutOf = (row: number, column: number) =>

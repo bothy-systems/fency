@@ -24,4 +24,6 @@ it('matches spaced licence digits together without combining them with a club nu
 	for (const query of ['108567', '108 567', '10 8567'])
 		expect(rosterMatches(query)(fencer)).toBe(true);
 	expect(rosterMatches('42 108')(fencer)).toBe(false);
+	expect(rosterMatches('42')(fencer)).toBe(false);
+	expect(rosterMatches('salle 42')(fencer)).toBe(true);
 });

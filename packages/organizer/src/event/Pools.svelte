@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ActionMenu } from '@fency/design/ui';
+	import PoolActions from './PoolActions.svelte';
 	import { tick } from 'svelte';
 	let moving = $state(false);
 	async function startMove() {
@@ -136,7 +136,6 @@
 	const tag = $derived(round > 1 ? `-${round}` : '');
 	const tabId = $derived(poolTab(round));
 	const upcoming = $derived(stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding));
-	let asking = $state(false);
 	let shuffleSheet = $state(false);
 	const namesFor = (ids: string[]) =>
 		entered
@@ -232,49 +231,21 @@
 			})}
 		</p>
 	{/each}
-	<div
-		class="work-tools no-print"
-		class:quietTools={incomplete && drawn.fenced < drawn.bouts && !asking}
-	>
+	<div class="work-tools no-print" class:quietTools={incomplete && drawn.fenced < drawn.bouts}>
 		<button class="button quiet" onclick={() => paper(`pools${tag}`)}
 			>{t('print_the_pool_076170')}</button
 		>
+		{@render give(
+			drawn.pools.flatMap((pool) => (pool.second ? [pool, pool.second] : [pool])),
+			t('give_the_pools_998bb2')
+		)}
+		<PoolActions {drawn} {startMove} discard={() => discard(round)} />
+		<!-- Saving a score on blur must not move More between pointerdown and click. -->
 		{#if stage.barrage && !stage.barrage.complete}
 			<a class="button" href="#barrage-{stage.barrage.draw}">{t('pools_see_barrage')}</a>
 		{:else if drawn.fenced || drawn.out.length}
 			<a class="button {drawn.fenced === drawn.bouts ? '' : 'quiet'}" href="#ranking{tag}"
 				>{t('pools_see_ranking')}</a
-			>
-		{/if}
-		{@render give(
-			drawn.pools.flatMap((pool) => (pool.second ? [pool, pool.second] : [pool])),
-			t('give_the_pools_998bb2')
-		)}
-		{#if asking}
-			<span class="error">
-				<span role="alert">
-					{t('this_removes_the_9bcc36_plural', {
-						value1: drawn.fenced,
-						count: drawn.fenced
-					})}
-				</span>
-				<button class="button quiet" onclick={() => (discard(round), (asking = false))}>
-					{t('yes_throw_the_95d4a0')}
-				</button>
-				<button class="link-button" onclick={() => (asking = false)}>{t('keep_it_fdce5d')}</button>
-			</span>
-		{:else}
-			<ActionMenu label={t('more_d47d7c')} align="end">
-				{#if drawn.pools.length > 1}<button type="button" onclick={startMove}
-						>{t('move_a_fencer_22ddfe')}</button
-					>{/if}
-				<button
-					type="button"
-					class="danger"
-					onclick={() => (drawn.fenced ? (asking = true) : discard(round))}
-				>
-					{t('throw_this_draw_a31050')}
-				</button></ActionMenu
 			>
 		{/if}
 	</div>
@@ -536,9 +507,7 @@
 	}
 
 	@media screen {
-		.quietTools,
 		.quietTools ~ :global(.pool-schedule),
-		.quietTools ~ :global(.move:not(:has([role='alert']))),
 		.quietTools ~ :global([data-part^='ranking']:not(:has(:target))),
 		.quietTools ~ :global([data-part^='ranking']:not(:has(:target)) + .tools) {
 			display: none;
@@ -556,9 +525,6 @@
 	.moves,
 	.error {
 		margin-bottom: var(--space-2);
-	}
-	.work-tools .error {
-		margin-bottom: 0;
 	}
 	.pool-pistes {
 		max-width: 24rem;

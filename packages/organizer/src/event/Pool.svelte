@@ -48,6 +48,7 @@
 	} = $props();
 
 	// A bout typed level, waiting to hear who won on priority; and what's wrong with one, to say.
+	let sheet = $state<ReturnType<typeof Sheet>>();
 	let level = $state<Record<string, [number, number]>>({});
 	let problems = $state<Record<string, string>>({});
 
@@ -62,11 +63,11 @@
 		const [right, left] = [form.right.value, form.left.value];
 		delete level[bout.key];
 		delete problems[bout.key];
-		if (right === '' && left === '') {
+		if (right === '' || left === '') {
+			// Clearing both halves deletes a result. A partial correction cannot replace it.
 			if (bout.result) restore(bout, form);
-			return bout.result && onscore(bout, null);
+			return bout.result && !right && !left && onscore(bout, null);
 		}
-		if (right === '' || left === '') return;
 		const hits: [number, number] = [Number(right), Number(left)];
 		const problem = checkScore([hits[1], hits[0]], hits[0] >= hits[1] ? 'right' : 'left', target);
 		if (problem) problems[bout.key] = problem;
@@ -109,6 +110,7 @@
 		data-pool-bout={bout.key}
 		data-missing={!bout.annulled && !bout.result ? '' : undefined}
 		class:annulled={bout.annulled}
+		class:needsPriority={!!level[bout.key]}
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
@@ -164,6 +166,7 @@
 				prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
 				names={[bout.right.name, bout.left.name]}
 				onpick={(index) => {
+					sheet?.clearPending(bout.key);
 					onscore(bout, level[bout.key]!, index === 0 ? 'right' : 'left');
 					delete level[bout.key];
 				}}
@@ -246,6 +249,7 @@
 	<div class="body">
 		<div>
 			<Sheet
+				bind:this={sheet}
 				{pool}
 				{number}
 				{target}
@@ -425,9 +429,9 @@
 		border-radius: var(--radius-sm);
 	}
 	@media screen {
-		:global(.incomplete) .pool.complete:not(:focus-within),
-		:global(.incomplete) li:is(.scored, .annulled):not(:focus-within),
-		:global(.incomplete) .piste-bouts:not(:has([data-missing], :focus-within)),
+		:global(.incomplete) .pool.complete:not(:focus-within, :has(.needsPriority)),
+		:global(.incomplete) li:is(.scored, .annulled):not(:focus-within, .needsPriority),
+		:global(.incomplete) .piste-bouts:not(:has([data-missing], :focus-within, .needsPriority)),
 		.compact h4,
 		.compact :global(header .where),
 		.compact :global(.where-slots) {

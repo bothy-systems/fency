@@ -151,6 +151,7 @@
 			inlineMatches = [];
 			return;
 		}
+		inlineMatches = [];
 		const seq = ++lookupSeq;
 		const timer = setTimeout(() => {
 			const params = new URLSearchParams({ q: query });
@@ -309,6 +310,8 @@
 							options={fencerDropdown.options}
 							filter={false}
 							minChars={3}
+							preferAbove
+							pattern=".*\S.*"
 							required
 							autocomplete="family-name"
 							ariaLabel={label}

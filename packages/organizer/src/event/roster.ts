@@ -1,4 +1,4 @@
-import type { Fencer } from '@fency/rules/competition';
+import { compareRank, type Fencer, type SeedingConfig } from '@fency/rules/competition';
 
 /** Fold name punctuation and accents consistently at check-in and in the ready queue. */
 export const searchText = (text: string) =>
@@ -17,7 +17,7 @@ export function rosterMatches(query: string) {
 	return (fencer: Fencer) => {
 		if (!number) return true;
 		if (!words.length) return false;
-		if (numeric && words.length > 1) return fencer.licence.replace(/\s/g, '').includes(number);
+		if (numeric) return fencer.licence.replace(/\s/g, '').includes(number);
 		const text = searchText(
 			[
 				fencer.name,
@@ -29,4 +29,18 @@ export function rosterMatches(query: string) {
 		);
 		return words.every((word) => text.includes(word));
 	};
+}
+
+/** Use the same order for the check-in list and the full sign-in sheet. */
+export function orderRoster(
+	entered: Fencer[],
+	sort: 'name' | 'seeding',
+	seeds: Map<string, number>,
+	seeding?: SeedingConfig
+) {
+	if (sort !== 'seeding' || !seeds.size) return entered;
+	return entered.toSorted(
+		(a, b) =>
+			(seeds.get(a.id) ?? Infinity) - (seeds.get(b.id) ?? Infinity) || compareRank(a, b, seeding)
+	);
 }

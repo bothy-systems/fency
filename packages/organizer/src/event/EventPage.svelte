@@ -320,6 +320,7 @@
 					? ctrl.sparringList.length > 0
 					: ctrl.poolStages.some((stage) => Boolean(stage.drawn))}
 				sparring={ctrl.isSparring}
+				printing={printing === 'entries'}
 				{paper}
 				set={ctrl.write}
 				id={ctrl.newId}
