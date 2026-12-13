@@ -1413,6 +1413,7 @@
 	"pool_ref_draw_done": "Назначено судей пулов: {value1}.",
 	"pool_ref_draw_done_conflicts": "Назначено судей: {value1} (конфликтов: {value2}).",
 	"pool_layout_report": "Отчет по пулам",
+	"timetable_search": "Имя, дорожка или дисциплина",
 	"timetable_title": "Расписание",
 	"timetable_empty": "Пока нет запланированных пулов или боев прямого выбывания. Запланируйте их во вкладке Пулы или Прямое выбывание.",
 	"timetable_print": "Печать расписания",

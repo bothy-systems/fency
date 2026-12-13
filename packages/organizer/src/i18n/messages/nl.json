@@ -1365,6 +1365,7 @@
 	"pool_ref_draw_done": "{value1} poulescheidsrechters ingedeeld.",
 	"pool_ref_draw_done_conflicts": "{value1} scheidsrechters ingedeeld ({value2} met conflicten).",
 	"pool_layout_report": "Poulerapport",
+	"timetable_search": "Naam, loper of onderdeel",
 	"timetable_title": "Tijdschema",
 	"timetable_empty": "Nog geen poules of eliminatiepartijen ingepland. Plan ze vanaf het tabblad Poules of Directe eliminatie van een onderdeel.",
 	"timetable_print": "Tijdschema afdrukken",

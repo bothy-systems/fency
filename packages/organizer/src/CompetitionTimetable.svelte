@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Competition-wide printable timetable derived purely from scheduled pool and DE `where` entries.
 	import { tick } from 'svelte';
-	import { PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
+	import { findSlots, timetableIndex } from './timetable-search.ts';
+	import { ListViewport, PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	import { timetableIssues } from './event/schedule-review.ts';
 	import { poolTab, deTab } from './event/bouts.ts';
@@ -43,7 +44,12 @@
 				participants: ev.participants,
 				format: ev.format
 			})),
-			{ defaultDate: competition.starts, includeHeld: true, includeAssignments: true }
+			{
+				defaultDate: competition.starts,
+				includeHeld: true,
+				includeAssignments: true,
+				includeParticipants: true
+			}
 		)
 	);
 	let onlyIssues = $state(false);
@@ -55,6 +61,18 @@
 	$effect(() => {
 		if (!issues.size) onlyIssues = false;
 	});
+	let query = $state('');
+	let search = $state<HTMLInputElement>();
+	const index = $derived(timetableIndex(rows));
+	const matches = $derived(findSlots(index, query, t('timetable_col_piste')));
+	const count = $derived(
+		onlyIssues ? [...issues.keys()].filter((row) => matches.has(row)).length : matches.size
+	);
+	function reset() {
+		query = '';
+		onlyIssues = false;
+		search?.focus();
+	}
 	const multiDay = $derived(new Set(rows.map((r) => r.date).filter(Boolean)).size > 1);
 	const printMeta = $derived(
 		[
@@ -84,85 +102,148 @@
 		<h2 id="timetable-title">{t('timetable_title')}</h2>
 		{#if rows.length}
 			<button type="button" class="button quiet" onclick={printTimetable}>
-				{t('timetable_print')}
+				{t('timetable_print') + (count !== rows.length ? ' (' + rows.length + ')' : '')}
 			</button>
 		{/if}
 	</div>
 	{#if !rows.length}
 		<p class="hint">{t('timetable_empty')}</p>
 	{:else}
-		{#if issues.size}
-			<div class="warnings no-print">
-				<label
-					><input type="checkbox" bind:checked={onlyIssues} />{t('ux_attention')} · {issues.size}</label
-				>
-				<span>{t('schedule_estimate')}</span>
-			</div>
-		{/if}
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide timetable tables.) -->
-		<div class="scroll" role="region" aria-label={t('timetable_title')} tabindex="0">
-			<table>
-				<thead>
-					<tr>
-						{#if multiDay}<th scope="col">{t('timetable_col_date')}</th>{/if}
-						<th scope="col">{t('timetable_col_time')}</th>
-						<th scope="col" class="n">{t('timetable_col_piste')}</th>
-						<th scope="col">{t('timetable_col_event')}</th>
-						<th scope="col">{t('timetable_col_round')}</th>
-						<th scope="col">{t('timetable_col_detail')}</th>
-						<th scope="col">{t('timetable_col_referee')}</th>
-						<th scope="col">{t('timetable_col_status')}</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each rows as row, i (`${row.eventId}-${row.label}-${row.piste}-${i}`)}
-						{@const issue = issues.get(row)}
-						{@const round = row.assignment?.ordinal ?? 1}
-						<tr class:done={row.done} class:flag={!!issue} class:filtered={onlyIssues && !issue}>
-							{#if multiDay}<td class="num day">{row.date}</td>{/if}
-							<td class="num">{row.time}</td>
-							<td class="n" class:busy={issue?.piste}
-								><span class="mobile">{t('timetable_col_piste')} </span>{row.piste || '–'}</td
+		<ListViewport offset="calc(var(--pane-top, 0px) + var(--competition-bar-height, 0px))">
+			{#snippet controls()}
+				<div class="lookup">
+					<input
+						type="search"
+						bind:this={search}
+						bind:value={query}
+						placeholder={t('timetable_search')}
+						aria-label={t('timetable_search')}
+					/>
+					<span class="total" role="status">{count} / {rows.length}</span>
+					{#if issues.size}
+						<div class="warnings no-print">
+							<label
+								><input type="checkbox" bind:checked={onlyIssues} />{t('ux_attention')} · {issues.size}</label
 							>
-							<td class="event"
-								><a
-									href={path('/competitions/' + competition.id + '/events/' + row.eventId) +
-										'#' +
-										(row.kind === 'pool' ? poolTab(round) : deTab(round))}>{row.eventName}</a
-								></td
-							>
-							<td class="round">{row.label}</td>
-							<td class="detail">{row.detail}</td>
-							<td class="ref" class:busy={issue?.officials.size}
-								><span class="mobile">{t('timetable_col_referee')} · </span>{row.referee ||
-									'–'}{#if issue}{#each [...issue.officials].filter((name) => name !== row.referee) as name (name)}
-										· {name}{/each}{/if}</td
-							>
-							<td class="status"
-								>{#if issue}{[
-										issue.piste ? t('timetable_col_piste') : '',
-										issue.officials.size ? t('timetable_col_referee') : ''
-									]
-										.filter(Boolean)
-										.join(' + ')} · {t('ux_review')}{:else}{row.done
-										? t('timetable_status_done')
-										: t('timetable_status_pending')}{/if}</td
-							>
+							<span>{t('schedule_estimate')}</span>
+						</div>
+					{/if}
+				</div>
+			{/snippet}
+			{#if !count}<p class="no-print empty">
+					{t('not_found_e3ebaa')}
+					<button type="button" class="link-button" onclick={reset}>{t('import_clear')}</button>
+				</p>{/if}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide timetable tables.) -->
+			<div
+				class="scroll"
+				class:filtered={!count}
+				role="region"
+				aria-label={t('timetable_title')}
+				tabindex="0"
+			>
+				<table>
+					<thead>
+						<tr>
+							{#if multiDay}<th scope="col">{t('timetable_col_date')}</th>{/if}
+							<th scope="col">{t('timetable_col_time')}</th>
+							<th scope="col" class="n">{t('timetable_col_piste')}</th>
+							<th scope="col">{t('timetable_col_event')}</th>
+							<th scope="col">{t('timetable_col_round')}</th>
+							<th scope="col">{t('timetable_col_detail')}</th>
+							<th scope="col">{t('timetable_col_referee')}</th>
+							<th scope="col">{t('timetable_col_status')}</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+					</thead>
+					<tbody>
+						{#each rows as row, i (`${row.eventId}-${row.label}-${row.piste}-${i}`)}
+							{@const issue = issues.get(row)}
+							{@const found = matches.get(row)}
+							{@const assistants = [
+								...new Set([...(issue?.officials ?? []), ...(found?.assistants ?? [])])
+							].filter((name) => name !== row.referee)}
+							{@const round = row.assignment?.ordinal ?? 1}
+							<tr
+								class:done={row.done}
+								class:flag={!!issue}
+								class:filtered={!found || (onlyIssues && !issue)}
+							>
+								{#if multiDay}<td class="num day">{row.date}</td>{/if}
+								<td class="num">{row.time}</td>
+								<td class="n" class:busy={issue?.piste}
+									><span class="mobile">{t('timetable_col_piste')} </span>{row.piste || '–'}</td
+								>
+								<td class="event"
+									><a
+										href={path('/competitions/' + competition.id + '/events/' + row.eventId) +
+											'#' +
+											(row.kind === 'pool' ? poolTab(round) : deTab(round))}>{row.eventName}</a
+									></td
+								>
+								<td class="round">{row.label}</td>
+								<td class="detail"
+									>{row.detail}{#if row.kind === 'pool' && found?.names.length}<strong
+											class="no-print matched">{found.names.join(', ')}</strong
+										>{/if}</td
+								>
+								<td class="ref" class:busy={issue?.officials.size}
+									><span class="mobile">{t('timetable_col_referee')} · </span>{row.referee ||
+										'–'}{#each assistants as name (name)}
+										<span class:no-print={!issue?.officials.has(name)}>· {name}</span>{/each}</td
+								>
+								<td class="status"
+									>{#if issue}{[
+											issue.piste ? t('timetable_col_piste') : '',
+											issue.officials.size ? t('timetable_col_referee') : ''
+										]
+											.filter(Boolean)
+											.join(' + ')} · {t('ux_review')}{:else}{row.done
+											? t('timetable_status_done')
+											: t('timetable_status_pending')}{/if}</td
+								>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div></ListViewport
+		>
 	{/if}
 </section>
 
 <style>
+	.lookup,
+	.empty {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+		padding-block: var(--space-1) var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.lookup input[type='search'] {
+		flex: 1 1 14rem;
+		min-width: 0;
+		max-width: 28rem;
+		font-size: inherit;
+		min-height: 2.375rem;
+	}
+	.total {
+		color: var(--ink-soft);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.matched {
+		display: block;
+		color: var(--accent);
+		max-width: 26rem;
+	}
+
 	.warnings {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-3);
-		margin-block: var(--space-2);
+		margin-block: 0;
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 	}

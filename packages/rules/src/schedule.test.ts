@@ -241,7 +241,20 @@ test('schedulePools respects flights count and buildTimetable aggregates pools a
 		{ defaultDate: '2026-12-06' }
 	);
 	assert.equal(rows.length, 5);
-	assert.ok(rows.every((r) => !('assignment' in r)));
+	assert.ok(rows.every((r) => !('assignment' in r) && !('participantNames' in r)));
+	const lookup = buildTimetable(
+		desk.read(),
+		[
+			{ id: evA, name: 'Foil' },
+			{ id: evB, name: 'Sabre' }
+		],
+		{ includeParticipants: true }
+	);
+	assert.equal(lookup.find((r) => r.kind === 'de')?.participantNames?.length, 2);
+	assert.deepEqual(
+		lookup.find((r) => r.piste === '1' && r.time === '09:00')?.participantNames,
+		drawnA.pools[0]?.fencers.map((f) => f.name)
+	);
 	const internal = buildTimetable(
 		desk.read(),
 		[{ id: evB, name: 'Women Sabre', weapon: 'sabre' }],

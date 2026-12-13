@@ -1365,6 +1365,7 @@
 	"pool_ref_draw_done": "{value1} arbitros de poules asignados.",
 	"pool_ref_draw_done_conflicts": "{value1} arbitros asignados ({value2} con conflictos).",
 	"pool_layout_report": "Informe de poules",
+	"timetable_search": "Nombre, pista o prueba",
 	"timetable_title": "Horario",
 	"timetable_empty": "Aun no hay poules ni asaltos de eliminacion directa programados. Programalos desde la pestana Poules o Eliminacion directa de una prueba.",
 	"timetable_print": "Imprimir horario",

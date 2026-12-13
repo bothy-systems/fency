@@ -1342,6 +1342,7 @@
 	"pool_ref_draw_done": "{value1}プールの審判を割り当てました。",
 	"pool_ref_draw_done_conflicts": "{value1}プールの審判を割り当てました (競合: {value2})。",
 	"pool_layout_report": "編成レポート",
+	"timetable_search": "名前、ピスト、種目",
 	"timetable_title": "タイムテーブル",
 	"timetable_empty": "時刻が設定されたプールやトーナメント試合はまだありません。各種目のプールまたはトーナメントタブから設定してください。",
 	"timetable_print": "タイムテーブルを印刷",

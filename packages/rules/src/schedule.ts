@@ -250,6 +250,7 @@ export type TimetableEvent = {
 
 export type TimetableEntry = {
 	/** Internal assignment details for the desk. Omitted from public timetables. */
+	participantNames?: string[];
 	assignment?: { where: Where; minutes: number; ordinal: number };
 	date: string;
 	time: string;
@@ -279,6 +280,8 @@ export function buildTimetable(
 		includeUnscheduled?: boolean;
 		includeHeld?: boolean;
 		includeAssignments?: boolean;
+		/** Private lookup in the organizer only. */
+		includeParticipants?: boolean;
 	} = {}
 ): TimetableEntry[] {
 	const entries: TimetableEntry[] = [];
@@ -318,6 +321,9 @@ export function buildTimetable(
 							eventName: ev.name,
 							...(ev.address ? { eventAddress: ev.address } : {}),
 							kind: 'pool',
+							...(options.includeParticipants
+								? { participantNames: pool.fencers.map((f) => f.name) }
+								: {}),
 							...(options.includeAssignments
 								? { assignment: { where: slot.where, minutes, ordinal: stage.ordinal } }
 								: {}),
@@ -346,6 +352,13 @@ export function buildTimetable(
 						eventName: ev.name,
 						...(ev.address ? { eventAddress: ev.address } : {}),
 						kind: 'de',
+						...(options.includeParticipants
+							? {
+									participantNames: [bout.top, bout.bottom].flatMap((side) =>
+										side ? [side.fencer.name] : []
+									)
+								}
+							: {}),
 						...(options.includeAssignments
 							? {
 									assignment: {

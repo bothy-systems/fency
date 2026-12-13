@@ -1366,6 +1366,7 @@
 	"pool_ref_draw_done": "{value1} arbitres de poules designes.",
 	"pool_ref_draw_done_conflicts": "{value1} arbitres designes ({value2} avec conflits).",
 	"pool_layout_report": "Rapport de poules",
+	"timetable_search": "Nom, piste ou épreuve",
 	"timetable_title": "Programme",
 	"timetable_empty": "Aucune poule ni match de tableau n'a encore d'horaire. Planifiez-les depuis l'onglet Poules ou Elimination directe d'une epreuve.",
 	"timetable_print": "Imprimer le programme",

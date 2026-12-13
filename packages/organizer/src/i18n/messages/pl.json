@@ -1413,6 +1413,7 @@
 	"pool_ref_draw_done": "Przydzielono sedziow grup: {value1}.",
 	"pool_ref_draw_done_conflicts": "Przydzielono sedziow: {value1} (konflikty: {value2}).",
 	"pool_layout_report": "Raport grup",
+	"timetable_search": "Nazwisko, plansza lub konkurencja",
 	"timetable_title": "Harmonogram",
 	"timetable_empty": "Nie zaplanowano jeszcze grup ani walk pucharowych. Zaplanuj je w zakladce Grupy lub Eliminacja bezposrednia danej konkurencji.",
 	"timetable_print": "Drukuj harmonogram",

@@ -1365,6 +1365,7 @@
 	"pool_ref_draw_done": "{value1} arbitros de poules sorteados.",
 	"pool_ref_draw_done_conflicts": "{value1} arbitros sorteados ({value2} com conflitos).",
 	"pool_layout_report": "Relatorio de poules",
+	"timetable_search": "Nome, pista ou prova",
 	"timetable_title": "Horario",
 	"timetable_empty": "Ainda nao ha poules ou combates de eliminacao direta agendados. Agende-os no separador Poules ou Eliminacao direta de uma prova.",
 	"timetable_print": "Imprimir horario",

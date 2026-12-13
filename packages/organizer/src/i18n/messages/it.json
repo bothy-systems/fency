@@ -1365,6 +1365,7 @@
 	"pool_ref_draw_done": "{value1} arbitri gironi assegnati.",
 	"pool_ref_draw_done_conflicts": "{value1} arbitri assegnati ({value2} con conflitti).",
 	"pool_layout_report": "Rapporto gironi",
+	"timetable_search": "Nome, pedana o gara",
 	"timetable_title": "Programma",
 	"timetable_empty": "Nessun girone o assalto di eliminazione diretta programmato. Programmali dalla scheda Gironi o Eliminazione diretta di una gara.",
 	"timetable_print": "Stampa programma",

@@ -1340,6 +1340,7 @@
 	"pool_ref_draw_done": "已分配 {value1} 个小组裁判。",
 	"pool_ref_draw_done_conflicts": "已分配 {value1} 个裁判 (冲突 {value2} 处)。",
 	"pool_layout_report": "分组报告",
+	"timetable_search": "姓名、剑道或项目",
 	"timetable_title": "总赛程表",
 	"timetable_empty": "尚无已排定时间的小组赛或淘汰赛。请在各项目的小组赛或直接淘汰标签页中排程。",
 	"timetable_print": "打印赛程表",

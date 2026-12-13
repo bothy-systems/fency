@@ -55,6 +55,7 @@
 				).filter((row) => !row.done && row.time)
 			: []
 	);
+	let toolbarHeight = $state(0);
 	let conflictView = $state(false);
 	const overlaps = $derived(timetableIssues(upcoming).size);
 	let showAccount = $state(false);
@@ -98,8 +99,8 @@
 
 {#if ctrl.data}
 	{@const competition = ctrl.data.competition}
-	<main class="wrap page-body">
-		<header class="toolbar">
+	<main class="wrap page-body" style:--competition-bar-height={toolbarHeight + 'px'}>
+		<header class="toolbar" bind:offsetHeight={toolbarHeight}>
 			<h1>{competition.name}</h1>
 			<div class="meta-bar">
 				<p class="intro">

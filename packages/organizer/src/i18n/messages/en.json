@@ -1368,6 +1368,7 @@
 	"pool_ref_draw_done": "{value1} pool referees drawn.",
 	"pool_ref_draw_done_conflicts": "{value1} pool referees drawn ({value2} with conflicts).",
 	"pool_layout_report": "Layout report",
+	"timetable_search": "Name, piste or event",
 	"timetable_title": "Timetable",
 	"timetable_empty": "No pools or DE bouts have scheduled times yet. Schedule them from an event's Pools or Direct elimination tab.",
 	"timetable_print": "Print timetable",

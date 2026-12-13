@@ -1366,6 +1366,7 @@
 	"pool_ref_draw_done": "{value1} pouledomare lottade.",
 	"pool_ref_draw_done_conflicts": "{value1} pouledomare lottade ({value2} med konflikter).",
 	"pool_layout_report": "Översiktsrapport",
+	"timetable_search": "Namn, pist eller gren",
 	"timetable_title": "Tidsschema",
 	"timetable_empty": "Inga pouler eller DE-matcher har schemalagda tider ännu. Schemalägg dem från en klass flik för Pouler eller Direkteliminering.",
 	"timetable_print": "Skriv ut tidsschema",

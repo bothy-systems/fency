@@ -1365,6 +1365,7 @@
 	"pool_ref_draw_done": "{value1} puljedommere trukket.",
 	"pool_ref_draw_done_conflicts": "{value1} puljedommere trukket ({value2} med konflikter).",
 	"pool_layout_report": "Oppsettoversikt",
+	"timetable_search": "Navn, pist eller øvelse",
 	"timetable_title": "Tidsskjema",
 	"timetable_empty": "Ingen puljer eller DE-kamper har planlagte tidspunkter ennå. Planlegg dem fra Puljer- eller Direkte eliminering-fanen i en klasse.",
 	"timetable_print": "Skriv ut tidsskjema",

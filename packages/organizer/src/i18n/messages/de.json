@@ -1365,6 +1365,7 @@
 	"pool_ref_draw_done": "{value1} Runden-Kampfrichter zugeteilt.",
 	"pool_ref_draw_done_conflicts": "{value1} Kampfrichter zugeteilt ({value2} mit Konflikten).",
 	"pool_layout_report": "Rundenbericht",
+	"timetable_search": "Name, Bahn oder Wettbewerb",
 	"timetable_title": "Zeitplan",
 	"timetable_empty": "Noch keine Runden oder KO-Gefechte geplant. Planen Sie diese im Tab Runden oder Direktausscheidung eines Wettbewerbs.",
 	"timetable_print": "Zeitplan drucken",
