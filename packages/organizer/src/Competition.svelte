@@ -2,13 +2,15 @@
 	// A competition, for its organisers: /competitions/[id]. Split into real, hash-backed tabs
 	// (Events, Online entries, Registrations, Staff, Venue, Settings) so each concern stays focused
 	// and balanced.
-	import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
-	import { readiness } from './event/readiness.ts';
+	import { isSparringFormat, isTeamEvent } from '@fency/rules/events';
+	import { eventTasks, phase } from './event/event-list.ts';
+	import { useEventProgress } from './navigation.ts';
+
 	import VenueStatus from './VenueStatus.svelte';
 	import { tick } from 'svelte';
 	import { buildTimetable } from '@fency/rules/schedule';
 	import AddEvent from './AddEvent.svelte';
-	import { keepCompetitionTab, progressLine, revealAddEvent } from './competition-tab.ts';
+	import { keepCompetitionTab, revealAddEvent } from './competition-tab.ts';
 	import CompetitionSettings from './CompetitionSettings.svelte';
 	import StaffHandoff from './StaffHandoff.svelte';
 	import CompetitionStaff from './CompetitionStaff.svelte';
@@ -21,21 +23,27 @@
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, label: say, title, dates, t } = useI18n();
 	import LocalServer from './LocalServer.svelte';
-	import { useOrganizer, type CompetitionProgress } from './organizer.ts';
+	import { useOrganizer } from './organizer.ts';
 	import RegistrationsPanel from './RegistrationsPanel.svelte';
-	import Rename from './Rename.svelte';
+	import CompetitionEvents from './CompetitionEvents.svelte';
 	import Unreachable from './Unreachable.svelte';
 
 	let { id }: { id: string } = $props();
 	const organizer = useOrganizer();
 	const ctrl = createCompetitionController(() => id, organizer);
-	let attentionOnly = $state(false);
-	const tasks = $derived.by(() => {
-		const map = new Map<string, ReturnType<typeof readiness>>();
-		if (ctrl.tab === 'events' && ctrl.ready)
-			for (const e of ctrl.data?.events ?? [])
-				if (!e.uploaded) map.set(e.id, readiness(ctrl.log, e.id, isSparringFormat(e.format), t));
-		return map;
+	const nav = useEventProgress();
+	const project = eventTasks(t);
+	const tasks = $derived(
+		ctrl.ready && ctrl.data
+			? project(ctrl.log, ctrl.data.events)
+			: new Map<string, import('./event/readiness.ts').Readiness>()
+	);
+	$effect(() => {
+		if (!ctrl.ready) return;
+		nav.overview = { id, tasks };
+		return () => {
+			nav.overview = null;
+		};
 	});
 	const upcoming = $derived(
 		ctrl.ready && ctrl.tab === 'events' && ctrl.data
@@ -67,11 +75,7 @@
 	function revealCreated(node: HTMLElement) {
 		if (organizer.desktop.available) node.scrollIntoView({ block: 'nearest' });
 	}
-	const live = $derived(
-		[...tasks.values()].some((x) => x.progress || x.target === 'score' || x.part === 'results')
-	);
-	const attention = $derived([...tasks.values()].filter((x) => x.attention).length);
-	const howFar = (progress: CompetitionProgress) => progressLine(t, progress);
+	const live = $derived([...tasks.values()].some((x) => phase(x) !== 'setup'));
 
 	$effect(() => ctrl.syncInitialTab());
 	$effect(() => ctrl.connectCompetition());
@@ -184,96 +188,7 @@
 				</p>{/if}
 			<div class="columns">
 				<section class="work-section events" id="events" aria-labelledby="events-title">
-					<h2 id="events-title">
-						{t('events_8d14f6')} <span class="hint">({ctrl.data.events.length})</span>
-					</h2>
-					{#if ctrl.data.events.length}
-						{#if attention && ctrl.data.events.length > 1}<label class="check"
-								><input type="checkbox" bind:checked={attentionOnly} />{t('ux_attention')} ({attention})</label
-							>{/if}
-						<ul>
-							{#each ctrl.data.events.filter((e) => !attentionOnly || !attention || tasks.get(e.id)?.attention) as event (event.id)}
-								{@const task = tasks.get(event.id)}
-								<li class:confirming={ctrl.form?.removing === event.id}>
-									{#if event.uploaded}
-										<!-- Run in other software: it has its results, and nothing to do here. -->
-										<span>
-											<span class="event-title-row">
-												<strong>{title(event)}</strong>
-												{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span
-														class="mode-tag">{t('event_format_team_badge')}</span
-													>{/if}
-												{#if isSparringFormat(event.format)}<span class="mode-tag"
-														>{t('event_format_sparring')}</span
-													>{/if}
-												{#if event.mode === 'seated' && !isSeatedCategory(event.category)}<span
-														class="mode-tag">{t('event_mode_seated')}</span
-													>{/if}
-											</span>
-											<small>{t('results_uploaded_df621e')}</small>
-										</span>
-									{:else}
-										<span>
-											<span class="event-title-row">
-												<a
-													href={pagePath('/competitions/' + competition.id + '/events/' + event.id)}
-													><strong>{title(event)}</strong></a
-												>
-												{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span
-														class="mode-tag">{t('event_format_team_badge')}</span
-													>{/if}
-												{#if isSparringFormat(event.format)}<span class="mode-tag"
-														>{t('event_format_sparring')}</span
-													>{/if}
-												{#if event.mode === 'seated' && !isSeatedCategory(event.category)}<span
-														class="mode-tag">{t('event_mode_seated')}</span
-													>{/if}
-											</span>
-											{#if task}
-												<a
-													class="task"
-													class:attention={task.attention}
-													href={pagePath(
-														'/competitions/' + competition.id + '/events/' + event.id
-													) +
-														'#' +
-														task.part}
-													>{task.say}{#if task.pool}
-														· {t('pool_value1_29a55d', { value1: task.pool })}{/if} →</a
-												>
-												{#if task.progress}<progress
-														aria-label={task.say}
-														max={task.progress.bouts}
-														value={task.progress.fenced}
-													></progress>{/if}
-											{:else if event.progress}<small>{howFar(event.progress)}</small>{/if}
-											<Rename {event} send={ctrl.act('rename')} />
-										</span>
-									{/if}
-									<form onsubmit={ctrl.act('remove')}>
-										<input type="hidden" name="id" value={event.id} />
-										{#if ctrl.form?.removing === event.id}
-											<label class="sure">
-												<input type="checkbox" name="sure" value="yes" required />
-												<span role="alert">{t('this_event_has_2f2074')}</span>
-											</label>
-										{/if}
-										<button
-											class="link-button"
-											aria-label={t('remove_value1_0ab4d0', { value1: title(event) })}
-										>
-											{ctrl.form?.removing === event.id
-												? t('yes_remove_it_1ca134')
-												: t('remove_c3812f')}
-										</button>
-									</form>
-								</li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="empty">{t('no_events_yet_d091b9')}</p>
-					{/if}
-
+					<CompetitionEvents {ctrl} {tasks} {competition} />
 					<svelte:element this={live ? 'details' : 'div'} id="add-event"
 						>{#if live}<summary>{t('add_an_event_e72b77')}</summary
 							>{/if}{#key id + ':' + ctrl.creation}<AddEvent
@@ -419,7 +334,7 @@
 	.columns:has(:global(.add-event.multiple)) {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.events:has(:global(.add-event.multiple)) .empty {
+	.events:has(:global(.add-event.multiple)) :global(.empty) {
 		display: none;
 	}
 	.created {
@@ -457,24 +372,6 @@
 			grid-column: 1;
 		}
 	}
-	.task {
-		display: block;
-		font-size: var(--text-sm);
-		margin-block: 0.35rem;
-	}
-	.task.attention {
-		color: var(--sun-ink);
-		background: var(--sun-soft);
-		padding: 0.25rem 0.5rem;
-	}
-	.events progress {
-		display: block;
-		height: 0.35rem;
-		width: min(20rem, 100%);
-		accent-color: var(--accent);
-		margin-bottom: 0.5rem;
-	}
-
 	.note,
 	.error {
 		max-width: none;
@@ -496,8 +393,7 @@
 		gap: var(--space-2);
 		font-size: var(--text-sm);
 	}
-	.pill,
-	.mode-tag {
+	.pill {
 		display: inline-flex;
 		align-items: center;
 		padding: 0.15rem 0.55rem;
@@ -511,10 +407,6 @@
 		text-decoration: none;
 		white-space: nowrap;
 		flex-shrink: 0;
-	}
-	.mode-tag {
-		padding-inline: 0.5rem;
-		line-height: 1.2;
 	}
 	.pill.live {
 		color: var(--good);
@@ -547,53 +439,11 @@
 	h2 {
 		margin: 0 0 var(--space-2);
 	}
-	ul {
-		margin: 0 0 var(--space-3);
-		padding: 0;
-		list-style: none;
-	}
-	li {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-2);
-		padding-block: var(--space-2);
-		border-bottom: 1px solid var(--rule);
-	}
-	li > :first-child {
-		flex: 1;
+	.events {
+		container-type: inline-size;
 		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	li form {
-		flex-shrink: 0;
-	}
-	li.confirming {
-		flex-direction: column;
-		align-items: stretch;
-	}
-	li .link-button {
-		font-size: var(--text-sm);
-		font-weight: 400;
-		color: var(--ink-soft);
-	}
-	li small {
-		display: block;
-		color: var(--ink-soft);
-	}
-	.event-title-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.45rem;
-	}
-	.events .event-title-row > a {
-		font-size: var(--text-lg);
 	}
 	.management p {
 		margin-block: var(--space-2);
-	}
-	.sure {
-		margin-bottom: var(--space-3);
 	}
 </style>

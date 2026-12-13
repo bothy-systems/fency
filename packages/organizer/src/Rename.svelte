@@ -5,15 +5,16 @@
 	const { t } = useI18n();
 	let {
 		event,
+		cancel,
 		send
 	}: {
 		event: { id: string; category: string };
+		cancel: () => void;
 		send: (event: SubmitEvent) => unknown;
 	} = $props();
 </script>
 
-<details class="quiet rename">
-	<summary>{t('event_rename')}</summary>
+<div class="rename">
 	<form class="field" onsubmit={send}>
 		<input type="hidden" name="id" value={event.id} />
 		<label for="category-{event.id}">{t('event_rename_category')}</label>
@@ -29,7 +30,8 @@
 			<button class="button quiet">{t('save_the_change_d4566a')}</button>
 		</InputAction>
 	</form>
-</details>
+	<button type="button" class="link-button" onclick={cancel}>{t('warn_edit_cancel')}</button>
+</div>
 
 <style>
 	.rename form {

@@ -200,6 +200,9 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 
 	return {
 		doneLabels,
+		cancelRemoval() {
+			if (form?.removing) form = undefined;
+		},
 		get creation() {
 			return creation;
 		},

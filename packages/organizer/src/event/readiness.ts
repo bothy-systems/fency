@@ -25,6 +25,7 @@ export function canStart(stage: EventStage, eligible: number) {
 export type Readiness = {
 	part: string;
 	say: string;
+	short?: string;
 	attention?: boolean;
 	progress?: { fenced: number; bouts: number };
 	target?: 'score' | 'draw' | 'check' | 'barrage';
@@ -36,7 +37,8 @@ export function readiness(
 	id: string,
 	sparring: boolean,
 	t: Translate,
-	projected?: EventStage[]
+	projected?: EventStage[],
+	team = false
 ): Readiness {
 	const clashes = conflicts(log, id).length;
 	if (clashes)
@@ -49,7 +51,8 @@ export function readiness(
 	const present = entered.filter((f) => f.present);
 	const count = t('value1_here_of_915109', { value1: present.length, value2: entered.length });
 	if (sparring) {
-		if (entered.length < 2) return { part: 'entries', say: t('next_sparring_enter') };
+		if (entered.length < 2)
+			return { part: 'entries', say: t('next_sparring_enter'), short: t('add_this_fencer_858b00') };
 		const total = sparringBouts(log, id).length;
 		return {
 			part: 'sparring',
@@ -60,7 +63,12 @@ export function readiness(
 					})
 		};
 	}
-	if (!entered.length) return { part: 'entries', say: t('next_enter') };
+	if (!entered.length)
+		return {
+			part: 'entries',
+			say: team ? t('team_add_button') : t('next_enter'),
+			short: team ? t('team_add_button') : t('add_this_fencer_858b00')
+		};
 	const list = projected ?? stages(log, id);
 	const last = list.findLastIndex((s) => (s.kind === 'pools' ? !!s.drawn : !!s.table));
 	const current = list[last];
@@ -100,6 +108,7 @@ export function readiness(
 			);
 		return {
 			part: stageTab(current),
+			short: final ? t('final_f4ed8f') + ' · ' + t('shell_score') : undefined,
 			say: final ? t('final_f4ed8f') : t('shell_remaining') + ' · ' + table.remaining,
 			target: ready ? 'score' : undefined,
 			attention: table.remaining === 1
@@ -119,6 +128,7 @@ export function readiness(
 			part: 'entries',
 			target: 'check',
 			attention: present.length > 0,
+			short: present.length ? undefined : t('shell_checkin') + ' · ' + entered.length,
 			say: present.length
 				? t('ux_need', { value1: minimumFor(next) - eligible })
 				: t('next_check_in', { value1: entered.length })
@@ -135,6 +145,12 @@ export function readiness(
 	return {
 		part: stageTab(next),
 		target: 'draw',
+		short:
+			next.kind === 'de'
+				? t('make_the_tableau_2fea26')
+				: current
+					? t('draw_value1_831f85', { value1: t('pools_d46fbd') })
+					: undefined,
 		say:
 			next.kind === 'de'
 				? t('next_tableau')

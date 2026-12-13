@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { searchText } from './event/roster.ts';
 	import { tick } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
@@ -7,13 +8,12 @@
 	let search: HTMLInputElement;
 	let query = $state('');
 	let selected = $state(0);
-	let actions = $state.raw<{ label: string; item: HTMLElement }[]>([]);
+	let actions = $state.raw<{ label: string; detail?: string; item: HTMLElement }[]>([]);
 	const matches = $derived(
 		actions.filter((a) =>
-			query
-				.toLocaleLowerCase()
+			searchText(query)
 				.split(/\s+/)
-				.every((word) => a.label.toLocaleLowerCase().includes(word))
+				.every((word) => searchText(a.label + ' ' + (a.detail ?? '')).includes(word))
 		)
 	);
 	export function open() {
@@ -29,6 +29,7 @@
 					(item.getClientRects().length || item.closest('#sidebar'))
 			)
 			.map((item) => ({
+				detail: item.dataset.stage,
 				label:
 					item.getAttribute('aria-label') ||
 					item.querySelector('.truncate')?.textContent?.trim() ||
@@ -92,7 +93,8 @@
 				aria-selected={selected === i}
 				id="cmd-{i}"
 				onclick={() => choose(i)}
-				tabindex="-1">{action.label}</button
+				tabindex="-1"
+				><span>{action.label}</span>{#if action.detail}<small>{action.detail}</small>{/if}</button
 			>
 		{:else}<p>{t('ux_search')} · 0</p>{/each}
 	</div>
@@ -104,6 +106,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: var(--space-2);
+		overflow-wrap: anywhere;
 		width: 100%;
 		background: transparent;
 		border: 0;
@@ -117,6 +121,11 @@
 	[aria-selected='true'] {
 		background: var(--accent-soft);
 		color: var(--accent);
+	}
+	small {
+		text-align: end;
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
 	}
 	dialog {
 		margin: 12vh auto auto;

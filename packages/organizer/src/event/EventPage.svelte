@@ -64,21 +64,12 @@
 	const live = useEventProgress();
 	$effect(() => {
 		if (!session.ready || ctrl.removed) return;
-		const last = ctrl.eventStages.findLast((s) => (s.kind === 'pools' ? s.drawn : s.table));
 		live.current = {
+			competition: competitionId,
+			log: session.log,
+			task: next,
 			id: ctrl.eventId,
-			progress: {
-				entered: ctrl.entered.length,
-				here: ctrl.present.length,
-				over: !!ctrl.results?.final,
-				pools:
-					last?.kind === 'pools' && last.drawn
-						? { round: last.ordinal, fenced: last.drawn.fenced, bouts: last.drawn.bouts }
-						: null,
-				ready:
-					last?.kind === 'de' ? (last.table?.ready.filter((b) => !b.bye).length ?? null) : null,
-				sparringBouts: ctrl.isSparring ? ctrl.sparringList.length : undefined
-			}
+			open: ctrl.open
 		};
 		return () => {
 			live.current = null;
@@ -86,7 +77,7 @@
 	});
 	const next = $derived(
 		session.ready && !ctrl.removed
-			? readiness(session.log, ctrl.eventId, ctrl.isSparring, t, ctrl.eventStages)
+			? readiness(session.log, ctrl.eventId, ctrl.isSparring, t, ctrl.eventStages, ctrl.isTeam)
 			: null
 	);
 	const destination = $derived(ctrl.parts.find(([part]) => part === next?.part)?.[1]);

@@ -241,8 +241,40 @@ describe('createEventController', () => {
 	});
 });
 
+import { eventTasks } from './event-list.ts';
 import { readiness } from './readiness.ts';
 import { reviewSchedule } from './schedule-review.ts';
+it('refreshes just the affected event and omits imported events from next actions', () => {
+	const { organizer } = createStubOrganizer();
+	const { log } = makeInMemorySession();
+	const project = eventTasks(organizer.i18n.t);
+	const events = ['e1', 'e2', 'e3'].map((id) => ({
+		...makeEventData().event,
+		id,
+		uploaded: id === 'e3'
+	}));
+	const before = project(log.read(), events);
+	expect(before.size).toBe(2);
+	const team = project(log.read(), [
+		{ ...makeEventData().event, id: 'e1', participants: 'team', uploaded: false }
+	]);
+	expect(team.get('e1')?.short).toBe(organizer.i18n.t('team_add_button'));
+	const restored = project(log.read(), events);
+	log.write(
+		...put('fencer', 'e2', 'a', {
+			given: 'Anna',
+			family: 'Smith',
+			rank: null,
+			club: '',
+			licence: '',
+			nation: ''
+		})
+	);
+	const after = project(log.read(), events);
+	expect(after.get('e1')).toBe(restored.get('e1'));
+	expect(after.get('e2')).toMatchObject({ target: 'check' });
+	expect(project(log.read(), events.slice(1)).has('e1')).toBe(false);
+});
 it('waits for a legal pool and reviews absences before recommending a draw', () => {
 	const { organizer } = createStubOrganizer();
 	const { log } = makeInMemorySession();

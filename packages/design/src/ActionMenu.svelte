@@ -2,9 +2,10 @@
 	import type { Snippet } from 'svelte';
 	let {
 		label,
+		compact = false,
 		children,
 		align = 'start'
-	}: { label: string; children: Snippet; align?: 'start' | 'end' } = $props();
+	}: { label: string; compact?: boolean; children: Snippet; align?: 'start' | 'end' } = $props();
 	let root: HTMLDetailsElement;
 	let trigger: HTMLElement;
 	let list: HTMLDivElement;
@@ -72,7 +73,13 @@
 </script>
 
 <details class="action-menu no-print" bind:this={root} bind:open>
-	<summary bind:this={trigger} onclick={toggle}>{label}</summary>
+	<summary
+		bind:this={trigger}
+		onclick={toggle}
+		class:compact
+		aria-label={compact ? label : undefined}
+		title={compact ? label : undefined}>{compact ? '···' : label}</summary
+	>
 	<div bind:this={list}>{@render children()}</div>
 </details>
 
@@ -88,6 +95,16 @@
 		border: 1px solid var(--rule);
 		list-style: none;
 		cursor: pointer;
+	}
+	.compact {
+		min-width: var(--target);
+		border-color: transparent;
+		color: var(--ink-soft);
+		letter-spacing: 0.08em;
+		font-weight: 700;
+	}
+	.compact::after {
+		content: none;
 	}
 	summary::-webkit-details-marker {
 		display: none;

@@ -4,7 +4,8 @@
 	import { useEventProgress } from './navigation.ts';
 	const live = useEventProgress();
 	import type { CompetitionProgress } from './organizer.ts';
-	import { progressLine } from './competition-tab.ts';
+
+	import { eventTasks } from './event/event-list.ts';
 	import QuickActions from './QuickActions.svelte';
 	// Active Competition Focus sidebar for both the desktop app and fency.events organizer pages.
 	// A top competition switcher keeps the main navigation completely flat: overview, active events,
@@ -32,6 +33,13 @@
 	} = $props();
 
 	let commands: QuickActions;
+	const project = eventTasks(t);
+	const tasks = $derived.by(() => {
+		const id = ctrl.activeCompetition?.id;
+		if (live.current && live.current.competition === id)
+			return project(live.current.log, ctrl.events, live.current);
+		if (live.overview && live.overview.id === id) return live.overview.tasks;
+	});
 	const activeEvents = $derived(ctrl.events.filter((one) => !one.uploaded));
 	function stageLabel(stats: CompetitionProgress) {
 		if (stats.over) return '✓';
@@ -105,20 +113,42 @@
 					<ul class="nav-list">
 						{#each activeEvents as event (event.id)}
 							{@const eventTitle = title(event)}
-							{@const stats =
-								live.current?.id === event.id ? live.current.progress : event.progress}
+							{@const task = tasks?.get(event.id)}
+							{@const detail =
+								task?.short ?? task?.say ?? (event.progress ? stageLabel(event.progress) : '')}
+
 							{@const eventHref = `${compBase}/events/${event.id}`}
 							<li>
 								<a
 									class="nav-row"
-									href={pagePath(eventHref)}
+									href={pagePath(eventHref) + (task ? '#' + task.part : '')}
+									onclick={(e) => {
+										if (
+											task &&
+											!e.metaKey &&
+											!e.ctrlKey &&
+											!e.shiftKey &&
+											!e.altKey &&
+											live.current?.id === event.id
+										)
+											live.current.open(task.part);
+									}}
+									data-stage={detail}
+									aria-label={eventTitle}
+									aria-describedby={detail ? 'stage-' + event.id : undefined}
+									class:urgent={task?.attention}
 									aria-current={ctrl.here(eventHref)}
-									title={stats ? eventTitle + ' · ' + progressLine(t, stats) : eventTitle}
+									title={detail ? eventTitle + ' · ' + detail : eventTitle}
 								>
 									<span class="row-icon"><WeaponIcon weapon={event.weapon} size={15} /></span>
-									<span class="truncate">{eventTitle}</span>
-									{#if stats && (stats.entered || stats.over) && (activeEvents.length > 1 || live.current?.id !== event.id)}
-										<span class="row-meta stage" aria-hidden="true">{stageLabel(stats)}</span>
+									<span class="truncate">{eventTitle}</span>{#if detail}<span
+											hidden
+											id="stage-{event.id}">{detail}</span
+										>{/if}
+									{#if activeEvents.length > 1 && (task?.attention || task?.part === 'results' || (!task && event.progress?.over))}
+										<span class="row-meta stage" aria-hidden="true"
+											>{task?.attention ? '!' : '✓'}</span
+										>
 									{/if}
 								</a>
 							</li>
@@ -376,9 +406,12 @@
 		flex-direction: column;
 		gap: 0.1rem;
 	}
-	.nav-row:has(.stage) {
-		flex-wrap: wrap;
-		row-gap: 0;
+	.nav-row.urgent .stage {
+		color: var(--sun-ink);
+		background: var(--sun-soft);
+		font-weight: 700;
+		text-align: center;
+		width: 1.25rem;
 	}
 	.row-meta.stage {
 		max-width: 100%;
