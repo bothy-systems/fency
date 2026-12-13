@@ -1732,6 +1732,7 @@
 	"ux_preserve": "Keep existing assignments",
 	"pools_ux_view": "Pool sheet",
 	"de_find_bout": "Search by name, piste or referee",
+	"score_digits": "Enter digits only.",
 	"de_received_change": "The result changed while you were typing.",
 	"de_use_record": "Use saved result",
 	"start_offline": "Run a competition offline. Sign in when you want to sync or publish.",

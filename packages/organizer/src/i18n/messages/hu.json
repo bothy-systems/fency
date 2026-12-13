@@ -1718,6 +1718,7 @@
 	"ux_preserve": "Beosztás megtartása",
 	"pools_ux_view": "Csoportív",
 	"de_find_bout": "Keresés név, pást vagy bíró szerint",
+	"score_digits": "Csak számjegyeket adjon meg.",
 	"de_received_change": "Az eredmény gépelés közben megváltozott.",
 	"de_use_record": "Mentett eredmény használata",
 	"start_offline": "A verseny offline is lebonyolítható. Szinkronizáláshoz vagy közzétételhez jelentkezz be.",

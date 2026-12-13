@@ -1729,6 +1729,7 @@
 	"ux_preserve": "Zuteilungen behalten",
 	"pools_ux_view": "Rundentableau",
 	"de_find_bout": "Name, Bahn oder Kampfrichter suchen",
+	"score_digits": "Nur Ziffern eingeben.",
 	"de_received_change": "Das Ergebnis hat sich während der Eingabe geändert.",
 	"de_use_record": "Gespeichertes Ergebnis verwenden",
 	"start_offline": "Ein Turnier kann offline stattfinden. Zum Synchronisieren oder Veröffentlichen anmelden.",

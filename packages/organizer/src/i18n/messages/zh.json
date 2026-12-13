@@ -1700,6 +1700,7 @@
 	"ux_preserve": "保留现有分配",
 	"pools_ux_view": "小组赛表",
 	"de_find_bout": "按姓名、剑道或裁判搜索",
+	"score_digits": "请只输入数字。",
 	"de_received_change": "输入时比赛结果已更改。",
 	"de_use_record": "使用已保存的结果",
 	"start_offline": "可离线举办比赛。需要同步或发布时再登录。",

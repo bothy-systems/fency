@@ -5,17 +5,62 @@
 		value,
 		max,
 		disabled,
+		invalidMessage,
+		oncancel,
 		compact = false
 	}: {
 		name: string;
 		value: string | number;
 		max?: number;
 		disabled?: boolean;
+		invalidMessage: string;
+		oncancel: (form: HTMLFormElement) => void;
 		compact?: boolean;
 	} = $props();
+	function protect(input: HTMLInputElement) {
+		function wheel(event: WheelEvent) {
+			if (document.activeElement === input && !event.ctrlKey) event.preventDefault();
+		}
+		input.addEventListener('wheel', wheel, { passive: false });
+		return { destroy: () => input.removeEventListener('wheel', wheel) };
+	}
+	function key(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+		const field = event.currentTarget;
+		if (event.isComposing || event.defaultPrevented) return;
+		if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.preventDefault();
+		if (event.key === 'Escape' && field.form) {
+			event.preventDefault();
+			event.stopPropagation();
+			field.setCustomValidity('');
+			oncancel(field.form);
+			field.select();
+		}
+	}
+	// Prevent browsers silently turning malformed text such as 1e1 or 1-2 into a score.
+	// After a bad keystroke require a deletion or cancellation before accepting more digits.
+	function digits(event: Event, data: string | null | undefined) {
+		const field = event.currentTarget as HTMLInputElement;
+		if (data == null || (!field.validity.customError && /^[0-9]+$/.test(data))) return;
+		event.preventDefault();
+		field.setCustomValidity(invalidMessage);
+		field.reportValidity();
+	}
 </script>
 
 <input
+	use:protect
+	onkeydown={key}
+	onblur={({ currentTarget: field }) => {
+		if (field.validity.customError && field.form) {
+			field.setCustomValidity('');
+			oncancel(field.form);
+		}
+	}}
+	oninput={({ currentTarget: field }) => {
+		field.setCustomValidity('');
+	}}
+	onpaste={(event) => digits(event, event.clipboardData?.getData('text/plain'))}
+	onbeforeinput={(event) => digits(event, event.data)}
 	class="score-input"
 	class:compact
 	{name}

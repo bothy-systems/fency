@@ -1,11 +1,11 @@
 <script lang="ts">
 	// One pool: its sheet, as referees know it (a row a fencer, V or D and their hits against each
 	// opponent), and its bouts in the order fenced, each with its score to type.
-	import { SvelteMap } from 'svelte/reactivity';
+	import { poolScores } from './pool-scores.svelte.ts';
 	import { PriorityChoice, PrintSignatures, ScoreInput } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import { checkScore } from '@fency/rules';
+	import { continueScoring } from './score-navigation.ts';
 	import { type Card, type Out, type pools, type Where } from '@fency/rules/competition';
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { poolBoutAt } from './bouts.ts';
@@ -49,34 +49,11 @@
 
 	// A bout typed level, waiting to hear who won on priority; and what's wrong with one, to say.
 	let sheet = $state<ReturnType<typeof Sheet>>();
-	let level = $state<Record<string, [number, number]>>({});
-	let problems = $state<Record<string, string>>({});
-
-	// A correction can change both halves. Don't review an intermediate score as
-	// the operator moves between boxes, or overwrite a result received mid-edit.
-	const editing = new SvelteMap<string, string>();
-	function restore(bout: Pool['bouts'][number], form: HTMLFormElement) {
-		form.right.value = String(bout.result?.hits[0] ?? '');
-		form.left.value = String(bout.result?.hits[1] ?? '');
-	}
-	function typed(bout: Pool['bouts'][number], form: HTMLFormElement) {
-		const [right, left] = [form.right.value, form.left.value];
-		delete level[bout.key];
-		delete problems[bout.key];
-		if (right === '' || left === '') {
-			// Clearing both halves deletes a result. A partial correction cannot replace it.
-			if (bout.result) restore(bout, form);
-			return bout.result && !right && !left && onscore(bout, null);
-		}
-		const hits: [number, number] = [Number(right), Number(left)];
-		const problem = checkScore([hits[1], hits[0]], hits[0] >= hits[1] ? 'right' : 'left', target);
-		if (problem) problems[bout.key] = problem;
-		else {
-			if (bout.result) restore(bout, form);
-			if (hits[0] === hits[1]) level[bout.key] = hits;
-			else onscore(bout, hits, hits[0] > hits[1] ? 'right' : 'left');
-		}
-	}
+	const { editing, level, problems, cancel, input, leave } = poolScores(
+		() => target,
+		(...args) => onscore(...args),
+		() => t('de_received_change')
+	);
 
 	const active = $derived(pool.bouts.filter((bout) => !bout.annulled).length);
 	const slots = $derived(
@@ -110,28 +87,13 @@
 		data-pool-bout={bout.key}
 		data-missing={!bout.annulled && !bout.result ? '' : undefined}
 		class:annulled={bout.annulled}
-		class:needsPriority={!!level[bout.key]}
+		class:needsAttention={!!level[bout.key] || !!problems[bout.key]}
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
-			data-correcting={editing.has(bout.key) ? '' : undefined}
-			oninput={(input) => {
-				if (!bout.result && !editing.has(bout.key)) return typed(bout, input.currentTarget);
-				if (!editing.has(bout.key)) editing.set(bout.key, JSON.stringify(bout.result));
-			}}
-			onfocusout={(out) => {
-				const form = out.currentTarget;
-				if (out.relatedTarget instanceof Node && form.contains(out.relatedTarget)) return;
-				const source = editing.get(bout.key);
-				if (!source) return;
-				editing.delete(bout.key);
-				if (source !== JSON.stringify(bout.result)) {
-					restore(bout, form);
-					problems[bout.key] = t('de_received_change');
-					return;
-				}
-				typed(bout, form);
-			}}
+			data-correcting={bout.result && editing.has(bout.key) ? '' : undefined}
+			oninput={(event) => input(bout, event.currentTarget)}
+			onfocusout={(event) => leave(bout, event)}
 			onsubmit={(submit) => submit.preventDefault()}
 		>
 			<label>
@@ -140,6 +102,8 @@
 					class:winner={bout.result?.winner === 'right' && !bout.annulled}>{bout.right.name}</span
 				>
 				<ScoreInput
+					invalidMessage={t('score_digits')}
+					oncancel={(form) => cancel(bout, form)}
 					compact
 					name="right"
 					max={target}
@@ -149,6 +113,8 @@
 			</label>
 			<label>
 				<ScoreInput
+					invalidMessage={t('score_digits')}
+					oncancel={(form) => cancel(bout, form)}
 					compact
 					name="left"
 					max={target}
@@ -165,7 +131,14 @@
 			<PriorityChoice
 				prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
 				names={[bout.right.name, bout.left.name]}
-				onpick={(index) => {
+				oncancel={(prompt) => {
+					const form = prompt.closest('li')?.querySelector('form');
+					if (form) cancel(bout, form);
+					sheet?.clearPending(bout.key);
+					void continueScoring(prompt, true);
+				}}
+				onpick={(index, prompt) => {
+					void continueScoring(prompt);
 					sheet?.clearPending(bout.key);
 					onscore(bout, level[bout.key]!, index === 0 ? 'right' : 'left');
 					delete level[bout.key];
@@ -429,9 +402,9 @@
 		border-radius: var(--radius-sm);
 	}
 	@media screen {
-		:global(.incomplete) .pool.complete:not(:focus-within, :has(.needsPriority)),
-		:global(.incomplete) li:is(.scored, .annulled):not(:focus-within, .needsPriority),
-		:global(.incomplete) .piste-bouts:not(:has([data-missing], :focus-within, .needsPriority)),
+		:global(.incomplete) .pool.complete:not(:focus-within, :has(.needsAttention)),
+		:global(.incomplete) li:is(.scored, .annulled):not(:focus-within, .needsAttention),
+		:global(.incomplete) .piste-bouts:not(:has([data-missing], :focus-within, .needsAttention)),
 		.compact h4,
 		.compact :global(header .where),
 		.compact :global(.where-slots) {

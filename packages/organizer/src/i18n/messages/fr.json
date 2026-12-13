@@ -1730,6 +1730,7 @@
 	"ux_preserve": "Conserver les affectations",
 	"pools_ux_view": "Feuille de poule",
 	"de_find_bout": "Rechercher par nom, piste ou arbitre",
+	"score_digits": "Saisissez uniquement des chiffres.",
 	"de_received_change": "Le résultat a changé pendant la saisie.",
 	"de_use_record": "Utiliser le résultat enregistré",
 	"start_offline": "Organisez une compétition hors ligne. Connectez-vous pour synchroniser ou publier.",

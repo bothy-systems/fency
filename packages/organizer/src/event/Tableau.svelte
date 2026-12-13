@@ -17,6 +17,7 @@
 	} from '@fency/rules/competition';
 	import { unfinishedFeeders } from '@fency/rules/pods';
 	import { relaySpecForHits } from '@fency/rules/team';
+	import { continueScoring } from './score-navigation.ts';
 	import { deBoutAt } from './bouts.ts';
 	import BoutCards from './BoutCards.svelte';
 	import BoutWhere from './BoutWhere.svelte';
@@ -108,12 +109,12 @@
 		delete level[key];
 		delete problems[key];
 	}
-	function typed(bout: Bout, form: HTMLFormElement, input?: EventTarget | null) {
+	function typed(bout: Bout, form: HTMLFormElement, preview = false) {
 		const [top, bottom] = [form.top.value, form.bottom.value];
 		const source = drafts[bout.key]?.source ?? signature(bout);
 		clearDraft(bout.key);
 		drafts[bout.key] = { source, values: [top, bottom] };
-		if (source !== signature(bout) || (input && bout.winner)) return;
+		if (source !== signature(bout) || (preview && bout.winner)) return;
 		if (!top && !bottom) delete drafts[bout.key];
 		function restore() {
 			if (!bout.winner) return;
@@ -124,13 +125,6 @@
 			restore();
 			return bout.winner && onscore(bout, null);
 		}
-		// A leading 1 may still become 10–15. Commit it on change if it stays a single digit.
-		if (
-			input instanceof HTMLInputElement &&
-			Number(input.value) > 0 &&
-			Number(input.value) * 10 <= target
-		)
-			return;
 		if (top === '' || bottom === '') {
 			// On leaving a completed score, a one-sided deletion is not a correction.
 			// Keep partial input for a new score, including one replacing a withdrawal.
@@ -143,6 +137,7 @@
 		const hits: [number, number] = [Number(top), Number(bottom)];
 		const problem = checkScore(hits, hits[0] >= hits[1] ? 'left' : 'right', target);
 		if (problem) problems[bout.key] = problem;
+		else if (preview) return;
 		else if (hits[0] === hits[1]) level[bout.key] = hits;
 		else {
 			delete drafts[bout.key];
@@ -246,7 +241,7 @@
 							>
 								<form
 									data-correcting={bout.winner && drafts[bout.key] ? '' : undefined}
-									oninput={(input) => typed(bout, input.currentTarget, input.target)}
+									oninput={(event) => typed(bout, event.currentTarget, true)}
 									onfocusout={(change) => {
 										if (
 											change.relatedTarget instanceof Node &&
@@ -266,6 +261,8 @@
 											>
 											{#if !bout.bye}
 												<ScoreInput
+													oncancel={() => clearDraft(bout.key)}
+													invalidMessage={t('score_digits')}
 													name={side}
 													max={target}
 													disabled={!bout.top || !bout.bottom}
@@ -285,9 +282,14 @@
 									<PriorityChoice
 										prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
 										names={[bout.top.fencer.name, bout.bottom.fencer.name]}
-										onpick={(index) => {
+										oncancel={(prompt) => {
+											clearDraft(bout.key);
+											void continueScoring(prompt, true);
+										}}
+										onpick={(index, prompt) => {
 											onscore(bout, level[bout.key]!, sides[index]);
 											clearDraft(bout.key);
+											void continueScoring(prompt);
 										}}
 									/>
 									{#if bout.winner}<p class="ask">{@render useRecord(bout.key)}</p>{/if}

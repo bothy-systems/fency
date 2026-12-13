@@ -1706,6 +1706,7 @@
 	"ux_preserve": "現在の割り当てを維持",
 	"pools_ux_view": "プール表",
 	"de_find_bout": "名前、ピスト、審判で検索",
+	"score_digits": "半角数字のみ入力してください。",
 	"de_received_change": "入力中に結果が変更されました。",
 	"de_use_record": "保存された結果を使用",
 	"start_offline": "オフラインで大会を運営できます。同期や公開をするにはログインしてください。",

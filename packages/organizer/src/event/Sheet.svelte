@@ -43,13 +43,35 @@
 	}
 	let unread = $state('');
 	let active = $state('');
+	// Only a value typed against the current result can commit on blur.
+	let editing: { key: string; source: string } | undefined;
+	function cancel(
+		event: KeyboardEvent & { currentTarget: HTMLInputElement },
+		row: number,
+		column: number
+	) {
+		if (event.key !== 'Escape' || event.isComposing) return;
+		const bout = boutOf(row, column);
+		if (!bout || (!editing && !halves[bout.key] && !unread)) return;
+		event.preventDefault();
+		editing = undefined;
+		unread = '';
+		clearPending(bout.key);
+		onlevel(bout.key, null);
+		event.currentTarget.value = cell(row, column);
+		event.currentTarget.select();
+	}
 	const boutOf = (row: number, column: number) =>
 		pool.bouts.find(({ numbers }) => numbers.includes(row) && numbers.includes(column));
 
 	// Clear stale half-entered boxes whenever a bout's recorded score changes outside the sheet
 	// (from the bout list, a priority choice, a referee's phone, or a scoring machine).
 	const signature = (bout: Pool['bouts'][number]) =>
-		bout.result ? `${bout.result.hits[0]}:${bout.result.hits[1]}:${bout.result.winner}` : '';
+		bout.annulled
+			? 'out'
+			: bout.result
+				? `${bout.result.hits[0]}:${bout.result.hits[1]}:${bout.result.winner}`
+				: '';
 	let seen = new Map<string, string>();
 	$effect(() => {
 		const next = new Map<string, string>();
@@ -57,7 +79,11 @@
 			const sig = signature(bout);
 			next.set(bout.key, sig);
 			if (seen.has(bout.key) && seen.get(bout.key) !== sig) {
-				untrack(() => delete halves[bout.key]);
+				untrack(() => {
+					if (editing?.key === bout.key) unread = t('de_received_change');
+					clearPending(bout.key);
+					onlevel(bout.key, null);
+				});
 			}
 		}
 		seen = next;
@@ -66,6 +92,13 @@
 	function boxed(row: number, column: number, input: HTMLInputElement) {
 		const bout = boutOf(row, column);
 		if (!bout || bout.annulled) return;
+		const draft = editing;
+		editing = undefined;
+		if (!draft || draft.key !== bout.key || draft.source !== signature(bout)) {
+			input.value = shown(row, column);
+			if (draft) unread = t('de_received_change');
+			return;
+		}
 		const text = input.value;
 		unread = '';
 		const box = parseBox(text, target);
@@ -206,7 +239,14 @@
 									autocomplete="off"
 									disabled={bout?.annulled}
 									onfocus={() => (active = bout?.key ?? '')}
-									onblur={() => (active = '')}
+									oninput={() => {
+										if (bout) editing ??= { key: bout.key, source: signature(bout) };
+									}}
+									onkeydown={(event) => cancel(event, row + 1, column + 1)}
+									onblur={() => {
+										active = '';
+										editing = undefined;
+									}}
 									onchange={(change) => boxed(row + 1, column + 1, change.currentTarget)}
 								/>
 							{/if}

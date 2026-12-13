@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 
+const origins = new WeakMap<HTMLElement, HTMLInputElement>();
 const visible = (el: HTMLElement) => !!el.getClientRects().length;
 const sheetCells = 'td[data-missing] input:enabled';
 const boutFields =
@@ -94,14 +95,46 @@ export async function onward(pressed: KeyboardEvent) {
 	const question = bout?.querySelector<HTMLElement>(
 		'.priority-choice, .review .ask[role=alert], .bout-row[data-missing] .priority'
 	);
-	if (question && visible(question)) return move(question);
+	if (question && visible(question)) {
+		origins.set(question, box);
+		return move(question);
+	}
 	if (
 		sheet?.closest('.scroll')?.nextElementSibling?.matches('.error') ||
 		bout?.querySelector('.error')
 	)
 		return move(box);
 	if (pair && !pair.value && box.value && !pair.disabled) return move(pair);
-	const remaining = blanks(part, sheet ? sheetCells : boutFields).filter((input) => input !== box);
+	advance(part, box);
+}
+
+export async function continueScoring(prompt: HTMLElement, cancelled = false) {
+	const part = prompt.closest(
+		'section[aria-labelledby^="pools"], section[aria-labelledby^="elimination"]'
+	);
+	const box =
+		origins.get(prompt) ??
+		prompt
+			.closest('li[data-pool-bout], .bout')
+			?.querySelector<HTMLInputElement>('input.score-input:enabled');
+	if (!part || !box) return;
+	await tick();
+	if (
+		!part.isConnected ||
+		document.activeElement !== document.body ||
+		document.querySelector('[aria-modal="true"]')
+	)
+		return;
+	if (cancelled && visible(box)) {
+		move(box);
+		box.select();
+	} else advance(part, box);
+}
+
+function advance(part: Element, box: HTMLInputElement) {
+	const remaining = blanks(part, box.closest('table.sheet') ? sheetCells : boutFields).filter(
+		(input) => input !== box
+	);
 	const next =
 		remaining.find(
 			(input) => box.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING
