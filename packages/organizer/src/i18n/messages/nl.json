@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Geen scheidsrechter beschikbaar",
+	"schedule_estimate": "Mogelijke overlap op basis van geschatte duur",
+	"schedule_alternative": "Voorgestelde pistewissels",
 	"results_full_output": "Zoeken heeft geen invloed op afdrukken of exporteren",
 	"results_export": "Exporteren",
 	"shell_sidebar": "Zijbalk",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Indelingen vergelijken",
 	"plan_each": "Partijen per schermer",
 	"plan_finish": "Verwacht einde",
-	"plan_overlaps": "Controleer dubbele baanbezetting",
 	"pool_schedule_start_label": "Starttijd",
 	"pool_schedule_wave_minutes": "Ronde-interval (min)",
 	"pool_schedule_flights_label": "Ronden",

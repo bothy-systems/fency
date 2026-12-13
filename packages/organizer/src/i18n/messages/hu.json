@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Nincs szabad versenybíró",
+	"schedule_estimate": "Lehetséges átfedések a becsült időtartam alapján",
+	"schedule_alternative": "Javasolt pástcserék",
 	"results_full_output": "A keresés nem befolyásolja a nyomtatást és az exportálást",
 	"results_export": "Exportálás",
 	"shell_sidebar": "Oldalsáv",
@@ -1341,7 +1344,6 @@
 	"plan_compare": "Beosztások összehasonlítása",
 	"plan_each": "Asszók fejenként",
 	"plan_finish": "Várható befejezés",
-	"plan_overlaps": "Pástütközések ellenőrzése",
 	"pool_schedule_start_label": "Kezdesi ido",
 	"pool_schedule_wave_minutes": "Fordulokoz (perc)",
 	"pool_schedule_flights_label": "Turnusok",

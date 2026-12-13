@@ -108,6 +108,9 @@ test('drawTableReferees draws neutral-nationality referees across T256, T128, an
 		for (const w of sched) desk.write(...put('where', event, w.place, w.where));
 
 		const scheduledTable = tableau(desk.read(), event, 1)!;
+		const blocked = drawTableReferees(scheduledTable, referees, { available: () => false });
+		assert.equal(blocked.writes.length, 0);
+		assert.equal(blocked.unfilled.length, sched.length);
 		const drawn = drawTableReferees(scheduledTable, referees, {
 			weapon: 'epee',
 			boutMinutes: 20,
@@ -117,6 +120,31 @@ test('drawTableReferees draws neutral-nationality referees across T256, T128, an
 		assert.equal(drawn.writes.length, sched.length);
 		assert.equal(drawn.audit.length, sched.length);
 
+		const assigned = new Map(drawn.writes.map((w) => [w.place, w.where]));
+		// Replacing with one referee must not leave them on simultaneous bouts.
+		const redraw = drawTableReferees(scheduledTable, referees.slice(0, 1), {
+			assigned,
+			onlyUnassigned: false,
+			boutMinutes: 20
+		});
+		assert.equal(redraw.writes.length, 0);
+		const video = drawTableReferees(scheduledTable, referees, {
+			role: 'V',
+			assigned,
+			fromRound: 64,
+			weapon: 'epee',
+			onlyUnassigned: true,
+			boutMinutes: 20
+		});
+		assert.ok(video.writes.length);
+		for (const w of video.writes) {
+			assert.equal(w.where.official, assigned.get(w.place)?.official);
+			assert.notEqual(w.where.official, w.where.assistants?.[0]?.official);
+		}
+		assert.equal(
+			drawTableReferees(scheduledTable, referees, { assigned, onlyUnassigned: true }).writes.length,
+			0
+		);
 		// Apply referee writes and verify all FIE invariants.
 		for (const w of drawn.writes) desk.write(...put('where', event, w.place, w.where));
 		const finalTable = tableau(desk.read(), event, 1)!;
@@ -234,6 +262,14 @@ test('drawPoolReferees avoids compatriot/club conflicts and same-wave double-boo
 	];
 
 	const scheduled = pools(desk.read(), ev)!;
+	// A shortage leaves work open rather than double-booking the one free referee.
+	const short = drawPoolReferees(scheduled, refs, {
+		weapon: 'foil',
+		waveMinutes: 90,
+		available: (ref) => ref.id === 'r1'
+	});
+	assert.equal(short.writes.length, 2);
+	assert.equal(new Set(short.writes.map((w) => w.where.time)).size, 2);
 	const drawn = drawPoolReferees(scheduled, refs, {
 		weapon: 'foil',
 		waveMinutes: 90,
@@ -241,6 +277,18 @@ test('drawPoolReferees avoids compatriot/club conflicts and same-wave double-boo
 		random: mulberry32(42)
 	});
 	assert.equal(drawn.writes.length, 4);
+	const full = {
+		...scheduled,
+		pools: scheduled.pools.map((p) => ({
+			...p,
+			where: drawn.writes.find((w) => w.place === p.place)!.where
+		}))
+	};
+	const retry = drawPoolReferees(full, refs.slice(0, 1), {
+		onlyUnassigned: false,
+		waveMinutes: 90
+	});
+	assert.equal(retry.writes.length, 0);
 	assert.equal(drawn.conflicts.length, 0);
 	for (const w of drawn.writes) {
 		assert.notEqual(w.where.official, 'r4', 'sabre-only referee must be skipped for foil');

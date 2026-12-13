@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "No available referee",
+	"schedule_estimate": "Possible overlaps based on estimated durations",
+	"schedule_alternative": "Suggested piste changes",
 	"results_full_output": "Search does not affect printing or exports",
 	"results_export": "Export",
 	"shell_sidebar": "Sidebar",
@@ -1355,7 +1358,6 @@
 	"plan_compare": "Compare splits",
 	"plan_each": "Bouts each",
 	"plan_finish": "Estimated finish",
-	"plan_overlaps": "Check piste overlaps",
 	"pool_schedule_start_label": "Start time",
 	"pool_schedule_wave_minutes": "Wave interval (min)",
 	"pool_schedule_flights_label": "Flights",

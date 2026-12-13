@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Nessun arbitro disponibile",
+	"schedule_estimate": "Possibili sovrapposizioni in base alle durate stimate",
+	"schedule_alternative": "Cambi di pedana suggeriti",
 	"results_full_output": "La ricerca non influisce sulla stampa o sulle esportazioni",
 	"results_export": "Esporta",
 	"shell_sidebar": "Barra laterale",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Confronta suddivisioni",
 	"plan_each": "Assalti a testa",
 	"plan_finish": "Fine prevista",
-	"plan_overlaps": "Verifica conflitti sulle pedane",
 	"pool_schedule_start_label": "Ora di inizio",
 	"pool_schedule_wave_minutes": "Intervallo turni (min)",
 	"pool_schedule_flights_label": "Turni",

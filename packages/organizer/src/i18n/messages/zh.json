@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "无可用裁判",
+	"schedule_estimate": "按预计时长推算可能有冲突",
+	"schedule_alternative": "建议更换剑道",
 	"results_full_output": "搜索不影响打印或导出",
 	"results_export": "导出",
 	"shell_sidebar": "侧边栏",
@@ -1327,7 +1330,6 @@
 	"plan_compare": "比较分组",
 	"plan_each": "每人场次",
 	"plan_finish": "预计结束时间",
-	"plan_overlaps": "检查剑道时间冲突",
 	"pool_schedule_start_label": "开始时间",
 	"pool_schedule_wave_minutes": "波次间隔 (分钟)",
 	"pool_schedule_flights_label": "波次数",

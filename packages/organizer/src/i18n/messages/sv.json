@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Ingen ledig domare",
+	"schedule_estimate": "Möjliga överlappningar baserat på uppskattad tid",
+	"schedule_alternative": "Föreslagna pistbyten",
 	"results_full_output": "Sökningen påverkar inte utskrift eller export",
 	"results_export": "Exportera",
 	"shell_sidebar": "Sidopanel",
@@ -1353,7 +1356,6 @@
 	"plan_compare": "Jämför indelningar",
 	"plan_each": "Matcher per fäktare",
 	"plan_finish": "Beräknat slut",
-	"plan_overlaps": "Kontrollera dubbelbokade pister",
 	"pool_schedule_start_label": "Starttid",
 	"pool_schedule_wave_minutes": "Intervall mellan omgångar (min)",
 	"pool_schedule_flights_label": "Omgångar",

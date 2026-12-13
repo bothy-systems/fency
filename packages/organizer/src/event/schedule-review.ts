@@ -1,103 +1,219 @@
 import type { WhereWrite } from '@fency/rules/pods';
 import { createContext } from 'svelte';
 import { eventsIn } from '@fency/rules/pistes';
-import { stages, tableauBouts, type Where } from '@fency/rules/competition';
+import type { Where, DrawnTableau } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
 import {
+	buildTimetable,
 	parseClock,
-	defaultBoutMinutes,
-	defaultPoolWaveMinutes,
+	type TimetableEntry,
 	type TimetableEvent
 } from '@fency/rules/schedule';
 
 type Reservation = { name: string; where: Where; minutes: number };
+type Person = Pick<Where, 'official' | 'referee'>;
 export const [getReservations, setReservations] = createContext<() => Reservation[]>();
-/** A saved start has no recorded duration. Use the other event’s defaults for advisory overlaps. */
+const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const crew = (where: Where): Person[] =>
+	[where, ...(where.assistants ?? [])].filter((p) => p.official || p.referee.trim());
+const same = (a: Person, b: Person) =>
+	a.official && b.official
+		? a.official === b.official
+		: !!key(a.referee) && key(a.referee) === key(b.referee);
+const shared = (a: Where, b: Where) =>
+	crew(a).filter((person) => crew(b).some((other) => same(person, other)));
+function intersects(where: Where, minutes: number, other: Where, duration: number) {
+	if (where.date && other.date && where.date !== other.date) return false;
+	const start = parseClock(where.time ?? '');
+	const then = parseClock(other.time ?? '');
+	return start !== null && then !== null && then < start + minutes && start < then + duration;
+}
+function reservation(row: TimetableEntry): Reservation | undefined {
+	if (!row.assignment || row.done) return;
+	return {
+		name: row.eventName,
+		minutes: row.assignment.minutes,
+		where: { ...row.assignment.where, date: row.date }
+	};
+}
+
+/** Saved assignments have start times only. Estimate their duration using the event format. */
 export function otherReservations(
 	log: State,
 	event: string,
 	events: TimetableEvent[],
 	date: string
 ) {
-	const result: Reservation[] = [];
-	for (const id of eventsIn(log)) {
-		if (id === event) continue;
-		const other = events.find((e) => e.id === id);
-		function add(where: Where, minutes: number) {
-			if (where.time && where.piste)
-				result.push({
-					name: other?.name ?? '',
-					minutes,
-					where: { ...where, date: where.date || other?.date || date }
-				});
+	const others = [...eventsIn(log)]
+		.filter((id) => id !== event)
+		.map((id) => events.find((e) => e.id === id) ?? { id, name: '' });
+	return buildTimetable(log, others, {
+		defaultDate: date,
+		includeHeld: true,
+		includeAssignments: true
+	}).flatMap((row) => reservation(row) ?? []);
+}
+
+export function availableOfficial(bookings: Reservation[], date?: string) {
+	const byOfficial = new Map<string, Reservation[]>();
+	return (ref: { id: string; label: string }, where: Where, minutes: number) => {
+		let slots = byOfficial.get(ref.id);
+		if (!slots) {
+			slots = bookings.filter((slot) =>
+				crew(slot.where).some((other) => same({ official: ref.id, referee: ref.label }, other))
+			);
+			byOfficial.set(ref.id, slots);
 		}
-		for (const stage of stages(log, id)) {
-			if (stage.kind === 'pools' && stage.drawn) {
-				const minutes = defaultPoolWaveMinutes(
-					Math.max(...stage.drawn.pools.map((pool) => pool.fencers.length)),
-					other?.weapon,
-					other?.format
-				);
-				for (const pool of stage.drawn.pools) {
-					if (!pool.bouts.some((b) => !b.annulled && !b.result)) continue;
-					add(pool.where, minutes);
-					if (pool.second) add(pool.second.where, minutes);
-				}
-			} else if (stage.kind === 'de' && stage.table) {
-				for (const bout of tableauBouts(stage.table))
-					if (!bout.bye && !bout.winner)
-						add(bout.where, defaultBoutMinutes(other?.weapon, other?.format));
+		const scheduled = { ...where, date: where.date || date };
+		return !slots.some((slot) => intersects(scheduled, minutes, slot.where, slot.minutes));
+	};
+}
+
+/** Flag both sides so a filtered timetable never hides the other assignment. */
+export function timetableIssues(rows: TimetableEntry[]) {
+	const issues = new Map<TimetableEntry, { piste: boolean; officials: Set<string> }>();
+	const slots = rows
+		.flatMap((row) => {
+			const slot = reservation(row);
+			const start = parseClock(row.time);
+			return slot && start !== null ? [{ ...slot, row, start }] : [];
+		})
+		.toSorted((a, b) => a.start - b.start);
+	let active: typeof slots = [];
+	for (const a of slots) {
+		active = active.filter((b) => b.start + b.minutes > a.start);
+		for (const b of active) {
+			if (a.row.date && b.row.date && a.row.date !== b.row.date) continue;
+			const piste = !!a.row.piste && key(a.row.piste) === key(b.row.piste);
+			const officials = shared(a.where, b.where);
+			if (!piste && !officials.length) continue;
+			for (const row of [a.row, b.row]) {
+				const issue = issues.get(row) ?? { piste: false, officials: new Set<string>() };
+				issue.piste ||= piste;
+				for (const person of row === a.row ? officials : shared(b.where, a.where))
+					issue.officials.add(person.referee);
+				issues.set(row, issue);
 			}
 		}
+		active.push(a);
 	}
-	return result;
+	return issues;
 }
+
 export function reviewSchedule(
 	proposals: WhereWrite[],
 	current: WhereWrite[],
 	keep: boolean,
 	minutes: number,
-	reserved: Reservation[] = []
+	reserved: Reservation[] = [],
+	pistes: string[] = [],
+	defaultDate?: string
 ) {
 	const existing = new Map(current.map((row) => [row.place, row.where]));
-	const changes = proposals.filter((row) => {
+	const planned = proposals.filter((row) => {
 		const old = existing.get(row.place);
 		return !keep || !(old?.time || old?.piste || old?.date);
 	});
-	const merged = new Map(existing);
-	for (const row of changes) merged.set(row.place, row.where);
-	const overlaps = new Set<string>();
-	const collisions = new Set<string>();
+	const merged = new Map<string, Where>(
+		current.map(
+			({ place, where }) => [place, { ...where, date: where.date || defaultDate }] as const
+		)
+	);
+	for (const row of planned) merged.set(row.place, row.where);
+	const overlaps = new Set<string>(),
+		collisions = new Set<string>(),
+		officials = new Set<string>();
+	const moved = new Map<string, string>();
+	const changes = planned.map((row) => {
+		const { where, place } = row;
+		if (!where.piste || !pistes.length) return row;
+		const busy = new Set<string>();
+		for (const slot of reserved)
+			if (intersects(where, minutes, slot.where, slot.minutes)) busy.add(key(slot.where.piste));
+		for (const [other, saved] of merged)
+			if (place !== other && intersects(where, minutes, saved, minutes)) busy.add(key(saved.piste));
+		if (!busy.has(key(where.piste))) return row;
+		const free = pistes.find((p) => p.trim() && !busy.has(key(p)));
+		if (!free) return row;
+		const next = { ...where, piste: free };
+		moved.set(place, where.piste);
+		merged.set(place, next);
+		return { place, where: next };
+	});
 	for (const row of changes) {
-		const start = parseClock(row.where.time ?? '');
-		if (start === null) continue;
-		for (const slot of reserved) {
-			const other = parseClock(slot.where.time ?? '');
-			if (
-				other === null ||
-				slot.where.piste.trim().toLowerCase() !== row.where.piste.trim().toLowerCase() ||
-				(slot.where.date && row.where.date && slot.where.date !== row.where.date)
-			)
-				continue;
-			if (other < start + minutes && start < other + slot.minutes)
-				overlaps.add(
-					[slot.name, slot.where.piste, slot.where.time + ' / ' + row.where.time]
+		const { where } = row;
+		function compare(other: Where, duration: number, name?: string) {
+			if (!where.time || !other.time || !intersects(where, minutes, other, duration)) return;
+			const times = other.time + ' / ' + where.time;
+			if (where.piste && key(other.piste) === key(where.piste)) {
+				if (name === undefined)
+					collisions.add(
+						where.piste +
+							' · ' +
+							[other.time, where.time].toSorted((a, b) => a.localeCompare(b)).join(' / ')
+					);
+				else overlaps.add([name, other.piste, times].filter(Boolean).join(' · '));
+			}
+			for (const ref of shared(where, other))
+				officials.add(
+					[
+						name,
+						ref.referee,
+						[other.time, where.time].toSorted((a, b) => a.localeCompare(b)).join(' / ')
+					]
 						.filter(Boolean)
 						.join(' · ')
 				);
 		}
-		for (const [place, where] of merged) {
-			if (
-				row.place === place ||
-				!where.piste ||
-				where.piste !== row.where.piste ||
-				(where.date && row.where.date && where.date !== row.where.date)
-			)
-				continue;
-			const other = parseClock(where.time ?? '');
-			if (other !== null && Math.abs(start - other) < minutes)
-				collisions.add(where.piste + ' · ' + where.time + ' / ' + row.where.time);
+		for (const slot of reserved) compare(slot.where, slot.minutes, slot.name);
+		for (const [place, other] of merged) if (place !== row.place) compare(other, minutes);
+	}
+	return {
+		changes,
+		existing,
+		moved,
+		officials: [...officials],
+		overlaps: [...overlaps],
+		collisions: [...collisions]
+	};
+}
+
+/** Validate the actual mix of retained and proposed times, including the bronze bout. */
+export function restIssues(
+	table: DrawnTableau,
+	changes: WhereWrite[],
+	minutes: number,
+	rest: number,
+	defaultDate?: string
+) {
+	if (!changes.length) return [];
+	const pending = new Map(changes.map((row) => [row.place, row.where]));
+	const rounds = table.tables;
+	const issues = new Set<string>();
+	for (const [index, round] of rounds.entries()) {
+		const prior = rounds[index - 1];
+		if (!prior) continue;
+		for (const bout of round.size === 2 && table.third
+			? [...round.bouts, table.third]
+			: round.bouts) {
+			if (bout.bye || bout.winner) continue;
+			const next = pending.get(bout.place) ?? bout.where;
+			const start = parseClock(next.time ?? '');
+			if (start === null) continue;
+			const number = bout === table.third ? 1 : bout.number;
+			for (const feeder of prior.bouts.slice((number - 1) * 2, number * 2)) {
+				if (feeder.bye || feeder.winner || (!pending.has(feeder.place) && !pending.has(bout.place)))
+					continue;
+				const previous = pending.get(feeder.place) ?? feeder.where;
+				const time = parseClock(previous.time ?? '');
+				if (time === null) continue;
+				const from = previous.date || defaultDate,
+					to = next.date || defaultDate;
+				const offset = from && to ? (Date.parse(to) - Date.parse(from)) / 60000 : 0;
+				if (start + offset < time + minutes + rest)
+					issues.add(feeder.name + ' ' + previous.time + ' → ' + bout.name + ' ' + next.time);
+			}
 		}
 	}
-	return { changes, existing, overlaps: [...overlaps], collisions: [...collisions] };
+	return [...issues];
 }

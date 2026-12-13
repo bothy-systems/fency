@@ -8,6 +8,7 @@
 
 	import VenueStatus from './VenueStatus.svelte';
 	import { tick } from 'svelte';
+	import { timetableIssues } from './event/schedule-review.ts';
 	import { buildTimetable } from '@fency/rules/schedule';
 	import AddEvent from './AddEvent.svelte';
 	import { keepCompetitionTab, revealAddEvent } from './competition-tab.ts';
@@ -50,20 +51,12 @@
 			? buildTimetable(
 					ctrl.log,
 					ctrl.data.events.map((e) => ({ ...e, name: title(e) })),
-					{ defaultDate: ctrl.data.competition.starts }
+					{ defaultDate: ctrl.data.competition.starts, includeAssignments: true, includeHeld: true }
 				).filter((row) => !row.done && row.time)
 			: []
 	);
-	const overlaps = $derived.by(() => {
-		const slots = new Set<string>();
-		return upcoming.filter((row) => {
-			if (!row.piste) return false;
-			const slot = JSON.stringify([row.date, row.time, row.piste]);
-			if (slots.has(slot)) return true;
-			slots.add(slot);
-			return false;
-		});
-	});
+	let conflictView = $state(false);
+	const overlaps = $derived(timetableIssues(upcoming).size);
 	let showAccount = $state(false);
 	function revealForm() {
 		showAccount = window.location.hash === '#account';
@@ -96,6 +89,7 @@
 <svelte:window
 	onhashchange={() => {
 		ctrl.onHash();
+		if (ctrl.tab !== 'timetable') conflictView = false;
 		if (ctrl.ready) revealForm();
 	}}
 />
@@ -136,6 +130,7 @@
 						aria-current={ctrl.tab === item.id ? 'page' : undefined}
 						onclick={(event) => {
 							event.preventDefault();
+							conflictView = false;
 							ctrl.openTab(item.id);
 						}}
 					>
@@ -180,10 +175,8 @@
 						>{t('timetable_title')} · {upcoming[0].date}
 						{upcoming[0].time} · {upcoming[0].eventName} · {upcoming[0].piste}</a
 					>
-					{#if overlaps.length}<strong class="error"
-							>{t('ux_attention')} · {overlaps
-								.map((r) => r.time + ' ' + r.piste)
-								.join(', ')}</strong
+					{#if overlaps}<a class="attention" href="#timetable" onclick={() => (conflictView = true)}
+							>{t('ux_attention')} · {overlaps}</a
 						>{/if}
 				</p>{/if}
 			<div class="columns">
@@ -270,7 +263,7 @@
 				act={ctrl.act}
 			/>
 		{:else if ctrl.tab === 'timetable'}
-			<CompetitionTimetable log={ctrl.log} {competition} events={ctrl.data.events} />
+			<CompetitionTimetable {conflictView} log={ctrl.log} {competition} events={ctrl.data.events} />
 		{:else if ctrl.tab === 'settings'}
 			<CompetitionSettings
 				data={ctrl.data}
@@ -324,6 +317,11 @@
 {/if}
 
 <style>
+	.attention {
+		color: var(--sun-ink);
+		font-weight: 700;
+		margin-inline-start: var(--space-2);
+	}
 	#add-event {
 		scroll-margin-block-start: 10rem;
 	}

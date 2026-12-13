@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "No hay árbitros disponibles",
+	"schedule_estimate": "Posibles solapamientos según la duración estimada",
+	"schedule_alternative": "Cambios de pista sugeridos",
 	"results_full_output": "La búsqueda no afecta a la impresión ni a la exportación",
 	"results_export": "Exportar",
 	"shell_sidebar": "Barra lateral",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Comparar distribuciones",
 	"plan_each": "Asaltos por tirador",
 	"plan_finish": "Fin estimado",
-	"plan_overlaps": "Revisar conflictos de pistas",
 	"pool_schedule_start_label": "Hora de inicio",
 	"pool_schedule_wave_minutes": "Intervalo de turnos (min)",
 	"pool_schedule_flights_label": "Turnos",

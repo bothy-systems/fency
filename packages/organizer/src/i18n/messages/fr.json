@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Aucun arbitre disponible",
+	"schedule_estimate": "Chevauchements possibles selon les durées estimées",
+	"schedule_alternative": "Changements de piste proposés",
 	"results_full_output": "La recherche ne modifie ni l’impression ni les exports",
 	"results_export": "Exporter",
 	"shell_sidebar": "Barre latérale",
@@ -1353,7 +1356,6 @@
 	"plan_compare": "Comparer les répartitions",
 	"plan_each": "Matchs par tireur",
 	"plan_finish": "Fin estimée",
-	"plan_overlaps": "Vérifier les conflits de pistes",
 	"pool_schedule_start_label": "Heure de debut",
 	"pool_schedule_wave_minutes": "Intervalle des vagues (min)",
 	"pool_schedule_flights_label": "Vagues",

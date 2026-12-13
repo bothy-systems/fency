@@ -3,7 +3,9 @@
 	import { tick } from 'svelte';
 	import { PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
-	const { title, dates, t } = useI18n();
+	import { timetableIssues } from './event/schedule-review.ts';
+	import { poolTab, deTab } from './event/bouts.ts';
+	const { title, dates, t, path } = useI18n();
 	import type { EventFormat, EventParticipants, Gender, Weapon } from '@fency/rules/events';
 	import type { State } from '@fency/rules/kept';
 	import { buildTimetable } from '@fency/rules/schedule';
@@ -12,8 +14,10 @@
 	let {
 		log,
 		competition,
-		events
+		events,
+		conflictView = false
 	}: {
+		conflictView?: boolean;
 		log: State;
 		competition: Competition;
 		events: {
@@ -39,9 +43,18 @@
 				participants: ev.participants,
 				format: ev.format
 			})),
-			{ defaultDate: competition.starts, includeHeld: true }
+			{ defaultDate: competition.starts, includeHeld: true, includeAssignments: true }
 		)
 	);
+	let onlyIssues = $state(false);
+	$effect(() => {
+		onlyIssues = conflictView;
+	});
+	const issues = $derived(timetableIssues(rows));
+
+	$effect(() => {
+		if (!issues.size) onlyIssues = false;
+	});
 	const multiDay = $derived(new Set(rows.map((r) => r.date).filter(Boolean)).size > 1);
 	const printMeta = $derived(
 		[
@@ -78,6 +91,14 @@
 	{#if !rows.length}
 		<p class="hint">{t('timetable_empty')}</p>
 	{:else}
+		{#if issues.size}
+			<div class="warnings no-print">
+				<label
+					><input type="checkbox" bind:checked={onlyIssues} />{t('ux_attention')} · {issues.size}</label
+				>
+				<span>{t('schedule_estimate')}</span>
+			</div>
+		{/if}
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide timetable tables.) -->
 		<div class="scroll" role="region" aria-label={t('timetable_title')} tabindex="0">
 			<table>
@@ -95,15 +116,38 @@
 				</thead>
 				<tbody>
 					{#each rows as row, i (`${row.eventId}-${row.label}-${row.piste}-${i}`)}
-						<tr class:done={row.done}>
-							{#if multiDay}<td class="num">{row.date}</td>{/if}
+						{@const issue = issues.get(row)}
+						{@const round = row.assignment?.ordinal ?? 1}
+						<tr class:done={row.done} class:flag={!!issue} class:filtered={onlyIssues && !issue}>
+							{#if multiDay}<td class="num day">{row.date}</td>{/if}
 							<td class="num">{row.time}</td>
-							<td class="n">{row.piste}</td>
-							<td>{row.eventName}</td>
-							<td>{row.label}</td>
-							<td>{row.detail}</td>
-							<td>{row.referee}</td>
-							<td>{row.done ? t('timetable_status_done') : t('timetable_status_pending')}</td>
+							<td class="n" class:busy={issue?.piste}
+								><span class="mobile">{t('timetable_col_piste')} </span>{row.piste || '–'}</td
+							>
+							<td class="event"
+								><a
+									href={path('/competitions/' + competition.id + '/events/' + row.eventId) +
+										'#' +
+										(row.kind === 'pool' ? poolTab(round) : deTab(round))}>{row.eventName}</a
+								></td
+							>
+							<td class="round">{row.label}</td>
+							<td class="detail">{row.detail}</td>
+							<td class="ref" class:busy={issue?.officials.size}
+								><span class="mobile">{t('timetable_col_referee')} · </span>{row.referee ||
+									'–'}{#if issue}{#each [...issue.officials].filter((name) => name !== row.referee) as name (name)}
+										· {name}{/each}{/if}</td
+							>
+							<td class="status"
+								>{#if issue}{[
+										issue.piste ? t('timetable_col_piste') : '',
+										issue.officials.size ? t('timetable_col_referee') : ''
+									]
+										.filter(Boolean)
+										.join(' + ')} · {t('ux_review')}{:else}{row.done
+										? t('timetable_status_done')
+										: t('timetable_status_pending')}{/if}</td
+							>
 						</tr>
 					{/each}
 				</tbody>
@@ -113,6 +157,103 @@
 </section>
 
 <style>
+	.warnings {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		margin-block: var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--ink-soft);
+	}
+	.warnings label {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-weight: 700;
+		color: var(--sun-ink);
+		cursor: pointer;
+	}
+	.mobile {
+		display: none;
+	}
+	td {
+		overflow-wrap: anywhere;
+	}
+	@media screen {
+		.filtered {
+			display: none !important;
+		}
+		.flag {
+			background: var(--sun-soft);
+		}
+		.flag .status,
+		.busy {
+			font-weight: 700;
+			color: var(--sun-ink);
+		}
+		th:first-child,
+		td:first-child {
+			padding-inline-start: var(--space-2);
+		}
+	}
+	@media screen and (max-width: 48rem) {
+		table,
+		tbody {
+			display: block;
+		}
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		tr {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-1) var(--space-2);
+			padding: var(--space-2);
+			border-bottom: 1px solid var(--rule);
+		}
+		tbody tr td,
+		tbody tr td:first-child {
+			padding: 0;
+			border: none;
+		}
+		.mobile {
+			margin-inline-end: 0.35em;
+			display: inline;
+		}
+		.event,
+		.ref,
+		.status,
+		.day {
+			grid-column: 1/-1;
+		}
+		.detail,
+		.n {
+			text-align: end;
+		}
+		.ref,
+		.detail,
+		.status {
+			color: var(--ink-soft);
+		}
+		.event {
+			font-weight: 700;
+		}
+	}
+	@media print {
+		a {
+			color: inherit;
+			text-decoration: none;
+		}
+		.flag .status {
+			font-weight: 700;
+		}
+	}
+
 	table {
 		width: 100%;
 		border-collapse: collapse;

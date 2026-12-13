@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Нет свободного судьи",
+	"schedule_estimate": "Возможные пересечения по расчётной длительности",
+	"schedule_alternative": "Предлагаемые замены дорожек",
 	"results_full_output": "Поиск не влияет на печать и экспорт",
 	"results_export": "Экспорт",
 	"shell_sidebar": "Боковая панель",
@@ -1400,7 +1403,6 @@
 	"plan_compare": "Сравнить варианты",
 	"plan_each": "Боёв на участника",
 	"plan_finish": "Ожидаемое окончание",
-	"plan_overlaps": "Проверить пересечения на дорожках",
 	"pool_schedule_start_label": "Время начала",
 	"pool_schedule_wave_minutes": "Интервал потоков (мин)",
 	"pool_schedule_flights_label": "Потоки",

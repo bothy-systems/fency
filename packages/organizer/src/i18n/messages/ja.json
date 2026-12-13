@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "対応できる審判がいません",
+	"schedule_estimate": "所要時間の見積もりに基づく重複の可能性",
+	"schedule_alternative": "ピスト変更案",
 	"results_full_output": "検索は印刷やエクスポートに影響しません",
 	"results_export": "エクスポート",
 	"shell_sidebar": "サイドバー",
@@ -1329,7 +1332,6 @@
 	"plan_compare": "組み分けを比較",
 	"plan_each": "一人あたりの試合数",
 	"plan_finish": "終了予定",
-	"plan_overlaps": "ピストの重複を確認",
 	"pool_schedule_start_label": "開始時刻",
 	"pool_schedule_wave_minutes": "ウェーブ間隔 (分)",
 	"pool_schedule_flights_label": "フライト数",

@@ -13,7 +13,7 @@
 	// Advance DE bout timetable (piste + clock times) and FIE neutral-nationality referee draw.
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import type { DrawnTableau } from '@fency/rules/competition';
+	import type { DrawnTableau, Where } from '@fency/rules/competition';
 	import type { EventFormat } from '@fency/rules/events';
 	import { put } from '@fency/rules/kept';
 	import { drawTableReferees, parseWeapons } from '@fency/rules/referee-draw';
@@ -49,7 +49,12 @@
 	let drawMessage = $state('');
 
 	import SchedulePreview from './SchedulePreview.svelte';
-	import { reviewSchedule, getReservations } from './schedule-review.ts';
+	import {
+		reviewSchedule,
+		getReservations,
+		availableOfficial,
+		restIssues
+	} from './schedule-review.ts';
 	const reservations = getReservations();
 	import { tableauBouts } from '@fency/rules/competition';
 	let keep = $state(true);
@@ -76,12 +81,17 @@
 			tableauBouts(table),
 			keep,
 			scheduleBoutMinutes,
-			proposals.length ? reservations() : []
+			proposals.length ? reservations() : [],
+			pistes,
+			eventDate
 		)
+	);
+	const rest = $derived(
+		restIssues(table, preview.changes, scheduleBoutMinutes, restMinutes, eventDate)
 	);
 	function scheduleAllBouts() {
 		const scheduled = preview.changes;
-		if (preview.collisions.length) return;
+		if (rest.length || preview.collisions.length) return;
 		if (!scheduled.length) return;
 		void onwrites(
 			scheduled.map((w) => put('where', event, w.place, w.where)),
@@ -90,65 +100,48 @@
 		drawMessage = t('de_schedule_done', { value1: scheduled.length });
 	}
 
-	function drawFieReferees() {
-		const pool = refs.map((ref) => ({
-			...ref,
-			weapons: parseWeapons(ref.weapons)
-		}));
-		if (!pool.length) return;
-		const result = drawTableReferees(table, pool, {
-			weapon,
-			boutMinutes: scheduleBoutMinutes
-		});
-		const writes = [...result.writes];
-		if (videoFrom) {
-			const videoRes = drawTableReferees(table, pool, {
+	function drawRole(request: 'P' | 'V' | 'A' = 'P') {
+		const pool = refs.map((ref) => ({ ...ref, weapons: parseWeapons(ref.weapons) }));
+		const assigned = new Map<string, Where>();
+		const available = availableOfficial(reservations(), eventDate);
+		const roles: ('P' | 'V' | 'A')[] = request === 'P' && videoFrom ? ['P', 'V', 'A'] : [request];
+		const messages: string[] = [];
+		for (const role of roles) {
+			const result = drawTableReferees(table, pool, {
 				weapon,
-				role: 'V',
-				fromRound: videoFrom,
+				role,
+				assigned,
+				available,
+				onlyUnassigned: keep,
+				defaultDate: eventDate,
+				...(role !== 'P' && videoFrom ? { fromRound: videoFrom } : {}),
 				boutMinutes: scheduleBoutMinutes
 			});
-			const asstRes = drawTableReferees(table, pool, {
-				weapon,
-				role: 'A',
-				fromRound: videoFrom,
-				assistantCount: 2,
-				boutMinutes: scheduleBoutMinutes
-			});
-			writes.push(...videoRes.writes, ...asstRes.writes);
+			for (const w of result.writes) assigned.set(w.place, w.where);
+			const value1 = result.writes.length;
+			const label =
+				role === 'P'
+					? ''
+					: t(role === 'V' ? 'de_ref_draw_video' : 'de_ref_draw_assistants') + ' · ';
+			messages.push(
+				label +
+					(result.conflicts.length
+						? t('de_ref_draw_done_conflicts', { value1, value2: result.conflicts.length })
+						: t(role === 'P' ? 'de_ref_draw_done' : 'de_ref_draw_role_done', { value1 }))
+			);
+			if (result.unfilled.length)
+				messages.push(
+					t('schedule_shortage') +
+						' · ' +
+						result.unfilled.map((place) => labels.get(place)).join(', ')
+				);
 		}
-		if (!writes.length) return;
-		void onwrites(
-			writes.map((w) => put('where', event, w.place, w.where)),
-			false
-		);
-		drawMessage = result.conflicts.length
-			? t('de_ref_draw_done_conflicts', {
-					value1: result.writes.length,
-					value2: result.conflicts.length
-				})
-			: t('de_ref_draw_done', { value1: result.writes.length });
-	}
-
-	function drawRole(role: 'V' | 'A') {
-		const pool = refs.map((ref) => ({
-			...ref,
-			weapons: parseWeapons(ref.weapons)
-		}));
-		if (!pool.length) return;
-		const result = drawTableReferees(table, pool, {
-			weapon,
-			role,
-			...(videoFrom ? { fromRound: videoFrom } : {}),
-			...(role === 'A' ? { assistantCount: 2 as const } : {}),
-			boutMinutes: scheduleBoutMinutes
-		});
-		if (!result.writes.length) return;
-		void onwrites(
-			result.writes.map((w) => put('where', event, w.place, w.where)),
-			false
-		);
-		drawMessage = t('de_ref_draw_role_done', { value1: result.writes.length });
+		if (assigned.size)
+			void onwrites(
+				[...assigned].map(([place, where]) => put('where', event, place, where)),
+				false
+			);
+		drawMessage = messages.join(' ');
 	}
 </script>
 
@@ -173,10 +166,19 @@
 				}}
 			/>
 		</label>
-		<SchedulePreview {labels} {preview} bind:keep total={proposals.length} /><button
+		<SchedulePreview
+			{labels}
+			{preview}
+			bind:keep
+			total={proposals.length}
+			showKeep={!!refs.length}
+		/>
+		{#if rest.length}<p role="alert" class="error">
+				{t('de_autopilot_rest_label')} · {rest.join(', ')}
+			</p>{/if}<button
 			type="button"
 			class="button quiet"
-			disabled={!preview.changes.length || !!preview.collisions.length}
+			disabled={!preview.changes.length || !!preview.collisions.length || !!rest.length}
 			onclick={scheduleAllBouts}
 		>
 			{t('de_schedule_apply')}
@@ -187,7 +189,7 @@
 	{/if}
 	{#if refs.length}
 		<div class="ref-draw-row">
-			<button type="button" class="button quiet" onclick={drawFieReferees}>
+			<button type="button" class="button quiet" onclick={() => drawRole()}>
 				{t('de_ref_draw_apply')}
 			</button>
 			{#if videoFrom}

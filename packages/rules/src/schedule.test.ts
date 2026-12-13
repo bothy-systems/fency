@@ -241,6 +241,14 @@ test('schedulePools respects flights count and buildTimetable aggregates pools a
 		{ defaultDate: '2026-12-06' }
 	);
 	assert.equal(rows.length, 5);
+	assert.ok(rows.every((r) => !('assignment' in r)));
+	const internal = buildTimetable(
+		desk.read(),
+		[{ id: evB, name: 'Women Sabre', weapon: 'sabre' }],
+		{ includeAssignments: true }
+	);
+	assert.equal(internal[0]?.assignment?.minutes, 20);
+	assert.equal(internal[0]?.assignment?.ordinal, 1);
 	assert.deepEqual(
 		rows.map((r) => `${r.time} P${r.piste} ${r.eventName} ${r.label}`),
 		[

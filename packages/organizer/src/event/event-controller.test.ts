@@ -1,5 +1,5 @@
 import type { ChangeLine } from '@fency/design/ui';
-import { put } from '@fency/rules/competition';
+import { put, tableau, keys } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -243,7 +243,12 @@ describe('createEventController', () => {
 
 import { eventTasks } from './event-list.ts';
 import { readiness } from './readiness.ts';
-import { reviewSchedule } from './schedule-review.ts';
+import {
+	reviewSchedule,
+	restIssues,
+	availableOfficial,
+	timetableIssues
+} from './schedule-review.ts';
 it('refreshes just the affected event and omits imported events from next actions', () => {
 	const { organizer } = createStubOrganizer();
 	const { log } = makeInMemorySession();
@@ -325,4 +330,83 @@ it('warns about another event only when intervals on the same piste and day inte
 	expect(review('08:30').overlaps).toEqual([]);
 	expect(review('09:00', '2027-10-02').overlaps).toEqual([]);
 	expect(review('09:00', undefined, '2').overlaps).toEqual([]);
+});
+
+it('uses a free piste at the same time while retaining existing assignments and officials', () => {
+	const proposal = row('a', '09:00');
+	const slot = {
+		name: 'Junior',
+		minutes: 60,
+		where: { ...proposal.where, piste: ' 1 ', referee: 'Ana', official: 'r1' }
+	};
+	const result = reviewSchedule([proposal], [row('b', '09:15')], true, 40, [slot], ['1', '2']);
+	expect(result.changes[0]?.where.piste).toBe('2');
+	expect(result.overlaps).toHaveLength(0);
+	expect(result.collisions).toHaveLength(0);
+	expect(proposal.where.piste).toBe('1');
+	expect(reviewSchedule([proposal], [], true, 40, [slot], ['1']).overlaps).toHaveLength(1);
+	const free = availableOfficial([slot]);
+	expect(free({ id: 'r1', label: 'Updated' }, proposal.where, 15)).toBe(false);
+	expect(free({ id: 'r2', label: 'Ana' }, proposal.where, 15)).toBe(true);
+	expect(free({ id: 'r1', label: 'Ana' }, row('a', '10:00').where, 15)).toBe(true);
+});
+const timetablePool = (time: string, piste: string) => ({
+	eventName: 'Senior',
+	eventId: 'e1',
+	kind: 'pool' as const,
+	date: '2026-12-12',
+	time,
+	piste,
+	done: false,
+	label: 'Pool',
+	detail: '',
+	referee: 'Ana',
+	assignment: { ordinal: 1, minutes: 30, where: { time, piste, referee: 'Ana' } }
+});
+it('marks both sides of a referee overlap even on different pistes and skips finished slots', () => {
+	const a = timetablePool('10:00', '1'),
+		b = timetablePool('10:15', '2'),
+		c = timetablePool('10:45', '1');
+	const issues = timetableIssues([c, a, b, { ...a, done: true }, { ...a, date: '2026-12-13' }]);
+	expect(issues.size).toBe(2);
+	expect(issues.get(a)?.officials.has('Ana')).toBe(true);
+	expect(issues.get(b)?.piste).toBe(false);
+});
+it('accounts for retained semi-final times when checking rest before both medal bouts', () => {
+	const log = new Log('desk');
+	const seeds = ['a', 'b', 'c', 'd'];
+	for (const id of seeds) {
+		log.write(
+			...put('fencer', 'e1', id, {
+				given: id,
+				family: 'Smith',
+				rank: null,
+				club: '',
+				licence: '',
+				nation: ''
+			})
+		);
+		log.write(...put('present', 'e1', id, true));
+	}
+	log.write(keys.rounds('e1'), [{ kind: 'de', hits: 15, third: true }]);
+	log.write(keys.tableau('e1', 1), { id: 't1', pools: '', seeds, third: true });
+	log.write(...put('where', 'e1', 'de/t1/4/1', row('s', '10:10').where));
+	const table = tableau(log.read(), 'e1', 1)!;
+	const finals = [table.tables.at(-1)!.bouts[0]!, table.third!];
+	expect(
+		restIssues(
+			table,
+			finals.map((b) => row(b.place, '10:39')),
+			20,
+			10
+		)
+	).toHaveLength(2);
+	expect(
+		restIssues(
+			table,
+			finals.map((b) => row(b.place, '10:40')),
+			20,
+			10
+		)
+	).toHaveLength(0);
 });

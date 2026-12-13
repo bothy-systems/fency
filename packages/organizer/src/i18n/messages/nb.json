@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Ingen ledig dommer",
+	"schedule_estimate": "Mulige overlapp basert på anslått varighet",
+	"schedule_alternative": "Foreslåtte pistebytter",
 	"results_full_output": "Søket påvirker ikke utskrift eller eksport",
 	"results_export": "Eksporter",
 	"shell_sidebar": "Sidepanel",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Sammenlign inndelinger",
 	"plan_each": "Kamper per fekter",
 	"plan_finish": "Forventet sluttid",
-	"plan_overlaps": "Kontroller pistekonflikter",
 	"pool_schedule_start_label": "Starttidspunkt",
 	"pool_schedule_wave_minutes": "Bølgeintervall (min)",
 	"pool_schedule_flights_label": "Omganger",

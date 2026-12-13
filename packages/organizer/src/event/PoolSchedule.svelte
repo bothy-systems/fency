@@ -49,7 +49,7 @@
 	let statusMessage = $state('');
 
 	import SchedulePreview from './SchedulePreview.svelte';
-	import { reviewSchedule, getReservations } from './schedule-review.ts';
+	import { reviewSchedule, getReservations, availableOfficial } from './schedule-review.ts';
 	const reservations = getReservations();
 
 	let keep = $state(true);
@@ -83,7 +83,9 @@
 			drawn.pools.flatMap((p) => (p.second ? [p, p.second] : [p])),
 			keep,
 			Math.max(15, Math.round(waveMinutes)),
-			proposals.length ? reservations() : []
+			proposals.length ? reservations() : [],
+			pistes,
+			eventDate
 		)
 	);
 	function applySchedule() {
@@ -104,20 +106,35 @@
 		}));
 		if (!pool.length) return;
 		const result = drawPoolReferees(drawn, pool, {
+			available: availableOfficial(reservations(), eventDate),
+			onlyUnassigned: keep,
+			defaultDate: eventDate,
 			weapon,
 			waveMinutes
 		});
-		if (!result.writes.length) return;
-		void onwrites(
-			result.writes.map((w) => put('where', event, w.place, w.where)),
-			false
-		);
+		const filled = new Set(result.writes.map((w) => w.place));
+		const missing = drawn.pools
+			.flatMap((p) => (p.second ? [p, p.second] : [p]))
+			.filter(
+				(slot) => !filled.has(slot.place) && !slot.where.referee.trim() && !slot.where.official
+			);
+		if (result.writes.length)
+			void onwrites(
+				result.writes.map((w) => put('where', event, w.place, w.where)),
+				false
+			);
 		statusMessage = result.conflicts.length
 			? t('pool_ref_draw_done_conflicts', {
 					value1: result.writes.length,
 					value2: result.conflicts.length
 				})
 			: t('pool_ref_draw_done', { value1: result.writes.length });
+		if (missing.length)
+			statusMessage +=
+				' ' +
+				t('schedule_shortage') +
+				' · ' +
+				missing.map((slot) => labels.get(slot.place)).join(', ');
 	}
 
 	function downloadLayoutReport() {
@@ -164,7 +181,13 @@
 				bind:value={flightsText}
 			/>
 		</label>
-		<SchedulePreview {labels} {preview} bind:keep total={proposals.length} /><button
+		<SchedulePreview
+			showKeep={!!refs.length}
+			{labels}
+			{preview}
+			bind:keep
+			total={proposals.length}
+		/><button
 			type="button"
 			class="button quiet"
 			disabled={!preview.changes.length || !!preview.collisions.length}

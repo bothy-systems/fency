@@ -249,6 +249,8 @@ export type TimetableEvent = {
 };
 
 export type TimetableEntry = {
+	/** Internal assignment details for the desk. Omitted from public timetables. */
+	assignment?: { where: Where; minutes: number; ordinal: number };
 	date: string;
 	time: string;
 	piste: string;
@@ -272,7 +274,12 @@ const timeKey = (t: string) => parseClock(t) ?? 9999;
 export function buildTimetable(
 	state: State,
 	events: TimetableEvent[],
-	options: { defaultDate?: string; includeUnscheduled?: boolean; includeHeld?: boolean } = {}
+	options: {
+		defaultDate?: string;
+		includeUnscheduled?: boolean;
+		includeHeld?: boolean;
+		includeAssignments?: boolean;
+	} = {}
 ): TimetableEntry[] {
 	const entries: TimetableEntry[] = [];
 	const fallbackDate = options.defaultDate?.trim() ?? '';
@@ -284,6 +291,11 @@ export function buildTimetable(
 
 		for (const stage of evStages) {
 			if (stage.kind === 'pools' && stage.drawn) {
+				const minutes = defaultPoolWaveMinutes(
+					Math.max(1, ...stage.drawn.pools.map((pool) => pool.fencers.length)),
+					ev.weapon,
+					ev.format
+				);
 				const roundPrefix = poolCount > 1 ? `R${stage.ordinal} ` : '';
 				stage.drawn.pools.forEach((pool, index) => {
 					const slots = pool.second
@@ -306,6 +318,9 @@ export function buildTimetable(
 							eventName: ev.name,
 							...(ev.address ? { eventAddress: ev.address } : {}),
 							kind: 'pool',
+							...(options.includeAssignments
+								? { assignment: { where: slot.where, minutes, ordinal: stage.ordinal } }
+								: {}),
 							label: `${roundPrefix}Pool ${index + 1}${slot.suffix}`,
 							detail: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`,
 							referee: slot.where.referee.trim(),
@@ -331,6 +346,15 @@ export function buildTimetable(
 						eventName: ev.name,
 						...(ev.address ? { eventAddress: ev.address } : {}),
 						kind: 'de',
+						...(options.includeAssignments
+							? {
+									assignment: {
+										where: bout.where,
+										minutes: defaultBoutMinutes(ev.weapon, ev.format),
+										ordinal: stage.ordinal
+									}
+								}
+							: {}),
 						label: bout.name,
 						detail: pairing,
 						referee: bout.where.referee.trim(),

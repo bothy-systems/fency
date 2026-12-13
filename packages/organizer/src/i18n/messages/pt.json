@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Nenhum árbitro disponível",
+	"schedule_estimate": "Possíveis sobreposições com base na duração estimada",
+	"schedule_alternative": "Alterações de pista sugeridas",
 	"results_full_output": "A pesquisa não afeta a impressão nem a exportação",
 	"results_export": "Exportar",
 	"shell_sidebar": "Barra lateral",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Comparar distribuições",
 	"plan_each": "Assaltos por atleta",
 	"plan_finish": "Fim previsto",
-	"plan_overlaps": "Verificar conflitos de pistas",
 	"pool_schedule_start_label": "Hora de inicio",
 	"pool_schedule_wave_minutes": "Intervalo de turnos (min)",
 	"pool_schedule_flights_label": "Turnos",

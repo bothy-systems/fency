@@ -16,6 +16,21 @@ import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './po
 import { defaultBoutMinutes, defaultPoolWaveMinutes, parseClock } from './schedule.ts';
 import { at } from './sure.ts';
 
+function officialId(person: { official?: string; referee: string }, pool: FieReferee[]) {
+	return (
+		person.official ||
+		(person.referee.trim()
+			? pool.find((ref) => ref.label.trim().toLowerCase() === person.referee.trim().toLowerCase())
+					?.id
+			: undefined)
+	);
+}
+function scheduledMinute(where: Where, defaultDate?: string) {
+	const clock = parseClock(where.time ?? '');
+	if (clock === null) return null;
+	const date = Date.parse(where.date || defaultDate || '');
+	return Number.isFinite(date) ? date / 60000 + clock : clock;
+}
 export type WeaponCode = 'F' | 'E' | 'S';
 const WEAPON_CODE: Record<string, WeaponCode> = {
 	foil: 'F',
@@ -156,6 +171,10 @@ export type DrawTableRefereesOptions = {
 	respectSchedule?: boolean;
 	/** Bout slot duration in minutes used to detect time-slot overlaps (default 20). */
 	boutMinutes?: number;
+	/** Earlier roles in the same unsaved crew draw. */
+	assigned?: ReadonlyMap<string, Where>;
+	defaultDate?: string;
+	available?: (ref: FieReferee, where: Where, minutes: number) => boolean;
 	/** Injectable PRNG for deterministic testing and auditable lot draws (default Math.random). */
 	random?: () => number;
 };
@@ -191,6 +210,7 @@ export function drawTableReferees(
 	writes: WhereWrite[];
 	conflicts: ConflictNotice[];
 	audit: RefereeDrawEntry[];
+	unfilled: string[];
 } {
 	const through = options.through ?? 2;
 	const role: RefereeRole = options.role ?? 'P';
@@ -203,7 +223,7 @@ export function drawTableReferees(
 	const random = options.random ?? Math.random;
 
 	const pool = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
-	if (!pool.length) return { writes: [], conflicts: [], audit: [] };
+	const unfilled: string[] = [];
 
 	const load = new Map<string, number>(pool.map((r) => [r.id, 0]));
 	const busyIntervals = new Map<string, [number, number][]>(pool.map((r) => [r.id, []]));
@@ -232,17 +252,29 @@ export function drawTableReferees(
 	const allRounds = [
 		...table.tables.filter((r) => r.size >= through).map((r) => ({ size: r.size, bouts: r.bouts })),
 		...(table.third && through <= 4 ? [{ size: 4, bouts: [table.third] }] : [])
-	];
+	].map((round) =>
+		options.assigned
+			? {
+					...round,
+					bouts: round.bouts.map((bout) => ({
+						...bout,
+						where: options.assigned?.get(bout.place) ?? bout.where
+					}))
+				}
+			: round
+	);
 
 	for (const round of allRounds) {
 		for (const bout of round.bouts) {
 			if (bout.bye || bout.winner) continue;
-			const startMin = bout.where.time ? parseClock(bout.where.time) : null;
+			const startMin = scheduledMinute(bout.where, options.defaultDate);
 			const keepPrincipal = role !== 'P' || onlyUnassigned || round.size > fromRound;
-			if (keepPrincipal && bout.where.official) book(bout.where.official, startMin);
+			const principal = officialId(bout.where, pool);
+			if (keepPrincipal && principal) book(principal, startMin);
 			for (const a of bout.where.assistants ?? []) {
 				const keepAssistant = a.role !== role || onlyUnassigned || round.size > fromRound;
-				if (keepAssistant && a.official) book(a.official, startMin);
+				const id = officialId(a, pool);
+				if (keepAssistant && id) book(id, startMin);
 			}
 		}
 	}
@@ -253,7 +285,12 @@ export function drawTableReferees(
 		isFinals: boolean,
 		exclude: Set<string>
 	): FieReferee | null => {
-		const timeFree = pool.filter((ref) => !exclude.has(ref.id) && !overlaps(ref.id, startMin));
+		const timeFree = pool.filter(
+			(ref) =>
+				!exclude.has(ref.id) &&
+				!overlaps(ref.id, startMin) &&
+				(options.available?.(ref, bout.where, boutMinutes) ?? true)
+		);
 		const neutral = timeFree.filter((ref) => !refereeConflict(ref, bout));
 		const candidates = neutral.length ? neutral : timeFree;
 		if (!candidates.length) return null;
@@ -272,16 +309,21 @@ export function drawTableReferees(
 		const isFinals = preferCategoryInFinals && round.size <= 8;
 		for (const bout of round.bouts) {
 			if (bout.bye || bout.winner) continue;
-			const startMin = bout.where.time ? parseClock(bout.where.time) : null;
+			const startMin = scheduledMinute(bout.where, options.defaultDate);
 			const existingAssistants = bout.where.assistants ?? [];
 
 			if (role === 'P') {
-				if (onlyUnassigned && bout.where.referee.trim()) continue;
+				if (onlyUnassigned && (bout.where.referee.trim() || bout.where.official)) continue;
 				const exclude = new Set(
-					existingAssistants.map((a) => a.official).filter((id): id is string => Boolean(id))
+					existingAssistants
+						.map((a) => officialId(a, pool))
+						.filter((id): id is string => Boolean(id))
 				);
 				const chosen = pickOne(bout, startMin, isFinals, exclude);
-				if (!chosen) continue;
+				if (!chosen) {
+					unfilled.push(bout.place);
+					continue;
+				}
 				const conflict = refereeConflict(chosen, bout);
 				if (conflict) {
 					conflicts.push({
@@ -319,15 +361,18 @@ export function drawTableReferees(
 
 			const exclude = new Set<string>(
 				[
-					bout.where.official,
-					...kept.map((a) => a.official),
-					...existingSame.map((a) => a.official)
+					officialId(bout.where, pool),
+					...kept.map((a) => officialId(a, pool)),
+					...existingSame.map((a) => officialId(a, pool))
 				].filter((id): id is string => Boolean(id))
 			);
 			const added: NonNullable<Where['assistants']> = [];
 			for (let s = 0; s < needed; s++) {
 				const chosen = pickOne(bout, startMin, isFinals, exclude);
-				if (!chosen) break;
+				if (!chosen) {
+					unfilled.push(bout.place);
+					break;
+				}
 				exclude.add(chosen.id);
 				book(chosen.id, startMin);
 				const conflict = refereeConflict(chosen, bout);
@@ -360,7 +405,24 @@ export function drawTableReferees(
 		}
 	}
 
-	return { writes, conflicts, audit };
+	// An unwritten slot retains its original crew. Retry with those bookings reserved
+	// before a partial replacement can assign the same person a second time.
+	if (!onlyUnassigned && unfilled.length) {
+		const missing = new Set(unfilled);
+		if (
+			allRounds.some((round) =>
+				round.bouts.some(
+					({ place, where }) =>
+						missing.has(place) &&
+						(role === 'P'
+							? where.referee.trim() || where.official
+							: where.assistants?.some((a) => a.role === role))
+				)
+			)
+		)
+			return drawTableReferees(table, referees, { ...options, onlyUnassigned: true });
+	}
+	return { writes, conflicts, audit, unfilled };
 }
 
 export type DrawPoolRefereesOptions = {
@@ -372,6 +434,8 @@ export type DrawPoolRefereesOptions = {
 	respectSchedule?: boolean;
 	/** Pool wave length in minutes for time-slot overlap checks (default 90). */
 	waveMinutes?: number;
+	defaultDate?: string;
+	available?: (ref: FieReferee, where: Where, minutes: number) => boolean;
 	/** Number of randomised trials to run, keeping the lowest-conflict balanced draw (default 10). */
 	trials?: number;
 	/** Optional existing open loads per referee id from other stages in this event. */
@@ -438,7 +502,9 @@ export function drawPoolReferees(
 			: [{ ...base, place: pool.place, where: pool.where }];
 	});
 
-	const targets = onlyUnassigned ? allSlots.filter((slot) => !slot.where.referee.trim()) : allSlots;
+	const targets = onlyUnassigned
+		? allSlots.filter((slot) => !slot.where.referee.trim() && !slot.where.official)
+		: allSlots;
 	if (!targets.length) return { writes: [], conflicts: [] };
 
 	const runTrial = () => {
@@ -464,8 +530,8 @@ export function drawPoolReferees(
 		// Seed busy waves from already-assigned pools when keeping existing assignments.
 		if (onlyUnassigned) {
 			for (const slot of allSlots) {
-				if (!slot.where.official || !load.has(slot.where.official)) continue;
-				book(slot.where.official, slot.where.time ? parseClock(slot.where.time) : null);
+				const id = officialId(slot.where, eligible);
+				if (id && load.has(id)) book(id, scheduledMinute(slot.where, options.defaultDate));
 			}
 		}
 
@@ -480,17 +546,23 @@ export function drawPoolReferees(
 		let penalty = 0;
 
 		for (const slot of order) {
-			const startMin = slot.where.time ? parseClock(slot.where.time) : null;
-			const scored = eligible.map((ref) => {
-				const overlap = overlaps(ref.id, startMin) ? 1 : 0;
-				const { nationMatches, clubMatches, firstMatch } = poolConflictDetails(ref, slot.fencers);
-				const refLoad = load.get(ref.id) ?? 0;
-				const cost = overlap * 1000 + nationMatches * 100 + clubMatches * 50 + refLoad * 10;
-				return { ref, overlap, nationMatches, clubMatches, firstMatch, cost, lot: random() };
-			});
+			const startMin = scheduledMinute(slot.where, options.defaultDate);
+			const scored = eligible
+				.filter(
+					(ref) =>
+						!overlaps(ref.id, startMin) &&
+						(options.available?.(ref, slot.where, waveMinutes) ?? true)
+				)
+				.map((ref) => {
+					const { nationMatches, clubMatches, firstMatch } = poolConflictDetails(ref, slot.fencers);
+					const refLoad = load.get(ref.id) ?? 0;
+					const cost = nationMatches * 100 + clubMatches * 50 + refLoad * 10;
+					return { ref, nationMatches, clubMatches, firstMatch, cost, lot: random() };
+				});
 			scored.sort((a, b) => a.cost - b.cost || a.lot - b.lot);
+			if (!scored.length) continue;
 			const chosen = at(scored, 0);
-			penalty += chosen.overlap * 1000 + chosen.nationMatches * 100 + chosen.clubMatches * 50;
+			penalty += chosen.nationMatches * 100 + chosen.clubMatches * 50;
 			book(chosen.ref.id, startMin);
 			writes.push({
 				place: slot.place,
@@ -521,7 +593,20 @@ export function drawPoolReferees(
 	let best = runTrial();
 	for (let i = 1; i < trials; i++) {
 		const candidate = runTrial();
-		if (candidate.penalty < best.penalty) best = candidate;
+		if (
+			candidate.writes.length > best.writes.length ||
+			(candidate.writes.length === best.writes.length && candidate.penalty < best.penalty)
+		)
+			best = candidate;
+	}
+	if (!onlyUnassigned && best.writes.length < targets.length) {
+		const filled = new Set(best.writes.map((w) => w.place));
+		if (
+			targets.some(
+				(slot) => !filled.has(slot.place) && (slot.where.referee.trim() || slot.where.official)
+			)
+		)
+			return drawPoolReferees(drawn, referees, { ...options, onlyUnassigned: true });
 	}
 	return { writes: best.writes, conflicts: best.conflicts };
 }

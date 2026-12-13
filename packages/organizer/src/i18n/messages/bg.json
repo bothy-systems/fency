@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Няма свободен съдия",
+	"schedule_estimate": "Възможни застъпвания според очакваната продължителност",
+	"schedule_alternative": "Предложени промени на пистите",
 	"results_full_output": "Търсенето не засяга печата или експорта",
 	"results_export": "Експорт",
 	"shell_sidebar": "Странична лента",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Сравни разпределенията",
 	"plan_each": "Срещи на състезател",
 	"plan_finish": "Очакван край",
-	"plan_overlaps": "Провери за застъпвания на пътеките",
 	"pool_schedule_start_label": "Начален час",
 	"pool_schedule_wave_minutes": "Интервал между вълните (мин)",
 	"pool_schedule_flights_label": "Вълни",

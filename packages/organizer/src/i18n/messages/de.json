@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Kein Kampfrichter verfügbar",
+	"schedule_estimate": "Mögliche Überschneidungen nach geschätzter Dauer",
+	"schedule_alternative": "Vorgeschlagene Bahnwechsel",
 	"results_full_output": "Die Suche beeinflusst weder Druck noch Export",
 	"results_export": "Exportieren",
 	"shell_sidebar": "Seitenleiste",
@@ -1352,7 +1355,6 @@
 	"plan_compare": "Aufteilungen vergleichen",
 	"plan_each": "Gefechte pro Person",
 	"plan_finish": "Voraussichtliches Ende",
-	"plan_overlaps": "Bahnbelegung prüfen",
 	"pool_schedule_start_label": "Startzeit",
 	"pool_schedule_wave_minutes": "Rundenabstand (Min)",
 	"pool_schedule_flights_label": "Durchgaenge",

@@ -1,4 +1,7 @@
 {
+	"schedule_shortage": "Brak dostępnego sędziego",
+	"schedule_estimate": "Możliwe kolizje na podstawie szacowanego czasu",
+	"schedule_alternative": "Proponowane zmiany planszy",
 	"results_full_output": "Wyszukiwanie nie wpływa na wydruk ani eksport",
 	"results_export": "Eksportuj",
 	"shell_sidebar": "Pasek boczny",
@@ -1400,7 +1403,6 @@
 	"plan_compare": "Porównaj podziały",
 	"plan_each": "Walki na zawodnika",
 	"plan_finish": "Szacowany koniec",
-	"plan_overlaps": "Sprawdź konflikty plansz",
 	"pool_schedule_start_label": "Godzina rozpoczecia",
 	"pool_schedule_wave_minutes": "Odstep tur (min)",
 	"pool_schedule_flights_label": "Tury",
