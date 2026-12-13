@@ -32,6 +32,7 @@ import {
 	keys,
 	names as twoNames,
 	mergeEntries,
+	updatedEntry,
 	mirrored,
 	parseEntries,
 	pools,
@@ -2596,4 +2597,86 @@ test('headerless split-name lists retain the first row even when the surname loo
 	assert.equal(table.headed, false);
 	assert.deepEqual(table.columns, ['family', 'given', 'club', 'rank']);
 	assert.equal(parseEntries(csv)[0]?.family, 'Fencer1');
+});
+
+test('entry sheets preserve empty leading fields, quoted delimiters and split multilingual names', () => {
+	const sheet = inspectEntries(
+		'Nom;Prénom;Club;BF Ref;National Ranking\n;;"Salle; West";0042;9\nLune;Zoé;City;0043;2'
+	);
+	assert.ok(sheet.format === 'csv');
+	assert.deepEqual(sheet.columns, ['family', 'given', 'club', 'licence', 'rank']);
+	assert.deepEqual(sheet.rows[1], ['', '', 'Salle; West', '0042', '9']);
+	assert.deepEqual(
+		entriesFromTable(sheet.rows, sheet.columns, true).map((row) => row.given),
+		['Zoé']
+	);
+	assert.deepEqual(
+		detectColumns(
+			[['Last_Name', 'First-name', 'Home Nation', 'FIE ID', 'Membership status']],
+			true
+		),
+		['family', 'given', 'homeNation', 'licence', '']
+	);
+});
+
+test('partial updates preserve omitted roster fields and honour privacy even on unchanged entries', () => {
+	const prior = {
+		id: 'f',
+		name: 'Ada Bell',
+		present: false,
+		given: 'Ada',
+		family: 'Bell',
+		rank: 9,
+		second: 4,
+		club: 'City',
+		nation: 'GBR',
+		licence: '123',
+		gender: 'women' as const
+	};
+	const sparse = { given: 'Ada', family: 'Bell', rank: null, club: '', nation: '', licence: '123' };
+	const hide = mergeEntries([prior], [{ ...sparse, hidden: true }], false);
+	assert.deepEqual(hide.changed[0]?.[1], {
+		...sparse,
+		club: 'City',
+		nation: 'GBR',
+		gender: 'women',
+		rank: 9,
+		second: 4,
+		hidden: true
+	});
+	assert.equal(
+		mergeEntries([prior], [{ ...sparse, licence: '', club: 'New', hidden: true }], false)
+			.doubtful[0]?.merged.hidden,
+		true
+	);
+	assert.equal(
+		mergeEntries([prior], [{ ...sparse, licence: '', club: 'City' }], false).same.length,
+		1
+	);
+	assert.equal(
+		mergeEntries([{ ...prior, hidden: true }], [{ ...sparse, club: 'New' }], false).changed[0]?.[1]
+			.hidden,
+		true
+	);
+});
+
+test('resolving a namesake uses the latest ranking and privacy after earlier updates', () => {
+	const prior = {
+		id: 'f',
+		name: 'Ada Bell',
+		present: false,
+		given: 'Ada',
+		family: 'Bell',
+		rank: 7,
+		club: 'City',
+		licence: 'A',
+		nation: 'GBR'
+	};
+	const next = { ...prior, club: 'West', rank: null, licence: '' };
+	const merged = mergeEntries([prior], [{ ...prior, rank: 2, hidden: true }, next], false);
+	const live = { ...prior, ...merged.changed[0]?.[1] };
+	const result = updatedEntry(live, merged.doubtful[0]!.adds, false);
+	assert.equal(result.rank, 2);
+	assert.equal(result.hidden, true);
+	assert.equal(result.club, 'West');
 });

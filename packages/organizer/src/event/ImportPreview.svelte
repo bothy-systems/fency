@@ -1,5 +1,7 @@
 <script lang="ts">
 	// Live preview & column-mapping table for an uploaded or pasted entry list before committing.
+	import { badRank, type ImportReview, type Correction } from './import-review.ts';
+	import ImportCorrections from './ImportCorrections.svelte';
 	import { useI18n } from '../i18n/index.ts';
 	import type {
 		Details,
@@ -17,7 +19,8 @@
 		kind,
 		columns,
 		headed,
-		parsed,
+		review,
+		onchangeRow,
 		preview,
 		unnamed = $bindable(),
 		oncolumn,
@@ -32,7 +35,8 @@
 		kind: { weapon: Weapon; gender: Gender };
 		columns: readonly EntryColumn[];
 		headed: boolean;
-		parsed: Details[];
+		review: ImportReview;
+		onchangeRow: (index: number, change: Correction) => void;
 		preview: ReturnType<typeof mergeEntries>;
 		unnamed: boolean;
 		oncolumn: (index: number, next: EntryColumn) => void;
@@ -42,7 +46,9 @@
 		oncommit: (submitted: SubmitEvent) => void;
 	} = $props();
 
-	const previewLimit = 5;
+	const parsed = $derived(review.entries);
+	let editing = $state<number>();
+	const previewLimit = $derived(review.review.length ? 3 : 5);
 
 	const COLUMN_OPTIONS = $derived<[EntryColumn, string][]>([
 		['', t('import_col_ignore')],
@@ -57,7 +63,11 @@
 		['dob', t('dob_field')],
 		['gender', t('derive_gender_field')],
 		['rank', t('ranking_2ef9d5')],
-		['second', t('ranking_second')]
+		['second', t('ranking_second')],
+		['third', t('ranking_third')],
+		['fourth', t('ranking_fourth')],
+		['fifth', t('ranking_fifth')],
+		['homeNation', t('home_nation_field')]
 	]);
 
 	const formatLabel = $derived.by(() => {
@@ -69,7 +79,8 @@
 
 	const diffParts = $derived.by(() => {
 		const parts: string[] = [];
-		if (preview.added.length) parts.push(t('import_diff_new', { value1: preview.added.length }));
+		if (preview.added.length && preview.added.length !== parsed.length)
+			parts.push(t('import_diff_new', { value1: preview.added.length }));
 		if (preview.changed.length)
 			parts.push(t('import_diff_updated', { value1: preview.changed.length }));
 		if (preview.same.length) parts.push(t('import_diff_same', { value1: preview.same.length }));
@@ -96,7 +107,11 @@
 			columns.some((col) => col === 'name' || col === 'family' || col === 'given')
 	);
 
-	const dataRows = $derived(inspected.format === 'xml' ? [] : inspected.rows.slice(headed ? 1 : 0));
+	const dataRows = $derived(
+		inspected.format === 'xml'
+			? []
+			: review.rows.filter((r) => !r.skipped && !r.exact).map((row) => row.cells)
+	);
 
 	// Hide completely blank ignored columns (e.g. empty ;; spacers in .fff files) so the preview fits cleanly.
 	const visibleCols = $derived.by(() => {
@@ -109,16 +124,6 @@
 			);
 	});
 
-	const invalidRanks = $derived(
-		dataRows.filter((row) =>
-			columns.some(
-				(column, i) =>
-					['rank', 'second', 'third', 'fourth', 'fifth'].includes(column) &&
-					row[i] &&
-					!/^[1-9]\d*$/.test(row[i] ?? '')
-			)
-		)
-	);
 	const ignored = $derived(
 		visibleCols.filter((i) => !columns[i] && dataRows.some((row) => row[i])).map((i) => i + 1)
 	);
@@ -138,12 +143,10 @@
 		return cols;
 	});
 
-	const totalRows = $derived(
-		inspected.format === 'xml' ? inspected.entries.length : dataRows.length
-	);
+	const totalRows = $derived(inspected.format === 'xml' ? parsed.length : dataRows.length);
 </script>
 
-<form class="preview" onsubmit={oncommit}>
+<div class="preview">
 	<div class="preview-head">
 		<p class="preview-meta">
 			{#if mode === 'file' && fileName}
@@ -152,8 +155,12 @@
 			{/if}
 			<span class="muted">{formatLabel}</span>
 			<span class="sep">·</span>
-			<strong>{t('import_fencer_count', { count: parsed.length })}</strong>
-			{#if diffParts.length}
+			<strong
+				>{review.blocked
+					? t('import_rows', { value1: review.rows.length })
+					: t('import_fencer_count', { count: parsed.length })}</strong
+			>
+			{#if diffParts.length && !review.blocked}
 				<span class="muted">({diffParts.join(', ')})</span>
 			{/if}
 		</p>
@@ -192,7 +199,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each inspected.entries.slice(0, previewLimit) as row, rowIndex (rowIndex)}
+						{#each parsed.slice(0, previewLimit) as row, rowIndex (rowIndex)}
 							<tr>
 								{#each xmlColumns as col (col.key)}
 									<td>
@@ -218,12 +225,17 @@
 				<thead>
 					<tr>
 						{#each visibleCols as colIndex (colIndex)}
-							<th scope="col" class:ignored={!columns[colIndex]}>
+							<th
+								scope="col"
+								class:ignored={!columns[colIndex]}
+								class:invalid={review.ambiguous.includes(columns[colIndex] ?? '')}
+							>
 								{#if headed && inspected.rows[0]?.[colIndex]}
 									<span class="orig-head">{inspected.rows[0][colIndex]}</span>
 								{/if}
 								<select
 									class="col-select"
+									disabled={editing !== undefined}
 									aria-label={t('import_col_mapping', { value1: colIndex + 1 })}
 									value={columns[colIndex]}
 									onchange={(changed) =>
@@ -242,12 +254,7 @@
 						<tr>
 							{#each visibleCols as colIndex (colIndex)}
 								<td
-									class:invalid={invalidRanks.includes(row) &&
-										['rank', 'second', 'third', 'fourth', 'fifth'].includes(
-											columns[colIndex] ?? ''
-										) &&
-										!!row[colIndex] &&
-										!/^[1-9]\d*$/.test(row[colIndex] ?? '')}
+									class:invalid={badRank(columns[colIndex], row[colIndex] ?? '')}
 									class:ignored={!columns[colIndex]}>{row[colIndex] ?? ''}</td
 								>
 							{/each}
@@ -258,9 +265,9 @@
 		</div>
 	{/if}
 
-	{#if inspected.format !== 'xml' || totalRows > previewLimit}
+	{#if inspected.format !== 'xml' || (totalRows > previewLimit && !review.blockers)}
 		<div class="table-foot">
-			{#if totalRows > previewLimit}
+			{#if totalRows > previewLimit && !review.blockers}
 				<span class="muted">
 					{t('import_showing_more', { value1: previewLimit, value2: totalRows })}
 				</span>
@@ -271,6 +278,7 @@
 				<label class="check headed-toggle">
 					<input
 						type="checkbox"
+						disabled={editing !== undefined}
 						checked={headed}
 						onchange={(changed) => onheaded(changed.currentTarget.checked)}
 					/>
@@ -280,47 +288,47 @@
 		</div>
 	{/if}
 
-	{#if inspected.format !== 'xml' && parsed.length}
-		<div class="sample">
-			{#each parsed.slice(0, 3) as item, i (i)}
-				<div>
-					<strong>{item.given} {item.family}</strong>{item.club ? ' · ' + item.club : ''}{item.rank
-						? ' · #' + item.rank
-						: ''}
-				</div>
-			{/each}
-			{#if ignored.length}<p>{t('import_col_ignore')} · {ignored.join(', ')}</p>{/if}
-			{#if invalidRanks.length || dataRows.length !== parsed.length}
-				<p role="alert" class="error">
-					{t('ux_review')} · {t('ranking_2ef9d5')} ({invalidRanks.length}) · {parsed.length}/{dataRows.length}
-				</p>
-			{/if}
-		</div>
+	{#if ignored.length}<span class="muted ignored-label"
+			>{t('import_col_ignore')} · {ignored
+				.map((i) => (inspected.format !== 'xml' && headed && inspected.rows[0]?.[i - 1]) || i)
+				.join(', ')}</span
+		>{/if}
+	{#if review.ambiguous.length}
+		<p class="error" role="alert">
+			{t('import_repeated_column')} · {COLUMN_OPTIONS.filter(([key]) =>
+				review.ambiguous.includes(key)
+			)
+				.map(([, label]) => label)
+				.join(', ')}
+		</p>
+	{:else if review.review.length}
+		<ImportCorrections
+			{review}
+			{columns}
+			labels={new Map(COLUMN_OPTIONS)}
+			{onchangeRow}
+			bind:editing
+		/>
 	{/if}
-	<div class="commit-bar">
-		<button class="button" disabled={!parsed.length || !hasNameColumn || !!invalidRanks.length}>
+	<form class="commit-bar" onsubmit={oncommit}>
+		<button class="button" disabled={!parsed.length || review.blocked || editing !== undefined}>
 			{t('import_submit', { count: parsed.length })}
 		</button>
 		<label class="check withheld">
 			<input type="checkbox" name="unnamed" bind:checked={unnamed} />
 			{t('names_hide_list')}
 		</label>
-	</div>
-</form>
+	</form>
+</div>
 
 <style>
-	.preview-table td.invalid {
+	.preview-table .invalid {
 		background: var(--sun-soft);
 		text-decoration: underline wavy;
 		text-underline-offset: 0.25em;
 	}
-	.sample {
-		padding: var(--space-2);
-		background: var(--surface);
+	.ignored-label {
 		font-size: var(--text-sm);
-	}
-	.sample p {
-		margin: var(--space-1) 0 0;
 	}
 	.preview {
 		display: grid;
@@ -386,6 +394,7 @@
 	}
 	.col-select {
 		width: auto;
+		field-sizing: content;
 		min-width: 0;
 		min-height: 1.5rem;
 		padding: 0 2.2em 0 0;
@@ -400,7 +409,7 @@
 	.col-select:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-		border-radius: 2px;
+		border-radius: 0;
 	}
 	.table-foot {
 		display: flex;

@@ -5,15 +5,15 @@
 	import { useI18n } from '../i18n/index.ts';
 	import {
 		detectColumns,
-		entriesFromTable,
 		inspectEntries,
 		mergeEntries,
+		updatedEntry,
 		put,
-		type Details,
 		type EntryColumn,
 		type Fencer
 	} from '@fency/rules/competition';
 	import type { Gender, Weapon } from '@fency/rules/events';
+	import { reviewImport, type Corrections } from './import-review.ts';
 	import ImportPreview from './ImportPreview.svelte';
 	const { t } = useI18n();
 	let {
@@ -82,12 +82,22 @@
 		}
 	});
 
-	const parsed = $derived.by<Details[]>(() => {
-		if (inspected.format === 'empty') return [];
-		if (inspected.format === 'xml') return inspected.entries;
-		return entriesFromTable(inspected.rows, columns, headed);
-	});
-
+	let fileChanges = $state<Corrections>({});
+	let pasteChanges = $state<Corrections>({});
+	const changes = $derived(mode === 'file' ? fileChanges : pasteChanges);
+	const review = $derived(reviewImport(inspected, columns, headed, changes, entered));
+	const parsed = $derived(review.entries);
+	function updatePaste(value: string) {
+		const next = inspectEntries(value);
+		if ('rows' in inspected && 'rows' in next) {
+			for (const key of Object.keys(pasteChanges)) {
+				const i = Number(key);
+				if (JSON.stringify(inspected.rows[i]) !== JSON.stringify(next.rows[i]))
+					delete pasteChanges[i];
+			}
+		} else pasteChanges = {};
+		pastedText = value;
+	}
 	const withPrivacy = $derived(
 		unnamed ? parsed.map((fencer) => ({ ...fencer, hidden: true })) : parsed
 	);
@@ -132,6 +142,7 @@
 		const text = new TextDecoder(encoding).decode(bytes);
 		mode = 'file';
 		fileName = picked.name;
+		fileChanges = {};
 		fileText = text;
 		brought = '';
 		emptyWarning = inspectEntries(text).format === 'empty';
@@ -141,16 +152,18 @@
 	function clearDraft() {
 		if (mode === 'file') {
 			fileText = '';
+			fileChanges = {};
 			fileName = '';
 		} else {
 			pastedText = '';
+			pasteChanges = {};
 		}
 		emptyWarning = false;
 	}
 
 	function commit(submitted: SubmitEvent) {
 		submitted.preventDefault();
-		if (!withPrivacy.length) return;
+		if (!withPrivacy.length || review.blocked) return;
 		if (headed && signature()) mappings.set(signature(), [...columns]);
 		openState = true;
 		const { added, changed, doubtful, same } = preview;
@@ -223,28 +236,32 @@
 			id="lines"
 			name="lines"
 			rows="3"
-			bind:value={pastedText}
+			value={pastedText}
+			oninput={(e) => updatePaste(e.currentTarget.value)}
 			aria-label={t('one_fencer_on_24408e')}
 			placeholder={t('import_paste_placeholder')}></textarea>
 	{/if}
 
 	{#if inspected.format !== 'empty'}
-		<ImportPreview
-			{inspected}
-			{mode}
-			{fileName}
-			{kind}
-			{columns}
-			{headed}
-			{parsed}
-			{preview}
-			bind:unnamed
-			oncolumn={setColumn}
-			onheaded={toggleHeaded}
-			onchoose={() => dropzone?.open()}
-			onclear={clearDraft}
-			oncommit={commit}
-		/>
+		{#key inspected}<ImportPreview
+				{inspected}
+				{mode}
+				{fileName}
+				{kind}
+				{columns}
+				{headed}
+				{review}
+				onchangeRow={(index, change) => {
+					changes[index] = { ...changes[index], ...change };
+				}}
+				{preview}
+				bind:unnamed
+				oncolumn={setColumn}
+				onheaded={toggleHeaded}
+				onchoose={() => dropzone?.open()}
+				onclear={clearDraft}
+				oncommit={commit}
+			/>{/key}
 	{/if}
 {/snippet}
 
@@ -266,19 +283,23 @@
 	{/if}
 
 	{#if brought}<p class="note" aria-live="polite">{brought}</p>{/if}
-	{#each doubts as doubt (doubt.id + doubt.adds.club)}
+	{#each doubts as doubt (doubt)}
+		{@const current = entered.find((f) => f.id === doubt.id)}
 		<p class="error doubt">
 			<span role="alert">
 				{t('value1_is_already_2472ca', {
 					value1: doubt.was.name,
-					value2: aboutOne(doubt.was),
+					value2: aboutOne(current ?? doubt.was),
 					value3: aboutOne(doubt.adds)
 				})}
 			</span>
 			<button
 				type="button"
 				class="button quiet"
-				onclick={() => settle(doubt, put('fencer', event, doubt.id, doubt.merged))}
+				disabled={!current}
+				onclick={() =>
+					current &&
+					settle(doubt, put('fencer', event, doubt.id, updatedEntry(current, doubt.adds, drawn)))}
 			>
 				{t('yes_change_value1_1a1434', { value1: doubt.was.name })}
 			</button>

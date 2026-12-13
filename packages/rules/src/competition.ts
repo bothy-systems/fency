@@ -1448,6 +1448,7 @@ export type InspectedEntries =
 			format: 'fff' | 'csv' | 'tsv';
 			delimiter: ',' | ';' | '\t';
 			rows: string[][];
+			lineNumbers?: number[];
 			headed: boolean;
 			columns: EntryColumn[];
 			unsplit: boolean;
@@ -1456,9 +1457,21 @@ export type InspectedEntries =
 // What a pasted list's first line may call its columns: the word anywhere in the name, so
 // "BF Rank" is a ranking and "Club Name" a club. The first that fits wins, so a bare "name"
 // comes last. Of several ranking columns, each after the first is the next ranking.
-const COLUMNS: [RegExp, Exclude<EntryColumn, ''>][] = [
-	[/given|first|fore|pr[eé]nom|vorname/, 'given'],
-	[/family|surname|last|nachname|cognome|apellido/, 'family'],
+const COLUMNS: [RegExp, EntryColumn][] = [
+	[
+		/^(?:bf|british fencing|fie|usfa|fencer|athlete|membership|licen[cs]e) (?:ref(?:erence)?|id|no\.?|number|#)$/,
+		'licence'
+	],
+	[/^(?:bf|british fencing|fie|national) (?:rank(?:ing)?|seed)$/, 'rank'],
+	[/^(?:membership status|membership type|last updated|first event)$/, ''],
+	[
+		/^(?:forename|firstname|givenname|prenom|vorname|nome|nombre)$|\b(?:given|first|fore|forename|prenom|vorname)\b/,
+		'given'
+	],
+	[
+		/^(?:lastname|familyname|nachname|cognome|apellido)$|\b(?:family|surname|last|nachname|cognome|apellido)\b/,
+		'family'
+	],
 	[/club|verein|societ/, 'club'],
 	[/\bdiv(?:ision)?\b|\bregion\b|\bsection\b|\bligue\b/, 'division'],
 	[/home[\s_-]?nation/, 'homeNation'],
@@ -1515,9 +1528,8 @@ function detectDelimiter(rawLines: string[]): ',' | ';' | '\t' {
 
 /** A line of a delimited file as its cells: a cell in quotes may hold the delimiter, and "" for a quote. */
 function cells(line: string, sep: ',' | ';' = ',') {
-	const pattern =
-		sep === ';' ? /(?:^|;)(?:"((?:[^"]|"")*)"|([^;]*))/g : /(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g;
-	return [...line.matchAll(pattern)].map(([, quoted, plain]) =>
+	const pattern = sep === ';' ? /;(?:"((?:[^"]|"")*)"|([^;]*))/g : /,(?:"((?:[^"]|"")*)"|([^,]*))/g;
+	return [...(sep + line).matchAll(pattern)].map(([, quoted, plain]) =>
 		(quoted?.replaceAll('""', '"') ?? plain ?? '').trim()
 	);
 }
@@ -1594,7 +1606,12 @@ export function detectColumns(rows: string[][], headed: boolean): EntryColumn[] 
 		return Array.from({ length: width }, (_, index) => defaults[index] ?? '');
 	}
 	const named: EntryColumn[] = Array.from({ length: width }, (_, index) => {
-		const header = (rows[0]?.[index] ?? '').trim().toLowerCase();
+		const header = (rows[0]?.[index] ?? '')
+			.trim()
+			.normalize('NFKD')
+			.replace(/\p{M}/gu, '')
+			.replace(/[_\s-]+/g, ' ')
+			.toLowerCase();
 		return COLUMNS.find(([pattern]) => pattern.test(header))?.[1] ?? '';
 	});
 	// A column titled "Rating" holding positive integers (not letter ratings like A26/U) is a numeric rank.
@@ -1606,6 +1623,11 @@ export function detectColumns(rows: string[][], headed: boolean): EntryColumn[] 
 			named[index] = 'rank';
 		}
 	});
+	// In French exports Nom and Prénom are separate fields.
+	if (named.includes('given') && !named.includes('family')) {
+		const family = rows[0]?.findIndex((value) => /^nom$/i.test(value.trim())) ?? -1;
+		if (family >= 0) named[family] = 'family';
+	}
 	const ranks = named.flatMap((column, index) => (column === 'rank' ? [index] : []));
 	const free = PLACES.filter((place) => !named.includes(place));
 	ranks.slice(1).forEach((index, nth) => {
@@ -1624,23 +1646,27 @@ export function inspectEntries(raw: string): InspectedEntries {
 	if (text.trimStart().startsWith('<'))
 		return { format: 'xml', entries: fromXml(text), event: fileEvent(text) };
 
-	const rawLines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-	if (!rawLines.length) return { format: 'empty' };
-	const delimiter = detectDelimiter(rawLines);
-
-	let rows = rawLines
-		.map((line) =>
+	const lines = text.split(/\r?\n/);
+	const delimiter = detectDelimiter(lines.filter((line) => line.trim()));
+	let lineNumbers: number[] = [];
+	let rows: string[][] = [];
+	lines.forEach((line, index) => {
+		if (!line.trim()) return;
+		const row =
 			delimiter === '\t' || (delimiter === ',' && line.includes('\t'))
 				? line.split('\t').map((cell) => cell.trim())
-				: cells(line, delimiter)
-		)
-		.filter((row) => row.some(Boolean));
+				: cells(line, delimiter);
+		if (!row.some(Boolean)) return;
+		rows.push(row);
+		lineNumbers.push(index + 1);
+	});
 	if (!rows.length) return { format: 'empty' };
 
 	// Strip optional leading Engarde / FFF metadata header line (e.g. "FFF;FIE;...").
 	let explicitFff = false;
 	if (delimiter === ';' && (rows[0]?.[0] ?? '').toUpperCase() === 'FFF') {
 		explicitFff = true;
+		lineNumbers.shift();
 		rows = rows.slice(1);
 		if (!rows.length) return { format: 'empty' };
 	}
@@ -1675,12 +1701,11 @@ export function inspectEntries(raw: string): InspectedEntries {
 	// (e.g. "* Ada Okafor", "- [x] Bo", "• Cy", "1. Dan"), without touching non-name columns
 	// like German club names ("1. FC ...").
 	if (!isFff && (columns[0] === 'name' || columns[0] === 'given' || columns[0] === 'family')) {
-		const header = headed ? rows.slice(0, 1) : [];
-		const cleaned = rows
-			.slice(headed ? 1 : 0)
-			.map((row) => [stripListMarker(row[0] ?? ''), ...row.slice(1)])
-			.filter((row) => row.some(Boolean));
-		rows = [...header, ...cleaned];
+		rows = rows.map((row, index) =>
+			headed && index === 0 ? row : [stripListMarker(row[0] ?? ''), ...row.slice(1)]
+		);
+		lineNumbers = lineNumbers.filter((_, index) => rows[index]?.some(Boolean));
+		rows = rows.filter((row) => row.some(Boolean));
 		if (!rows.length) return { format: 'empty' };
 	}
 
@@ -1692,7 +1717,7 @@ export function inspectEntries(raw: string): InspectedEntries {
 	).length;
 	const unsplit = width === 1 && dataRows.length > 0 && suspect >= Math.ceil(dataRows.length / 2);
 
-	return { format: kind, delimiter, rows, headed, columns, unsplit };
+	return { format: kind, delimiter, rows, headed, columns, unsplit, lineNumbers };
 }
 
 /** Builds fencer entries from tabular rows using an explicit (possibly user-adjusted) column mapping. */
@@ -2803,7 +2828,7 @@ export function initialSeeds(state: State, event: string): Map<string, number> {
 }
 
 /** Whether two entries are the same fencer: the same licence, or the same names and club. */
-const same = (a: Details, b: Details) =>
+export const sameEntry = (a: Details, b: Details) =>
 	a.licence && b.licence
 		? a.licence === b.licence
 		: [a.given, a.family, a.club].join('\n').toLowerCase() ===
@@ -3001,6 +3026,34 @@ export function sourceStatus(state: State, event: string) {
 const named = (fencer: Details) => [fencer.given, fencer.family].filter(Boolean).join(' ');
 const called = (fencer: Details) => `${fencer.given}\n${fencer.family}`.toLowerCase();
 
+/** Prefer an explicit licence even if a namesake without one is earlier in the roster. */
+export function matchingEntry(entered: Fencer[], fencer: Details) {
+	return (
+		(fencer.licence ? entered.find((one) => one.licence === fencer.licence) : undefined) ??
+		entered.find((one) => sameEntry(one, fencer))
+	);
+}
+
+/** Preserve omitted fields and protect the draw when applying a partial import. */
+export const updatedEntry = (was: Fencer, now: Details, fixed: boolean): Details =>
+	withPlaces(
+		{
+			given: now.given || was.given,
+			family: now.family || was.family,
+			club: fixed ? was.club : now.club || was.club,
+			nation: now.nation || was.nation,
+			licence: now.licence || was.licence,
+			rank: null,
+			division: fixed ? was.division : now.division || was.division,
+			homeNation: fixed ? was.homeNation : now.homeNation || was.homeNation,
+			rating: fixed ? was.rating : now.rating || was.rating,
+			dob: now.dob || was.dob,
+			gender: now.gender || was.gender,
+			hidden: was.hidden || now.hidden
+		},
+		fixed ? was : Object.fromEntries(PLACES.map((place) => [place, now[place] ?? was[place]]))
+	);
+
 /**
  * What a list brings to those already entered: the fencers it adds, each once, and those it
  * changes, as a newer file corrects an older one. With the pools drawn (`fixed`) a fencer's club
@@ -3016,35 +3069,14 @@ export function mergeEntries(entered: Fencer[], list: Details[], fixed: boolean)
 	const doubtful: { id: string; was: Fencer; adds: Details; merged: Details }[] = [];
 	// Those the list has that change nothing, by name: entered already, or twice in the list.
 	const already: string[] = [];
-	const keeping = (was: Fencer, now: Details): Details => {
-		const kept = {
-			...(fixed
-				? withPlaces(
-						{
-							...now,
-							club: was.club,
-							...(was.division ? { division: was.division } : {}),
-							...(was.homeNation ? { homeNation: was.homeNation } : {}),
-							...(was.rating ? { rating: was.rating } : {})
-						},
-						was
-					)
-				: now),
-			...(was.division && !now.division && !fixed && { division: was.division }),
-			...(was.homeNation && !now.homeNation && !fixed && { homeNation: was.homeNation }),
-			...(was.rating && !now.rating && !fixed && { rating: was.rating }),
-			...(was.dob && !now.dob && { dob: was.dob }),
-			...(was.hidden && { hidden: true })
-		};
-		return kept;
-	};
 	list.forEach((fencer, index) => {
-		if (list.slice(0, index).some((found) => same(found, fencer)))
+		if (list.slice(0, index).some((found) => sameEntry(found, fencer)))
 			return already.push(named(fencer));
-		const found = entered.find((one) => same(one, fencer));
+		const found = matchingEntry(entered, fencer);
 		if (found) {
-			const now = keeping(found, fencer);
-			if (FIELDS.some((field) => now[field] !== found[field])) changed.push([found.id, now]);
+			const now = updatedEntry(found, fencer, fixed);
+			if (!!now.hidden !== !!found.hidden || FIELDS.some((field) => now[field] !== found[field]))
+				changed.push([found.id, now]);
 			else already.push(named(fencer));
 			return;
 		}
@@ -3052,31 +3084,11 @@ export function mergeEntries(entered: Fencer[], list: Details[], fixed: boolean)
 			(one) => called(one) === called(fencer) && !(one.licence && fencer.licence)
 		);
 		if (!namesake) return added.push(fencer);
-		const filled: Details = withPlaces(
-			{
-				given: fencer.given || namesake.given,
-				family: fencer.family || namesake.family,
-				club: fencer.club || namesake.club,
-				nation: fencer.nation || namesake.nation,
-				licence: fencer.licence || namesake.licence,
-				rank: null,
-				...(fencer.division || namesake.division
-					? { division: fencer.division ?? namesake.division }
-					: {}),
-				...(fencer.homeNation || namesake.homeNation
-					? { homeNation: fencer.homeNation ?? namesake.homeNation }
-					: {}),
-				...(fencer.rating || namesake.rating ? { rating: fencer.rating ?? namesake.rating } : {}),
-				...(fencer.dob || namesake.dob ? { dob: fencer.dob ?? namesake.dob } : {}),
-				...(fencer.gender || namesake.gender ? { gender: fencer.gender ?? namesake.gender } : {})
-			},
-			Object.fromEntries(PLACES.map((place) => [place, fencer[place] ?? namesake[place]]))
-		);
 		doubtful.push({
 			id: namesake.id,
 			was: namesake,
 			adds: fencer,
-			merged: keeping(namesake, filled)
+			merged: updatedEntry(namesake, fencer, fixed)
 		});
 	});
 	return {
