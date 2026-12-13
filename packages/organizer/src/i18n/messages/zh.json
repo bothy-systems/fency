@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "无可用裁判",
+	"desk_waiting_result": "等待之前的比赛结果",
+	"desk_past_estimate": "已超过预计结束时间{value1}分钟",
+	"desk_overlap": "{value1} · 可能冲突",
+	"desk_next_start": "下一场计划开始时间",
 	"schedule_estimate": "按预计时长推算可能有冲突",
 	"schedule_alternative": "建议更换剑道",
 	"results_full_output": "搜索不影响打印或导出",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "已有 {value1} 登录，共 {value2} 个小组。",
 	"print_the_pool_076170": "打印小组赛记录表",
 	"give_the_pools_998bb2": "分配裁判",
+	"discard_unscored": "尚未记录比分。丢弃后可以恢复此次抽签。",
 	"yes_throw_the_95d4a0": "确认撤销分组",
 	"throw_this_draw_a31050": "撤销分组",
 	"value1_of_value2_87ac7f": "已完成 {value1}/{value2} 场",

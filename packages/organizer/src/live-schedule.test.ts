@@ -1,0 +1,68 @@
+import { expect, it } from 'vitest';
+import type { TimetableEntry } from '@fency/rules/schedule';
+import { createStubOrganizer } from './testing/harness.svelte.ts';
+import { liveSchedule } from './live-schedule.ts';
+import { timetableIssues } from './event/schedule-review.ts';
+
+const { t } = createStubOrganizer().organizer.i18n;
+const now = new Date(2027, 5, 5, 10, 30);
+function slot(time: string, eventId = 'foil', piste = '1', waiting = false): TimetableEntry {
+	return {
+		date: '2027-06-05',
+		time,
+		kind: 'de',
+		eventId,
+		eventName: eventId,
+		label: 'Final',
+		detail: '',
+		referee: '',
+		piste,
+		done: false,
+		assignment: { ordinal: 1, minutes: 25, waiting, where: { piste, referee: '', time } }
+	};
+}
+const project = (rows: TimetableEntry[]) => liveSchedule(rows, timetableIssues(rows), now, t);
+it('checks the estimated finish, never infers a start, and skips old, malformed or completed slots', () => {
+	const end = slot('10:05'),
+		past = slot('10:00'),
+		next = slot('10:31');
+	const rows = [
+		{ ...slot('09:00'), date: '2027-06-04' },
+		past,
+		slot('10:05', 'foil', '2'),
+		{ ...slot('10:30'), done: true },
+		next,
+		slot('35:85')
+	];
+	const live = project(rows);
+	expect(live.next).toBe(next);
+	expect(live.flags.size).toBe(1);
+	expect(live.flags.get(past)).toBe('5 min past estimated finish');
+	expect(project([end]).flags.size).toBe(0);
+	expect(project([{ ...past, done: true }]).events.size).toBe(0);
+});
+it('distinguishes a missing earlier result from a late score and only raises it when due', () => {
+	const waiting = slot('10:30', 'foil', '2', true);
+	const later = slot('10:31', 'foil', '3', true);
+	const live = project([slot('09:30'), waiting, later]);
+	expect(live.events.get('foil')?.row).toBe(waiting);
+	expect(live.flags.get(waiting)).toBe('Waiting for earlier result');
+	expect(live.flags.has(later)).toBe(false);
+	expect(live.next).toBe(later);
+});
+it('counts each event once and clears both sides of a clash when a score arrives', () => {
+	const first = slot('10:15'),
+		second = slot('10:30', 'sabre');
+	const live = project([first, second]);
+	expect(live.events.size).toBe(2);
+	expect(live.flags.get(first)).toBe('Piste 1 · possible overlap');
+	expect(project([{ ...first, done: true }, second]).flags.size).toBe(0);
+});
+it('prefers a current conflict to yesterday’s unfinished slots', () => {
+	const past = [slot('09:00'), slot('09:00', 'sabre')].map((row) => ({
+		...row,
+		date: '2027-06-04'
+	}));
+	const current = slot('10:30');
+	expect(project([...past, current, slot('10:35', 'sabre')]).events.get('foil')?.row).toBe(current);
+});

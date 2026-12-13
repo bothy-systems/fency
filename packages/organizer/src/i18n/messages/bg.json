@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Няма свободен съдия",
+	"desk_waiting_result": "Изчаква предишен резултат",
+	"desk_past_estimate": "{value1} мин над прогнозата",
+	"desk_overlap": "{value1} · възможно застъпване",
+	"desk_next_start": "Следващ старт",
 	"schedule_estimate": "Възможни застъпвания според очакваната продължителност",
 	"schedule_alternative": "Предложени промени на пистите",
 	"results_full_output": "Търсенето не засяга печата или експорта",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} влезли за {value2} групи.",
 	"print_the_pool_076170": "Печат на протоколи за групите",
 	"give_the_pools_998bb2": "Назначаване на съдии",
+	"discard_unscored": "Няма записани резултати. Можете да възстановите жребия след изтриването му.",
 	"yes_throw_the_95d4a0": "Да, премахни жребия",
 	"throw_this_draw_a31050": "Премахване на жребия",
 	"value1_of_value2_87ac7f": "{value1} от {value2} завършени срещи",

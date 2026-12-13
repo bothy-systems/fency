@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Nincs szabad versenybíró",
+	"desk_waiting_result": "Korábbi eredményre vár",
+	"desk_past_estimate": "{value1} perccel a becsült befejezés után",
+	"desk_overlap": "{value1} · lehetséges ütközés",
+	"desk_next_start": "Következő kezdés",
 	"schedule_estimate": "Lehetséges átfedések a becsült időtartam alapján",
 	"schedule_alternative": "Javasolt pástcserék",
 	"results_full_output": "A keresés nem befolyásolja a nyomtatást és az exportálást",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} bíró jelentkezett be {value2} csoporthoz.",
 	"print_the_pool_076170": "Csoportlapok nyomtatása",
 	"give_the_pools_998bb2": "Bírók kijelölése",
+	"discard_unscored": "Még nincs rögzített eredmény. A sorsolás az elvetés után visszaállítható.",
 	"yes_throw_the_95d4a0": "Igen, elvetem a sorsolást",
 	"throw_this_draw_a31050": "Sorsolás elvetése",
 	"value1_of_value2_87ac7f": "{value1} / {value2} asszó kész",

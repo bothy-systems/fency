@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Ingen ledig dommer",
+	"desk_waiting_result": "Afventer tidligere resultat",
+	"desk_past_estimate": "{value1} min over forventet tid",
+	"desk_overlap": "{value1} · muligt overlap",
+	"desk_next_start": "Næste start",
 	"schedule_estimate": "Mulige overlap ud fra anslåede varigheder",
 	"schedule_alternative": "Foreslåede pisteskift",
 	"results_full_output": "Søgningen påvirker ikke udskrift eller eksport",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} logget ind til {value2} puljer.",
 	"print_the_pool_076170": "Udskriv puljeskemaer",
 	"give_the_pools_998bb2": "Tildel dommere",
+	"discard_unscored": "Ingen resultater er registreret. Du kan gendanne lodtrækningen efter sletning.",
 	"yes_throw_the_95d4a0": "Ja, kasser lodtrækningen",
 	"throw_this_draw_a31050": "Kasser lodtrækning",
 	"value1_of_value2_87ac7f": "{value1} af {value2} kampe færdige",

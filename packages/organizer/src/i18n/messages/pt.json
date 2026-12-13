@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Nenhum árbitro disponível",
+	"desk_waiting_result": "A aguardar um resultado anterior",
+	"desk_past_estimate": "{value1} min após o fim previsto",
+	"desk_overlap": "{value1} · possível sobreposição",
+	"desk_next_start": "Próximo início",
 	"schedule_estimate": "Possíveis sobreposições com base na duração estimada",
 	"schedule_alternative": "Alterações de pista sugeridas",
 	"results_full_output": "A pesquisa não afeta a impressão nem a exportação",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} com sessão iniciada para {value2} poules.",
 	"print_the_pool_076170": "Imprimir folhas de poule",
 	"give_the_pools_998bb2": "Atribuir árbitros",
+	"discard_unscored": "Não há resultados registados. Pode restaurar o sorteio depois de o descartar.",
 	"yes_throw_the_95d4a0": "Sim, descartar sorteio",
 	"throw_this_draw_a31050": "Descartar sorteio",
 	"value1_of_value2_87ac7f": "{value1} de {value2} combates concluídos",

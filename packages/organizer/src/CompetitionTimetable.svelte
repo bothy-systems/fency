@@ -4,69 +4,44 @@
 	import { findSlots, timetableIndex } from './timetable-search.ts';
 	import { ListViewport, PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
-	import { timetableIssues } from './event/schedule-review.ts';
+	import type { timetableIssues } from './event/schedule-review.ts';
 	import { poolTab, deTab } from './event/bouts.ts';
-	const { title, dates, t, path } = useI18n();
-	import type { EventFormat, EventParticipants, Gender, Weapon } from '@fency/rules/events';
-	import type { State } from '@fency/rules/kept';
-	import { buildTimetable } from '@fency/rules/schedule';
+	const { dates, t, path } = useI18n();
+	import type { TimetableEntry } from '@fency/rules/schedule';
+	import type { LiveSchedule } from './live-schedule.ts';
 	import type { Competition } from './organizer.ts';
-
 	let {
-		log,
+		rows,
+		issues,
+		schedule,
 		competition,
-		events,
 		conflictView = false
 	}: {
-		conflictView?: boolean;
-		log: State;
+		rows: TimetableEntry[];
+		issues: ReturnType<typeof timetableIssues>;
+		schedule: LiveSchedule;
 		competition: Competition;
-		events: {
-			id: string;
-			weapon: Weapon;
-			gender: Gender;
-			category: string;
-			participants?: EventParticipants;
-			format?: EventFormat;
-		}[];
+		conflictView?: boolean;
 	} = $props();
 
 	let sectionEl: HTMLElement | undefined;
 	let printedAt = $state('');
 
-	const rows = $derived(
-		buildTimetable(
-			log,
-			events.map((ev) => ({
-				id: ev.id,
-				name: title(ev),
-				weapon: ev.weapon,
-				participants: ev.participants,
-				format: ev.format
-			})),
-			{
-				defaultDate: competition.starts,
-				includeHeld: true,
-				includeAssignments: true,
-				includeParticipants: true
-			}
-		)
-	);
 	let onlyIssues = $state(false);
 	$effect(() => {
 		onlyIssues = conflictView;
 	});
-	const issues = $derived(timetableIssues(rows));
+	const flags = $derived(schedule.flags);
 
 	$effect(() => {
-		if (!issues.size) onlyIssues = false;
+		if (!flags.size) onlyIssues = false;
 	});
 	let query = $state('');
 	let search = $state<HTMLInputElement>();
 	const index = $derived(timetableIndex(rows));
 	const matches = $derived(findSlots(index, query, t('timetable_col_piste')));
 	const count = $derived(
-		onlyIssues ? [...issues.keys()].filter((row) => matches.has(row)).length : matches.size
+		onlyIssues ? [...flags.keys()].filter((row) => matches.has(row)).length : matches.size
 	);
 	function reset() {
 		query = '';
@@ -120,12 +95,12 @@
 						aria-label={t('timetable_search')}
 					/>
 					<span class="total" role="status">{count} / {rows.length}</span>
-					{#if issues.size}
+					{#if flags.size}
 						<div class="warnings no-print">
 							<label
-								><input type="checkbox" bind:checked={onlyIssues} />{t('ux_attention')} · {issues.size}</label
+								><input type="checkbox" bind:checked={onlyIssues} />{t('ux_attention')} · {flags.size}</label
 							>
-							<span>{t('schedule_estimate')}</span>
+							{#if issues.size}<span>{t('schedule_estimate')}</span>{/if}
 						</div>
 					{/if}
 				</div>
@@ -165,8 +140,9 @@
 							{@const round = row.assignment?.ordinal ?? 1}
 							<tr
 								class:done={row.done}
-								class:flag={!!issue}
-								class:filtered={!found || (onlyIssues && !issue)}
+								data-slot={i}
+								class:flag={flags.has(row)}
+								class:filtered={!found || (onlyIssues && !flags.has(row))}
 							>
 								{#if multiDay}<td class="num day">{row.date}</td>{/if}
 								<td class="num">{row.time}</td>
@@ -177,7 +153,10 @@
 									><a
 										href={path('/competitions/' + competition.id + '/events/' + row.eventId) +
 											'#' +
-											(row.kind === 'pool' ? poolTab(round) : deTab(round))}>{row.eventName}</a
+											(row.kind === 'pool' ? poolTab(round) : deTab(round)) +
+											'/' +
+											encodeURIComponent(row.assignment?.pool ?? row.assignment?.bout ?? '')}
+										>{row.eventName}</a
 									></td
 								>
 								<td class="round">{row.label}</td>
@@ -192,14 +171,8 @@
 										<span class:no-print={!issue?.officials.has(name)}>· {name}</span>{/each}</td
 								>
 								<td class="status"
-									>{#if issue}{[
-											issue.piste ? t('timetable_col_piste') : '',
-											issue.officials.size ? t('timetable_col_referee') : ''
-										]
-											.filter(Boolean)
-											.join(' + ')} · {t('ux_review')}{:else}{row.done
-											? t('timetable_status_done')
-											: t('timetable_status_pending')}{/if}</td
+									>{flags.get(row) ??
+										(row.done ? t('timetable_status_done') : t('timetable_status_pending'))}</td
 								>
 							</tr>
 						{/each}

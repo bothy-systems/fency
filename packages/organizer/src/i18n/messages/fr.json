@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Aucun arbitre disponible",
+	"desk_waiting_result": "En attente du résultat précédent",
+	"desk_past_estimate": "{value1} min après la fin estimée",
+	"desk_overlap": "{value1} · chevauchement possible",
+	"desk_next_start": "Prochain départ",
 	"schedule_estimate": "Chevauchements possibles selon les durées estimées",
 	"schedule_alternative": "Changements de piste proposés",
 	"results_full_output": "La recherche ne modifie ni l’impression ni les exports",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} pour {value2} poules.",
 	"print_the_pool_076170": "Imprimer les feuilles de poule",
 	"give_the_pools_998bb2": "Attribuer les arbitres",
+	"discard_unscored": "Aucun score enregistré. Vous pourrez restaurer ce tirage après sa suppression.",
 	"yes_throw_the_95d4a0": "Oui, annuler le tirage",
 	"throw_this_draw_a31050": "Annuler le tirage",
 	"value1_of_value2_87ac7f": "{value1} sur {value2} matchs terminés",

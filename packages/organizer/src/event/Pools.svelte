@@ -99,7 +99,7 @@
 		choose: (round: number, sizes: string) => unknown;
 		restoreFencers: () => unknown;
 		restore: (round: number) => unknown;
-		discard: (round: number) => unknown;
+		discard: (round: number) => Promise<boolean>;
 		draw: (stage: PoolStage, shuffle?: boolean) => unknown;
 		pistesPerPool?: 1 | 2;
 		capacity?: number;
@@ -239,8 +239,13 @@
 			drawn.pools.flatMap((pool) => (pool.second ? [pool, pool.second] : [pool])),
 			t('give_the_pools_998bb2')
 		)}
-		<PoolActions {drawn} {startMove} discard={() => discard(round)} />
-		<!-- Saving a score on blur must not move More between pointerdown and click. -->
+		<PoolActions
+			context={total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
+			{drawn}
+			{startMove}
+			discard={() => discard(round)}
+		/>
+		<!-- Saving a score on blur must not move the draw controls between pointerdown and click. -->
 		{#if stage.barrage && !stage.barrage.complete}
 			<a class="button" href="#barrage-{stage.barrage.draw}">{t('pools_see_barrage')}</a>
 		{:else if drawn.fenced || drawn.out.length}

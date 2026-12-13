@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Ingen ledig domare",
+	"desk_waiting_result": "Inväntar tidigare resultat",
+	"desk_past_estimate": "{value1} min efter beräknat slut",
+	"desk_overlap": "{value1} · möjlig krock",
+	"desk_next_start": "Nästa start",
 	"schedule_estimate": "Möjliga överlappningar baserat på uppskattad tid",
 	"schedule_alternative": "Föreslagna pistbyten",
 	"results_full_output": "Sökningen påverkar inte utskrift eller export",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} inloggad, för {value2} pouler.",
 	"print_the_pool_076170": "Skriv ut pouleprotokoll",
 	"give_the_pools_998bb2": "Tilldela domare",
+	"discard_unscored": "Inga resultat har registrerats. Du kan återställa lottningen efter att du har tagit bort den.",
 	"yes_throw_the_95d4a0": "Ja, kasta bort lottningen",
 	"throw_this_draw_a31050": "Kasta bort lottningen",
 	"value1_of_value2_87ac7f": "{value1} av {value2} matcher färdiga",

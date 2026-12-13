@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Kein Kampfrichter verfügbar",
+	"desk_waiting_result": "Vorheriges Ergebnis fehlt",
+	"desk_past_estimate": "{value1} Min. über Plan",
+	"desk_overlap": "{value1} · mögliche Überschneidung",
+	"desk_next_start": "Nächster Start",
 	"schedule_estimate": "Mögliche Überschneidungen nach geschätzter Dauer",
 	"schedule_alternative": "Vorgeschlagene Bahnwechsel",
 	"results_full_output": "Die Suche beeinflusst weder Druck noch Export",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} angemeldet für {value2} Runden.",
 	"print_the_pool_076170": "Rundenbögen drucken",
 	"give_the_pools_998bb2": "Kampfrichter zuweisen",
+	"discard_unscored": "Es wurden noch keine Ergebnisse erfasst. Sie können die Auslosung nach dem Verwerfen wiederherstellen.",
 	"yes_throw_the_95d4a0": "Ja, Auslosung verwerfen",
 	"throw_this_draw_a31050": "Auslosung verwerfen",
 	"value1_of_value2_87ac7f": "{value1} von {value2} Gefechten abgeschlossen",

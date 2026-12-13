@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "対応できる審判がいません",
+	"desk_waiting_result": "前の試合結果を待っています",
+	"desk_past_estimate": "終了予定から{value1}分経過",
+	"desk_overlap": "{value1}・重複の可能性",
+	"desk_next_start": "次の開始予定",
 	"schedule_estimate": "所要時間の見積もりに基づく重複の可能性",
 	"schedule_alternative": "ピスト変更案",
 	"results_full_output": "検索は印刷やエクスポートに影響しません",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "ログイン済み{value1}人、プール数{value2}。",
 	"print_the_pool_076170": "プール用紙を印刷",
 	"give_the_pools_998bb2": "審判員を割り当て",
+	"discard_unscored": "スコアはまだ記録されていません。破棄した後でも組み合わせを復元できます。",
 	"yes_throw_the_95d4a0": "はい、組み合わせを破棄",
 	"throw_this_draw_a31050": "組み合わせを破棄",
 	"value1_of_value2_87ac7f": "{value1}/{value2}試合完了",

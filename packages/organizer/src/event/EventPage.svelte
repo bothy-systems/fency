@@ -33,7 +33,7 @@
 	import { buildPrintMeta, handleEventKeydown, listenScopedEventPrint } from './event-helpers.ts';
 	import type { EventData } from './Event.svelte';
 	import type { Place } from './give.ts';
-	import { keepTab } from './tab.ts';
+	import { keepTab, revealSlot } from './tab.ts';
 
 	let { data }: { data: EventData } = $props();
 	const organizer = useOrganizer();
@@ -98,6 +98,12 @@
 	$effect(() => session.connect());
 	$effect(() => ctrl.syncLocalServer());
 	$effect(() => ctrl.syncNamedTab());
+	let located = false;
+	$effect(() => {
+		if (!session.ready || located) return;
+		located = true;
+		void tick().then(() => revealSlot(ctrl.showing));
+	});
 
 	function submitMove(submitted: SubmitEvent, inRound: DrawnPools) {
 		submitted.preventDefault();

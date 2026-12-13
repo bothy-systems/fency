@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Нет свободного судьи",
+	"desk_waiting_result": "Ожидается предыдущий результат",
+	"desk_past_estimate": "{value1} мин после расчётного окончания",
+	"desk_overlap": "{value1} · возможное пересечение",
+	"desk_next_start": "Следующий старт",
 	"schedule_estimate": "Возможные пересечения по расчётной длительности",
 	"schedule_alternative": "Предлагаемые замены дорожек",
 	"results_full_output": "Поиск не влияет на печать и экспорт",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} на {value2} пуль.",
 	"print_the_pool_076170": "Печать протоколов пулов",
 	"give_the_pools_998bb2": "Назначить судей",
+	"discard_unscored": "Результаты ещё не записаны. После отмены жеребьёвку можно восстановить.",
 	"yes_throw_the_95d4a0": "Да, отменить жеребьёвку",
 	"throw_this_draw_a31050": "Отменить жеребьёвку",
 	"value1_of_value2_87ac7f": "Завершено {value1} из {value2} боёв",

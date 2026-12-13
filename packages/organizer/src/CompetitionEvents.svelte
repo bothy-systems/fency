@@ -10,20 +10,28 @@
 	import { useI18n } from './i18n/index.ts';
 	import Rename from './Rename.svelte';
 	const { path: pagePath, title, t } = useI18n();
+	import type { LiveSchedule } from './live-schedule.ts';
+	import type { TimetableEntry } from '@fency/rules/schedule';
 	let {
+		schedule,
+		review,
 		ctrl,
 		tasks,
 		competition
 	}: {
+		schedule: LiveSchedule;
+		review: (row: TimetableEntry, onlyIssues?: boolean) => void;
 		ctrl: CompetitionController;
 		tasks: ReadonlyMap<string, Readiness>;
 		competition: Competition;
 	} = $props();
-	const attention = $derived([...tasks.values()].filter((x) => x.attention).length);
+	const events = $derived(ctrl.data?.events ?? []);
+	const attention = $derived(
+		events.filter((e) => tasks.get(e.id)?.attention || schedule.events.has(e.id)).length
+	);
 	const howFar = (progress: CompetitionProgress) => progressLine(t, progress);
 	let filter = $state('all');
 	let editing = $state('');
-	const events = $derived(ctrl.data?.events ?? []);
 	const options = $derived(
 		[
 			{ key: 'all', label: t('fency_overview_filter_all'), count: events.length },
@@ -52,7 +60,7 @@
 			return (
 				filter === 'all' ||
 				(filter === 'attention'
-					? task?.attention
+					? task?.attention || schedule.events.has(e.id)
 					: e.uploaded
 						? filter === 'finished'
 						: phase(task) === filter)
@@ -83,27 +91,50 @@
 			{@const task = tasks.get(event.id)}
 			{@const url = pagePath('/competitions/' + competition.id + '/events/' + event.id)}
 			{@const confirming = ctrl.form?.removing === event.id}
-			<li class:urgent={task?.attention}>
-				<span class="event-title-row">
-					<WeaponIcon weapon={event.weapon} size={16} />
-					{#if event.uploaded}<strong>{title(event)}</strong>{:else}<a href={url}
-							><strong>{title(event)}</strong></a
-						>{/if}
-					{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
-							>{t('event_format_team_badge')}</span
-						>{/if}
-					{#if isSparringFormat(event.format)}<span class="mode-tag"
-							>{t('event_format_sparring')}</span
-						>{/if}
-					{#if event.mode === 'seated' && !isSeatedCategory(event.category)}<span class="mode-tag"
-							>{t('event_mode_seated')}</span
-						>{/if}
-				</span>
+			{@const flag = schedule.events.get(event.id)}
+			{@const slot = flag?.row ?? (schedule.next?.eventId === event.id ? schedule.next : undefined)}
+			<li class:urgent={task?.attention} class:watch={!!flag}>
+				<div class="event-info">
+					<span class="event-title-row">
+						<WeaponIcon weapon={event.weapon} size={16} />
+						{#if event.uploaded}<strong>{title(event)}</strong>{:else}<a href={url}
+								><strong>{title(event)}</strong></a
+							>{/if}
+						{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
+								>{t('event_format_team_badge')}</span
+							>{/if}
+						{#if isSparringFormat(event.format)}<span class="mode-tag"
+								>{t('event_format_sparring')}</span
+							>{/if}
+						{#if event.mode === 'seated' && !isSeatedCategory(event.category)}<span class="mode-tag"
+								>{t('event_mode_seated')}</span
+							>{/if}
+					</span>
+					{#if slot}
+						<button
+							class="link-button slot"
+							class:alert={!!flag}
+							onclick={() => review(slot, !!flag)}
+						>
+							{[
+								slot === schedule.next ? t('desk_next_start') : '',
+								(slot.date === schedule.today ? '' : slot.date + ' ') + slot.time,
+								slot.label,
+								slot.piste && !flag?.includesPiste
+									? t('timetable_col_piste') + ' ' + slot.piste
+									: '',
+								flag?.reason
+							]
+								.filter(Boolean)
+								.join(' · ')} →
+						</button>
+					{/if}
+				</div>
 				{#if event.uploaded}<small>{t('results_uploaded_df621e')}</small>
 				{:else if task}
 					<a class="task" href={url + '#' + task.part}>
 						<span
-							>{task.short ?? task.say}{#if task.pool}
+							>{task.short ?? task.say}{#if task.pool && slot?.assignment?.pool !== task.pool}
 								· {t('pool_value1_29a55d', { value1: task.pool })}{/if}</span
 						><span aria-hidden="true">→</span>
 					</a>
@@ -164,6 +195,25 @@
 {/if}
 
 <style>
+	.slot {
+		display: block;
+		font-size: var(--text-sm);
+		text-align: left;
+		font-variant-numeric: tabular-nums;
+		text-decoration: none;
+		margin-inline-start: calc(var(--space-2) * 2 + 16px);
+		margin-top: var(--space-1);
+		font-weight: 400;
+	}
+	.slot.alert {
+		color: var(--sun-ink);
+	}
+	.slot:hover {
+		text-decoration: underline;
+	}
+	li.watch {
+		box-shadow: inset 3px 0 var(--sun-ink);
+	}
 	.mode-tag {
 		color: var(--ink-soft);
 		font-size: var(--text-xs);

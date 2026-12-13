@@ -147,6 +147,12 @@ test('scheduleTableau schedules an entire T128 bracket in advance with zero pist
 		}
 	}
 
+	const live = buildTimetable(desk.read(), [{ id: event, name: 'Foil' }], {
+		includeAssignments: true
+	});
+	assert.ok(live.some((row) => row.assignment?.waiting));
+	assert.ok(live.some((row) => row.assignment?.waiting === false));
+	assert.ok(live.every((row) => row.assignment?.bout));
 	// Invariant 3: FIE XML export contains Heure and Date attributes on Match elements.
 	const xml = fieXml(
 		{

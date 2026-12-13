@@ -251,7 +251,14 @@ export type TimetableEvent = {
 export type TimetableEntry = {
 	/** Internal assignment details for the desk. Omitted from public timetables. */
 	participantNames?: string[];
-	assignment?: { where: Where; minutes: number; ordinal: number };
+	assignment?: {
+		where: Where;
+		minutes: number;
+		ordinal: number;
+		pool?: number;
+		bout?: string;
+		waiting?: boolean;
+	};
 	date: string;
 	time: string;
 	piste: string;
@@ -309,7 +316,7 @@ export function buildTimetable(
 						: [{ where: pool.where, suffix: '' }];
 					const active = pool.bouts.filter((b) => !b.annulled).length;
 					const done = active > 0 && pool.scored.length === active;
-					for (const slot of slots) {
+					for (const [indexInPool, slot] of slots.entries()) {
 						const time = slot.where.time?.trim() ?? '';
 						const piste = slot.where.piste.trim();
 						if (!time && !(options.includeUnscheduled && piste)) continue;
@@ -325,12 +332,24 @@ export function buildTimetable(
 								? { participantNames: pool.fencers.map((f) => f.name) }
 								: {}),
 							...(options.includeAssignments
-								? { assignment: { where: slot.where, minutes, ordinal: stage.ordinal } }
+								? {
+										assignment: {
+											where: slot.where,
+											minutes,
+											ordinal: stage.ordinal,
+											pool: index + 1
+										}
+									}
 								: {}),
 							label: `${roundPrefix}Pool ${index + 1}${slot.suffix}`,
 							detail: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`,
 							referee: slot.where.referee.trim(),
-							done
+							// The desk can free one piste while the other half of a split pool continues.
+							done: options.includeAssignments
+								? !pool.bouts.some(
+										(b) => !b.annulled && !b.result && (!pool.second || b.piste === indexInPool + 1)
+									)
+								: done
 						});
 					}
 				});
@@ -364,7 +383,9 @@ export function buildTimetable(
 									assignment: {
 										where: bout.where,
 										minutes: defaultBoutMinutes(ev.weapon, ev.format),
-										ordinal: stage.ordinal
+										ordinal: stage.ordinal,
+										bout: bout.key,
+										waiting: !bout.top || !bout.bottom
 									}
 								}
 							: {}),

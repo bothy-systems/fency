@@ -112,16 +112,14 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 
 	const connectCompetition = (): (() => void) => competitionResource.connect();
 	const connectVenues = (): (() => void) => venuesResource.connect();
-	const connectLogIfNeeded = (): (() => void) | undefined => {
-		if (
-			tab !== 'events' &&
-			tab !== 'staff' &&
-			tab !== 'timetable' &&
-			!(tab === 'venue' && organizer.desktop.available)
-		)
-			return undefined;
-		return session.connect();
-	};
+	// Switching between live views must not tear down the log or briefly empty the timetable.
+	const needsLog = $derived(
+		tab === 'events' ||
+			tab === 'staff' ||
+			tab === 'timetable' ||
+			(tab === 'venue' && organizer.desktop.available)
+	);
+	const connectLogIfNeeded = () => (needsLog ? session.connect() : undefined);
 
 	const retry = (): void => {
 		void competitionResource.refresh();

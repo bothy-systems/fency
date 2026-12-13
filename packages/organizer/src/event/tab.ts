@@ -14,7 +14,7 @@ export function namedTab(event: string): string {
 	} catch {
 		// No storage, as in a private window: the page opens where the event is up to.
 	}
-	const named = location.hash.slice(1) || kept;
+	const named = location.hash.slice(1).split('/')[0] || kept;
 	const multiDe = /^de-(\d+)-\d+$/.exec(named);
 	if (multiDe) return deTab(Number(multiDe[1]));
 	if (named.startsWith('de-')) return 'elimination';
@@ -54,4 +54,24 @@ export function upToTab(
 			: !!current.table && current.table.finished;
 	const next = complete ? eventStages[last + 1] : undefined;
 	return stageTab(next ?? current);
+}
+
+/** Timetable links carry a pool number or a private bout key after the stage. */
+export function revealSlot(showing: string) {
+	const [tab, slot] = location.hash.slice(1).split('/');
+	if (!slot || tab !== showing) return;
+	const section = [...document.querySelectorAll<HTMLElement>('main section[aria-labelledby]')].find(
+		(el) => el.getAttribute('aria-labelledby') === tab
+	);
+	if (!section) return;
+	const pool = /^pools(?:-(\d+))?$/.exec(tab);
+	const target = pool
+		? document.getElementById('pool-card-' + (pool[1] ?? '1') + '-' + slot)
+		: [...section.querySelectorAll<HTMLElement>('[data-bout]')].find(
+				(el) => encodeURIComponent(el.dataset.bout ?? '') === slot
+			);
+	if (!target || !section.contains(target)) return;
+	target.tabIndex = -1;
+	target.focus({ preventScroll: true });
+	target.scrollIntoView({ block: 'center', inline: 'center' });
 }

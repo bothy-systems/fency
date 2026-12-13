@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Geen scheidsrechter beschikbaar",
+	"desk_waiting_result": "Wacht op eerdere uitslag",
+	"desk_past_estimate": "{value1} min na geschatte eindtijd",
+	"desk_overlap": "{value1} · mogelijke overlap",
+	"desk_next_start": "Volgende start",
 	"schedule_estimate": "Mogelijke overlap op basis van geschatte duur",
 	"schedule_alternative": "Voorgestelde pistewissels",
 	"results_full_output": "Zoeken heeft geen invloed op afdrukken of exporteren",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} ingelogd, voor {value2} poules.",
 	"print_the_pool_076170": "Poulebladen afdrukken",
 	"give_the_pools_998bb2": "Scheidsrechters toewijzen",
+	"discard_unscored": "Er zijn geen scores ingevoerd. Je kunt de indeling na het verwijderen herstellen.",
 	"yes_throw_the_95d4a0": "Ja, loting verwijderen",
 	"throw_this_draw_a31050": "Loting verwijderen",
 	"value1_of_value2_87ac7f": "{value1} van {value2} partijen voltooid",

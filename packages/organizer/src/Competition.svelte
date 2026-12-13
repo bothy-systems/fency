@@ -9,7 +9,8 @@
 	import VenueStatus from './VenueStatus.svelte';
 	import { tick } from 'svelte';
 	import { timetableIssues } from './event/schedule-review.ts';
-	import { buildTimetable } from '@fency/rules/schedule';
+	import { liveSchedule } from './live-schedule.ts';
+	import { buildTimetable, type TimetableEntry } from '@fency/rules/schedule';
 	import AddEvent from './AddEvent.svelte';
 	import { keepCompetitionTab, revealAddEvent } from './competition-tab.ts';
 	import CompetitionSettings from './CompetitionSettings.svelte';
@@ -46,18 +47,48 @@
 			nav.overview = null;
 		};
 	});
-	const upcoming = $derived(
-		ctrl.ready && ctrl.tab === 'events' && ctrl.data
+	const rows = $derived(
+		ctrl.ready && ctrl.data && (ctrl.tab === 'events' || ctrl.tab === 'timetable')
 			? buildTimetable(
 					ctrl.log,
-					ctrl.data.events.map((e) => ({ ...e, name: title(e) })),
-					{ defaultDate: ctrl.data.competition.starts, includeAssignments: true, includeHeld: true }
-				).filter((row) => !row.done && row.time)
+					ctrl.data.events.filter((e) => !e.uploaded).map((e) => ({ ...e, name: title(e) })),
+					{
+						defaultDate: ctrl.data.competition.starts,
+						includeAssignments: true,
+						includeHeld: true,
+						includeParticipants: true
+					}
+				)
 			: []
 	);
+	const issues = $derived(timetableIssues(rows));
+	let now = $state(new Date());
+	const refresh = () => {
+		now = new Date();
+	};
+	const scheduled = $derived(rows.length > 0);
+	$effect(() => {
+		if (!scheduled) return;
+		refresh();
+		const timer = setInterval(refresh, 15000);
+		document.addEventListener('visibilitychange', refresh);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', refresh);
+		};
+	});
+	const schedule = $derived(liveSchedule(rows, issues, now, t));
 	let toolbarHeight = $state(0);
 	let conflictView = $state(false);
-	const overlaps = $derived(timetableIssues(upcoming).size);
+	async function review(row: TimetableEntry, onlyIssues = true) {
+		const index = rows.indexOf(row);
+		conflictView = onlyIssues;
+		ctrl.openTab('timetable');
+		await tick();
+		const link = document.querySelector<HTMLElement>('#timetable tr[data-slot="' + index + '"] a');
+		link?.focus({ preventScroll: true });
+		link?.scrollIntoView({ block: 'center' });
+	}
 	let showAccount = $state(false);
 	function revealForm() {
 		showAccount = window.location.hash === '#account';
@@ -171,18 +202,9 @@
 		{#if ctrl.form?.problem}<p class="error" role="alert">{say(ctrl.form.problem)}</p>{/if}
 
 		{#if ctrl.tab === 'events'}
-			{#if upcoming[0]}<p>
-					<a href="#timetable"
-						>{t('timetable_title')} · {upcoming[0].date}
-						{upcoming[0].time} · {upcoming[0].eventName} · {upcoming[0].piste}</a
-					>
-					{#if overlaps}<a class="attention" href="#timetable" onclick={() => (conflictView = true)}
-							>{t('ux_attention')} · {overlaps}</a
-						>{/if}
-				</p>{/if}
 			<div class="columns">
 				<section class="work-section events" id="events" aria-labelledby="events-title">
-					<CompetitionEvents {ctrl} {tasks} {competition} />
+					<CompetitionEvents {schedule} {review} {ctrl} {tasks} {competition} />
 					<svelte:element this={live ? 'details' : 'div'} id="add-event"
 						>{#if live}<summary>{t('add_an_event_e72b77')}</summary
 							>{/if}{#key id + ':' + ctrl.creation}<AddEvent
@@ -264,7 +286,7 @@
 				act={ctrl.act}
 			/>
 		{:else if ctrl.tab === 'timetable'}
-			<CompetitionTimetable {conflictView} log={ctrl.log} {competition} events={ctrl.data.events} />
+			<CompetitionTimetable {conflictView} {rows} {issues} {schedule} {competition} />
 		{:else if ctrl.tab === 'settings'}
 			<CompetitionSettings
 				data={ctrl.data}
@@ -318,11 +340,6 @@
 {/if}
 
 <style>
-	.attention {
-		color: var(--sun-ink);
-		font-weight: 700;
-		margin-inline-start: var(--space-2);
-	}
 	#add-event {
 		scroll-margin-block-start: 10rem;
 	}

@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "Nessun arbitro disponibile",
+	"desk_waiting_result": "In attesa del risultato precedente",
+	"desk_past_estimate": "{value1} min oltre la fine prevista",
+	"desk_overlap": "{value1} · possibile sovrapposizione",
+	"desk_next_start": "Prossimo inizio",
 	"schedule_estimate": "Possibili sovrapposizioni in base alle durate stimate",
 	"schedule_alternative": "Cambi di pedana suggeriti",
 	"results_full_output": "La ricerca non influisce sulla stampa o sulle esportazioni",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} effettuato l’accesso, per {value2} gironi.",
 	"print_the_pool_076170": "Stampa fogli girone",
 	"give_the_pools_998bb2": "Assegna arbitri",
+	"discard_unscored": "Nessun punteggio registrato. Puoi ripristinare il sorteggio dopo averlo eliminato.",
 	"yes_throw_the_95d4a0": "Sì, annulla sorteggio",
 	"throw_this_draw_a31050": "Annulla sorteggio",
 	"value1_of_value2_87ac7f": "{value1} di {value2} assalti completati",

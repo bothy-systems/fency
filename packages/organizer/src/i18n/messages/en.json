@@ -1,5 +1,9 @@
 {
 	"schedule_shortage": "No available referee",
+	"desk_waiting_result": "Waiting for earlier result",
+	"desk_past_estimate": "{value1} min past estimated finish",
+	"desk_overlap": "{value1} · possible overlap",
+	"desk_next_start": "Next scheduled start",
 	"schedule_estimate": "Possible overlaps based on estimated durations",
 	"schedule_alternative": "Suggested piste changes",
 	"results_full_output": "Search does not affect printing or exports",
@@ -339,6 +343,7 @@
 	"value1_signed_in_f3f412": "{value1} signed in, for {value2} pools.",
 	"print_the_pool_076170": "Print pool sheets",
 	"give_the_pools_998bb2": "Assign referees",
+	"discard_unscored": "No scores have been recorded. You can restore this draw after discarding it.",
 	"yes_throw_the_95d4a0": "Yes, discard draw",
 	"throw_this_draw_a31050": "Discard draw",
 	"value1_of_value2_87ac7f": "{value1} of {value2} bouts complete",

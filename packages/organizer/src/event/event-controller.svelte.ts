@@ -507,8 +507,9 @@ export function createEventController(
 		restorePools(round: number) {
 			return write([[keys.pools(eventId, round), thrown(keys.pools(eventId, round))]]);
 		},
-		discardPools(round: number) {
-			return write([put('pools', eventId, round, null)]);
+		async discardPools(round: number) {
+			await write([put('pools', eventId, round, null)]);
+			return !poolStages.find((stage) => stage.ordinal === round)?.drawn;
 		},
 		scorePoolBout(
 			draws: string,
