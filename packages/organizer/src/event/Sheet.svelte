@@ -1,11 +1,13 @@
 <script lang="ts">
 	// A pool's sheet, as referees know it: a row a fencer, V or D and their hits against each
 	// opponent, typed in box by box as it's written on paper.
+	import { usePoolDrafts } from './pool-drafts.ts';
 	import { untrack } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
 	import { checkBox, parseBox, resolveBoxes, type Half } from '@fency/rules';
 	import type { pools } from '@fency/rules/competition';
 	const { t } = useI18n();
+	const hintId = $props.id();
 
 	type Pool = NonNullable<ReturnType<typeof pools>>['pools'][number];
 	type Side = 'right' | 'left';
@@ -36,9 +38,20 @@
 	}
 	// The sheet is typed as it's written on paper: each fencer's own box against an opponent, V or
 	// D and their hits ("V" alone is a win at the target). A bout is scored once both its boxes are.
-	let halves = $state<Record<string, [Half | null, Half | null]>>({});
+	const drafts = usePoolDrafts();
+	let halves = $state<Record<string, [Half | null, Half | null]>>(
+		untrack(() => {
+			const resumed: Record<string, [Half | null, Half | null]> = {};
+			for (const bout of pool.bouts) {
+				const draft = drafts.read(bout, target);
+				if (draft?.view === 'sheet') resumed[bout.key] = draft.pair;
+			}
+			return resumed;
+		})
+	);
 	/** Cancelled priority reviews leave the stored result unchanged, so clear the draft on selection. */
 	export function clearPending(key: string) {
+		drafts.clear(key);
 		delete halves[key];
 	}
 	let unread = $state('');
@@ -125,7 +138,7 @@
 		both[bout.numbers[0] === row ? 0 : 1] = box;
 		const [right, left] = both;
 		if (!right && !left) {
-			delete halves[bout.key];
+			clearPending(bout.key);
 			onlevel(bout.key, null);
 			if (done) {
 				input.value = cell(row, column);
@@ -134,6 +147,7 @@
 			return;
 		}
 		if (!right || !left) {
+			drafts.save(bout, target, 'sheet', both);
 			halves[bout.key] = both;
 			onlevel(bout.key, null);
 			return;
@@ -145,10 +159,11 @@
 			return;
 		}
 		if (!resolved.winner) {
+			drafts.clear(bout.key);
 			halves[bout.key] = both;
 			onlevel(bout.key, resolved.hits);
 		} else {
-			delete halves[bout.key];
+			clearPending(bout.key);
 			onlevel(bout.key, null);
 			if (done) input.value = cell(row, column);
 			onscore(bout, resolved.hits, resolved.winner);
@@ -235,6 +250,7 @@
 										value2: opponent.name
 									})}
 									value={result}
+									aria-describedby={number === 1 ? hintId : undefined}
 									maxlength="3"
 									autocomplete="off"
 									disabled={bout?.annulled}
@@ -261,6 +277,9 @@
 			{/each}
 		</tbody>
 	</table>
+	{#if number === 1}
+		<p id={hintId} class="hint no-print">{t('pool_sheet_hint', { value1: target })}</p>
+	{/if}
 </div>
 
 {#if unread}<p class="error" role="alert">{unread}</p>{/if}

@@ -46,10 +46,12 @@ import {
 	poolDrawWrite,
 	poolTab,
 	refreshWrites,
+	savedPoolScores,
 	stageSummary,
 	tableauMakeWrite,
 	undoLabel
 } from './bouts.ts';
+import { stageProgression } from './readiness.ts';
 import { changePreview } from './change-preview.ts';
 import { cardWrite, missingFromFirstPool, splitPoolSizes, thrownValue } from './event-helpers.ts';
 import type { EventData } from './Event.svelte';
@@ -111,6 +113,7 @@ export function createEventController(
 	);
 	const list = $derived(plan(session.log, eventId));
 	const summary = $derived(stageSummary(eventStages));
+	const progression = $derived(stageProgression(eventStages, present));
 	const given = $derived(cards(session.log, eventId));
 	const working = $derived(data.referees.filter((referee) => referee.here));
 	const absent = $derived(data.referees.filter((referee) => !referee.here));
@@ -245,6 +248,7 @@ export function createEventController(
 		write([cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '')]);
 	const removeCard = (card: string): Promise<void> => write([put('card', eventId, card, null)]);
 	const draw = (stage: PoolStage, shuffle = false): void => {
+		if (progression.blocked(stage)) return;
 		const nextWrite = poolDrawWrite({
 			event: eventId,
 			stage,
@@ -270,6 +274,7 @@ export function createEventController(
 		open(poolTab(stage.ordinal));
 	};
 	const make = (stage: DeStage): void => {
+		if (progression.blocked(stage)) return;
 		if (organizer.desktop.available) {
 			void organizer.desktop.vault.snapshotNow(competitionId, 'pre-de-draw');
 		}
@@ -355,6 +360,13 @@ export function createEventController(
 		},
 		get entered() {
 			return entered;
+		},
+		get progression() {
+			return progression;
+		},
+		markAbsent(id: string) {
+			if (progression.unassigned.some((arrival) => arrival.id === id))
+				void write([put('present', eventId, id, false)]);
 		},
 		get present() {
 			return present;
@@ -508,15 +520,14 @@ export function createEventController(
 		restorePools(round: number) {
 			return write([[keys.pools(eventId, round), thrown(keys.pools(eventId, round))]]);
 		},
-		// Count only when discard is open. Moving a fencer can hide a saved score
-		// from the current pool sheets without removing it from this draw.
+		discardedPoolScores(round: number) {
+			const key = keys.pools(eventId, round);
+			const previous = readAs(key, thrown(key));
+			if (!previous || typeof previous !== 'object' || !('sizes' in previous)) return;
+			return savedPoolScores(session.log, eventId, previous.id ?? '');
+		},
 		savedPoolScores(drawId: string) {
-			const prefix = `event/${eventId}/bout/${drawId}/`;
-			let count = 0;
-			for (const [key, entries] of session.log) {
-				if (key.startsWith(prefix) && readAs(key, entries[0]?.value)) count++;
-			}
-			return count;
+			return savedPoolScores(session.log, eventId, drawId);
 		},
 		async discardPools(round: number) {
 			await write([put('pools', eventId, round, null)]);

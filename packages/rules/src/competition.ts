@@ -2764,20 +2764,51 @@ export function tableScore(
 	});
 }
 
+/** Only the opening draw admits late arrivals. Exempt entrants join at a later stage. */
+export function unassignedArrivals(
+	first: EventStage | undefined,
+	present: readonly Fencer[]
+): Fencer[] {
+	if (!first) return [];
+	const draw = first.kind === 'pools' ? first.drawn : first.table;
+	if (!draw) return [];
+	const assigned = new Set(draw.exempt);
+	if ('pools' in draw) {
+		for (const pool of draw.pools) for (const fencer of pool.fencers) assigned.add(fencer.id);
+	} else {
+		for (const entry of draw.seeds) assigned.add(entry.fencer.id);
+	}
+	return present.filter((fencer) => !assigned.has(fencer.id));
+}
+
+/** A completed later round cannot validate a draw based on superseded seeding. */
+export function firstStaleStage(list: readonly EventStage[]) {
+	return list.find((s) => (s.kind === 'pools' ? s.drawn : s.table)?.stale);
+}
+
 /**
  * Where everyone finished, or stands so far: from the event's last stage (tableau or pools).
  * Null until the last stage has something to say.
  */
 export function standings(state: State, event: string) {
-	const last = stages(state, event).at(-1);
+	const list = stages(state, event);
+	const last = list.at(-1);
 	if (!last) return null;
+	const valid =
+		!firstStaleStage(list) &&
+		!unassignedArrivals(
+			list[0],
+			fencers(state, event).filter((f) => f.present)
+		).length;
 	if (last.kind === 'de') {
 		const table = last.table;
-		return table && { final: table.finished, places: table.places, unplaced: table.unplaced };
+		return (
+			table && { final: valid && table.finished, places: table.places, unplaced: table.unplaced }
+		);
 	}
 	const drawn = last.drawn;
 	if (!drawn || !drawn.fenced) return null;
-	const final = drawn.fenced === drawn.bouts;
+	const final = valid && drawn.fenced === drawn.bouts;
 	const ranked = drawn.ranking.map(({ place, fencer }) => ({
 		place,
 		fencer: fencer as Fencer,

@@ -163,7 +163,7 @@
 	>
 {/snippet}
 
-<nav class="choice-links" aria-label={t('direct_elimination_0df0c0')}>
+<nav class="choice-links" class:single={!multiSection} aria-label={t('direct_elimination_0df0c0')}>
 	{#each rounds as round (round.id)}
 		<!-- With how many of its bouts are ready to fence: where the work is, in a big tableau. -->
 		{@const waiting = round.bouts.filter(
@@ -228,6 +228,7 @@
 								class="bout"
 								class:review={!!drafts[bout.key] && drafts[bout.key]?.source !== signature(bout)}
 								data-bout={bout.key}
+								data-table={table.id}
 								data-number={bout.number}
 								class:resting={resting.has(bout.key)}
 								class:listed={matches.has(bout.key) ||
@@ -373,14 +374,14 @@
 	.bracket {
 		display: flex;
 		gap: var(--space-2);
-		min-width: max-content;
+		min-width: 100%;
 	}
 
 	.round {
 		display: flex;
 		flex-direction: column;
 		width: 15.5rem;
-		flex-shrink: 0;
+		min-width: 14rem;
 	}
 
 	h3 {
@@ -394,6 +395,27 @@
 		margin-block: 0 var(--space-2);
 	}
 
+	/* Keep jump links for wide brackets and stacked phone layouts. */
+	nav.single:not(:has(a:nth-child(2))) {
+		display: none;
+	}
+	@media screen and (min-width: 40.01rem) {
+		@container tableau (min-width: 29rem) {
+			nav.single:not(:has(a:nth-child(3))) {
+				display: none;
+			}
+		}
+		@container tableau (min-width: 44rem) {
+			nav.single:not(:has(a:nth-child(4))) {
+				display: none;
+			}
+		}
+		@container tableau (min-width: 59rem) {
+			nav.single:not(:has(a:nth-child(5))) {
+				display: none;
+			}
+		}
+	}
 	/* Each bout sits level with the two that feed it. */
 	.bouts {
 		flex: 1;

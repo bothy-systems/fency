@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
-	import { nextScore } from './score-navigation.ts';
+	import { focusScore, nextScore } from './score-navigation.ts';
 	import { ScoreToolbar } from '@fency/design/ui';
 	import type { DrawnPools } from '@fency/rules/competition';
 	import { useI18n } from '../i18n/index.ts';
@@ -62,7 +62,7 @@
 		const el = document.getElementById('pool-card-' + round + '-' + number);
 		const field = el && nextScore(el);
 		(field ?? el)?.scrollIntoView({ block: 'center' });
-		field?.focus({ preventScroll: true });
+		focusScore(field);
 	}
 	let scheduleDraw = $state<string>();
 	async function toggleSchedule(draw: string) {

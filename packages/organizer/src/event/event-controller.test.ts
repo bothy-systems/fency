@@ -194,6 +194,78 @@ describe('createEventController', () => {
 		await value.session.write([[firstBout.key, null]]);
 		expect(value.ctrl.savedPoolScores(drawn.draw)).toBe(1);
 
+		// Undoing a fresh draw leaves two different ways to recover a draw.
+		await value.ctrl.discardPools(1);
+		flushSync();
+		expect(value.ctrl.discardedPoolScores(1)).toBe(1);
+		expect(value.ctrl.undoing?.short).toContain('1 saved score');
+		const freshStage = value.ctrl.poolStages[0];
+		if (!freshStage) throw new Error('Expected pool stage');
+		value.ctrl.draw(freshStage);
+		flushSync();
+		expect(value.ctrl.discardedPoolScores(1)).toBeUndefined();
+		await value.ctrl.undo();
+		flushSync();
+		expect(value.ctrl.discardedPoolScores(1)).toBe(0);
+		expect(value.ctrl.undoing?.short).toContain('1 saved score');
+
+		stop();
+		cleanup();
+	});
+
+	it('resolves an unassigned arrival before scoring or seeding the next stage', async () => {
+		const { organizer } = createStubOrganizer();
+		const data = makeEventData();
+		const { value, cleanup } = inRoot(() => {
+			const session = new CompetitionSessionStore(organizer, 'c1');
+			const ctrl = createEventController(
+				() => data,
+				organizer,
+				() => session
+			);
+			return { ctrl, session };
+		});
+		const { ctrl, session } = value;
+		const stop = session.connect();
+		const order = ['a', 'b', 'c', 'd'];
+		const seed = makeInMemorySession();
+		for (const id of [...order, 'exempt', 'late']) {
+			seed.log.write(
+				...put('fencer', 'e1', id, {
+					given: id,
+					family: 'Reed',
+					club: '',
+					nation: '',
+					licence: '',
+					rank: null
+				})
+			);
+			seed.log.write(...put('present', 'e1', id, true));
+		}
+		seed.log.write(...put('pools', 'e1', 1, { id: 'draw', sizes: [4], order, exempt: ['exempt'] }));
+		seed.log.write(...put('out', 'e1', 'draw', 'd', 'withdrew'));
+		captured?.onOpen(seed);
+		flushSync();
+		const task = () => readiness(session.log, 'e1', false, organizer.i18n.t);
+		expect(ctrl.progression.unassigned.map((f) => f.id)).toEqual(['late']);
+		expect(task()).toMatchObject({ part: 'pools', target: 'late', attention: true });
+		await ctrl.setLate('draw', 'late', 0);
+		expect(task().target).toBe('score');
+		await ctrl.setLate('draw', 'late', null);
+		await session.write([
+			score('e1', 'draw', 'a', 'b', [5, 1], 'right'),
+			score('e1', 'draw', 'a', 'c', [5, 1], 'right'),
+			score('e1', 'draw', 'b', 'c', [5, 1], 'right')
+		]);
+		expect(task().target).toBe('late');
+		const stage = ctrl.deStages[0];
+		if (!stage?.before?.complete) throw new Error('Expected completed pools');
+		ctrl.make(stage);
+		expect(ctrl.deStages[0]?.table).toBeNull();
+		ctrl.markAbsent('late');
+		expect(task()).toMatchObject({ part: 'elimination', target: 'draw' });
+		ctrl.make(stage);
+		expect(ctrl.deStages[0]?.table).toBeTruthy();
 		stop();
 		cleanup();
 	});

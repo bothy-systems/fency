@@ -1,12 +1,15 @@
-import { nextScore } from './score-navigation.ts';
+import { focusScore, nextScore } from './score-navigation.ts';
 import {
 	conflicts,
+	firstStaleStage,
 	fencers,
 	plan,
 	stageSeeds,
 	stages,
 	standings,
-	type EventStage
+	unassignedArrivals,
+	type EventStage,
+	type Fencer
 } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
 import { sparringBouts } from '@fency/rules/sparring';
@@ -22,15 +25,34 @@ export function canStart(stage: EventStage, eligible: number) {
 	return (stage.stage === 1 || !!stage.before?.complete) && eligible >= minimumFor(stage);
 }
 
+export function stageProgression(list: readonly EventStage[], present: Fencer[]) {
+	const unassigned = unassignedArrivals(list[0], present);
+	const stale = firstStaleStage(list);
+	return {
+		unassigned,
+		stale,
+		blocked: (stage: EventStage) =>
+			(stage.stage > 1 && unassigned.length > 0) || (!!stale && stale.stage < stage.stage)
+	};
+}
+
 export type Readiness = {
 	part: string;
 	say: string;
 	short?: string;
 	attention?: boolean;
 	progress?: { fenced: number; bouts: number };
-	target?: 'score' | 'draw' | 'check' | 'add' | 'barrage';
+	target?: 'score' | 'draw' | 'check' | 'add' | 'barrage' | 'late' | 'redraw';
 	pool?: number;
 };
+export function redrawMessage(stage: EventStage, t: Translate) {
+	const name =
+		stage.kind === 'pools'
+			? t('round_value1_e7071d', { value1: stage.ordinal })
+			: t('de_round_name', { value1: stage.ordinal });
+	return t('review_redraw', { value1: name });
+}
+
 /** Project the same task on the overview and event screen using actual stage eligibility. */
 export function readiness(
 	log: State,
@@ -70,6 +92,23 @@ export function readiness(
 			short: team ? t('team_add_button') : t('add_this_fencer_858b00')
 		};
 	const list = projected ?? stages(log, id);
+	const { stale, unassigned } = stageProgression(list, present);
+	if (stale)
+		return {
+			part: stageTab(stale),
+			target: 'redraw',
+			say: redrawMessage(stale, t),
+			attention: true
+		};
+	const first = list[0];
+	const arrival = unassigned[0];
+	if (first && arrival)
+		return {
+			part: stageTab(first),
+			target: 'late',
+			say: t('late_review', { value1: arrival.name }),
+			attention: true
+		};
 	const last = list.findLastIndex((s) => (s.kind === 'pools' ? !!s.drawn : !!s.table));
 	const current = list[last];
 	if (current?.kind === 'pools' && current.drawn) {
@@ -176,7 +215,15 @@ export function focusTask(task: Readiness) {
 		'main section:not(.away)[aria-labelledby="' + task.part + '"]'
 	);
 	const selector =
-		task.target === 'draw' ? '[data-draw]' : task.target === 'add' ? '[data-add]' : '[data-check]';
+		task.target === 'redraw'
+			? '[data-redraw]'
+			: task.target === 'late'
+				? '[data-late]'
+				: task.target === 'draw'
+					? '[data-draw]'
+					: task.target === 'add'
+						? '[data-add]'
+						: '[data-check]';
 	const field =
 		(task.target === 'score' || task.target === 'barrage') && section
 			? nextScore(section)
@@ -190,6 +237,7 @@ export function focusTask(task: Readiness) {
 				section?.querySelector<HTMLElement>('[data-resting]') ??
 				section?.querySelector<HTMLElement>('[data-queue-search]'))
 			: null);
-	destination?.focus({ preventScroll: true });
+	if (task.target === 'score') focusScore(destination);
+	else destination?.focus({ preventScroll: true });
 	(destination ?? section)?.scrollIntoView({ block: 'center', inline: 'center' });
 }

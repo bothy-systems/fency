@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	/** Place inside a fencer's label. The enclosing form owns score validation and submission. */
 	let {
 		name,
@@ -32,8 +33,16 @@
 			event.preventDefault();
 			event.stopPropagation();
 			field.setCustomValidity('');
-			oncancel(field.form);
-			field.select();
+			const form = field.form;
+			oncancel(form);
+			// A cleared pair starts from its first side. A cancelled correction stays on the edited side.
+			void tick().then(() => {
+				if (document.activeElement !== field) return;
+				const inputs = form.querySelectorAll<HTMLInputElement>('input.score-input:enabled');
+				const next = [...inputs].every((input) => !input.value) ? inputs[0] : field;
+				next?.focus();
+				next?.select();
+			});
 		}
 	}
 	// Prevent browsers silently turning malformed text such as 1e1 or 1-2 into a score.

@@ -7,7 +7,13 @@ import { readiness, type Readiness } from './readiness.ts';
 export function phase(task?: Readiness) {
 	if (!task) return 'setup';
 	if (task.part === 'results') return 'finished';
-	if (task.target === 'score' || task.target === 'barrage' || task.part === 'sparring')
+	if (
+		task.target === 'redraw' ||
+		task.target === 'late' ||
+		task.target === 'score' ||
+		task.target === 'barrage' ||
+		task.part === 'sparring'
+	)
 		return 'running';
 	return 'setup';
 }

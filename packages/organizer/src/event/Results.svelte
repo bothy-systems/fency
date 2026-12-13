@@ -12,6 +12,7 @@
 
 	let {
 		closeout,
+		warning,
 		results,
 		saved = '',
 		country = '',
@@ -25,6 +26,7 @@
 		audit
 	}: {
 		closeout?: Snippet;
+		warning?: string;
 		saved?: string;
 		results: ReturnType<typeof standings>;
 		country?: string;
@@ -47,7 +49,7 @@
 	const isUsa = $derived(countryCode === 'USA');
 	const eventYear = $derived(Number(starts.slice(0, 4)) || new Date().getUTCFullYear());
 	const usfaEval = $derived.by(() => {
-		if (!results || !isUsa) return null;
+		if (warning || !results || !isUsa) return null;
 		return evaluateUsfaEvent(
 			results.places.map(({ place, fencer }) => ({
 				id: fencer.id,
@@ -115,75 +117,80 @@
 							bind:value={query}
 						/>
 					{/if}
-					<div class="work-tools">
-						<button class="button quiet" aria-label={t('print_the_results_e3f087')} onclick={print}>
-							{t('results_action_print')}
-						</button>
-						<ActionMenu label={t('results_export')}
-							><button
-								type="button"
-								aria-label={t('download_them_as_c3765d')}
-								onclick={() => csv(resultsCsv(results))}
+					{#if !warning}<div class="work-tools">
+							<button
+								class="button quiet"
+								aria-label={t('print_the_results_e3f087')}
+								onclick={print}
 							>
-								{t('results_action_csv')}
+								{t('results_action_print')}
 							</button>
-							{#if isGbr}
-								<button
+							<ActionMenu label={t('results_export')}
+								><button
 									type="button"
-									aria-label={t('download_for_sport80')}
-									onclick={() => sport80(sport80Csv(results))}
+									aria-label={t('download_them_as_c3765d')}
+									onclick={() => csv(resultsCsv(results))}
 								>
-									{t('results_action_sport80')}
+									{t('results_action_csv')}
 								</button>
-							{:else if isUsa && usfa}
-								<button
-									type="button"
-									aria-label={t('download_for_usfa')}
-									onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-								>
-									{t('results_action_usfa')}
-								</button>
-							{/if}
-							{#if xml}
-								<button type="button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
-									{t('results_action_fie_xml')}
-								</button>
-							{/if}
-							{#if audit}
-								<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
-							{/if}
+								{#if isGbr}
+									<button
+										type="button"
+										aria-label={t('download_for_sport80')}
+										onclick={() => sport80(sport80Csv(results))}
+									>
+										{t('results_action_sport80')}
+									</button>
+								{:else if isUsa && usfa}
+									<button
+										type="button"
+										aria-label={t('download_for_usfa')}
+										onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+									>
+										{t('results_action_usfa')}
+									</button>
+								{/if}
+								{#if xml}
+									<button type="button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
+										{t('results_action_fie_xml')}
+									</button>
+								{/if}
+								{#if audit}
+									<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
+								{/if}
 
-							{#if !isGbr || (!isUsa && usfa)}<small class="other"
-									>{t('results_other_federations')}</small
-								>{/if}
-							{#if !isGbr}
-								<button
-									type="button"
-									aria-label={t('download_for_sport80')}
-									onclick={() => sport80(sport80Csv(results))}
-								>
-									{t('download_for_sport80')}
-								</button>
-							{/if}
-							{#if !isUsa && usfa}
-								<button
-									type="button"
-									aria-label={t('download_for_usfa')}
-									onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-								>
-									{t('download_for_usfa')}
-								</button>
-							{/if}
-						</ActionMenu>
-					</div>
+								{#if !isGbr || (!isUsa && usfa)}<small class="other"
+										>{t('results_other_federations')}</small
+									>{/if}
+								{#if !isGbr}
+									<button
+										type="button"
+										aria-label={t('download_for_sport80')}
+										onclick={() => sport80(sport80Csv(results))}
+									>
+										{t('download_for_sport80')}
+									</button>
+								{/if}
+								{#if !isUsa && usfa}
+									<button
+										type="button"
+										aria-label={t('download_for_usfa')}
+										onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+									>
+										{t('download_for_usfa')}
+									</button>
+								{/if}
+							</ActionMenu>
+						</div>{/if}
 				</div>
 			</div>
-			<div class="meta no-print">
-				{@render closeout?.()}
-				{#if terms.length}
-					<span role="status">{matches.size} / {rows.length} · {t('results_full_output')}</span>
-				{/if}
-			</div>
+			{#if warning}<p class="error" role="alert">{warning}</p>{:else}<div class="meta no-print">
+					{@render closeout?.()}
+					{#if terms.length}
+						<span role="status">{matches.size} / {rows.length} · {t('results_full_output')}</span>
+					{/if}
+				</div>
+			{/if}
 		</header>
 		{#if saved}<p class="hint no-print" aria-live="polite">{saved}</p>{/if}
 		{#if !matches.size}<p class="hint no-print">
@@ -214,13 +221,13 @@
 						{@const earned = usfaEval?.earned.get(result.fencer.id)}
 						<tr
 							class:filtered={!matches.has(result.fencer.id)}
-							class:podium={place !== null && place <= 3}
-							class:gold={place === 1}
-							class:silver={place === 2}
-							class:bronze={place === 3}
+							class:podium={!warning && place !== null && place <= 3}
+							class:gold={!warning && place === 1}
+							class:silver={!warning && place === 2}
+							class:bronze={!warning && place === 3}
 						>
 							<td class="place"
-								>{#if place !== null}<Medal {place} />{/if}</td
+								>{#if warning}{place ?? ''}{:else if place !== null}<Medal {place} />{/if}</td
 							>
 							<th scope="row"
 								>{result.fencer.name}{#if result.note}<span class="secondary">{result.note}</span

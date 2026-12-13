@@ -49,7 +49,7 @@
 
 	// A bout typed level, waiting to hear who won on priority; and what's wrong with one, to say.
 	let sheet = $state<ReturnType<typeof Sheet>>();
-	const { editing, level, problems, cancel, input, leave } = poolScores(
+	const { drafts, editing, level, problems, cancel, input, leave } = poolScores(
 		() => target,
 		(...args) => onscore(...args),
 		() => t('de_received_change')
@@ -88,6 +88,8 @@
 
 {#snippet boutItem(bout: Pool['bouts'][number], order: number)}
 	{@const at = poolBoutAt({ t }, round, total, number, order + 1)}
+	{@const draft = drafts.read(bout, target)}
+	{@const resume = draft?.view === 'bouts' ? draft.pair : undefined}
 	{@const needsAttention = !!level[bout.key] || !!problems[bout.key]}
 	<li
 		value={order + 1}
@@ -116,7 +118,7 @@
 					name="right"
 					max={target}
 					disabled={bout.annulled}
-					value={bout.result?.hits[0] ?? ''}
+					value={bout.result?.hits[0] ?? resume?.[0]?.hits ?? ''}
 				/>
 			</label>
 			<label>
@@ -127,7 +129,7 @@
 					name="left"
 					max={target}
 					disabled={bout.annulled}
-					value={bout.result?.hits[1] ?? ''}
+					value={bout.result?.hits[1] ?? resume?.[1]?.hits ?? ''}
 				/>
 				<span
 					class:struck={bout.left.out}

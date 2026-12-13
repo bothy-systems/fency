@@ -1,3 +1,4 @@
+import { usePoolDrafts } from './pool-drafts.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { checkScore } from '@fency/rules';
 import type { pools } from '@fency/rules/competition';
@@ -15,6 +16,7 @@ export function poolScores(
 	onscore: (bout: Bout, hits: [number, number] | null, winner?: 'right' | 'left') => void,
 	received: () => string
 ) {
+	const drafts = usePoolDrafts();
 	const level = $state<Record<string, [number, number]>>({});
 	const problems = $state<Record<string, string>>({});
 
@@ -46,6 +48,7 @@ export function poolScores(
 	}
 
 	function cancel(bout: Bout, form: HTMLFormElement) {
+		drafts.clear(bout.key);
 		editing.delete(bout.key);
 		delete level[bout.key];
 		delete problems[bout.key];
@@ -54,6 +57,10 @@ export function poolScores(
 	function input(bout: Bout, form: HTMLFormElement) {
 		if (!editing.has(bout.key)) editing.set(bout.key, JSON.stringify(bout.result));
 		typed(bout, form, true);
+		drafts.save(bout, target(), 'bouts', [
+			form.right.value === '' ? null : { hits: form.right.valueAsNumber },
+			form.left.value === '' ? null : { hits: form.left.valueAsNumber }
+		]);
 	}
 	function leave(bout: Bout, out: FocusEvent & { currentTarget: HTMLFormElement }) {
 		const form = out.currentTarget;
@@ -68,5 +75,5 @@ export function poolScores(
 		}
 		typed(bout, form);
 	}
-	return { editing, level, problems, cancel, input, leave };
+	return { drafts, editing, level, problems, cancel, input, leave };
 }

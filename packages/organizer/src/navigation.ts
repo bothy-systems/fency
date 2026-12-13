@@ -19,6 +19,7 @@ export function canOpenShellDialog() {
 
 /** Local changes can precede the progress returned by the competition API. */
 export const [useEventProgress, provideEventProgress] = createContext<{
+	routeTitle?: (competition: string, event?: string) => string | undefined;
 	overview?: { id: string; tasks: ReadonlyMap<string, Readiness> } | null;
 	current: {
 		competition: string;

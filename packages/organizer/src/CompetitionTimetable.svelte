@@ -143,7 +143,7 @@
 								class:filtered={!found || (onlyIssues && !flags.has(row))}
 							>
 								{#if multiDay}<td class="num day">{row.date}</td>{/if}
-								<td class="num">{row.time}</td>
+								<td class="num">{row.time || '–'}</td>
 								<td class="n" class:busy={issue?.piste}
 									><span class="mobile">{t('timetable_col_piste')} </span>{row.piste || '–'}</td
 								>
@@ -173,7 +173,11 @@
 								>
 								<td class="status"
 									>{flags.get(row) ??
-										(row.done ? t('timetable_status_done') : t('timetable_status_pending'))}</td
+										(row.done
+											? t('timetable_status_done')
+											: row.time
+												? t('timetable_status_pending')
+												: t('timetable_piste_assigned'))}</td
 								>
 							</tr>
 						{/each}
@@ -185,6 +189,9 @@
 </section>
 
 <style>
+	.lookup {
+		width: 100%;
+	}
 	.lookup,
 	.empty {
 		display: flex;

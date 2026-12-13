@@ -607,6 +607,11 @@ test('pools only: the ranking after the last round is the result', () => {
 	desk.write(keys.out(event, 'd1', 'd'), 'withdrew');
 	const results = standings(desk.read(), event)!;
 	assert.equal(results.final, true);
+	enter(desk, 'late', 'Late');
+	desk.write(keys.present(event, 'late'), true);
+	assert.equal(standings(desk.read(), event)?.final, false);
+	desk.write(keys.present(event, 'late'), false);
+	assert.equal(standings(desk.read(), event)?.final, true);
 	assert.deepEqual(
 		results.places.map(({ place, fencer }) => [place, fencer.name]),
 		[
@@ -764,6 +769,14 @@ test('the tableau is seeded from the pools, fills in as bouts are scored, and pl
 			[5, 'E']
 		]
 	);
+
+	// Superseded seeding keeps the scores for review but cannot produce final results.
+	assert.equal(standings(desk.read(), event)?.final, true);
+	desk.write(...score(event, 'd1', 'a', 'b', [0, 5], 'left'));
+	assert.equal(standings(desk.read(), event)?.final, false);
+	assert.equal(standings(desk.read(), event)?.places.length, 5);
+	desk.write(...score(event, 'd1', 'a', 'b', [5, 0], 'right'));
+	assert.equal(standings(desk.read(), event)?.final, true);
 
 	// The first bout is corrected: the semi-final typed for A and D no longer counts, nor the final.
 	play('8/2', ['e', 'd'], [15, 10], 'top');

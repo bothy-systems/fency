@@ -15,11 +15,13 @@
 	import type { State } from '@fency/rules/kept';
 	import { saveWithReceipt } from '../save.ts';
 	import type { EventData } from './Event.svelte';
+
 	import Results from './Results.svelte';
 	import { buildEventAudit, buildEventXml } from './team-export.ts';
 
 	let {
 		closeout,
+		warning,
 		data,
 		revision,
 		log,
@@ -35,6 +37,7 @@
 		paper
 	}: {
 		closeout?: Snippet;
+		warning?: string;
 		data: EventData;
 		revision: string;
 		log: State;
@@ -89,6 +92,7 @@
 </script>
 
 <Results
+	{warning}
 	{closeout}
 	{saved}
 	{results}

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { ConfirmChange, PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
-	import EventCloseout from './EventCloseout.svelte';
-	import { eventRevision } from './closeout.ts';
+	import EventOutcome from './EventOutcome.svelte';
+
 	import { keys, type DrawnPools } from '@fency/rules/competition';
+	import { freePistes } from '@fency/rules/pistes';
 	import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
 	import { tick } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
@@ -14,11 +15,13 @@
 	import Elimination from './Elimination.svelte';
 	import Entries from './Entries.svelte';
 	import { useEventProgress } from '../navigation.ts';
-	import { UndoAction } from '@fency/design/ui';
-	import { readiness } from './readiness.ts';
+	import EventUndo from './EventUndo.svelte';
+	import { poolDrafts, providePoolDrafts } from './pool-drafts.ts';
+	import { focusUndoneScore, keepScoreVisible } from './score-navigation.ts';
+	import { focusTask, readiness, redrawMessage } from './readiness.ts';
 	import EventActions from './EventActions.svelte';
 	import EventBar from './EventBar.svelte';
-	import EventResults from './EventResults.svelte';
+
 	import Format from './Format.svelte';
 	import Pools from './Pools.svelte';
 	import PoolSchedule from './PoolSchedule.svelte';
@@ -42,6 +45,7 @@
 		pagePath('/competitions/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
 	);
 	const session = $derived(new CompetitionSessionStore(organizer, competitionId, data.event.id));
+	const availablePistes = $derived(freePistes(session.log, data.competition.pistes ?? []));
 	import { setReservations, otherReservations } from './schedule-review.ts';
 	let starts = $state<Record<number, string>>({});
 	const reserved = $derived(
@@ -61,6 +65,11 @@
 		(heading, lines) => confirmChange.ask(heading, lines)
 	);
 
+	const scores = poolDrafts(organizer, ctrl.eventId, () => session.log);
+	providePoolDrafts(scores);
+	$effect(() => {
+		if (session.ready) scores.prune(ctrl.poolStages);
+	});
 	const live = useEventProgress();
 	$effect(() => {
 		if (!session.ready || ctrl.removed) return;
@@ -93,8 +102,6 @@
 				(next.target === 'check' && next.attention && (roster?.canReviewAbsence() ?? true)))
 	);
 	const needsBar = $derived(recommend || ctrl.changed || ctrl.clashes.length > 0);
-	const mac =
-		typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 	$effect(() => session.connect());
 	$effect(() => ctrl.syncLocalServer());
 	$effect(() => ctrl.syncNamedTab());
@@ -102,7 +109,19 @@
 	$effect(() => {
 		if (!session.ready || located) return;
 		located = true;
-		void tick().then(() => revealSlot(ctrl.showing));
+		void tick().then(() => {
+			const hash = location.hash;
+			const part = '#' + ctrl.showing;
+			// Keep timetable and ranking links explicit. Resume an active round at the
+			// first outstanding score, even when the previous pool is now complete.
+			if (
+				next?.pool &&
+				next.part === ctrl.showing &&
+				(hash === part + '/next' || ((!hash || hash === part) && next.progress?.fenced))
+			) {
+				focusTask(next);
+			} else revealSlot(ctrl.showing);
+		});
 	});
 
 	function submitMove(submitted: SubmitEvent, inRound: DrawnPools) {
@@ -122,6 +141,14 @@
 	let printedAt = $state('');
 	let barHeight = $state(0);
 	let mainEl: HTMLElement | undefined;
+	async function undoChange() {
+		const before = session.lastChange;
+		await ctrl.undo();
+		const key = before?.[0]?.[0];
+		if (!key || before === session.lastChange || session.nextChange?.[0]?.[0] !== key) return;
+		await tick();
+		if (mainEl?.isConnected) focusUndoneScore(mainEl, key);
+	}
 	const printMeta = $derived(
 		buildPrintMeta(
 			dates,
@@ -130,6 +157,8 @@
 		)
 	);
 	async function paper(part: string) {
+		if (part === 'results' && (ctrl.progression.stale || ctrl.progression.unassigned.length))
+			return;
 		printing = part;
 		printedAt = printTimestamp();
 		await tick();
@@ -147,21 +176,18 @@
 			paper
 		)
 	);
-	const revision = $derived(
-		ctrl.showing === 'results' ? eventRevision(session.log, data.event.id) : ''
-	);
 </script>
 
-<svelte:head><title>{title(data.event)} · {data.competition.name}</title></svelte:head>
 <svelte:document onsubmit={(submitted) => keepTab(submitted, ctrl.eventId, ctrl.showing)} />
 <svelte:window
+	onresize={keepScoreVisible}
 	onbeforeunload={(leaving) => (session.saving || session.unsaved) && leaving.preventDefault()}
 	onkeydown={(ev) =>
 		handleEventKeydown(ev, {
 			canUndo: session.canUndo,
 			canRedo: !!session.nextChange,
 			redo: ctrl.redo,
-			undo: ctrl.undo,
+			undo: undoChange,
 			parts: ctrl.parts,
 			openTab: ctrl.open,
 			dismissOverlay: () => ctrl.dismissOverlay()
@@ -173,10 +199,19 @@
 	{#if ctrl.working.length && wanting.some((one) => !one.where.referee)}
 		<button class="button quiet" onclick={() => ctrl.share(wanting)}>{label}</button>
 	{/if}
-	{#if data.competition.pistes?.length && wanting.some((one) => !one.where.piste)}
-		<button class="button quiet" onclick={() => ctrl.share(wanting, 'pistes')}
-			>{t('free_pistes')}</button
-		>
+	{#if data.competition.pistes?.length && wanting.some((one) => !one.where.piste.trim())}
+		{#if availablePistes.length}
+			<button class="button quiet" onclick={() => ctrl.share(wanting, 'pistes')}
+				>{t('free_pistes')}</button
+			>
+		{:else}
+			<span class="hint"
+				>{t('no_free_pistes')} ·
+				<a href={pagePath('/competitions/' + competitionId) + '#timetable'}
+					>{t('timetable_title')}</a
+				></span
+			>
+		{/if}
 	{/if}
 {/snippet}
 
@@ -191,26 +226,7 @@
 {/snippet}
 
 {#snippet undo()}
-	{@const action = ctrl.undoing ?? ctrl.redoing}
-	{#if action}
-		<UndoAction
-			label={t('undo_a8283a')}
-			subject={action.short}
-			description={t('undo_value1_77c6d6', {
-				value1: action.detail + ' · ' + title(data.event)
-			})}
-			{mac}
-			onclick={ctrl.undoing ? ctrl.undo : undefined}
-			redo={ctrl.redoing
-				? {
-						label: t('redo_action'),
-						description: [t('redo_action'), ctrl.redoing.detail, title(data.event)].join(' · '),
-						run: ctrl.redo
-					}
-				: undefined}
-		/>
-	{/if}
-{/snippet}
+	<EventUndo {ctrl} eventTitle={title(data.event)} {undoChange} />{/snippet}
 <main
 	class="wrap"
 	style:--event-bar-height={barHeight + 'px'}
@@ -269,35 +285,7 @@
 	{/if}
 	{#snippet outcome()}
 		<section aria-labelledby="results" class:away={ctrl.away('results')}>
-			{#snippet closeout()}
-				{#if ctrl.showing === 'results' && (ctrl.results?.final || organizer.account())}
-					<EventCloseout
-						eventId={data.event.id}
-						competition={data.competition}
-						{session}
-						{visibilityUrl}
-						clashes={ctrl.clashes.length}
-						final={!!ctrl.results?.final}
-						{revision}
-					/>
-				{/if}
-			{/snippet}
-			<EventResults
-				{closeout}
-				{revision}
-				{data}
-				log={session.log}
-				isTeam={ctrl.isTeam}
-				isSparring={ctrl.isSparring}
-				results={ctrl.results}
-				poolStages={ctrl.poolStages}
-				deStages={ctrl.deStages}
-				eventStages={ctrl.eventStages}
-				entrySeeds={ctrl.entrySeeds}
-				given={ctrl.given}
-				entered={ctrl.entered}
-				{paper}
-			/>
+			<EventOutcome {ctrl} {session} {data} {visibilityUrl} {paper} />
 		</section>
 	{/snippet}
 	{#if ctrl.results?.final}{@render outcome()}{/if}
@@ -385,7 +373,13 @@
 				/>
 			{/if}
 		{/snippet}
-		{#if stage.kind === 'pools'}
+		{#if ctrl.progression.blocked(stage) && !(stage.kind === 'pools' ? stage.drawn : stage.table)}
+			{@const stale = ctrl.progression.stale}
+			<section aria-labelledby={tabId} class:away={ctrl.away(tabId)}>
+				<h2 id={tabId} class="tab-heading">{stageLabel}</h2>
+				<p role="alert">{stale ? redrawMessage(stale, t) : t('late_block')}</p>
+			</section>
+		{:else if stage.kind === 'pools'}
 			<section aria-labelledby={tabId} class:away={ctrl.away(tabId)}>
 				<Pools
 					bind:start={starts[stage.ordinal]}
@@ -400,7 +394,8 @@
 					laterDrawn={ctrl.summary.laterDrawn}
 					entered={ctrl.entered}
 					present={ctrl.present}
-					drawnIn={ctrl.summary.drawnIn}
+					unassigned={ctrl.progression.unassigned}
+					markAbsent={ctrl.markAbsent}
 					missing={ctrl.missing}
 					list={ctrl.list}
 					seeding={ctrl.seeding}
@@ -410,7 +405,7 @@
 					cards={ctrl.given}
 					{unsigned}
 					split={ctrl.split}
-					thrown={(r) => Boolean(ctrl.thrown(keys.pools(ctrl.eventId, r)))}
+					discardedPoolScores={ctrl.discardedPoolScores}
 					choose={(r, sizes) => ctrl.chooseSplit(r, sizes)}
 					restoreFencers={() => ctrl.restoreMissingFencers()}
 					restore={(r) => ctrl.restorePools(r)}
@@ -466,7 +461,8 @@
 					totalDe={ctrl.deStages.length}
 					entered={ctrl.entered}
 					present={ctrl.present}
-					drawnIn={ctrl.summary.drawnIn}
+					unassigned={ctrl.progression.unassigned}
+					markAbsent={ctrl.markAbsent}
 					seeding={ctrl.seeding}
 					exemptNow={ctrl.exemptNow}
 					venuePistes={data.competition.pistes ?? []}

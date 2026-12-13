@@ -55,10 +55,11 @@
 					{
 						defaultDate: ctrl.data.competition.starts,
 						includeAssignments: true,
+						includeUnscheduled: true,
 						includeHeld: true,
 						includeParticipants: true
 					}
-				)
+				).filter((row) => row.time || !row.done)
 			: []
 	);
 	const issues = $derived(timetableIssues(rows));
@@ -66,7 +67,7 @@
 	const refresh = () => {
 		now = new Date();
 	};
-	const scheduled = $derived(rows.length > 0);
+	const scheduled = $derived(rows.some((row) => row.time && !row.done));
 	$effect(() => {
 		if (!scheduled) return;
 		refresh();
@@ -114,7 +115,10 @@
 </script>
 
 <svelte:head
-	><title>{t('value1_fencyevents_8ca481', { value1: ctrl.data?.competition.name ?? '' })}</title
+	><title
+		>{t('value1_fencyevents_8ca481', {
+			value1: ctrl.data?.competition.name ?? nav.routeTitle?.(id) ?? t('your_competitions_f7d095')
+		})}</title
 	></svelte:head
 >
 <svelte:document onsubmit={(submitted) => keepCompetitionTab(submitted, id, ctrl.tab)} />

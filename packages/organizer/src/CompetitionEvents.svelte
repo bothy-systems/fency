@@ -130,7 +130,7 @@
 				</div>
 				{#if event.uploaded}<small>{t('results_uploaded_df621e')}</small>
 				{:else if task}
-					<a class="task" href={url + '#' + task.part}>
+					<a class="task" href={url + '#' + task.part + (task.pool ? '/next' : '')}>
 						<span
 							>{[
 								task.short ?? task.say,

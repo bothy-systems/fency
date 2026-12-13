@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PoolActions from './PoolActions.svelte';
 	import { canStart } from './readiness.ts';
-	import { InputAction } from '@fency/design/ui';
+	import PoolArrivals from './PoolArrivals.svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import PoolPlan from './PoolPlan.svelte';
@@ -33,7 +33,8 @@
 		laterDrawn,
 		entered,
 		present,
-		drawnIn,
+		unassigned,
+		markAbsent,
 		missing,
 		list,
 		seeding,
@@ -43,7 +44,7 @@
 		cards,
 		unsigned,
 		split,
-		thrown,
+		discardedPoolScores,
 		choose,
 		restoreFencers,
 		restore,
@@ -79,7 +80,8 @@
 		laterDrawn: 'pools' | 'de' | null;
 		entered: Fencer[];
 		present: Fencer[];
-		drawnIn: Set<string>;
+		unassigned: Fencer[];
+		markAbsent: (id: string) => void;
 		missing: string[];
 		list: Round[];
 		seeding?: SeedingConfig;
@@ -89,7 +91,7 @@
 		cards: (Card & { id: string; name: string })[];
 		unsigned: Snippet;
 		split: (count: number, round: number) => { options: number[][]; sizes: number[] | undefined };
-		thrown: (round: number) => boolean;
+		discardedPoolScores: (round: number) => number | undefined;
 		choose: (round: number, sizes: string) => unknown;
 		restoreFencers: () => unknown;
 		restore: (round: number) => unknown;
@@ -126,6 +128,7 @@
 	} = $props();
 	const round = $derived(stage.ordinal);
 	const drawn = $derived(stage.drawn);
+	const recoverable = $derived(drawn ? undefined : discardedPoolScores(round));
 	const before = $derived(stage.before);
 	const target = $derived(stage.spec.hits);
 	const tag = $derived(round > 1 ? `-${round}` : '');
@@ -178,20 +181,30 @@
 		</button>
 	</p>
 {/if}
-{#if !drawn && thrown(round)}
+{#if recoverable !== undefined}
 	<p class="tools">
-		<button class="link-button" onclick={() => restore(round)}>
+		<button
+			class="link-button"
+			aria-describedby="restore-scores{tag}"
+			onclick={() => restore(round)}
+		>
 			{t('bring_back_the_d3da6c')}
 		</button>
+		<span id="restore-scores{tag}" class="hint"
+			>{t('pool_recovery_scores', { count: recoverable })}</span
+		>
 	</p>
 {/if}
 {#if drawn}
 	{#if drawn.stale}
-		<p class="error" role="alert">
+		<p class="error" role="alert" data-redraw tabindex="-1">
 			{before?.from === 'pools'
 				? t('round_value1s_scores_edad4e', { value1: round - 1 })
 				: t('pools_stale_stage')}
 		</p>
+	{/if}
+	{#if stage.stage === 1 && unassigned.length}
+		<PoolArrivals {drawn} {unassigned} {laterDrawn} {late} {markAbsent} />
 	{/if}
 	{#if drawn.moves.length}
 		<details class="moves">
@@ -227,7 +240,13 @@
 		</p>
 	{/each}
 	{#snippet assignments()}{@render give(
-			drawn.pools.flatMap((pool) => (pool.second ? [pool, pool.second] : [pool])),
+			drawn.pools.flatMap((pool) =>
+				(pool.second ? [pool, pool.second] : [pool]).filter((_, index) =>
+					pool.bouts.some(
+						(b) => !b.annulled && !b.result && (!pool.second || b.piste === index + 1)
+					)
+				)
+			),
 			t('give_the_pools_998bb2')
 		)}
 	{/snippet}
@@ -302,51 +321,6 @@
 			</button>
 		</p>
 	{/each}
-	{#if stage.stage === 1 && laterDrawn}
-		{#each present.filter((fencer) => !drawnIn.has(fencer.id) && !drawn.exempt.includes(fencer.id)) as fencer (fencer.id)}
-			<p class="late error" role="alert">
-				{t('value1_is_here_eae9af', {
-					value1: fencer.name,
-					value2: laterDrawn === 'pools' ? t('round_2_is_f502bc') : t('the_tableau_is_b555c1'),
-					value3: laterDrawn === 'pools' ? t('the_later_draws_ed8994') : t('the_tableau_f7d6c0')
-				})}
-			</p>
-		{/each}
-	{:else if stage.stage === 1}
-		{#each present.filter((fencer) => !drawnIn.has(fencer.id) && !drawn.exempt.includes(fencer.id)) as fencer (fencer.id)}
-			{@const smallest = drawn.pools.reduce(
-				(least, pool, at) =>
-					pool.fencers.length < drawn.pools[least]!.fencers.length ? at : least,
-				0
-			)}
-			<form
-				class="late error"
-				onsubmit={(sent) => {
-					sent.preventDefault();
-					void late(drawn.draw, fencer.id, Number(sent.currentTarget.pool.value));
-				}}
-			>
-				<span role="alert">{t('value1_is_here_12158d', { value1: fencer.name })}</span>
-				<div class="field">
-					<label for="late-pool-{fencer.id}">{t('add_them_to_9972b7')}</label>
-					<InputAction
-						><select id="late-pool-{fencer.id}" name="pool" value={smallest}>
-							{#each drawn.pools as pool, number (number)}
-								<option value={number} disabled={pool.fencers.length >= 16}>
-									{t('pool_value1_value2_c088ff', {
-										value1: number + 1,
-										value2: pool.fencers.length
-									})}
-								</option>
-							{/each}
-						</select>
-						<button class="button quiet">{t('add_value1_470600', { value1: fencer.name })}</button
-						></InputAction
-					>
-				</div>
-			</form>
-		{/each}
-	{/if}
 	{#each drawn.byHand as move (move.fencer.id)}
 		<p class="tools">
 			{t('value1_was_moved_d7257b', {
@@ -552,9 +526,6 @@
 		font-size: var(--text-sm);
 	}
 	.pools {
-		margin-top: var(--space-2);
-	}
-	.late {
 		margin-top: var(--space-2);
 	}
 	.pool-options {

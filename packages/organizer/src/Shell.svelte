@@ -3,7 +3,7 @@
 	// competition sidebar beside the working page, plus the desktop alerts and settings modal.
 	import type { Snippet } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
-	const { t } = useI18n();
+	const { t, title } = useI18n();
 	import { createShellController } from './controllers/shell.svelte.ts';
 	import { provideMachines } from './machines.ts';
 	import { useOrganizer } from './organizer.ts';
@@ -29,7 +29,15 @@
 		() => ctrl.machinesBridge
 	);
 	provideDeskStatus(status);
-	const progress = $state<Parameters<typeof provideEventProgress>[0]>({ current: null });
+	const progress = $state<Parameters<typeof provideEventProgress>[0]>({
+		current: null,
+		routeTitle(competition, id) {
+			if (competition !== ctrl.activeCompetition?.id) return;
+			if (!id) return ctrl.activeCompetition.name;
+			const event = ctrl.events.find((one) => one.id === id);
+			if (event) return title(event) + ' · ' + ctrl.activeCompetition.name;
+		}
+	});
 	provideEventProgress(progress);
 	$effect(() => (app ? status.connectVault() : undefined));
 	$effect(() => (app ? status.connectGlobal() : undefined));

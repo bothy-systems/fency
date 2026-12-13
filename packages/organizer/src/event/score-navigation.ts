@@ -17,13 +17,53 @@ export function nextScore(root: Element) {
 	const action = root.querySelectorAll<HTMLElement>(
 		'.review .ask[role=alert], .priority-choice, .bout-row[data-missing] .priority'
 	);
-	return [...action].find(visible) ?? blanks(root, sheetCells + ', ' + boutFields)[0];
+	const unresolved = [...action].find(visible);
+	if (unresolved) return unresolved;
+	// Both score boxes can be full and still need correction (for instance 5–5).
+	for (const error of root.querySelectorAll(
+		'li[data-pool-bout] .error, .bout .error, .bout-row .error'
+	)) {
+		if (!(error instanceof HTMLElement) || !visible(error)) continue;
+		const row = error.closest('li[data-pool-bout], .bout, .bout-row');
+		const fields = [
+			...(row?.querySelectorAll<HTMLInputElement>(
+				'input.score-input:enabled, .bout-row input[type=number]:enabled'
+			) ?? [])
+		].filter(visible);
+		const invalid = fields.find((field) => !field.validity.valid) ?? fields.at(-1);
+		if (invalid) return invalid;
+	}
+	return blanks(root, sheetCells + ', ' + boutFields)[0];
+}
+
+export function focusScore(field?: HTMLElement | null) {
+	field?.focus({ preventScroll: true });
+	if (field instanceof HTMLInputElement && field.matches('input[type=number]') && field.value)
+		field.select();
 }
 
 function move(field?: HTMLElement) {
 	if (!field) return;
-	field.focus({ preventScroll: true });
+	focusScore(field);
 	field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** Reopen exactly the result that was undone, respecting the current table and view. */
+export function focusUndoneScore(root: HTMLElement, key: string) {
+	for (const row of root.querySelectorAll<HTMLElement>(
+		'li[data-pool-bout][data-missing], .bout.ready[data-table]'
+	)) {
+		const match =
+			row.dataset.poolBout === key ||
+			(row.dataset.table && key.endsWith('/de/' + row.dataset.table + '/' + row.dataset.bout));
+		if (!match) continue;
+		const field = row.querySelector<HTMLInputElement>('input.score-input:enabled');
+		if (field && visible(field)) return move(field);
+	}
+	const cell = [...root.querySelectorAll<HTMLInputElement>(sheetCells)].find(
+		(input) => input.closest('td')?.dataset.pair === key && visible(input)
+	);
+	if (cell) move(cell);
 }
 
 /** Enter follows the current pair first, then the next visible blank in the same scoring view. */
@@ -136,8 +176,10 @@ export async function continueScoring(prompt: HTMLElement, cancelled = false) {
 	)
 		return;
 	if (cancelled && visible(box)) {
-		move(box);
-		box.select();
+		const first = box.closest('form')?.querySelector<HTMLInputElement>('input.score-input:enabled');
+		const resume = first && !first.value && !box.value ? first : box;
+		move(resume);
+		resume.select();
 	} else advance(part, box);
 }
 
@@ -155,4 +197,19 @@ function advance(part: Element, box: HTMLInputElement) {
 		move(search);
 		search.select();
 	}
+}
+
+/** A wrapped action bar can cover an input that still has keyboard focus. */
+export function keepScoreVisible() {
+	const field = document.activeElement;
+	if (
+		!(field instanceof HTMLInputElement) ||
+		!field.matches('.score-input, table.sheet input, .bout-row input[type=number]')
+	)
+		return;
+	const box = field.getBoundingClientRect();
+	if (!box.height || !box.width) return;
+	const hit = (y: number) => document.elementFromPoint(box.left + box.width / 2, y);
+	if (hit(box.top + 1) !== field || hit(box.bottom - 1) !== field)
+		field.scrollIntoView({ block: 'center', inline: 'nearest' });
 }

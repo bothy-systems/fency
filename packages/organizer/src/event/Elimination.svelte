@@ -35,7 +35,8 @@
 		totalDe,
 		entered,
 		present,
-		drawnIn,
+		unassigned,
+		markAbsent,
 		seeding,
 		exemptNow,
 		venuePistes = [],
@@ -69,8 +70,8 @@
 		totalDe: number;
 		entered: Fencer[];
 		present: Fencer[];
-		/** Those in a draw or the tableau. */
-		drawnIn: Set<string>;
+		unassigned: Fencer[];
+		markAbsent: (id: string) => void;
 		seeding?: SeedingConfig;
 		exemptNow: string[];
 		venuePistes?: string[];
@@ -173,8 +174,8 @@
 	<!-- With no earlier stage the tableau is all there is to join: before a bout is fenced it's
 		     made again with them in; after, only by throwing it away. -->
 	{@const fenced = tableauBouts(ctrl.table).some((bout) => bout.winner && !bout.bye)}
-	{#each present.filter((fencer) => !drawnIn.has(fencer.id) && !ctrl.table!.exempt.includes(fencer.id)) as fencer (fencer.id)}
-		<p class="late error">
+	{#each unassigned as fencer (fencer.id)}
+		<p class="late error" data-late tabindex="-1">
 			<span role="alert">
 				{t('value1_is_here_3e142b', { value1: fencer.name })}
 				{#if fenced}
@@ -186,13 +187,14 @@
 					{t('make_the_tableau_2588d5', { value1: fencer.name })}
 				</button>
 			{/if}
+			<button class="link-button" onclick={() => markAbsent(fencer.id)}>{t('late_absent')}</button>
 		</p>
 	{/each}
 {/if}
 {#if ctrl.table}
 	{@const table = ctrl.table}
 	{#if table.stale}
-		<p class="error" role="alert">
+		<p class="error" role="alert" data-redraw tabindex="-1">
 			{ctrl.before?.from === 'de' ? t('de_stale_stage') : t('the_pools_scores_a543f7')}
 		</p>
 	{/if}
@@ -235,30 +237,32 @@
 					})}
 				</button>
 			</ActionMenu>
-			{@render give(table.ready, t('give_the_ready_a23b7d'))}
-			<button
-				type="button"
-				class="button quiet"
-				aria-expanded={ctrl.podsOpen}
-				onclick={() => (ctrl.podsOpen = !ctrl.podsOpen)}
-			>
-				{workingRefs.length
-					? ctrl.autopilotOn
-						? t('de_pods_button_refs_active')
-						: t('de_pods_button_refs')
-					: ctrl.autopilotOn
-						? t('de_pods_button_active')
-						: t('de_pods_button')}
-			</button>
-			{#if onopenmatch}
+			{#if !table.finished}
+				{@render give(table.ready, t('give_the_ready_a23b7d'))}
 				<button
 					type="button"
-					class="button quiet"
-					disabled={!table.ready.length}
-					onclick={ctrl.drawReadySides}
+					class="link-button plan"
+					aria-expanded={ctrl.podsOpen}
+					onclick={() => (ctrl.podsOpen = !ctrl.podsOpen)}
 				>
-					{t('team_draw_sides_button')}
+					{workingRefs.length
+						? ctrl.autopilotOn
+							? t('de_pods_button_refs_active')
+							: t('de_pods_button_refs')
+						: ctrl.autopilotOn
+							? t('de_pods_button_active')
+							: t('de_pods_button')}
 				</button>
+				{#if onopenmatch}
+					<button
+						type="button"
+						class="button quiet"
+						disabled={!table.ready.length}
+						onclick={ctrl.drawReadySides}
+					>
+						{t('team_draw_sides_button')}
+					</button>
+				{/if}
 			{/if}
 			{#if ctrl.asking}
 				<span class="error confirmation">
@@ -294,22 +298,24 @@
 		{/snippet}
 	</TableauControls>
 	{@render derive?.()}
-	<DePistes
-		bind:this={dispatch}
-		{log}
-		{event}
-		{table}
-		{venuePistes}
-		{workingRefs}
-		{weapon}
-		{format}
-		{eventDate}
-		videoFrom={stage.spec.videoFrom}
-		open={ctrl.podsOpen}
-		onopen={() => (ctrl.podsOpen = true)}
-		onclose={() => (ctrl.podsOpen = false)}
-		{onwrites}
-	/>
+	{#if !table.finished}
+		<DePistes
+			bind:this={dispatch}
+			{log}
+			{event}
+			{table}
+			{venuePistes}
+			{workingRefs}
+			{weapon}
+			{format}
+			{eventDate}
+			videoFrom={stage.spec.videoFrom}
+			open={ctrl.podsOpen}
+			onopen={() => (ctrl.podsOpen = true)}
+			onclose={() => (ctrl.podsOpen = false)}
+			{onwrites}
+		/>
+	{/if}
 	{#if stage.spec.callRoomFrom}
 		<CallRoom
 			{event}
@@ -388,6 +394,9 @@
 					value2: joining ? t('behind_the_value1_88fc94', { value1: joining }) : ''
 				})}
 			</p>
+			{#if ctrl.before.ranking.some((line, i, ranking) => i > 0 && line.place <= cut && ranking[i - 1]?.place === line.place)}
+				<p>{t('de_tied_seeds')}</p>
+			{/if}
 			<!-- A tie at the cut sends everyone level through, which can double the table: said, with
 			     what the first table then is, before the tableau is made. -->
 			{#if going > cut}
@@ -463,6 +472,19 @@
 {/if}
 
 <style>
+	.plan::after {
+		content: '▾' / '';
+		margin-left: var(--space-1);
+	}
+	.plan[aria-expanded='true']::after {
+		content: '▴' / '';
+	}
+	@media screen {
+		[data-part^='tableau'] {
+			container: tableau / inline-size;
+		}
+	}
+
 	.through {
 		max-width: 48rem;
 	}

@@ -235,6 +235,16 @@ export function scoreSubject(
 	}
 }
 
+/** A move or withdrawal can hide a saved score from the current pool sheets. */
+export function savedPoolScores(log: State, event: string, draw: string) {
+	const prefix = `event/${event}/bout/${draw}/`;
+	let count = 0;
+	for (const [key, entries] of log) {
+		if (key.startsWith(prefix) && readAs(key, entries[0]?.value)) count++;
+	}
+	return count;
+}
+
 /** A short visible subject, plus the full operation for assistive text and review. */
 export function undoLabel(
 	i18n: I18n,
@@ -249,7 +259,8 @@ export function undoLabel(
 	if (!first || !last) return null;
 	const { t } = i18n;
 	const key = first[0];
-	const kind = kindOf(key)?.kind;
+	const parsed = kindOf(key);
+	const kind = parsed?.kind;
 	const saved = readAs(key, first[1]);
 	const prior = saved && typeof saved === 'object' ? saved : null;
 	const person = (id: string) => people.find((p) => p.id === id)?.name ?? '';
@@ -259,7 +270,12 @@ export function undoLabel(
 		(kind === 'pools' || kind === 'tableau') &&
 		(applied ? applied.get(key)?.[0]?.value : first[1]) === null
 	) {
-		const label = t(kind === 'pools' ? 'throw_this_draw_a31050' : 'throw_this_tableau_e66e86');
+		let label = t(kind === 'pools' ? 'throw_this_draw_a31050' : 'throw_this_tableau_e66e86');
+		// Undoing a discard can recover a different draw from undoing a subsequent redraw.
+		if (applied && parsed?.kind === 'pools' && prior && 'sizes' in prior) {
+			const count = savedPoolScores(applied, parsed.event, prior.id ?? '');
+			label += ' · ' + t('pool_recovery_scores', { count });
+		}
 		return { short: label, detail: label };
 	}
 	const action = t(WHAT.find(([pattern]) => pattern.test(key))?.[1] ?? 'undo_change', {
