@@ -97,7 +97,7 @@
 		restore: (round: number) => unknown;
 		savedPoolScores: (draw: string) => number;
 		discard: (round: number) => Promise<boolean>;
-		draw: (stage: PoolStage, shuffle?: boolean) => unknown;
+		draw: (stage: PoolStage, shuffle?: boolean, assign?: boolean) => unknown;
 		pistesPerPool?: 1 | 2;
 		capacity?: number;
 		start: string | undefined;
@@ -134,6 +134,7 @@
 	const tag = $derived(round > 1 ? `-${round}` : '');
 	const tabId = $derived(poolTab(round));
 	const upcoming = $derived(stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding));
+	let assignPistes = $state(false);
 	let shuffleSheet = $state(false);
 	const namesFor = (ids: string[]) =>
 		entered
@@ -239,12 +240,15 @@
 			})}
 		</p>
 	{/each}
-	{#snippet assignments()}{@render give(
+	{#snippet assignments(started: boolean)}{@render give(
 			drawn.pools.flatMap((pool) =>
-				(pool.second ? [pool, pool.second] : [pool]).filter((_, index) =>
-					pool.bouts.some(
-						(b) => !b.annulled && !b.result && (!pool.second || b.piste === index + 1)
-					)
+				(pool.second ? [pool, pool.second] : [pool]).filter(
+					(_, index) =>
+						pool.bouts.some((b) => !!b.result && (!pool.second || b.piste === index + 1)) ===
+							started &&
+						pool.bouts.some(
+							(b) => !b.annulled && !b.result && (!pool.second || b.piste === index + 1)
+						)
 				)
 			),
 			t('give_the_pools_998bb2')
@@ -262,12 +266,18 @@
 		bind:incomplete
 	>
 		{#snippet actions()}
+			{@const barrage = stage.barrage && !stage.barrage.complete}
+			{@const ranking =
+				!barrage && (incomplete || drawn.bouts > 6) && (drawn.fenced || drawn.out.length)
+					? '#ranking' + tag
+					: undefined}
 			{#if stage.barrage && !stage.barrage.complete}
 				<a class="link-button" href="#barrage-{stage.barrage.draw}">{t('pools_see_barrage')}</a>
-			{:else if (incomplete || drawn.bouts > 6) && (drawn.fenced || drawn.out.length)}
-				<a class="link-button" href="#ranking{tag}">{t('pools_see_ranking')}</a>
+			{:else if ranking && drawn.pools.length === 1}
+				<a class="link-button" href={ranking}>{t('pools_see_ranking')}</a>
 			{/if}
 			<PoolActions
+				{ranking}
 				context={total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
 				{drawn}
 				startMove={() => mover?.show()}
@@ -452,7 +462,20 @@
 		<input type="checkbox" bind:checked={shuffleSheet} />
 		{t('pool_shuffle_label')}
 	</label>
-	<button class="button" data-draw onclick={() => draw(stage, shuffleSheet)}>
+	{#if recoverable !== undefined}
+		<p class="hint">{t('redraw_pistes')}</p>
+		{#if capacity}<label class="shuffle-check"
+				><input type="checkbox" bind:checked={assignPistes} />{t('free_pistes')}</label
+			>{/if}
+	{/if}
+	<button
+		class="button"
+		data-draw
+		onclick={() => {
+			draw(stage, shuffleSheet, recoverable !== undefined && assignPistes);
+			assignPistes = false;
+		}}
+	>
 		{t('draw_value1_831f85', {
 			value1: total > 1 ? t('round_value1_c8a753', { value1: round }) : t('the_pools_ce5934')
 		})}

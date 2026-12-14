@@ -30,7 +30,9 @@
 </script>
 
 <div class="bout-tools">
-	{#if level}
+	{#if bout.annulled && bout.result}
+		<strong class="ask">{t('pool_annulled')}</strong>
+	{:else if !bout.annulled && level}
 		<PriorityChoice
 			compact
 			prompt={t('level_at_value1_c77a29', { value1: level![0] })}
@@ -46,7 +48,7 @@
 				onscore(bout, hits, index === 0 ? 'right' : 'left');
 			}}
 		/>
-	{:else if problem}
+	{:else if !bout.annulled && problem}
 		<p class="error" role="alert">{problem}</p>
 	{:else if bout.result && bout.result.hits[0] === bout.result.hits[1]}
 		<p class="ask">
@@ -55,7 +57,7 @@
 			})}
 		</p>
 	{/if}
-	{#if bout.result && (level || problem)}
+	{#if !bout.annulled && bout.result && (level || problem)}
 		<p class="ask">
 			<button
 				type="button"

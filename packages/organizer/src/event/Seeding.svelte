@@ -14,17 +14,23 @@
 	// Before the first draw, what it'll be seeded by, where the draw is: the rankings are chosen on
 	// the entries, and it's easy to draw never having looked.
 	import { useI18n as i18n } from '../i18n/index.ts';
-	import { PLACES, type Fencer } from '@fency/rules/competition';
+	import { preSeeds, type SeedingConfig, type Fencer } from '@fency/rules/competition';
 	const said = i18n();
 	const { t } = said;
 	let {
 		rankings,
+		seeding,
+		sourceOrder,
 		present,
 		change
-	}: { rankings: string[]; present: Fencer[]; change: () => unknown } = $props();
-	const ranked = $derived(
-		present.filter((fencer) => PLACES.some((place) => fencer[place] != null)).length
-	);
+	}: {
+		seeding?: SeedingConfig;
+		sourceOrder: string[];
+		rankings: string[];
+		present: Fencer[];
+		change: () => unknown;
+	} = $props();
+	const ranked = $derived(preSeeds(present, sourceOrder, seeding).size);
 </script>
 
 <p class="seeding">
@@ -34,6 +40,10 @@
 				value2: ranked,
 				value3: present.length
 			})
-		: t('seeding_none')}
+		: ranked
+			? t('seed_count') + ' · ' + ranked + ' / ' + present.length
+			: t('seeding_none')}
+	{#if ranked && seeding?.protect}
+		· {t('seeding_protect_label')} · {seeding.protect}{/if}
 	<button class="link-button" onclick={change}>{t('seeding_change')}</button>
 </p>

@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Dispensar",
 	"org_reg_done_unconfirmed_confirmed": "Inscrição confirmada e adicionada à lista de inscritos.",
 	"org_reg_done_unconfirmed_resent": "E-mail de confirmação reenviado.",
-	"org_reg_done_unconfirmed_dismissed": "Inscrição por confirmar dispensada."
+	"org_reg_done_unconfirmed_dismissed": "Inscrição por confirmar dispensada.",
+	"entry_possible": "Possível duplicado",
+	"entry_namesake": "Adicionar outra pessoa",
+	"entry_check": "Confirmar presença da pessoa inscrita",
+	"pool_annulled": "Anulado",
+	"bronze_pending": "Combate pelo terceiro lugar pendente",
+	"redraw_pistes": "As pistas atribuídas ficam associadas ao sorteio anterior.",
+	"seed_count": "Inscrições com classificação"
 }

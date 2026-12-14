@@ -92,6 +92,7 @@
 </script>
 
 <Results
+	bronzePending={deStages.some(({ table }) => table?.third && table.ready.includes(table.third))}
 	{warning}
 	{closeout}
 	{saved}

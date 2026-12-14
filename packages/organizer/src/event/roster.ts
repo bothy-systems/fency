@@ -1,4 +1,11 @@
-import { PLACES, compareRank, type Fencer, type SeedingConfig } from '@fency/rules/competition';
+import {
+	sameEntry,
+	type Details,
+	PLACES,
+	compareRank,
+	type Fencer,
+	type SeedingConfig
+} from '@fency/rules/competition';
 
 /** Fold name punctuation and accents consistently at check-in and in the ready queue. */
 export const searchText = (text: string) =>
@@ -50,3 +57,16 @@ export const rankOf = (fencer: Fencer) => {
 	const later = PLACES.slice(1).find((place) => fencer[place]);
 	return fencer.rank ?? (later ? `(${fencer[later]})` : '\u2014');
 };
+
+const fold = (s: string) => searchText(s).trim().replace(/\s+/g, ' ');
+
+/** A matching name warrants review when at least one licence is unknown. */
+export function entryMatches(entered: Fencer[], candidate: Details) {
+	return entered.filter(
+		(one) =>
+			sameEntry(one, candidate) ||
+			(!(one.licence && candidate.licence) &&
+				fold(one.family) === fold(candidate.family) &&
+				fold(one.given) === fold(candidate.given))
+	);
+}

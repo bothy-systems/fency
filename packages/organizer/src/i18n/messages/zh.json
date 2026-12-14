@@ -1791,5 +1791,12 @@
 	"org_reg_dismiss_button": "忽略",
 	"org_reg_done_unconfirmed_confirmed": "报名已确认并加入参赛名单。",
 	"org_reg_done_unconfirmed_resent": "确认邮件已重新发送。",
-	"org_reg_done_unconfirmed_dismissed": "已忽略未确认的报名。"
+	"org_reg_done_unconfirmed_dismissed": "已忽略未确认的报名。",
+	"entry_possible": "可能重复报名",
+	"entry_namesake": "添加另一名选手",
+	"entry_check": "为已报名选手签到",
+	"pool_annulled": "已作废",
+	"bronze_pending": "季军赛待进行",
+	"redraw_pistes": "原有的剑道分配仅适用于上次抽签。",
+	"seed_count": "种子选手"
 }

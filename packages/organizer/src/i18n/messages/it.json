@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Ignora",
 	"org_reg_done_unconfirmed_confirmed": "Iscrizione confermata e aggiunta alla lista di partenza.",
 	"org_reg_done_unconfirmed_resent": "E-mail di conferma reinviata.",
-	"org_reg_done_unconfirmed_dismissed": "Iscrizione non confermata ignorata."
+	"org_reg_done_unconfirmed_dismissed": "Iscrizione non confermata ignorata.",
+	"entry_possible": "Possibile duplicato",
+	"entry_namesake": "Aggiungi un altro atleta",
+	"entry_check": "Conferma presenza dell’iscritto",
+	"pool_annulled": "Annullato",
+	"bronze_pending": "In attesa della finale per il terzo posto",
+	"redraw_pistes": "Le pedane assegnate restano legate al sorteggio precedente.",
+	"seed_count": "Iscritti con classifica"
 }

@@ -5,7 +5,7 @@
 	import { ConfirmChange, Autocomplete, type AutocompleteOption } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
-	import { PLACES, put, type Fencer } from '@fency/rules/competition';
+	import { PLACES, put, type Fencer, type Details } from '@fency/rules/competition';
 	import type { Gender } from '@fency/rules/events';
 	import { homeNationOptions } from '@fency/rules/geography';
 	import { hasRegions, usaRatings } from '@fency/rules/regions';
@@ -18,11 +18,15 @@
 		type FencerSuggestion
 	} from '../autocomplete.ts';
 	import RegionInput from '../RegionInput.svelte';
+	import EntryMatch from './EntryMatch.svelte';
+	import { entryMatches } from './roster.ts';
 	import { readEntryForm } from './bouts.ts';
 	import FromCountry from './FromCountry.svelte';
 
 	import {
 		entryFields,
+		fieldPlaceholder,
+		fieldAutocomplete,
 		suggestedFields,
 		type SuggestedFields,
 		type entryDraft
@@ -222,22 +226,6 @@
 		['dob', t('dob_field'), 20],
 		...PLACES.slice(0, shown).map((place, i) => [place, placeLabels[i] ?? '', 6] as const)
 	] as const);
-	const fieldPlaceholder = (field: string) =>
-		changing
-			? undefined
-			: field === 'nation'
-				? country || 'GBR'
-				: field === 'rating'
-					? 'A26'
-					: undefined;
-	const fieldAutocomplete = (field: string) =>
-		field === 'family'
-			? 'family-name'
-			: field === 'given'
-				? 'given-name'
-				: field === 'dob'
-					? 'bday'
-					: undefined;
 	const ranked = (field: string) => PLACES.some((place) => place === field);
 
 	function pickClub(option: AutocompleteOption) {
@@ -273,12 +261,33 @@
 		inlineMatches = [];
 	}
 
+	let review = $state<{ draft: string; candidate: Details }>();
+	let formElement: HTMLFormElement;
+	const matches = $derived(
+		review?.draft === JSON.stringify(draft) ? entryMatches(entered, review.candidate) : []
+	);
+	function checkExisting(one: Fencer) {
+		if (!ready || one.present || drawnIn.has(one.id)) return;
+		void set([put('present', event, one.id, true)]);
+		saved.clear();
+		draft = entryFields();
+		oncancel();
+	}
 	function add(submitted: SubmitEvent) {
 		submitted.preventDefault();
-		const form = submitted.currentTarget as HTMLFormElement;
-		if (stale) return;
+		submitEntry(submitted.currentTarget as HTMLFormElement);
+	}
+	function submitEntry(form: HTMLFormElement, distinct = false) {
+		if (!ready || stale || !form.reportValidity()) return;
 		const fencer = readEntryForm(form, FIELDS, changing);
 		if (!fencer) return;
+		if (!changing && !distinct && entryMatches(entered, fencer).length) {
+			review = { draft: JSON.stringify(draft), candidate: fencer };
+			flushSync();
+			form.querySelector('.matches')?.scrollIntoView({ block: 'nearest' });
+			return;
+		}
+		review = undefined;
 		if (!changing) onstart();
 		void set([put('fencer', event, changing?.id ?? id(), fencer)]);
 		form.reset();
@@ -337,7 +346,7 @@
 	{/if}
 	{#if stale}<p class="error" role="alert">{t('entry_stale')}</p>
 	{/if}
-	<form id="fencer" onsubmit={add}>
+	<form bind:this={formElement} id="fencer" onsubmit={add}>
 		<div class="entry-fields" class:compact={!expanded && !changing}>
 			{#each FIELDS as [field, label, length] (field)}
 				{@const fieldDisabled =
@@ -406,7 +415,7 @@
 							options={nationOptions}
 							ariaLabel={label}
 							maxlength={length}
-							placeholder={fieldPlaceholder(field)}
+							placeholder={fieldPlaceholder(field, !!changing, country)}
 							bind:value={draft.nation}
 							disabled={fieldDisabled}
 						/>
@@ -439,7 +448,7 @@
 							options={ratingOptions}
 							ariaLabel={label}
 							maxlength={length}
-							placeholder={fieldPlaceholder(field)}
+							placeholder={fieldPlaceholder(field, !!changing, country)}
 							bind:value={draft.rating}
 							disabled={fieldDisabled}
 						/>
@@ -454,7 +463,7 @@
 							oninvalid={() => flushSync(() => (expanded = true))}
 							pattern={ranked(field) ? '0*[1-9][0-9]*' : undefined}
 							title={ranked(field) ? label + ' > 0' : undefined}
-							placeholder={fieldPlaceholder(field)}
+							placeholder={fieldPlaceholder(field, !!changing, country)}
 							bind:value={draft[field]}
 							disabled={fieldDisabled}
 						/>
@@ -479,10 +488,18 @@
 			{/if}
 		</div>
 
+		{#if matches.length}
+			<EntryMatch
+				{matches}
+				{drawnIn}
+				check={checkExisting}
+				distinct={() => submitEntry(formElement, true)}
+			/>
+		{/if}
 		<div class="filter-actions">
-			<button class="button quiet" disabled={!ready || stale}
-				>{changing ? t('save_the_change_d4566a') : t('add_this_fencer_858b00')}</button
-			>
+			{#if !matches.length}<button class="button quiet" disabled={!ready || stale}
+					>{changing ? t('save_the_change_d4566a') : t('add_this_fencer_858b00')}</button
+				>{/if}
 			{#if !changing}
 				<button
 					type="button"

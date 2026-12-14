@@ -1879,5 +1879,12 @@
 	"org_reg_dismiss_button": "Скрыть",
 	"org_reg_done_unconfirmed_confirmed": "Заявка подтверждена и добавлена в стартовый список.",
 	"org_reg_done_unconfirmed_resent": "Письмо с подтверждением отправлено повторно.",
-	"org_reg_done_unconfirmed_dismissed": "Неподтвержденная заявка скрыта."
+	"org_reg_done_unconfirmed_dismissed": "Неподтвержденная заявка скрыта.",
+	"entry_possible": "Возможный дубликат",
+	"entry_namesake": "Добавить другого участника",
+	"entry_check": "Отметить явку участника",
+	"pool_annulled": "Аннулировано",
+	"bronze_pending": "Ожидается бой за третье место",
+	"redraw_pistes": "Назначения дорожек остаются привязаны к предыдущей жеребьёвке.",
+	"seed_count": "Сеяные участники"
 }

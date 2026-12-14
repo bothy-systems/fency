@@ -6,12 +6,14 @@
 	const { t } = useI18n();
 	let {
 		context,
+		ranking,
 		drawn,
 		startMove,
 		savedPoolScores,
 		discard
 	}: {
 		context: string;
+		ranking?: string;
 		drawn: DrawnPools;
 		startMove: () => void;
 		savedPoolScores: (draw: string) => number;
@@ -47,6 +49,7 @@
 
 {#if drawn.pools.length > 1}
 	<ActionMenu label={t('more_d47d7c')} align="end">
+		{#if ranking}<a href={ranking}>{t('pools_see_ranking')}</a>{/if}
 		<button type="button" onclick={startMove}>{t('move_a_fencer_22ddfe')}</button>
 		<button type="button" class="danger" onclick={ask}>{t('throw_this_draw_a31050')}</button>
 	</ActionMenu>

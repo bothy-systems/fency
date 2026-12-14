@@ -458,6 +458,8 @@
 						{/if}
 					{/snippet}
 					{#if stage.stage === 1 && !stage.drawn}<Seeding
+							seeding={ctrl.seeding}
+							sourceOrder={ctrl.sourceOrder}
 							rankings={ctrl.rankings}
 							present={ctrl.present}
 							change={() => ctrl.open('entries')}

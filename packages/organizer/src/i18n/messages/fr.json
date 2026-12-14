@@ -1822,5 +1822,12 @@
 	"org_reg_dismiss_button": "Ignorer",
 	"org_reg_done_unconfirmed_confirmed": "Inscription confirmée et ajoutée à la liste de départ.",
 	"org_reg_done_unconfirmed_resent": "E-mail de confirmation renvoyé.",
-	"org_reg_done_unconfirmed_dismissed": "Inscription non confirmée ignorée."
+	"org_reg_done_unconfirmed_dismissed": "Inscription non confirmée ignorée.",
+	"entry_possible": "Doublon possible",
+	"entry_namesake": "Ajouter une autre personne",
+	"entry_check": "Pointer la personne inscrite",
+	"pool_annulled": "Annulé",
+	"bronze_pending": "Match pour la 3e place en attente",
+	"redraw_pistes": "Les pistes attribuées restent liées à l’ancien tirage.",
+	"seed_count": "Inscriptions classées"
 }

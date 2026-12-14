@@ -43,3 +43,20 @@ export const entryDraft = draftChannel<{
 	expanded: boolean;
 	suggested?: SuggestedFields;
 }>();
+
+export const fieldPlaceholder = (field: string, changing: boolean, country: string) =>
+	changing
+		? undefined
+		: field === 'nation'
+			? country || 'GBR'
+			: field === 'rating'
+				? 'A26'
+				: undefined;
+export const fieldAutocomplete = (field: string) =>
+	field === 'family'
+		? 'family-name'
+		: field === 'given'
+			? 'given-name'
+			: field === 'dob'
+				? 'bday'
+				: undefined;

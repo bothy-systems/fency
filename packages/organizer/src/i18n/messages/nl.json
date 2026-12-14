@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Negeren",
 	"org_reg_done_unconfirmed_confirmed": "Inschrijving bevestigd en toegevoegd aan de startlijst.",
 	"org_reg_done_unconfirmed_resent": "Bevestigingsmail opnieuw verzonden.",
-	"org_reg_done_unconfirmed_dismissed": "Onbevestigde inschrijving genegeerd."
+	"org_reg_done_unconfirmed_dismissed": "Onbevestigde inschrijving genegeerd.",
+	"entry_possible": "Mogelijk dubbel",
+	"entry_namesake": "Andere schermer toevoegen",
+	"entry_check": "Ingeschreven schermer aanmelden",
+	"pool_annulled": "Geannuleerd",
+	"bronze_pending": "Partij om de derde plaats volgt nog",
+	"redraw_pistes": "De vorige baantoewijzingen blijven bij de oude loting.",
+	"seed_count": "Geplaatste deelnemers"
 }

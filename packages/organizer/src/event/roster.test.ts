@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { rosterMatches } from './roster.ts';
+import { entryMatches, rosterMatches } from './roster.ts';
 
 const fencer = {
 	id: '1',
@@ -26,4 +26,14 @@ it('matches spaced licence digits together without combining them with a club nu
 	expect(rosterMatches('42 108')(fencer)).toBe(false);
 	expect(rosterMatches('42')(fencer)).toBe(false);
 	expect(rosterMatches('salle 42')(fencer)).toBe(true);
+});
+
+it('reviews unlicensed namesakes across spelling and club changes, but respects distinct licences', () => {
+	const roster = [fencer];
+	expect(
+		entryMatches(roster, { ...fencer, given: 'Zoe', family: 'ONEIL SMITH', licence: '', club: '' })
+	).toEqual(roster);
+	expect(entryMatches(roster, { ...fencer, licence: '999' })).toEqual([]);
+	expect(entryMatches(roster, { ...fencer, family: 'New' })).toEqual(roster);
+	expect(entryMatches(roster, { ...fencer, family: 'Oneil', licence: '' })).toEqual([]);
 });

@@ -1,7 +1,5 @@
 import type { ChangeLine } from '@fency/design/ui';
-// Reactive Svelte 5 controller for one event inside EventPage.
-// Owns all @fency/rules domain projections ($derived), event-scoped UI session state, and typed
-// CRDT write commands so EventPage.svelte stays a thin, declarative view shell.
+// Reactive projections and typed event commands for EventPage.
 import {
 	cards,
 	conflicts,
@@ -29,7 +27,7 @@ import {
 import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
 import { readAs } from '@fency/rules/kept';
 import { randomId } from '@fency/rules/id';
-import { onFreePistes } from '@fency/rules/pistes';
+import { freePistes, onFreePistes } from '@fency/rules/pistes';
 import { isRankingSource } from '@fency/rules/rankings';
 import { sparringBouts, sparringStandings, sparringWrite } from '@fency/rules/sparring';
 import type { Provided } from '../organizer.ts';
@@ -43,7 +41,7 @@ import {
 	excludeWrites,
 	exemptFrom,
 	moveWrites,
-	poolDrawWrite,
+	poolDrawWrites,
 	poolTab,
 	refreshWrites,
 	savedPoolScores,
@@ -247,9 +245,10 @@ export function createEventController(
 	const recordCard = (fencer: string, colour: Card['colour'], location = ''): Promise<void> =>
 		write([cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '')]);
 	const removeCard = (card: string): Promise<void> => write([put('card', eventId, card, null)]);
-	const draw = (stage: PoolStage, shuffle = false): void => {
+	const draw = (stage: PoolStage, shuffle = false, assign = false): void => {
 		if (progression.blocked(stage)) return;
-		const nextWrite = poolDrawWrite({
+		const writes = poolDrawWrites({
+			pistes: assign ? freePistes(session.log, data.competition.pistes ?? []) : [],
 			event: eventId,
 			stage,
 			drawId: newId(),
@@ -263,14 +262,14 @@ export function createEventController(
 			wheelchair: poolPistes(stage) === 2,
 			shuffle
 		});
-		if (!nextWrite) return;
+		if (!writes) return;
 		if (organizer.desktop.available) {
 			void organizer.desktop.vault.snapshotNow(
 				competitionId,
 				stage.ordinal > 1 ? 'pre-next-stage' : 'pre-pool-draw'
 			);
 		}
-		void write([nextWrite]);
+		void write(writes);
 		open(poolTab(stage.ordinal));
 	};
 	const make = (stage: DeStage): void => {

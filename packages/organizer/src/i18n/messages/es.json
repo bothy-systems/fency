@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Descartar",
 	"org_reg_done_unconfirmed_confirmed": "Inscripción confirmada y añadida a la lista de salida.",
 	"org_reg_done_unconfirmed_resent": "Correo de confirmación reenviado.",
-	"org_reg_done_unconfirmed_dismissed": "Inscripción sin confirmar descartada."
+	"org_reg_done_unconfirmed_dismissed": "Inscripción sin confirmar descartada.",
+	"entry_possible": "Posible duplicado",
+	"entry_namesake": "Añadir a otra persona",
+	"entry_check": "Confirmar asistencia de la persona inscrita",
+	"pool_annulled": "Anulado",
+	"bronze_pending": "Pendiente el combate por el tercer puesto",
+	"redraw_pistes": "Las pistas asignadas siguen vinculadas al sorteo anterior.",
+	"seed_count": "Inscripciones con clasificación"
 }

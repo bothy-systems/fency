@@ -201,9 +201,10 @@ describe('createEventController', () => {
 		expect(value.ctrl.undoing?.short).toContain('1 saved score');
 		const freshStage = value.ctrl.poolStages[0];
 		if (!freshStage) throw new Error('Expected pool stage');
-		value.ctrl.draw(freshStage);
+		value.ctrl.draw(freshStage, false, true);
 		flushSync();
 		expect(value.ctrl.discardedPoolScores(1)).toBeUndefined();
+		expect(value.ctrl.poolStages[0]?.drawn?.pools[0]?.where.piste).toBe('1');
 		await value.ctrl.undo();
 		flushSync();
 		expect(value.ctrl.discardedPoolScores(1)).toBe(0);

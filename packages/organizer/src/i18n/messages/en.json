@@ -1824,5 +1824,12 @@
 	"org_reg_dismiss_button": "Dismiss",
 	"org_reg_done_unconfirmed_confirmed": "Entry confirmed and added to the start list.",
 	"org_reg_done_unconfirmed_resent": "Confirmation email resent.",
-	"org_reg_done_unconfirmed_dismissed": "Unconfirmed entry dismissed."
+	"org_reg_done_unconfirmed_dismissed": "Unconfirmed entry dismissed.",
+	"entry_possible": "Possible duplicate",
+	"entry_namesake": "Add a different fencer",
+	"entry_check": "Check in existing fencer",
+	"pool_annulled": "Annulled",
+	"bronze_pending": "Third-place bout pending",
+	"redraw_pistes": "The previous piste assignments stay with the old draw.",
+	"seed_count": "Seeded entries"
 }

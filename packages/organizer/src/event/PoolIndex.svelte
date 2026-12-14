@@ -21,7 +21,7 @@
 		actions: Snippet;
 		tag: string;
 		schedule?: Snippet;
-		assignments: Snippet;
+		assignments: Snippet<[boolean]>;
 		printSheets: () => void;
 		drawn: DrawnPools;
 		target: number;
@@ -79,11 +79,10 @@
 		document.getElementById('schedule' + tag)?.scrollIntoView({ block: 'nearest' });
 	}
 	const expanded = $derived(scheduleDraw === drawn.draw);
-	const initialAssignments = $derived(!drawn.fenced && !drawn.out.length);
 </script>
 
 <ScoreToolbar>
-	{#snippet actions()}{#if initialAssignments}{@render assignments()}{/if}
+	{#snippet actions()}{@render assignments(false)}
 		<button class="link-button" onclick={printSheets}>{t('print_the_pool_076170')}</button>
 		{#if schedule}
 			<button
@@ -146,8 +145,8 @@
 		role="region"
 		aria-label={t('pool_schedule_heading')}
 	>
-		{#if !initialAssignments}<div class="work-tools assignments">
-				{@render assignments()}
+		{#if drawn.fenced}<div class="work-tools assignments">
+				{@render assignments(true)}
 			</div>{/if}
 		{@render schedule()}
 	</div>

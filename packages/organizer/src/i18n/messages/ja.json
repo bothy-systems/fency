@@ -1797,5 +1797,12 @@
 	"org_reg_dismiss_button": "取り消す",
 	"org_reg_done_unconfirmed_confirmed": "エントリーを確定し、出場者リストに追加しました。",
 	"org_reg_done_unconfirmed_resent": "確認メールを再送信しました。",
-	"org_reg_done_unconfirmed_dismissed": "未確認のエントリーを取り消しました。"
+	"org_reg_done_unconfirmed_dismissed": "未確認のエントリーを取り消しました。",
+	"entry_possible": "重複の可能性があります",
+	"entry_namesake": "別の選手を追加",
+	"entry_check": "登録済みの選手の出席を確認",
+	"pool_annulled": "無効",
+	"bronze_pending": "3位決定戦待ち",
+	"redraw_pistes": "以前のピスト割り当ては元の抽選にのみ適用されます。",
+	"seed_count": "シード選手"
 }

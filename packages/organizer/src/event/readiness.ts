@@ -139,6 +139,7 @@ export function readiness(
 	if (current?.kind === 'de' && current.table && !current.table.finished) {
 		const table = current.table;
 		const ready = table.ready.find((b) => !b.bye);
+		const bronze = table.remaining === 1 && ready && ready === table.third;
 		const final =
 			table.remaining === 1 &&
 			ready &&
@@ -147,8 +148,16 @@ export function readiness(
 			);
 		return {
 			part: stageTab(current),
-			short: final ? t('final_f4ed8f') + ' · ' + t('shell_score') : undefined,
-			say: final ? t('final_f4ed8f') : t('shell_remaining') + ' · ' + table.remaining,
+			short: bronze
+				? t('bronze_pending')
+				: final
+					? t('final_f4ed8f') + ' · ' + t('shell_score')
+					: undefined,
+			say: bronze
+				? t('bronze_pending')
+				: final
+					? t('final_f4ed8f')
+					: t('shell_remaining') + ' · ' + table.remaining,
 			target: ready ? 'score' : undefined,
 			attention: table.remaining === 1
 		};

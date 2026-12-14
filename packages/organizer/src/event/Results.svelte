@@ -11,6 +11,7 @@
 	import { evaluateUsfaEvent } from '@fency/rules/usfa';
 
 	let {
+		bronzePending = false,
 		closeout,
 		warning,
 		results,
@@ -25,6 +26,7 @@
 		xml,
 		audit
 	}: {
+		bronzePending?: boolean;
 		closeout?: Snippet;
 		warning?: string;
 		saved?: string;
@@ -95,7 +97,11 @@
 				<h2 id="results">
 					{t('results_219c4a')}
 					<small class:final={results.final}
-						>{results.final ? t('final_244363') : t('so_far_4e93f1')}</small
+						>{results.final
+							? t('final_244363')
+							: bronzePending
+								? t('bronze_pending')
+								: t('so_far_4e93f1')}</small
 					>
 					{#if usfaEval}
 						<small class="usfa-rating" title={t('results_usfa_unofficial_note')}>

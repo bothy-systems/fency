@@ -572,7 +572,8 @@ export const deSectionLabel = (t: I18n['t'], total: number, index: number) =>
 			: t('de_pod_label', { value1: index });
 
 /** Builds the `pools` log write for drawing a pool round. */
-export function poolDrawWrite(opts: {
+export function poolDrawWrites(opts: {
+	pistes: string[];
 	event: string;
 	stage: PoolStage;
 	drawId: string;
@@ -585,7 +586,7 @@ export function poolDrawWrite(opts: {
 	byNation: boolean;
 	wheelchair: boolean;
 	shuffle?: boolean;
-}): [string, unknown] | null {
+}): [string, unknown][] | null {
 	const { order, exempt } = stageSeeds(
 		opts.stage,
 		opts.present,
@@ -621,7 +622,7 @@ export function poolDrawWrite(opts: {
 				})
 			}
 		: arranged;
-	return put('pools', opts.event, opts.stage.ordinal, {
+	const draw = put('pools', opts.event, opts.stage.ordinal, {
 		id: opts.drawId,
 		sizes,
 		order,
@@ -630,6 +631,18 @@ export function poolDrawWrite(opts: {
 		exempt,
 		...(opts.wheelchair && { wheelchair: true })
 	});
+	const places = sizes.map((_, i) => `pool/${opts.drawId}/${i + 1}`);
+	if (opts.wheelchair)
+		places.push(
+			...sizes.flatMap((size, i) => (size >= 4 ? [`pool/${opts.drawId}/${i + 1}/2`] : []))
+		);
+	return [
+		draw,
+		...places.flatMap((place, i) => {
+			const piste = opts.pistes[i];
+			return piste ? [put('where', opts.event, place, { piste })] : [];
+		})
+	];
 }
 
 /** Builds the `tableau` log write for drawing a DE stage. */

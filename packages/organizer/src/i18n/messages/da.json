@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Afvis",
 	"org_reg_done_unconfirmed_confirmed": "Tilmelding bekræftet og tilføjet til startlisten.",
 	"org_reg_done_unconfirmed_resent": "Bekræftelses-e-mail sendt igen.",
-	"org_reg_done_unconfirmed_dismissed": "Ubekræftet tilmelding afvist."
+	"org_reg_done_unconfirmed_dismissed": "Ubekræftet tilmelding afvist.",
+	"entry_possible": "Mulig dublet",
+	"entry_namesake": "Tilføj en anden fægter",
+	"entry_check": "Registrer tilmeldt fægters fremmøde",
+	"pool_annulled": "Annulleret",
+	"bronze_pending": "Kampen om tredjepladsen mangler",
+	"redraw_pistes": "Tidligere pistetildelinger hører til den gamle lodtrækning.",
+	"seed_count": "Seedede deltagere"
 }

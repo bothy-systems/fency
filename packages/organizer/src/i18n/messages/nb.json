@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Avvis",
 	"org_reg_done_unconfirmed_confirmed": "Påmelding bekreftet og lagt til på startlisten.",
 	"org_reg_done_unconfirmed_resent": "Bekreftelses-e-post sendt på nytt.",
-	"org_reg_done_unconfirmed_dismissed": "Ubekreftet påmelding avvist."
+	"org_reg_done_unconfirmed_dismissed": "Ubekreftet påmelding avvist.",
+	"entry_possible": "Mulig duplikat",
+	"entry_namesake": "Legg til en annen fekter",
+	"entry_check": "Registrer oppmøte for påmeldt fekter",
+	"pool_annulled": "Annullert",
+	"bronze_pending": "Kampen om tredjeplass gjenstår",
+	"redraw_pistes": "Tidligere pistetildelinger hører til den gamle trekningen.",
+	"seed_count": "Seedede deltakere"
 }

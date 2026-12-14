@@ -1809,5 +1809,12 @@
 	"org_reg_dismiss_button": "Elvetés",
 	"org_reg_done_unconfirmed_confirmed": "Nevezés megerősítve és hozzáadva a rajtlistához.",
 	"org_reg_done_unconfirmed_resent": "Megerősítő e-mail újraküldve.",
-	"org_reg_done_unconfirmed_dismissed": "Megerősítetlen nevezés elvetve."
+	"org_reg_done_unconfirmed_dismissed": "Megerősítetlen nevezés elvetve.",
+	"entry_possible": "Lehetséges ismétlődés",
+	"entry_namesake": "Másik vívó hozzáadása",
+	"entry_check": "Nevezett vívó jelenlétének jelölése",
+	"pool_annulled": "Érvénytelenítve",
+	"bronze_pending": "A bronzmérkőzés még hátravan",
+	"redraw_pistes": "A korábbi pástbeosztás a régi sorsoláshoz tartozik.",
+	"seed_count": "Kiemelt indulók"
 }

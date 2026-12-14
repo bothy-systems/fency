@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Отхвърли",
 	"org_reg_done_unconfirmed_confirmed": "Заявката е потвърдена и добавена в стартовия списък.",
 	"org_reg_done_unconfirmed_resent": "Имейлът за потвърждение е изпратен отново.",
-	"org_reg_done_unconfirmed_dismissed": "Непотвърдената заявка е отхвърлена."
+	"org_reg_done_unconfirmed_dismissed": "Непотвърдената заявка е отхвърлена.",
+	"entry_possible": "Възможно дублиране",
+	"entry_namesake": "Добави друг състезател",
+	"entry_check": "Отбележи присъствието на записания състезател",
+	"pool_annulled": "Анулиран",
+	"bronze_pending": "Предстои бой за трето място",
+	"redraw_pistes": "Предишното разпределение по пътеки остава свързано със стария жребий.",
+	"seed_count": "Поставени участници"
 }

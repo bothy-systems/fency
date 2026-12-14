@@ -1822,5 +1822,12 @@
 	"org_reg_dismiss_button": "Avfärda",
 	"org_reg_done_unconfirmed_confirmed": "Anmälan bekräftad och tillagd på startlistan.",
 	"org_reg_done_unconfirmed_resent": "Bekräftelsemejl skickat igen.",
-	"org_reg_done_unconfirmed_dismissed": "Obekräftad anmälan avfärdad."
+	"org_reg_done_unconfirmed_dismissed": "Obekräftad anmälan avfärdad.",
+	"entry_possible": "Möjlig dubblett",
+	"entry_namesake": "Lägg till en annan fäktare",
+	"entry_check": "Pricka av anmäld fäktare",
+	"pool_annulled": "Annullerad",
+	"bronze_pending": "Matchen om tredje plats återstår",
+	"redraw_pistes": "Tidigare pisttilldelningar hör till den gamla lottningen.",
+	"seed_count": "Seedade deltagare"
 }

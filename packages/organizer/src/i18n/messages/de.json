@@ -1821,5 +1821,12 @@
 	"org_reg_dismiss_button": "Verwerfen",
 	"org_reg_done_unconfirmed_confirmed": "Meldung bestätigt und zur Startliste hinzugefügt.",
 	"org_reg_done_unconfirmed_resent": "Bestätigungs-E-Mail erneut gesendet.",
-	"org_reg_done_unconfirmed_dismissed": "Unbestätigte Meldung verworfen."
+	"org_reg_done_unconfirmed_dismissed": "Unbestätigte Meldung verworfen.",
+	"entry_possible": "Möglicher Doppeleintrag",
+	"entry_namesake": "Andere Person hinzufügen",
+	"entry_check": "Eingetragene Person anmelden",
+	"pool_annulled": "Annulliert",
+	"bronze_pending": "Gefecht um Platz 3 ausstehend",
+	"redraw_pistes": "Die bisherigen Bahnen bleiben der alten Auslosung zugeordnet.",
+	"seed_count": "Gesetzte Teilnehmer"
 }

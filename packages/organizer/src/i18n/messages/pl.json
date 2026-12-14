@@ -1879,5 +1879,12 @@
 	"org_reg_dismiss_button": "Odrzuć",
 	"org_reg_done_unconfirmed_confirmed": "Zgłoszenie potwierdzone i dodane do listy startowej.",
 	"org_reg_done_unconfirmed_resent": "E-mail potwierdzający został wysłany ponownie.",
-	"org_reg_done_unconfirmed_dismissed": "Niepotwierdzone zgłoszenie odrzucono."
+	"org_reg_done_unconfirmed_dismissed": "Niepotwierdzone zgłoszenie odrzucono.",
+	"entry_possible": "Możliwy duplikat",
+	"entry_namesake": "Dodaj inną osobę",
+	"entry_check": "Potwierdź obecność zapisanej osoby",
+	"pool_annulled": "Anulowano",
+	"bronze_pending": "Pozostała walka o trzecie miejsce",
+	"redraw_pistes": "Poprzedni przydział plansz pozostaje powiązany ze starym losowaniem.",
+	"seed_count": "Rozstawieni uczestnicy"
 }
