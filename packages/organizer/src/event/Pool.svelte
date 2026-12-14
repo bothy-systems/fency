@@ -88,6 +88,7 @@
 
 {#snippet boutItem(bout: Pool['bouts'][number], order: number)}
 	{@const at = poolBoutAt({ t }, round, total, number, order + 1)}
+	{@const edit = editing.get(bout.key)}
 	{@const draft = drafts.read(bout, target)}
 	{@const resume = draft?.view === 'bouts' ? draft.pair : undefined}
 	{@const needsAttention = !!level[bout.key] || !!problems[bout.key]}
@@ -100,7 +101,7 @@
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
-			data-correcting={bout.result && editing.has(bout.key) ? '' : undefined}
+			data-correcting={bout.result && edit ? '' : undefined}
 			oninput={(event) => input(bout, event.currentTarget)}
 			onfocusout={(event) => leave(bout, event)}
 			onsubmit={(submit) => submit.preventDefault()}
@@ -118,7 +119,7 @@
 					name="right"
 					max={target}
 					disabled={bout.annulled}
-					value={bout.result?.hits[0] ?? resume?.[0]?.hits ?? ''}
+					value={edit?.right ?? bout.result?.hits[0] ?? resume?.[0]?.hits ?? ''}
 				/>
 			</label>
 			<label>
@@ -129,7 +130,7 @@
 					name="left"
 					max={target}
 					disabled={bout.annulled}
-					value={bout.result?.hits[1] ?? resume?.[1]?.hits ?? ''}
+					value={edit?.left ?? bout.result?.hits[1] ?? resume?.[1]?.hits ?? ''}
 				/>
 				<span
 					class:struck={bout.left.out}

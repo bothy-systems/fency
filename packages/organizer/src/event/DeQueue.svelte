@@ -33,15 +33,19 @@
 		onchange={(value) => onchange(value === 'ready')}
 	/>
 	{#if queue}
-		<input
-			bind:this={field}
-			data-queue-search
-			type="search"
-			aria-label={t('ux_search')}
-			placeholder={t('de_find_bout') + ' · #12'}
-			bind:value={search}
-		/>
-		{#if search.trim() && found}<span class="found" aria-live="polite">{found} / {ready}</span>{/if}
+		<div class="lookup">
+			<input
+				bind:this={field}
+				data-queue-search
+				type="search"
+				aria-label={t('ux_search')}
+				placeholder={t('de_find_bout') + ' · #12'}
+				bind:value={search}
+			/>
+			<span class="found" aria-live="polite"
+				>{#if search.trim() && found}{found} / {ready}{/if}</span
+			>
+		</div>
 	{/if}
 	{#if waiting}<small>{t('machine_waiting')} · {waiting}</small>{/if}
 </ScoreToolbar>
@@ -65,21 +69,27 @@
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		min-width: 7ch;
 	}
 	small {
 		color: var(--ink-soft);
 		margin-left: auto;
 	}
-	input {
+	.lookup {
+		display: flex;
+		align-items: center;
 		width: min(19rem, 100%);
+		gap: var(--space-1);
+	}
+	input {
+		min-width: 0;
+		flex: 1;
 	}
 	@media (max-width: 48rem) {
-		input {
+		.lookup {
 			order: 2;
 			flex: 1 1 100%;
-		}
-		.found {
-			order: 1;
 		}
 	}
 </style>

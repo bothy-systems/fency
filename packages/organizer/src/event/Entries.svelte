@@ -373,6 +373,7 @@
 
 <style>
 	.scope {
+		font-variant-numeric: tabular-nums;
 		width: auto;
 		max-width: 100%;
 		min-height: var(--target);

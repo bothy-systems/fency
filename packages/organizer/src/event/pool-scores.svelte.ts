@@ -22,7 +22,9 @@ export function poolScores(
 
 	// A correction can change both halves. Don't review an intermediate score as
 	// the operator moves between boxes, or overwrite a result received mid-edit.
-	const editing = new SvelteMap<string, string>();
+	// The resume cache only holds half scores. Keep both live inputs here so a
+	// sync between the second keystroke and blur cannot erase the first one.
+	const editing = new SvelteMap<string, { source: string; right: string; left: string }>();
 	function typed(bout: Bout, form: HTMLFormElement, preview = false) {
 		const [right, left] = [form.right.value, form.left.value];
 		delete level[bout.key];
@@ -55,7 +57,11 @@ export function poolScores(
 		restore(bout, form);
 	}
 	function input(bout: Bout, form: HTMLFormElement) {
-		if (!editing.has(bout.key)) editing.set(bout.key, JSON.stringify(bout.result));
+		editing.set(bout.key, {
+			source: editing.get(bout.key)?.source ?? JSON.stringify(bout.result),
+			right: form.right.value,
+			left: form.left.value
+		});
 		typed(bout, form, true);
 		drafts.save(bout, target(), 'bouts', [
 			form.right.value === '' ? null : { hits: form.right.valueAsNumber },
@@ -65,15 +71,16 @@ export function poolScores(
 	function leave(bout: Bout, out: FocusEvent & { currentTarget: HTMLFormElement }) {
 		const form = out.currentTarget;
 		if (out.relatedTarget instanceof Node && form.contains(out.relatedTarget)) return;
-		const source = editing.get(bout.key);
-		if (!source) return;
-		editing.delete(bout.key);
-		if (source !== JSON.stringify(bout.result)) {
+		const edit = editing.get(bout.key);
+		if (!edit) return;
+		if (edit.source !== JSON.stringify(bout.result)) {
+			editing.delete(bout.key);
 			restore(bout, form);
 			problems[bout.key] = received();
 			return;
 		}
 		typed(bout, form);
+		if (!problems[bout.key] && !level[bout.key]) editing.delete(bout.key);
 	}
 	return { drafts, editing, level, problems, cancel, input, leave };
 }

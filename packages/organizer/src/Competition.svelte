@@ -170,7 +170,7 @@
 							ctrl.openTab(item.id);
 						}}
 					>
-						{item.label}
+						<span data-tab-label={item.label}>{item.label}</span>
 					</a>
 				{/each}
 			</nav>

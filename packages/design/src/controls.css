@@ -202,6 +202,16 @@
 	font-size: var(--text-sm);
 	color: var(--link);
 }
+/* Keep adjacent targets still when a label gains the selected weight. */
+.browse-tabs [data-tab-label] {
+	display: inline-grid;
+}
+.browse-tabs [data-tab-label]::after {
+	content: attr(data-tab-label);
+	height: 0;
+	visibility: hidden;
+	font-weight: 700;
+}
 .browse-tabs a .ui-icon {
 	opacity: 0.85;
 }

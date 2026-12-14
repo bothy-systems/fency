@@ -28,6 +28,10 @@
 		z-index: 50;
 	}
 	.actions {
+		/* Account for assignment controls before they disappear on first score. */
+		flex: 0 1 auto;
+		min-width: min(100%, 37rem);
+		justify-content: flex-end;
 		margin: 0 0 0 auto;
 		gap: var(--space-1) var(--space-3);
 	}

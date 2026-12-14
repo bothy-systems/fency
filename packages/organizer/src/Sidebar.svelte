@@ -42,11 +42,14 @@
 		if (live.overview && live.overview.id === id) return live.overview.tasks;
 	});
 	const activeEvents = $derived(ctrl.events.filter((one) => !one.uploaded));
+	function poolProgress({ fenced, bouts }: { fenced: number; bouts: number }) {
+		return t('pools_d46fbd') + ' · ' + fenced + '/' + bouts;
+	}
 	function stageLabel(stats: CompetitionProgress) {
 		if (stats.over) return '✓';
 		if (stats.sparringBouts) return t('sparring_bouts_tab') + ' ' + stats.sparringBouts;
 		if (stats.ready !== null) return t('direct_elimination_0df0c0');
-		if (stats.pools) return t('pools_d46fbd') + ' ' + stats.pools.fenced + '/' + stats.pools.bouts;
+		if (stats.pools) return poolProgress(stats.pools);
 		return t('shell_checkin') + ' ' + stats.here + '/' + stats.entered;
 	}
 </script>
@@ -118,12 +121,9 @@
 							{@const detail =
 								task?.short ?? task?.say ?? (event.progress ? stageLabel(event.progress) : '')}
 
-							{@const explain =
-								activeEvents.length > 1 &&
-								live.current &&
-								live.current.id !== event.id &&
-								task &&
-								(task.attention || task.target === 'score' || task.target === 'barrage')}
+							{@const multiple = activeEvents.length > 1}
+							{@const complete = task ? task.part === 'results' : event.progress?.over}
+							{@const explain = multiple && !complete && detail}
 							{@const eventHref = `${compBase}/events/${event.id}`}
 							<li>
 								<a
@@ -143,6 +143,7 @@
 									data-stage={detail}
 									aria-label={eventTitle}
 									aria-describedby={detail ? 'stage-' + event.id : undefined}
+									class:multiple
 									class:urgent={task?.attention}
 									aria-current={ctrl.here(eventHref)}
 									title={detail ? eventTitle + ' · ' + detail : eventTitle}
@@ -151,13 +152,11 @@
 									<span class="event-copy">
 										<span class="truncate">{eventTitle}</span>
 										{#if detail}<span hidden={!explain} class="event-detail" id="stage-{event.id}"
-												>{detail}</span
+												>{task?.progress ? poolProgress(task.progress) : detail}</span
 											>{/if}
 									</span>
-									{#if activeEvents.length > 1 && !explain && (task?.attention || task?.part === 'results' || (!task && event.progress?.over))}
-										<span class="row-meta stage" aria-hidden="true"
-											>{task?.attention ? '!' : '✓'}</span
-										>
+									{#if multiple && complete}
+										<span class="row-meta stage" aria-hidden="true">✓</span>
 									{/if}
 								</a>
 							</li>
@@ -421,11 +420,19 @@
 		min-width: 0;
 		gap: var(--space-0);
 	}
+	/* Keep the pointer on the same event through navigation and live updates. */
+	.multiple .event-copy {
+		min-height: calc(1.5em + var(--space-0) + 1.35 * var(--text-xs));
+		align-content: center;
+	}
 	.event-detail {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-variant-numeric: tabular-nums;
 		font-size: var(--text-xs);
 		line-height: 1.35;
 		color: var(--ink-soft);
-		overflow-wrap: anywhere;
 	}
 	.urgent .event-detail {
 		color: var(--sun-ink);
@@ -433,13 +440,6 @@
 	}
 	.event-detail::first-letter {
 		text-transform: uppercase;
-	}
-	.nav-row.urgent .stage {
-		color: var(--sun-ink);
-		background: var(--sun-soft);
-		font-weight: 700;
-		text-align: center;
-		width: 1.25rem;
 	}
 	.row-meta.stage {
 		max-width: 100%;

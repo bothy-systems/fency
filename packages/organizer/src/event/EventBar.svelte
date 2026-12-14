@@ -81,7 +81,7 @@
 				<a
 					href="#{name}"
 					aria-current={showing === name ? 'page' : undefined}
-					onclick={() => onselect(name)}>{label}</a
+					onclick={() => onselect(name)}><span data-tab-label={label}>{label}</span></a
 				>
 			{/each}
 		</nav>
@@ -89,7 +89,9 @@
 				{@render undo()}
 			</aside>{/if}
 	</div>
-	{#if !ready || unsaved || shownSaving || signedIn}
+	{#if ready && !unsaved && !signedIn && shownSaving}
+		<span role="status" class="local-save">{t('saving_23e392')}</span>
+	{:else if !ready || unsaved || signedIn}
 		<p
 			class="status"
 			class:unsent={!shownSaving &&
@@ -171,10 +173,23 @@
 	.retry::first-letter {
 		text-transform: uppercase;
 	}
+	/* Local saves use the existing gap below the tabs. Failures stay in flow. */
+	.local-save {
+		position: absolute;
+		inset-block-start: 100%;
+		inset-inline-end: var(--pane-edge, var(--space-5));
+		font-size: var(--text-xs);
+		line-height: var(--space-2);
+		color: var(--ink-soft);
+		pointer-events: none;
+		background: var(--paper);
+	}
 	.bar .status {
 		margin: var(--space-1) 0 0;
 		font-size: var(--text-sm);
 		width: fit-content;
+		padding-block: 0.1em;
+		border-block: 1px solid transparent;
 	}
 	.bar .unsent {
 		padding: 0.1em 0.6em;

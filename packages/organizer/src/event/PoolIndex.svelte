@@ -104,9 +104,10 @@
 		<option value="sheet">{t('pools_ux_view')}</option>
 		<option value="bouts">{t('sparring_bouts_tab')}</option>
 	</select>
-	{#if drawn.bouts > drawn.fenced || incomplete}
-		<label><input type="checkbox" bind:checked={incomplete} /> {t('ux_incomplete')}</label>
-	{/if}
+	<label
+		><input type="checkbox" bind:checked={incomplete} disabled={drawn.bouts === drawn.fenced} />
+		{t('ux_incomplete')}</label
+	>
 	{#if showJumps}
 		{@const many = outstanding.filter((n) => n || !incomplete).length > 2}
 		<select
@@ -201,10 +202,14 @@
 		margin-inline-end: var(--space-1);
 		font-size: var(--text-sm);
 		cursor: pointer;
+		font-weight: 600;
+	}
+	label:has(:disabled) {
+		cursor: default;
+		color: var(--ink-soft);
 	}
 	label:has(:checked) {
 		color: var(--accent);
-		font-weight: 600;
 	}
 	.jump:hover,
 	.jump:focus-visible {

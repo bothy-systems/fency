@@ -114,6 +114,9 @@
 		min-height: var(--target);
 		gap: var(--space-2);
 	}
+	strong {
+		font-variant-numeric: tabular-nums;
+	}
 	strong::first-letter {
 		text-transform: uppercase;
 	}
