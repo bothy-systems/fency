@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	// Results section + file exports (CSV, Sport:80, USA Fencing, FIE XML, DT audit) for EventPage.
+	// Results section + file exports (CSV, British Fencing, AskFRED .frd, USA Fencing, FIE XML, DT audit) for EventPage.
 	import { useI18n } from '../i18n/index.ts';
 	const { title, t } = useI18n();
 	import type {
@@ -17,7 +17,7 @@
 	import type { EventData } from './Event.svelte';
 
 	import Results from './Results.svelte';
-	import { buildEventAudit, buildEventXml } from './team-export.ts';
+	import { buildEventAudit, buildEventFrd, buildEventXml } from './team-export.ts';
 
 	let {
 		closeout,
@@ -57,6 +57,7 @@
 		new Map([
 			['csv', t('results_action_csv')],
 			['british-fencing.csv', t('results_action_sport80')],
+			['askfred.frd', t('results_action_askfred')],
 			['usafencing.csv', t('results_action_usfa')],
 			['xml', t('results_action_fie_xml')],
 			['dt-audit.txt', t('results_dt_audit_report')]
@@ -104,6 +105,16 @@
 	csv={(text) => download('csv', 'text/csv', text)}
 	sport80={(text) => download('british-fencing.csv', 'text/csv', text, '-')}
 	usfa={(text) => download('usafencing.csv', 'text/csv', text, '-')}
+	frd={isSparring
+		? undefined
+		: () =>
+				results &&
+				download(
+					'askfred.frd',
+					'application/xml',
+					buildEventFrd(log, isTeam, data, poolStages, deStages, eventStages, results, entrySeeds),
+					'-'
+				)}
 	xml={isSparring
 		? undefined
 		: () =>

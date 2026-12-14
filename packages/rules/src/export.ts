@@ -13,14 +13,14 @@ import {
 	type standings,
 	type tableau
 } from './competition.ts';
-import { evaluateUsfaEvent } from './usfa.ts';
+import { evaluateUsfaEvent, normalizeClassification, parseClassification } from './usfa.ts';
 import type { RefereeUsageRow } from './referee-draw.ts';
 
 type Pools = NonNullable<ReturnType<typeof pools>>;
 type Tableau = NonNullable<ReturnType<typeof tableau>>;
 type Standings = NonNullable<ReturnType<typeof standings>>;
 type Details = {
-	competition: { name: string; venue: string; starts: string };
+	competition: { name: string; venue: string; starts: string; ends?: string };
 	event: {
 		id: string;
 		weapon: 'foil' | 'epee' | 'sabre';
@@ -131,15 +131,22 @@ const escape = (text: string) =>
 		.replaceAll('<', '&lt;')
 		.replaceAll('>', '&gt;')
 		.replaceAll('"', '&quot;');
-/** An element, its attributes that have a value, and its children a level in. */
-function element(name: string, attributes: Attributes, children: string[] = []) {
-	const set = Object.entries(attributes)
+function formatAttributes(attributes: Attributes) {
+	return Object.entries(attributes)
 		.filter(([, value]) => value !== null && value !== undefined && value !== '')
 		.map(([key, value]) => ` ${key}="${escape(String(value))}"`)
 		.join('');
+}
+/** An element, its attributes that have a value, and its children a level in. */
+function element(name: string, attributes: Attributes, children: string[] = []) {
+	const set = formatAttributes(attributes);
 	if (!children.length) return `<${name}${set}/>`;
 	const inside = children.map((child) => child.replaceAll(/^/gm, '\t')).join('\n');
 	return `<${name}${set}>\n${inside}\n</${name}>`;
+}
+/** A single-line leaf element with escaped text content. */
+function textElement(name: string, attributes: Attributes, text: string) {
+	return `<${name}${formatAttributes(attributes)}>${escape(text)}</${name}>`;
 }
 
 /** Names as the FIE's files have them: the family name in capitals. */
@@ -165,14 +172,19 @@ export type ExportReferee = {
 	category?: string;
 };
 
-/** The whole event as the FIE's XML: its fencers, referees, pools and tableaux, bout by bout. */
-export function fieXml(
-	{ competition, event }: Details,
+const withinPool = (drawn: Pools) =>
+	drawn.pools.flatMap((pool) => pool.fencers).toSorted((a, b) => a.seed - b.seed);
+
+const phaseParticipants = (phase: Phase): (Fencer & { seed: number })[] =>
+	phase.kind === 'pools'
+		? withinPool(phase.drawn)
+		: phase.table.seeds.map(({ seed, fencer }) => Object.assign({}, fencer, { seed }));
+
+function collectIndividualData(
 	rounds: Pools[],
 	table: Tableau | null,
 	results: Standings,
-	allStages?: EventStage[],
-	refereeDetails?: ExportReferee[]
+	allStages?: EventStage[]
 ) {
 	const phases: Phase[] = allStages
 		? allStages.flatMap((stage): Phase[] =>
@@ -188,23 +200,19 @@ export function fieXml(
 				...rounds.map((drawn): Phase => ({ kind: 'pools', drawn })),
 				...(table ? [{ kind: 'de' as const, table }] : [])
 			];
-	const within = (drawn: Pools) =>
-		drawn.pools.flatMap((pool) => pool.fencers).toSorted((a, b) => a.seed - b.seed);
-	const participantsOf = (phase: Phase): (Fencer & { seed: number })[] =>
-		phase.kind === 'pools'
-			? within(phase.drawn)
-			: phase.table.seeds.map(({ seed, fencer }) => Object.assign({}, fencer, { seed }));
 	// Everyone who fenced in any stage, keeping initial seeding order from the first stage they appear in.
 	const seen = new Map<string, Fencer & { seed: number }>();
 	for (const phase of phases) {
-		for (const fencer of participantsOf(phase)) {
+		for (const fencer of phaseParticipants(phase)) {
 			if (!seen.has(fencer.id)) seen.set(fencer.id, fencer);
 		}
 	}
+	for (const row of [...results.places, ...results.unplaced]) {
+		if (!seen.has(row.fencer.id)) {
+			seen.set(row.fencer.id, Object.assign({}, row.fencer, { seed: seen.size + 1 }));
+		}
+	}
 	const everyone = [...seen.values()];
-	// The file's own numbers for fencers and referees: ours are too long for other software.
-	const ref = new Map(everyone.map((fencer, index) => [fencer.id, index + 1]));
-	const final = new Map(results.places.map(({ place, fencer }) => [fencer.id, place]));
 	// Those who left, and how: in any pool stage, or before a bout of any tableau stage.
 	const left = new Map<string, string>();
 	for (const phase of phases) {
@@ -239,6 +247,29 @@ export function fieXml(
 				.filter(Boolean)
 		)
 	];
+	return { phases, everyone, left, referees };
+}
+
+/** The whole event as the FIE's XML: its fencers, referees, pools and tableaux, bout by bout. */
+export function fieXml(
+	{ competition, event }: Details,
+	rounds: Pools[],
+	table: Tableau | null,
+	results: Standings,
+	allStages?: EventStage[],
+	refereeDetails?: ExportReferee[]
+) {
+	const { phases, everyone, left, referees } = collectIndividualData(
+		rounds,
+		table,
+		results,
+		allStages
+	);
+	const within = withinPool;
+	const participantsOf = phaseParticipants;
+	// The file's own numbers for fencers and referees: ours are too long for other software.
+	const ref = new Map(everyone.map((fencer, index) => [fencer.id, index + 1]));
+	const final = new Map(results.places.map(({ place, fencer }) => [fencer.id, place]));
 	const referee = (typed: string, role: 'P' | 'V' | 'A' = 'P', name = printed(typed)) =>
 		name ? [element('Arbitre', { REF: referees.indexOf(name) + 1, Role: role })] : [];
 	const matchReferees = (where: {
@@ -585,6 +616,7 @@ export type TeamXmlMember = {
 	nation: string;
 	licence: string;
 	dob?: string;
+	rating?: string;
 	rank: number | null;
 };
 
@@ -615,6 +647,7 @@ export type TeamXmlMatch = {
 	hits: [number, number] | null;
 	winner: 0 | 1 | null;
 	bye?: boolean;
+	annulled?: boolean;
 	loserStatus?: 'A' | 'E' | 'F';
 	legs?: TeamXmlLeg[];
 };
@@ -875,6 +908,678 @@ export function fieTeamXml(
 					})
 				)
 			]
+		) +
+		'\n'
+	);
+}
+
+const FRD_WEAPONS: Record<Details['event']['weapon'], 'Foil' | 'Epee' | 'Saber'> = {
+	foil: 'Foil',
+	epee: 'Epee',
+	sabre: 'Saber'
+};
+const FRD_GENDERS: Record<Details['event']['gender'], 'Men' | 'Women' | 'Mixed'> = {
+	men: 'Men',
+	women: 'Women',
+	mixed: 'Mixed'
+};
+const FRD_FENCER_GENDER: Record<Details['event']['gender'], 'M' | 'F' | null> = {
+	men: 'M',
+	women: 'F',
+	mixed: null
+};
+
+/** Formats a USFA rating in AskFRED's 5-char form (`A2026`..`E2026`), `U`, or null if blank/invalid. */
+function frdRating(raw: string | null | undefined): string | null {
+	const normalized = normalizeClassification(raw);
+	if (!normalized) return null;
+	if (normalized === 'U') return 'U';
+	const parsed = parseClassification(normalized);
+	if (!parsed) return null;
+	return parsed.year > 0 ? `${parsed.letter}${parsed.year}` : parsed.letter;
+}
+
+/** Extracts a 4-digit birth year from YYYY-MM-DD, DD/MM/YYYY, DD.MM.YYYY, or YYYY. */
+function frdBirthYear(dob: string | undefined): string | null {
+	if (!dob) return null;
+	const value = dob.trim();
+	const iso = /^((?:19|20)\d{2})(?:[-./]\d{1,2}[-./]\d{1,2})?$/.exec(value);
+	if (iso?.[1]) return iso[1];
+	const dmy = /^\d{1,2}[-./]\d{1,2}[-./]((?:19|20)\d{2})$/.exec(value);
+	return dmy?.[1] ?? null;
+}
+
+/** Maps a Fency event category label to AskFRED's AgeLimitMin / AgeLimitMax values. */
+function frdAgeLimits(category: string): { AgeLimitMin: string; AgeLimitMax: string } {
+	const text = category.trim();
+	if (/\b(y\s?8|u(?:nder)?\s?8)\b/i.test(text)) return { AgeLimitMin: 'None', AgeLimitMax: 'Y8' };
+	if (/\b(y\s?10|u(?:nder)?\s?10)\b/i.test(text))
+		return { AgeLimitMin: 'None', AgeLimitMax: 'Y10' };
+	if (/\b(y\s?12|u(?:nder)?\s?12)\b/i.test(text))
+		return { AgeLimitMin: 'None', AgeLimitMax: 'Y12' };
+	if (/\b(y\s?14|u(?:nder)?\s?14)\b/i.test(text))
+		return { AgeLimitMin: 'None', AgeLimitMax: 'Y14' };
+	if (/\b(cadet|u(?:nder)?\s?17)\b/i.test(text))
+		return { AgeLimitMin: 'None', AgeLimitMax: 'Cadet' };
+	if (/\b(junior|u(?:nder)?\s?20)\b/i.test(text))
+		return { AgeLimitMin: 'None', AgeLimitMax: 'Junior' };
+	if (/\b(vet(?:eran)?\s*40|v40)\b/i.test(text))
+		return { AgeLimitMin: 'Vet40', AgeLimitMax: 'Vet40' };
+	if (/\b(vet(?:eran)?\s*50|v50)\b/i.test(text))
+		return { AgeLimitMin: 'Vet50', AgeLimitMax: 'Vet50' };
+	if (/\b(vet(?:eran)?\s*60|v60)\b/i.test(text))
+		return { AgeLimitMin: 'Vet60', AgeLimitMax: 'Vet60' };
+	if (/\b(vet(?:eran)?\s*70|v70)\b/i.test(text))
+		return { AgeLimitMin: 'Vet70', AgeLimitMax: 'Vet70' };
+	if (/\b(vet(?:eran)?s?|vetcombined)\b/i.test(text))
+		return { AgeLimitMin: 'VetCombined', AgeLimitMax: 'None' };
+	if (/\bsenior\b/i.test(text)) return { AgeLimitMin: 'Senior', AgeLimitMax: 'None' };
+	return { AgeLimitMin: 'None', AgeLimitMax: 'None' };
+}
+
+function frdEventDateTime(starts: string): string | null {
+	return /^\d{4}-\d{2}-\d{2}$/.test(starts) ? `${starts} 09:00:00` : null;
+}
+
+function frdClubAbbreviation(club: string): string {
+	const words = club
+		.trim()
+		.split(/\s+/)
+		.map((w) => w.replaceAll(/[^A-Za-z0-9]/g, ''))
+		.filter(Boolean);
+	if (words.length >= 2) {
+		return words
+			.slice(0, 6)
+			.map((w) => w.slice(0, 1).toUpperCase())
+			.join('');
+	}
+	return (words[0] ?? club.trim()).slice(0, 6).toUpperCase();
+}
+
+function buildFrdClubDatabase(clubs: Iterable<string>) {
+	const clubIds = new Map<string, number>();
+	for (const raw of clubs) {
+		const name = raw.trim();
+		if (name && !clubIds.has(name)) clubIds.set(name, -(clubIds.size + 1));
+	}
+	const node = element(
+		'ClubDatabase',
+		{},
+		[...clubIds.entries()].map(([name, id]) =>
+			element('Club', { ClubID: id, Name: name, Abbreviation: frdClubAbbreviation(name) })
+		)
+	);
+	return { clubIds, node };
+}
+
+function renderFrdFencer(
+	fencerId: number,
+	fencer: {
+		given: string;
+		family: string;
+		club: string;
+		licence: string;
+		dob?: string;
+		rating?: string;
+	},
+	weapon: 'Foil' | 'Epee' | 'Saber',
+	gender: 'M' | 'F' | null,
+	clubIds: Map<string, number>
+) {
+	const clubKey = fencer.club.trim();
+	const children: string[] = [];
+	if (fencer.licence.trim()) {
+		children.push(textElement('Membership', { Type: 'USFA' }, fencer.licence.trim()));
+	}
+	const rating = frdRating(fencer.rating);
+	if (rating) {
+		children.push(textElement('Rating', { Weapon: weapon }, rating));
+	}
+	return element(
+		'Fencer',
+		{
+			FencerID: fencerId,
+			FirstName: fencer.given,
+			LastName: fencer.family,
+			BirthYear: frdBirthYear(fencer.dob),
+			Gender: gender,
+			ClubID1: clubKey ? clubIds.get(clubKey) : null
+		},
+		children
+	);
+}
+
+function renderFrdRefereeDatabase(referees: string[]): string[] {
+	if (!referees.length) return [];
+	return [
+		element(
+			'RefereeDatabase',
+			{},
+			referees.map((name, index) => {
+				const parsed = names(name);
+				return element('Referee', {
+					RefereeID: -(index + 1),
+					FirstName: parsed.given,
+					LastName: parsed.family
+				});
+			})
+		)
+	];
+}
+
+export type AskFredOptions = {
+	/** Optional AskFRED TournamentID (defaults to "-1" for standalone events created outside AskFRED). */
+	tournamentId?: string;
+	/** Optional AskFRED EventID (defaults to "-1"). */
+	eventId?: string;
+	/** Override calendar year used for earned USFA rating suffixes (defaults to competition start year). */
+	year?: number;
+};
+
+/**
+ * Exports an individual event's results in AskFRED's `.frd` XML format (`FencingData` v5.0,
+ * `Context="Results"`): `<Tournament>` with `<FinalResults>` and `<RoundResults>` (pools and DE
+ * tables), `<ClubDatabase>`, `<FencerDatabase>` (USFA membership + ratings), and `<RefereeDatabase>`.
+ */
+export function askFredFrd(
+	{ competition, event }: Details,
+	rounds: Pools[],
+	table: Tableau | null,
+	results: Standings,
+	allStages?: EventStage[],
+	options: AskFredOptions = {}
+): string {
+	const { phases, everyone, left, referees } = collectIndividualData(
+		rounds,
+		table,
+		results,
+		allStages
+	);
+	const weapon = FRD_WEAPONS[event.weapon];
+	const fencerGender = FRD_FENCER_GENDER[event.gender];
+	const fencerIds = new Map(everyone.map((fencer, index) => [fencer.id, -(index + 1)]));
+	const { clubIds, node: clubDb } = buildFrdClubDatabase(everyone.map((f) => f.club));
+
+	const eventYear =
+		options.year ?? (Number(competition.starts.slice(0, 4)) || new Date().getUTCFullYear());
+	const usfa = evaluateUsfaEvent(
+		results.places.map(({ place, fencer }) => ({
+			id: fencer.id,
+			place,
+			rating: fencer.rating ?? null
+		})),
+		{ year: eventYear, category: event.category }
+	);
+
+	const nonDnsUnplaced = results.unplaced.filter((row) => left.get(row.fencer.id) !== 'F');
+	const entries = results.places.length + nonDnsUnplaced.length || everyone.length;
+
+	const finalResultsNode = element('FinalResults', {}, [
+		...results.places.map(({ place, fencer }) => {
+			const statusCode = left.get(fencer.id);
+			const earned = usfa.earned.get(fencer.id);
+			return element('Result', {
+				CompetitorID: fencerIds.get(fencer.id),
+				Place: place,
+				Excluded: statusCode === 'E' ? 'True' : 'False',
+				DNF: statusCode === 'A' ? 'True' : 'False',
+				Rating: earned ? frdRating(earned) : null
+			});
+		}),
+		...nonDnsUnplaced.map(({ fencer }) => {
+			const statusCode = left.get(fencer.id);
+			return element('Result', {
+				CompetitorID: fencerIds.get(fencer.id),
+				Excluded: statusCode === 'E' ? 'True' : 'False',
+				DNF: statusCode === 'A' ? 'True' : 'False'
+			});
+		})
+	]);
+
+	const renderDeBout = (bout: Tableau['tables'][number]['bouts'][number]): string | null => {
+		if (!bout.top && !bout.bottom) return null;
+		if (bout.bye || (bout.winner !== null && (!bout.top || !bout.bottom))) {
+			const present = bout.top ?? bout.bottom;
+			if (!present) return null;
+			return element('Bout', {}, [
+				element('Competitor', {
+					CompetitorID: fencerIds.get(present.fencer.id),
+					Score: 0,
+					Status: 'V',
+					Called: 1
+				}),
+				element('Bye', {})
+			]);
+		}
+		if (!bout.top || !bout.bottom) return null;
+		const top = bout.top;
+		const bottom = bout.bottom;
+		if (!bout.winner) {
+			return element('Bout', {}, [
+				element('Competitor', { CompetitorID: fencerIds.get(top.fencer.id), Called: 1 }),
+				element('Competitor', { CompetitorID: fencerIds.get(bottom.fencer.id), Called: 2 })
+			]);
+		}
+		return element('Bout', {}, [
+			element('Competitor', {
+				CompetitorID: fencerIds.get(top.fencer.id),
+				Score: bout.hits?.[0] ?? 0,
+				Status: bout.winner === 'top' ? 'V' : 'D',
+				Called: 1
+			}),
+			element('Competitor', {
+				CompetitorID: fencerIds.get(bottom.fencer.id),
+				Score: bout.hits?.[1] ?? 0,
+				Status: bout.winner === 'bottom' ? 'V' : 'D',
+				Called: 2
+			})
+		]);
+	};
+
+	const roundNodes: string[] = [];
+	let roundSeq = 1;
+	for (const [index, phase] of phases.entries()) {
+		const next = phases[index + 1];
+		if (phase.kind === 'pools') {
+			const drawn = phase.drawn;
+			const through = new Set(next ? phaseParticipants(next).map((f) => f.id) : []);
+			const seeding = element(
+				'RoundSeeding',
+				{},
+				withinPool(drawn).map((fencer) => {
+					const seedStatus = fencer.out ? 'W' : next ? (through.has(fencer.id) ? 'P' : 'N') : 'P';
+					return element('Competitor', {
+						CompetitorID: fencerIds.get(fencer.id),
+						Seed: fencer.seed,
+						Status: seedStatus
+					});
+				})
+			);
+			const poolsNodes = drawn.pools.map((pool, poolIndex) => {
+				const active = pool.fencers.filter((fencer) => !fencer.out);
+				const competitorRows = active.map((fencer, seat) => {
+					const line = pool.lines.find((found) => found.id === fencer.id);
+					return element('Competitor', {
+						CompetitorID: fencerIds.get(fencer.id),
+						CompetitorNum: seat + 1,
+						Victories: line?.victories ?? 0,
+						Bouts: line?.bouts ?? 0,
+						TS: line?.scored ?? 0,
+						TR: line?.received ?? 0,
+						Rank: line?.place ?? seat + 1
+					});
+				});
+				const boutRows = pool.bouts.flatMap((bout) => {
+					if (bout.annulled || !bout.result || bout.right.out || bout.left.out) return [];
+					const { hits, winner } = bout.result;
+					return [
+						element('Bout', {}, [
+							element('Competitor', {
+								CompetitorID: fencerIds.get(bout.right.id),
+								Score: hits[0],
+								Status: winner === 'right' ? 'V' : 'D',
+								Called: 1
+							}),
+							element('Competitor', {
+								CompetitorID: fencerIds.get(bout.left.id),
+								Score: hits[1],
+								Status: winner === 'left' ? 'V' : 'D',
+								Called: 2
+							})
+						])
+					];
+				});
+				return element('Pool', { Seq: poolIndex + 1 }, [...competitorRows, ...boutRows]);
+			});
+			roundNodes.push(
+				element('Round', { Type: 'Pool', Desc: 'Pools', Seq: roundSeq++ }, [seeding, ...poolsNodes])
+			);
+		} else {
+			const made = phase.table;
+			const seeding = element(
+				'RoundSeeding',
+				{},
+				made.seeds.map(({ seed, fencer }) =>
+					element('Competitor', { CompetitorID: fencerIds.get(fencer.id), Seed: seed })
+				)
+			);
+			const allTables: { size: number; bouts: Tableau['tables'][number]['bouts'] }[] = [
+				...made.tables,
+				...made.repechage,
+				...made.final,
+				...(made.third ? [{ size: 2, bouts: [made.third] }] : []),
+				...made.placements.filter((round) => round.id !== '3')
+			];
+			let tableSeq = 1;
+			const tableNodes: string[] = [];
+			for (const round of allTables) {
+				const bouts = round.bouts.map(renderDeBout).filter((b): b is string => b !== null);
+				if (bouts.length) {
+					tableNodes.push(element('Table', { Seq: tableSeq++, Of: round.size }, bouts));
+				}
+			}
+			roundNodes.push(
+				element('Round', { Type: 'DE', Desc: 'Tables', Seq: roundSeq++ }, [seeding, ...tableNodes])
+			);
+		}
+	}
+
+	const eventNode = element(
+		'Event',
+		{
+			EventID: options.eventId ?? '-1',
+			Weapon: weapon,
+			Gender: FRD_GENDERS[event.gender],
+			IsTeam: 'False',
+			Entries: entries,
+			Rating: usfa.actual,
+			...frdAgeLimits(event.category),
+			RatingLimit: 'None',
+			EventDateTime: frdEventDateTime(competition.starts)
+		},
+		[finalResultsNode, ...(roundNodes.length ? [element('RoundResults', {}, roundNodes)] : [])]
+	);
+
+	const tournamentNode = element(
+		'Tournament',
+		{
+			TournamentID: options.tournamentId ?? '-1',
+			Name: competition.name,
+			Location: competition.venue,
+			StartDate: competition.starts,
+			EndDate: competition.ends || competition.starts
+		},
+		[eventNode]
+	);
+
+	const fencerDb = element(
+		'FencerDatabase',
+		{},
+		everyone.map((fencer, index) =>
+			renderFrdFencer(
+				fencerIds.get(fencer.id) ?? -(index + 1),
+				fencer,
+				weapon,
+				fencerGender,
+				clubIds
+			)
+		)
+	);
+
+	return (
+		'<?xml version="1.0" encoding="UTF-8"?>\n' +
+		element(
+			'FencingData',
+			{
+				Version: '5.0',
+				Context: 'Results',
+				Source: 'Fency',
+				xmlns: 'http://www.askfred.net'
+			},
+			[tournamentNode, clubDb, fencerDb, ...renderFrdRefereeDatabase(referees)]
+		) +
+		'\n'
+	);
+}
+
+/**
+ * Exports a team event's results in AskFRED's `.frd` XML format (`FencingData` v5.0,
+ * `Context="Results"`, `IsTeam="True"`), including `<TeamDatabase>` and `<FencerDatabase>`
+ * with non-colliding synthetic IDs.
+ */
+export function askFredTeamFrd(
+	{ competition, event }: Details,
+	equipes: TeamXmlTeam[],
+	phases: TeamXmlPhase[],
+	options: AskFredOptions = {}
+): string {
+	const weapon = FRD_WEAPONS[event.weapon];
+	const fencerGender = FRD_FENCER_GENDER[event.gender];
+	const teamIds = new Map(equipes.map((team, index) => [team.id, -(index + 1)]));
+
+	const uniqueMembers = new Map<string, TeamXmlMember>();
+	for (const team of equipes) {
+		for (const member of team.members) {
+			if (!uniqueMembers.has(member.id)) uniqueMembers.set(member.id, member);
+		}
+	}
+	const membersList = [...uniqueMembers.values()];
+	const memberIds = new Map(
+		membersList.map((member, index) => [member.id, -(equipes.length + index + 1)])
+	);
+
+	const { clubIds, node: clubDb } = buildFrdClubDatabase([
+		...equipes.map((t) => t.club),
+		...membersList.map((m) => m.club)
+	]);
+
+	const referees = [
+		...new Set(
+			phases
+				.flatMap((phase) =>
+					phase.kind === 'pools'
+						? phase.pools.flatMap((pool) => [
+								printed(pool.referee ?? ''),
+								...pool.matches.flatMap(matchRefNames)
+							])
+						: phase.suites.flatMap((s) => s.tables.flatMap((t) => t.matches.flatMap(matchRefNames)))
+				)
+				.filter(Boolean)
+		)
+	];
+
+	const placedTeams = equipes
+		.filter((team): team is TeamXmlTeam & { finalPlace: number } => team.finalPlace !== null)
+		.toSorted((a, b) => a.finalPlace - b.finalPlace || a.seed - b.seed);
+	const unplacedActiveTeams = equipes.filter(
+		(team) => team.finalPlace === null && team.status !== 'F'
+	);
+	const entries = placedTeams.length + unplacedActiveTeams.length || equipes.length;
+
+	const finalResultsNode = element('FinalResults', {}, [
+		...placedTeams.map((team) =>
+			element('Result', {
+				CompetitorID: teamIds.get(team.id),
+				Place: team.finalPlace,
+				Excluded: team.status === 'E' ? 'True' : 'False',
+				DNF: team.status === 'A' ? 'True' : 'False'
+			})
+		),
+		...unplacedActiveTeams.map((team) =>
+			element('Result', {
+				CompetitorID: teamIds.get(team.id),
+				Excluded: team.status === 'E' ? 'True' : 'False',
+				DNF: team.status === 'A' ? 'True' : 'False'
+			})
+		)
+	]);
+
+	const renderTeamMatch = (match: TeamXmlMatch, skipIncomplete: boolean): string | null => {
+		if (match.annulled) return null;
+		const [t0, t1] = match.teams;
+		if (!t0 && !t1) return null;
+		if (match.bye || (match.winner !== null && (!t0 || !t1))) {
+			const presentId = t0 ?? t1;
+			if (!presentId) return null;
+			return element('Bout', {}, [
+				element('Competitor', {
+					CompetitorID: teamIds.get(presentId),
+					Score: 0,
+					Status: 'V',
+					Called: 1
+				}),
+				element('Bye', {})
+			]);
+		}
+		if (!t0 || !t1) return null;
+		if (match.winner === null) {
+			if (skipIncomplete) return null;
+			return element('Bout', {}, [
+				element('Competitor', { CompetitorID: teamIds.get(t0), Called: 1 }),
+				element('Competitor', { CompetitorID: teamIds.get(t1), Called: 2 })
+			]);
+		}
+		return element('Bout', {}, [
+			element('Competitor', {
+				CompetitorID: teamIds.get(t0),
+				Score: match.hits?.[0] ?? 0,
+				Status: match.winner === 0 ? 'V' : 'D',
+				Called: 1
+			}),
+			element('Competitor', {
+				CompetitorID: teamIds.get(t1),
+				Score: match.hits?.[1] ?? 0,
+				Status: match.winner === 1 ? 'V' : 'D',
+				Called: 2
+			})
+		]);
+	};
+
+	const roundNodes: string[] = [];
+	let roundSeq = 1;
+	for (const [index, phase] of phases.entries()) {
+		if (phase.kind === 'pools') {
+			const qualifiers = new Set(phase.qualifiers);
+			const next = phases[index + 1];
+			const seeding = element(
+				'RoundSeeding',
+				{},
+				phase.rankings.map((row) => {
+					const seedStatus =
+						row.status === 'A' || row.status === 'E' || row.status === 'F'
+							? 'W'
+							: next
+								? qualifiers.has(row.id)
+									? 'P'
+									: 'N'
+								: 'P';
+					return element('Competitor', {
+						CompetitorID: teamIds.get(row.id),
+						Seed: row.initialRank,
+						Status: seedStatus
+					});
+				})
+			);
+			const poolNodes = phase.pools.map((pool, poolIndex) =>
+				element('Pool', { Seq: poolIndex + 1 }, [
+					...pool.teams.map((line) =>
+						element('Competitor', {
+							CompetitorID: teamIds.get(line.id),
+							CompetitorNum: line.seat,
+							Victories: line.victories,
+							Bouts: line.bouts,
+							TS: line.scored,
+							TR: line.received,
+							Rank: line.place
+						})
+					),
+					...pool.matches
+						.map((match) => renderTeamMatch(match, true))
+						.filter((node): node is string => node !== null)
+				])
+			);
+			roundNodes.push(
+				element('Round', { Type: 'Pool', Desc: 'Pools', Seq: roundSeq++ }, [seeding, ...poolNodes])
+			);
+		} else {
+			const seeding = element(
+				'RoundSeeding',
+				{},
+				phase.rankings.map((row) =>
+					element('Competitor', {
+						CompetitorID: teamIds.get(row.id),
+						Seed: row.initialRank
+					})
+				)
+			);
+			let tableSeq = 1;
+			const tableNodes: string[] = [];
+			for (const suite of phase.suites) {
+				for (const table of suite.tables) {
+					const bouts = table.matches
+						.map((match) => renderTeamMatch(match, false))
+						.filter((node): node is string => node !== null);
+					if (bouts.length) {
+						tableNodes.push(element('Table', { Seq: tableSeq++, Of: table.size }, bouts));
+					}
+				}
+			}
+			roundNodes.push(
+				element('Round', { Type: 'DE', Desc: 'Tables', Seq: roundSeq++ }, [seeding, ...tableNodes])
+			);
+		}
+	}
+
+	const eventNode = element(
+		'Event',
+		{
+			EventID: options.eventId ?? '-1',
+			Weapon: weapon,
+			Gender: FRD_GENDERS[event.gender],
+			IsTeam: 'True',
+			Entries: entries,
+			Rating: 'NR',
+			...frdAgeLimits(event.category),
+			RatingLimit: 'None',
+			EventDateTime: frdEventDateTime(competition.starts)
+		},
+		[finalResultsNode, ...(roundNodes.length ? [element('RoundResults', {}, roundNodes)] : [])]
+	);
+
+	const tournamentNode = element(
+		'Tournament',
+		{
+			TournamentID: options.tournamentId ?? '-1',
+			Name: competition.name,
+			Location: competition.venue,
+			StartDate: competition.starts,
+			EndDate: competition.ends || competition.starts
+		},
+		[eventNode]
+	);
+
+	const fencerDb = element(
+		'FencerDatabase',
+		{},
+		membersList.map((member, index) =>
+			renderFrdFencer(
+				memberIds.get(member.id) ?? -(equipes.length + index + 1),
+				member,
+				weapon,
+				fencerGender,
+				clubIds
+			)
+		)
+	);
+
+	const teamDb = element(
+		'TeamDatabase',
+		{},
+		equipes.map((team) => {
+			const clubKey = team.club.trim();
+			return element(
+				'Team',
+				{
+					TeamID: teamIds.get(team.id),
+					Name: team.name,
+					ClubID: clubKey ? clubIds.get(clubKey) : null
+				},
+				team.members.map((member) => element('Member', { FencerID: memberIds.get(member.id) }))
+			);
+		})
+	);
+
+	return (
+		'<?xml version="1.0" encoding="UTF-8"?>\n' +
+		element(
+			'FencingData',
+			{
+				Version: '5.0',
+				Context: 'Results',
+				Source: 'Fency',
+				xmlns: 'http://www.askfred.net'
+			},
+			[tournamentNode, clubDb, fencerDb, teamDb, ...renderFrdRefereeDatabase(referees)]
 		) +
 		'\n'
 	);

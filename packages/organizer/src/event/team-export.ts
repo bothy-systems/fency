@@ -14,6 +14,8 @@ import {
 } from '@fency/rules/competition';
 import type { Gender, Weapon } from '@fency/rules/events';
 import {
+	askFredFrd,
+	askFredTeamFrd,
 	dtAuditReport,
 	fieTeamXml,
 	fieXml,
@@ -83,7 +85,7 @@ export const deTeamMatch = (
 };
 
 type ExportDetails = {
-	competition: { name: string; venue: string; starts: string };
+	competition: { name: string; venue: string; starts: string; ends?: string };
 	event: { id: string; weapon: Weapon; gender: Gender; category: string };
 };
 
@@ -100,14 +102,14 @@ function extractLegs(state: State, eventId: string, matchId: string): TeamXmlLeg
 	}));
 }
 
-export function buildTeamXml(
+function buildTeamExportData(
 	state: State,
 	details: ExportDetails,
 	poolStages: PoolStage[],
 	deStages: DeStage[],
 	results: ReturnType<typeof standings>,
 	seeds: Map<string, number>
-): string {
+): { equipes: TeamXmlTeam[]; phases: TeamXmlPhase[] } {
 	const eventId = details.event.id;
 	const placeByTeam = new Map<string, number>();
 	if (results) {
@@ -131,6 +133,7 @@ export function buildTeamXml(
 			nation: m.nation,
 			licence: m.licence,
 			...(m.dob ? { dob: m.dob } : {}),
+			...(m.rating ? { rating: m.rating } : {}),
 			rank: m.rank
 		}))
 	}));
@@ -176,6 +179,7 @@ export function buildTeamXml(
 						teams: [bout.right.id, bout.left.id],
 						hits: bout.result ? [bout.result.hits[0], bout.result.hits[1]] : null,
 						winner: bout.result ? (bout.result.winner === 'right' ? 0 : 1) : null,
+						...(bout.annulled ? { annulled: true } : {}),
 						...(legs ? { legs } : {})
 					};
 				})
@@ -254,14 +258,52 @@ export function buildTeamXml(
 		});
 	}
 
+	return { equipes, phases };
+}
+
+export function buildTeamXml(
+	state: State,
+	details: ExportDetails,
+	poolStages: PoolStage[],
+	deStages: DeStage[],
+	results: ReturnType<typeof standings>,
+	seeds: Map<string, number>
+): string {
+	const { equipes, phases } = buildTeamExportData(
+		state,
+		details,
+		poolStages,
+		deStages,
+		results,
+		seeds
+	);
 	return fieTeamXml(details, equipes, phases);
+}
+
+export function buildTeamFrd(
+	state: State,
+	details: ExportDetails,
+	poolStages: PoolStage[],
+	deStages: DeStage[],
+	results: ReturnType<typeof standings>,
+	seeds: Map<string, number>
+): string {
+	const { equipes, phases } = buildTeamExportData(
+		state,
+		details,
+		poolStages,
+		deStages,
+		results,
+		seeds
+	);
+	return askFredTeamFrd(details, equipes, phases);
 }
 
 export function buildEventXml(
 	log: State,
 	isTeam: boolean,
 	data: {
-		competition: { name: string; venue: string; starts: string };
+		competition: { name: string; venue: string; starts: string; ends?: string };
 		event: { id: string; weapon: Weapon; gender: Gender; category: string };
 		referees: ExportReferee[];
 	},
@@ -280,6 +322,30 @@ export function buildEventXml(
 				results,
 				eventStages,
 				data.referees
+			);
+}
+
+export function buildEventFrd(
+	log: State,
+	isTeam: boolean,
+	data: {
+		competition: { name: string; venue: string; starts: string; ends?: string };
+		event: { id: string; weapon: Weapon; gender: Gender; category: string };
+	},
+	poolStages: PoolStage[],
+	deStages: DeStage[],
+	eventStages: EventStage[],
+	results: NonNullable<ReturnType<typeof standings>>,
+	entrySeeds: Map<string, number>
+): string {
+	return isTeam
+		? buildTeamFrd(log, data, poolStages, deStages, results, entrySeeds)
+		: askFredFrd(
+				data,
+				poolStages.flatMap((s) => s.drawn ?? []),
+				deStages.findLast((s) => s.table)?.table ?? null,
+				results,
+				eventStages
 			);
 }
 

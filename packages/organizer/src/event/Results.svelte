@@ -23,6 +23,7 @@
 		csv,
 		sport80,
 		usfa,
+		frd,
 		xml,
 		audit
 	}: {
@@ -41,6 +42,8 @@
 		sport80: (text: string) => unknown;
 		/** Given the USA Fencing results CSV text, to hand to the browser as a file. */
 		usfa?: (text: string) => unknown;
+		/** Download the event as an AskFRED .frd results XML file. */
+		frd?: () => unknown;
 		xml?: () => unknown;
 		/** Download the Directoire Technique official audit pack (formula, lots, cards, classification). */
 		audit?: () => unknown;
@@ -147,14 +150,21 @@
 									>
 										{t('results_action_sport80')}
 									</button>
-								{:else if isUsa && usfa}
-									<button
-										type="button"
-										aria-label={t('download_for_usfa')}
-										onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
-									>
-										{t('results_action_usfa')}
-									</button>
+								{:else if isUsa}
+									{#if frd}
+										<button type="button" aria-label={t('download_for_askfred')} onclick={frd}>
+											{t('results_action_askfred')}
+										</button>
+									{/if}
+									{#if usfa}
+										<button
+											type="button"
+											aria-label={t('download_for_usfa')}
+											onclick={() => usfa(usfaResultsCsv(results, { year: eventYear, category }))}
+										>
+											{t('results_action_usfa')}
+										</button>
+									{/if}
 								{/if}
 								{#if xml}
 									<button type="button" aria-label={t('download_the_event_ee35ce')} onclick={xml}>
@@ -165,7 +175,7 @@
 									<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
 								{/if}
 
-								{#if !isGbr || (!isUsa && usfa)}<small class="other"
+								{#if !isGbr || (!isUsa && (frd || usfa))}<small class="other"
 										>{t('results_other_federations')}</small
 									>{/if}
 								{#if !isGbr}
@@ -175,6 +185,11 @@
 										onclick={() => sport80(sport80Csv(results))}
 									>
 										{t('download_for_sport80')}
+									</button>
+								{/if}
+								{#if !isUsa && frd}
+									<button type="button" aria-label={t('download_for_askfred')} onclick={frd}>
+										{t('download_for_askfred')}
 									</button>
 								{/if}
 								{#if !isUsa && usfa}

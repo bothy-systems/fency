@@ -10,7 +10,15 @@ import {
 	tableau,
 	tableScore
 } from './competition.ts';
-import { fieXml, poolLayoutReport, resultsCsv, sport80Csv, usfaResultsCsv } from './export.ts';
+import {
+	askFredFrd,
+	askFredTeamFrd,
+	fieXml,
+	poolLayoutReport,
+	resultsCsv,
+	sport80Csv,
+	usfaResultsCsv
+} from './export.ts';
 import { Log } from './log.ts';
 
 const event = 'e1';
@@ -313,4 +321,307 @@ test('poolLayoutReport produces an untruncated plain-language DT record of moves
 	assert.match(report, /Late additions:\n {2}- Gus LATE added to Pool 2/);
 	assert.match(report, /Pool 1 \(3 fencers\)/);
 	assert.match(report, /Pool 2 \(4 fencers\)/);
+});
+
+const assertWellFormedXml = (xml: string) => {
+	const open: string[] = [];
+	for (const [, closing, name, , selfClosing] of xml.matchAll(
+		/<(\/?)(\w+)((?:\s+[\w:]+="[^"<]*")*)(\/?)>/g
+	)) {
+		if (closing) assert.equal(open.pop(), name);
+		else if (!selfClosing) open.push(name!);
+	}
+	assert.deepEqual(open, []);
+};
+
+test('askFredFrd exports AskFRED FencingData 5.0 XML with ratings, pools, DE byes, clubs, and referees', () => {
+	const desk = new Log('desk');
+	const ev = 'frd-ev';
+	const roster = [
+		{
+			id: 'f1',
+			given: 'Alice',
+			family: 'Smith',
+			club: 'Boston Fencing Club',
+			licence: '100111222',
+			dob: '2004-06-15',
+			rating: 'U'
+		},
+		{
+			id: 'f2',
+			given: 'Beth',
+			family: 'Jones',
+			club: 'Boston Fencing Club',
+			licence: '100222333',
+			dob: '14/03/2003',
+			rating: 'E24'
+		},
+		{
+			id: 'f3',
+			given: 'Cara',
+			family: 'Lee',
+			club: 'Manhattan FC',
+			licence: '100333444',
+			dob: '2002-01-01',
+			rating: 'U'
+		},
+		{
+			id: 'f4',
+			given: 'Dana',
+			family: 'Kim',
+			club: 'Manhattan FC',
+			licence: '100444555',
+			dob: '2001-09-20',
+			rating: 'U'
+		},
+		{
+			id: 'f5',
+			given: 'Eva',
+			family: 'Chen',
+			club: '',
+			licence: '',
+			dob: '2005-02-10',
+			rating: 'U'
+		},
+		{
+			id: 'f6',
+			given: 'Fay',
+			family: 'Park',
+			club: 'Bay Area Blades',
+			licence: '100666777',
+			dob: '2000-11-30',
+			rating: 'U'
+		},
+		{
+			id: 'f7',
+			given: 'Gina',
+			family: 'NoShow',
+			club: '',
+			licence: '',
+			dob: '',
+			rating: 'U'
+		}
+	];
+	for (const f of roster) {
+		desk.write(keys.fencer(ev, f.id), {
+			given: f.given,
+			family: f.family,
+			club: f.club,
+			nation: 'USA',
+			licence: f.licence,
+			dob: f.dob,
+			rating: f.rating,
+			rank: null
+		});
+		desk.write(keys.present(ev, f.id), true);
+	}
+	const activeIds = roster.slice(0, 6).map((f) => f.id);
+	desk.write(keys.pools(ev), { id: 'p1', sizes: [7], order: roster.map((f) => f.id) });
+	// f7 withdraws before fencing (DNS)
+	desk.write(keys.out(ev, 'p1', 'f7'), 'withdrew');
+	desk.write(keys.where(ev, 'pool/p1/1'), { piste: '1', referee: 'Sam Taylor' });
+	desk.write(keys.where(ev, 'de/t1/2/1'), { piste: '2', referee: 'hidden@example.com' });
+	activeIds.forEach((winner, i) =>
+		activeIds
+			.slice(i + 1)
+			.forEach((loser) => desk.write(...score(ev, 'p1', winner, loser, [5, i], 'right')))
+	);
+	const drawn = pools(desk.read(), ev)!;
+	// Cut 1 fencer (f6 eliminated in pools, top 5 advance to T8 with 3 byes)
+	desk.write(keys.tableau(ev), { id: 't1', pools: 'p1', seeds: seedTableau(drawn.ranking, 5) });
+	desk.write(...tableScore(ev, 't1', '8/2', ['f5', 'f4'], [15, 10], 'top'));
+	desk.write(...tableScore(ev, 't1', '4/1', ['f1', 'f5'], [15, 8], 'top'));
+	desk.write(...tableScore(ev, 't1', '4/2', ['f3', 'f2'], null, 'bottom', 'withdrew'));
+	desk.write(...tableScore(ev, 't1', '2/1', ['f1', 'f2'], [15, 12], 'top'));
+	const tab = tableau(desk.read(), ev)!;
+	const state = desk.read();
+
+	const frd = askFredFrd(
+		{
+			competition: {
+				name: 'Fall ROC',
+				venue: 'Boston Convention Center',
+				starts: '2026-10-18',
+				ends: '2026-10-19'
+			},
+			event: { id: ev, weapon: 'sabre', gender: 'women', category: 'Senior' }
+		},
+		[drawn],
+		tab,
+		standings(state, ev)!
+	);
+
+	assertWellFormedXml(frd);
+	const has = (snippet: string) =>
+		assert.ok(frd.includes(snippet), `Expected:\n${snippet}\n\nin:\n${frd}`);
+
+	// Root prolog, namespace, and exact top-level child order
+	has(
+		'<FencingData Version="5.0" Context="Results" Source="Fency" xmlns="http://www.askfred.net">'
+	);
+	const tournamentPos = frd.indexOf('<Tournament ');
+	const clubDbPos = frd.indexOf('<ClubDatabase>');
+	const fencerDbPos = frd.indexOf('<FencerDatabase>');
+	const refDbPos = frd.indexOf('<RefereeDatabase>');
+	assert.ok(tournamentPos > 0 && clubDbPos > tournamentPos && fencerDbPos > clubDbPos);
+	assert.ok(refDbPos > fencerDbPos);
+
+	// Tournament & Event attributes (US Saber spelling, Women gender, E1 event rating from 6 starters)
+	has(
+		'<Tournament TournamentID="-1" Name="Fall ROC" Location="Boston Convention Center" StartDate="2026-10-18" EndDate="2026-10-19">'
+	);
+	has(
+		'<Event EventID="-1" Weapon="Saber" Gender="Women" IsTeam="False" Entries="6" Rating="E1" AgeLimitMin="Senior" AgeLimitMax="None" RatingLimit="None" EventDateTime="2026-10-18 09:00:00">'
+	);
+
+	// FinalResults: 1st place (f1 = -1) earns E2026; f3 (-3) withdrew in DE -> DNF="True"; DNS f7 omitted from FinalResults
+	has('<Result CompetitorID="-1" Place="1" Excluded="False" DNF="False" Rating="E2026"/>');
+	has('<Result CompetitorID="-3" Place="3" Excluded="False" DNF="True"/>');
+	assert.ok(!frd.includes('<Result CompetitorID="-7"'), 'DNS fencer omitted from FinalResults');
+
+	// Pool RoundSeeding: f1..f5 promoted (P, including f3 who later withdrew in DE), f6 cut (N), f7 pool withdrawal (W)
+	has('<Round Type="Pool" Desc="Pools" Seq="1">');
+	has('<Competitor CompetitorID="-1" Seed="1" Status="P"/>');
+	has('<Competitor CompetitorID="-3" Seed="3" Status="P"/>');
+	has('<Competitor CompetitorID="-6" Seed="6" Status="N"/>');
+	has('<Competitor CompetitorID="-7" Seed="7" Status="W"/>');
+	// Active pool row for f1 excludes DNS f7 bouts (5 bouts, not 6)
+	has(
+		'<Competitor CompetitorID="-1" CompetitorNum="1" Victories="5" Bouts="5" TS="25" TR="0" Rank="1"/>'
+	);
+
+	// DE tables include Bye for top seed in T8 and final bout score
+	has('<Round Type="DE" Desc="Tables" Seq="2">');
+	has('<Table Seq="1" Of="8">');
+	has('<Competitor CompetitorID="-1" Score="0" Status="V" Called="1"/>\n\t\t\t\t\t\t\t<Bye/>');
+	has('<Table Seq="3" Of="2">');
+	has('<Competitor CompetitorID="-1" Score="15" Status="V" Called="1"/>');
+	has('<Competitor CompetitorID="-2" Score="12" Status="D" Called="2"/>');
+
+	// ClubDatabase deduplicated & FencerDatabase has USFA membership and 5-char rating
+	has('<Club ClubID="-1" Name="Boston Fencing Club" Abbreviation="BFC"/>');
+	has(
+		'<Fencer FencerID="-2" FirstName="Beth" LastName="Jones" BirthYear="2003" Gender="F" ClubID1="-1">'
+	);
+	has('<Membership Type="USFA">100222333</Membership>');
+	has('<Rating Weapon="Saber">E2024</Rating>');
+
+	// RefereeDatabase includes Sam Taylor and omits raw email
+	has('<Referee RefereeID="-1" FirstName="Sam" LastName="Taylor"/>');
+	assert.ok(!frd.includes('example.com'), 'no raw email leaked to RefereeDatabase');
+});
+
+test('askFredTeamFrd exports team events with TeamDatabase and non-colliding member IDs', () => {
+	const frd = askFredTeamFrd(
+		{
+			competition: { name: 'Team Nationals', venue: 'Columbus', starts: '2026-07-04' },
+			event: { id: 'team-1', weapon: 'foil', gender: 'men', category: 'Junior' }
+		},
+		[
+			{
+				id: 't1',
+				name: 'Boston A',
+				club: 'Boston Fencing Club',
+				nation: 'USA',
+				rank: 1,
+				seed: 1,
+				finalPlace: 1,
+				members: [
+					{
+						id: 'm1',
+						given: 'Al',
+						family: 'Adams',
+						club: 'Boston Fencing Club',
+						nation: 'USA',
+						licence: '10001',
+						dob: '2007-05-01',
+						rating: 'A25',
+						rank: 1
+					},
+					{
+						id: 'm2',
+						given: 'Ben',
+						family: 'Baker',
+						club: 'Boston Fencing Club',
+						nation: 'USA',
+						licence: '10002',
+						rating: 'B26',
+						rank: 2
+					}
+				]
+			},
+			{
+				id: 't2',
+				name: 'New York A',
+				club: 'NYAC',
+				nation: 'USA',
+				rank: 2,
+				seed: 2,
+				finalPlace: 2,
+				members: [
+					{
+						id: 'm3',
+						given: 'Carl',
+						family: 'Clark',
+						club: 'NYAC',
+						nation: 'USA',
+						licence: '10003',
+						rating: 'C25',
+						rank: 3
+					}
+				]
+			}
+		],
+		[
+			{
+				kind: 'de',
+				id: 'T1',
+				rankings: [
+					{ id: 't1', initialRank: 1, finalRank: 1 },
+					{ id: 't2', initialRank: 2, finalRank: 2 }
+				],
+				suites: [
+					{
+						id: 'DE1',
+						letter: 'A',
+						title: 'Direct elimination',
+						tables: [
+							{
+								id: 'A2',
+								title: 'Final',
+								size: 2,
+								matches: [
+									{
+										number: 1,
+										referee: 'Pat Reed',
+										teams: ['t1', 't2'],
+										hits: [45, 38],
+										winner: 0
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	);
+
+	assertWellFormedXml(frd);
+	assert.ok(frd.includes('IsTeam="True"'));
+	assert.ok(frd.includes('AgeLimitMax="Junior"'));
+	assert.ok(frd.includes('<Result CompetitorID="-1" Place="1" Excluded="False" DNF="False"/>'));
+	assert.ok(frd.includes('<Result CompetitorID="-2" Place="2" Excluded="False" DNF="False"/>'));
+	assert.ok(frd.includes('<TeamDatabase>'));
+	assert.ok(frd.includes('<Team TeamID="-1" Name="Boston A" ClubID="-1">'));
+	// 2 teams (-1, -2), so members start at -3, -4, -5 (no ID collisions)
+	assert.ok(frd.includes('<Member FencerID="-3"/>'));
+	assert.ok(frd.includes('<Member FencerID="-4"/>'));
+	assert.ok(
+		frd.includes(
+			'<Fencer FencerID="-3" FirstName="Al" LastName="Adams" BirthYear="2007" Gender="M" ClubID1="-1">'
+		)
+	);
+	assert.ok(frd.includes('<Rating Weapon="Foil">A2025</Rating>'));
+	assert.ok(frd.includes('<Referee RefereeID="-1" FirstName="Pat" LastName="Reed"/>'));
 });
