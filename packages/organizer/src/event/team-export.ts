@@ -2,6 +2,8 @@
 // including team rosters (<Tireur>), pool rounds, DE/placement suites, and 9-leg <Assaut> scores.
 import {
 	score,
+	stages,
+	standings,
 	tableScore,
 	type Card,
 	type DeStage,
@@ -9,21 +11,31 @@ import {
 	type DrawnTableau,
 	type EventStage,
 	type Fencer,
-	type PoolStage,
-	type standings
+	type PoolStage
 } from '@fency/rules/competition';
-import type { Gender, Weapon } from '@fency/rules/events';
+import {
+	isSparringFormat,
+	isTeamEvent,
+	type EventFormat,
+	type EventMode,
+	type EventParticipants,
+	type Gender,
+	type Weapon
+} from '@fency/rules/events';
 import {
 	askFredFrd,
 	askFredTeamFrd,
 	dtAuditReport,
 	fieTeamXml,
 	fieXml,
+	usfaResultsXml,
 	type ExportReferee,
 	type TeamXmlLeg,
 	type TeamXmlMatch,
 	type TeamXmlPhase,
-	type TeamXmlTeam
+	type TeamXmlTeam,
+	type UsfaResultsEventInput,
+	type UsfaResultsOutput
 } from '@fency/rules/export';
 import type { State } from '@fency/rules/kept';
 import { relayMatchFromState, teamMembers, teams } from '@fency/rules/team';
@@ -349,10 +361,86 @@ export function buildEventFrd(
 			);
 }
 
+export function buildEventUsfaResults(
+	data: {
+		competition: { name: string; venue: string; starts: string; ends?: string };
+		event: {
+			id: string;
+			weapon: Weapon;
+			gender: Gender;
+			category: string;
+			mode?: EventMode;
+		};
+		referees: ExportReferee[];
+	},
+	eventTitle: string,
+	poolStages: PoolStage[],
+	deStages: DeStage[],
+	eventStages: EventStage[],
+	results: NonNullable<ReturnType<typeof standings>>
+): UsfaResultsOutput {
+	return usfaResultsXml(
+		[
+			{
+				competition: data.competition,
+				event: { ...data.event, title: eventTitle },
+				rounds: poolStages.flatMap((s) => s.drawn ?? []),
+				table: deStages.findLast((s) => s.table)?.table ?? null,
+				results,
+				allStages: eventStages
+			}
+		],
+		{ referees: data.referees }
+	);
+}
+
+export function buildCompetitionUsfaResults(
+	log: State,
+	competition: { name: string; venue: string; starts: string; ends?: string },
+	events: readonly {
+		id: string;
+		weapon: Weapon;
+		gender: Gender;
+		category: string;
+		mode?: EventMode;
+		participants?: EventParticipants;
+		format?: EventFormat;
+		uploaded?: boolean;
+	}[],
+	referees: readonly ExportReferee[],
+	formatTitle: (event: { weapon: Weapon; gender: Gender; category: string }) => string
+): UsfaResultsOutput {
+	const inputs: UsfaResultsEventInput[] = [];
+	for (const ev of events) {
+		if (ev.uploaded || isSparringFormat(ev.format) || isTeamEvent(ev)) continue;
+		const eventResults = standings(log, ev.id);
+		if (!eventResults?.final) continue;
+		const eventStages = stages(log, ev.id);
+		const poolStages = eventStages.filter((s): s is PoolStage => s.kind === 'pools');
+		const deStages = eventStages.filter((s): s is DeStage => s.kind === 'de');
+		inputs.push({
+			competition,
+			event: {
+				id: ev.id,
+				weapon: ev.weapon,
+				gender: ev.gender,
+				category: ev.category,
+				mode: ev.mode,
+				title: formatTitle(ev)
+			},
+			rounds: poolStages.flatMap((s) => s.drawn ?? []),
+			table: deStages.findLast((s) => s.table)?.table ?? null,
+			results: eventResults,
+			allStages: eventStages
+		});
+	}
+	return usfaResultsXml(inputs, { referees: [...referees] });
+}
+
 export function buildEventAudit(
 	data: { competition: { name: string; venue: string; starts: string } },
 	eventTitle: string,
-	stages: EventStage[],
+	eventStages: EventStage[],
 	cards: readonly Card[],
 	results: NonNullable<ReturnType<typeof standings>>,
 	fencers: readonly Fencer[]
@@ -362,7 +450,7 @@ export function buildEventAudit(
 		venue: data.competition.venue,
 		date: data.competition.starts,
 		eventTitle,
-		stages,
+		stages: eventStages,
 		cards,
 		results,
 		fencers

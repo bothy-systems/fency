@@ -1330,7 +1330,7 @@
 	"format_presets_more": "Autres formats nationaux",
 	"venue_quick_save": "Enregistrer « {value1} » comme lieu réutilisable",
 	"rating_field": "Classement",
-	"download_for_usfa": "Télécharger pour USA Fencing (CSV)",
+	"download_for_usfa": "Télécharger les classements USA Fencing (CSV)",
 	"download_for_askfred": "Télécharger pour AskFRED (.frd)",
 	"results_other_federations": "Autres exports fédéraux",
 	"results_usfa_event_rating": "Catégorie d’épreuve : {value1} (officieux)",
@@ -1492,7 +1492,7 @@
 	"results_action_print": "Imprimer",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "Classements USA Fencing (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "XML FIE",
 	"fency_overview_filter_all": "Tous",
@@ -1832,5 +1832,14 @@
 	"pool_annulled": "Annulé",
 	"bronze_pending": "Match pour la 3e place en attente",
 	"redraw_pistes": "Les pistes attribuées restent liées à l’ancien tirage.",
-	"seed_count": "Inscriptions classées"
+	"seed_count": "Inscriptions classées",
+	"download_for_usfa_results": "Télécharger pour USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing exige un numéro de membre à 9 chiffres pour chaque tireur et arbitre avant l’import :",
+	"usfa_results_missing_fencer": "{value1} (tireur)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (tireur)",
+	"usfa_results_missing_referee": "{value1} (arbitre)",
+	"usfa_results_download_anyway": "Télécharger quand même",
+	"usfa_results_exported": "{value1} épreuves exportées vers {value2}.",
+	"usfa_results_tournament_button": "Exporter USA Fencing (.results)"
 }

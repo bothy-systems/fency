@@ -1329,7 +1329,7 @@
 	"format_presets_more": "Altri formati nazionali",
 	"venue_quick_save": "Salva «{value1}» come sede riutilizzabile",
 	"rating_field": "Categoria",
-	"download_for_usfa": "Scarica per USA Fencing (CSV)",
+	"download_for_usfa": "Scarica categorie USA Fencing (CSV)",
 	"download_for_askfred": "Scarica per AskFRED (.frd)",
 	"results_other_federations": "Altri export federali",
 	"results_usfa_event_rating": "Classe gara: {value1} (non ufficiale)",
@@ -1491,7 +1491,7 @@
 	"results_action_print": "Stampa",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "Categorie USA Fencing (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "XML FIE",
 	"fency_overview_filter_all": "Tutte",
@@ -1831,5 +1831,14 @@
 	"pool_annulled": "Annullato",
 	"bronze_pending": "In attesa della finale per il terzo posto",
 	"redraw_pistes": "Le pedane assegnate restano legate al sorteggio precedente.",
-	"seed_count": "Iscritti con classifica"
+	"seed_count": "Iscritti con classifica",
+	"download_for_usfa_results": "Scarica per USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing richiede un numero tessera di 9 cifre per ogni atleta e arbitro prima del caricamento:",
+	"usfa_results_missing_fencer": "{value1} (atleta)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (atleta)",
+	"usfa_results_missing_referee": "{value1} (arbitro)",
+	"usfa_results_download_anyway": "Scarica comunque",
+	"usfa_results_exported": "{value1} gare esportate in {value2}.",
+	"usfa_results_tournament_button": "Esporta USA Fencing (.results)"
 }

@@ -1304,7 +1304,7 @@
 	"format_presets_more": "更多国家赛制",
 	"venue_quick_save": "将“{value1}”保存为可复用场馆",
 	"rating_field": "等级",
-	"download_for_usfa": "下载 USA Fencing 格式 (CSV)",
+	"download_for_usfa": "下载 USA Fencing 等级汇总 (CSV)",
 	"download_for_askfred": "下载 AskFRED 格式 (.frd)",
 	"results_other_federations": "其他协会导出格式",
 	"results_usfa_event_rating": "赛事等级：{value1}（非官方）",
@@ -1466,7 +1466,7 @@
 	"results_action_print": "打印",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "USA Fencing 等级汇总 (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "全部",
@@ -1801,5 +1801,14 @@
 	"pool_annulled": "已作废",
 	"bronze_pending": "季军赛待进行",
 	"redraw_pistes": "原有的剑道分配仅适用于上次抽签。",
-	"seed_count": "种子选手"
+	"seed_count": "种子选手",
+	"download_for_usfa_results": "下载 USA Fencing 结果文件 (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "上传至 USA Fencing 前，每位选手和裁判都需要填写 9 位会员编号：",
+	"usfa_results_missing_fencer": "{value1}（选手）",
+	"usfa_results_missing_fencer_event": "{value1} · {value2}（选手）",
+	"usfa_results_missing_referee": "{value1}（裁判）",
+	"usfa_results_download_anyway": "仍然下载",
+	"usfa_results_exported": "已将 {value1} 个项目导出到 {value2}。",
+	"usfa_results_tournament_button": "导出 USA Fencing (.results)"
 }

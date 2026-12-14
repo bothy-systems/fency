@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { ActionMenu, WeaponIcon } from '@fency/design/ui';
 	import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
+	import type { UsfaResultsOutput } from '@fency/rules/export';
+	import { usfaResultsFilename } from '@fency/rules/usfa';
 	import { tick } from 'svelte';
 	import type { CompetitionController } from './controllers/competition.svelte.ts';
 	import { phase } from './event/event-list.ts';
 	import { taskHash, type Readiness } from './event/readiness.ts';
+	import { buildCompetitionUsfaResults } from './event/team-export.ts';
+	import UsfaResultsNotice from './event/UsfaResultsNotice.svelte';
 	import type { Competition, CompetitionProgress } from './organizer.ts';
 	import { progressLine } from './competition-tab.ts';
 	import { useI18n } from './i18n/index.ts';
 	import Rename from './Rename.svelte';
+	import { saveWithReceipt } from './save.ts';
 	const { path: pagePath, title, t } = useI18n();
 	import type { LiveSchedule } from './live-schedule.ts';
 	import type { TimetableEntry } from '@fency/rules/schedule';
@@ -26,6 +31,48 @@
 		competition: Competition;
 	} = $props();
 	const events = $derived(ctrl.data?.events ?? []);
+	const isUsa = $derived((competition.country ?? '').trim().toUpperCase() === 'USA');
+	const hasFinishedUsfaEvents = $derived(
+		isUsa &&
+			ctrl.ready &&
+			events.some(
+				(e) =>
+					!e.uploaded &&
+					!isTeamEvent(e) &&
+					!isSparringFormat(e.format) &&
+					tasks.get(e.id)?.part === 'results'
+			)
+	);
+	let usfaPending = $state<{ filename: string; output: UsfaResultsOutput } | null>(null);
+	let usfaSaved = $state('');
+	async function saveUsfaResults(filename: string, output: UsfaResultsOutput) {
+		const state = await saveWithReceipt(filename, 'application/xml', output.xml);
+		if (state) {
+			usfaSaved = t('usfa_results_exported', {
+				value1: output.eventsExported,
+				value2: filename
+			});
+		}
+	}
+	async function exportTournamentUsfaResults() {
+		if (!ctrl.data) return;
+		const refs = ctrl.data.referees.map((ref) => ({
+			label: ref.name || ref.email,
+			nation: ref.nation,
+			club: ref.club,
+			licence: ref.licence,
+			category: ref.category
+		}));
+		const output = buildCompetitionUsfaResults(ctrl.log, competition, events, refs, title);
+		if (!output.eventsExported) return;
+		const filename = usfaResultsFilename(competition.name, competition.starts);
+		if (output.errors.length) {
+			usfaPending = { filename, output };
+			return;
+		}
+		usfaPending = null;
+		await saveUsfaResults(filename, output);
+	}
 	const attention = $derived(
 		events.filter((e) => tasks.get(e.id)?.attention || schedule.events.has(e.id)).length
 	);
@@ -69,10 +116,31 @@
 	);
 </script>
 
-<h2 id="events-title" class="tab-heading">
-	{t('events_8d14f6')}
-	{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
-</h2>
+<div class="events-head">
+	<h2 id="events-title" class="tab-heading">
+		{t('events_8d14f6')}
+		{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
+	</h2>
+	{#if hasFinishedUsfaEvents}
+		<button type="button" class="button quiet" onclick={exportTournamentUsfaResults}>
+			{t('usfa_results_tournament_button')}
+		</button>
+	{/if}
+</div>
+{#if usfaSaved}<p class="hint" aria-live="polite">{usfaSaved}</p>{/if}
+{#if usfaPending}
+	<UsfaResultsNotice
+		issues={usfaPending.output.errors}
+		showEvent
+		onDownloadAnyway={() => {
+			if (!usfaPending) return;
+			const { filename, output } = usfaPending;
+			usfaPending = null;
+			void saveUsfaResults(filename, output);
+		}}
+		onDismiss={() => (usfaPending = null)}
+	/>
+{/if}
 {#if options.length > 1}<div class="views" role="group" aria-labelledby="events-title">
 		{#each options as option (option.key)}
 			<button
@@ -199,6 +267,17 @@
 {/if}
 
 <style>
+	.events-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-bottom: var(--space-2);
+	}
+	.events-head :global(.tab-heading) {
+		margin-bottom: 0;
+	}
 	.slot {
 		display: block;
 		font-size: var(--text-sm);

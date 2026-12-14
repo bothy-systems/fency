@@ -1306,7 +1306,7 @@
 	"format_presets_more": "その他の各国形式",
 	"venue_quick_save": "「{value1}」を再利用可能な会場として保存",
 	"rating_field": "レーティング",
-	"download_for_usfa": "USA Fencing用CSVをダウンロード",
+	"download_for_usfa": "USA Fencing レーティング一覧をダウンロード (CSV)",
 	"download_for_askfred": "AskFRED用ファイルをダウンロード (.frd)",
 	"results_other_federations": "その他の連盟向けエクスポート",
 	"results_usfa_event_rating": "大会レーティング：{value1}（非公式）",
@@ -1468,7 +1468,7 @@
 	"results_action_print": "印刷",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "USA Fencing レーティング (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "すべて",
@@ -1807,5 +1807,14 @@
 	"pool_annulled": "無効",
 	"bronze_pending": "3位決定戦待ち",
 	"redraw_pistes": "以前のピスト割り当ては元の抽選にのみ適用されます。",
-	"seed_count": "シード選手"
+	"seed_count": "シード選手",
+	"download_for_usfa_results": "USA Fencing用ファイルをダウンロード (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing へのアップロードには、すべての選手と審判の9桁の会員番号が必要です:",
+	"usfa_results_missing_fencer": "{value1} (選手)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (選手)",
+	"usfa_results_missing_referee": "{value1} (審判)",
+	"usfa_results_download_anyway": "そのままダウンロード",
+	"usfa_results_exported": "{value1}種目を {value2} に書き出しました。",
+	"usfa_results_tournament_button": "USA Fencing 書き出し (.results)"
 }

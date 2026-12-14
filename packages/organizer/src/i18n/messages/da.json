@@ -1329,7 +1329,7 @@
 	"format_presets_more": "Flere nationale formater",
 	"venue_quick_save": "Gem “{value1}” som et genanvendeligt stævnested",
 	"rating_field": "Rating",
-	"download_for_usfa": "Download til USA Fencing (CSV)",
+	"download_for_usfa": "Download USA Fencing-ratings (CSV)",
 	"download_for_askfred": "Download til AskFRED (.frd)",
 	"results_other_federations": "Andre forbundseksportformater",
 	"results_usfa_event_rating": "Rækkerating: {value1} (uofficiel)",
@@ -1491,7 +1491,7 @@
 	"results_action_print": "Udskriv",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "USA Fencing ratings (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "Alle",
@@ -1831,5 +1831,14 @@
 	"pool_annulled": "Annulleret",
 	"bronze_pending": "Kampen om tredjepladsen mangler",
 	"redraw_pistes": "Tidligere pistetildelinger hører til den gamle lodtrækning.",
-	"seed_count": "Seedede deltagere"
+	"seed_count": "Seedede deltagere",
+	"download_for_usfa_results": "Download til USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing kræver et 9-cifret medlemsnummer for hver fægter og dommer før upload:",
+	"usfa_results_missing_fencer": "{value1} (fægter)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (fægter)",
+	"usfa_results_missing_referee": "{value1} (dommer)",
+	"usfa_results_download_anyway": "Download alligevel",
+	"usfa_results_exported": "Eksporterede {value1} rækker til {value2}.",
+	"usfa_results_tournament_button": "Eksporter USA Fencing (.results)"
 }

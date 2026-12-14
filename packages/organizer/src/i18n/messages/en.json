@@ -1332,7 +1332,7 @@
 	"format_presets_more": "More national formats",
 	"venue_quick_save": "Save “{value1}” as a reusable venue",
 	"rating_field": "Rating",
-	"download_for_usfa": "Download for USA Fencing (CSV)",
+	"download_for_usfa": "Download USA Fencing ratings (CSV)",
 	"download_for_askfred": "Download for AskFRED (.frd)",
 	"results_other_federations": "Other federation exports",
 	"results_usfa_event_rating": "Event rating: {value1} (unofficial)",
@@ -1494,7 +1494,7 @@
 	"results_action_print": "Print",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "USA Fencing ratings CSV",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "All",
@@ -1834,5 +1834,14 @@
 	"pool_annulled": "Annulled",
 	"bronze_pending": "Third-place bout pending",
 	"redraw_pistes": "The previous piste assignments stay with the old draw.",
-	"seed_count": "Seeded entries"
+	"seed_count": "Seeded entries",
+	"download_for_usfa_results": "Download for USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing requires a 9-digit member number for every fencer and referee before uploading:",
+	"usfa_results_missing_fencer": "{value1} (fencer)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (fencer)",
+	"usfa_results_missing_referee": "{value1} (referee)",
+	"usfa_results_download_anyway": "Download anyway",
+	"usfa_results_exported": "Exported {value1} events to {value2}.",
+	"usfa_results_tournament_button": "Export USA Fencing (.results)"
 }

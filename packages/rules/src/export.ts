@@ -13,7 +13,13 @@ import {
 	type standings,
 	type tableau
 } from './competition.ts';
-import { evaluateUsfaEvent, normalizeClassification, parseClassification } from './usfa.ts';
+import {
+	evaluateUsfaEvent,
+	normalizeClassification,
+	normalizeUsfaMemberNum,
+	parseClassification,
+	usfaEventCode
+} from './usfa.ts';
 import type { RefereeUsageRow } from './referee-draw.ts';
 
 type Pools = NonNullable<ReturnType<typeof pools>>;
@@ -1583,6 +1589,361 @@ export function askFredTeamFrd(
 		) +
 		'\n'
 	);
+}
+
+/**
+ * Formats a 4-space indented XML element:
+ * attributes with `null`/`undefined` are omitted, empty strings `""` are preserved, and empty
+ * elements self-close with ` />`.
+ */
+function usfaElement(name: string, attributes: Attributes, children: string[] = []): string {
+	const attrs = Object.entries(attributes)
+		.filter(([, value]) => value !== null && value !== undefined)
+		.map(([key, value]) => ` ${key}="${escape(String(value))}"`)
+		.join('');
+	if (!children.length) return `<${name}${attrs} />`;
+	const inside = children.map((child) => child.replaceAll(/^/gm, '    ')).join('\n');
+	return `<${name}${attrs}>\n${inside}\n</${name}>`;
+}
+
+export type UsfaResultsEventInput = {
+	competition: { name: string; venue: string; starts: string; ends?: string };
+	event: {
+		id: string;
+		weapon: 'foil' | 'epee' | 'sabre';
+		gender: 'men' | 'women' | 'mixed';
+		category: string;
+		mode?: 'standing' | 'seated';
+		isTeam?: boolean;
+		title?: string;
+		/** Optional USA Fencing registration XML EventID (regional/national events). */
+		externalId?: string;
+	};
+	rounds: Pools[];
+	table: Tableau | null;
+	results: Standings;
+	allStages?: EventStage[];
+};
+
+export type UsfaValidationIssue = {
+	kind: 'no-events' | 'missing-fencer-id' | 'missing-referee-id' | 'team-skipped';
+	eventTitle?: string;
+	personName?: string;
+	licence?: string;
+};
+
+export type UsfaResultsOptions = {
+	/** Optional USA Fencing registration XML TournamentID (regional/national events). */
+	tournamentId?: string;
+	/** Source attribute on `<FencingResults>` (defaults to `"Fency"`). */
+	source?: string;
+	/** Referee roster with licences so pool/DE assignments resolve to 9-digit USFA IDs. */
+	referees?: ExportReferee[];
+	/** Override calendar year for earned rating suffixes (defaults to competition start year). */
+	year?: number;
+};
+
+export type UsfaResultsOutput = {
+	xml: string;
+	errors: UsfaValidationIssue[];
+	eventsExported: number;
+	refereesExported: number;
+};
+
+/**
+ * Exports one or more finished individual events in USA Fencing's `.results` XML format
+ * (`<FencingResults Version="2.0">`).
+ * Validates 9-digit USA Fencing member numbers for every fencer and used referee, returning
+ * any missing-ID issues alongside the serialized XML so callers can warn before upload.
+ */
+export function usfaResultsXml(
+	events: readonly UsfaResultsEventInput[],
+	options: UsfaResultsOptions = {}
+): UsfaResultsOutput {
+	const errors: UsfaValidationIssue[] = [];
+	const reportedMissing = new Set<string>();
+	const refereeLookup = new Map(
+		(options.referees ?? []).map((ref) => [printed(ref.label).toLowerCase(), ref])
+	);
+	const usedReferees = new Map<string, { label: string; memberNum: string }>();
+
+	const resolveFencerMemberNum = (fencer: Fencer, eventTitle?: string): string => {
+		const valid = normalizeUsfaMemberNum(fencer.licence);
+		if (valid) return valid;
+		const key = `fencer:${fencer.id}:${fencer.family}:${fencer.given}`;
+		if (!reportedMissing.has(key)) {
+			reportedMissing.add(key);
+			errors.push({
+				kind: 'missing-fencer-id',
+				eventTitle,
+				personName: fencer.name || `${fencer.given} ${fencer.family}`.trim(),
+				licence: fencer.licence
+			});
+		}
+		return '';
+	};
+
+	const resolveBoutReferee = (raw: string, tag: string): string | null => {
+		const label = printed(raw);
+		if (!label) return null;
+		const key = label.toLowerCase();
+		const info = refereeLookup.get(key);
+		const valid = normalizeUsfaMemberNum(info?.licence);
+		if (!valid) {
+			const missingKey = `referee:${key}`;
+			if (!reportedMissing.has(missingKey)) {
+				reportedMissing.add(missingKey);
+				errors.push({
+					kind: 'missing-referee-id',
+					personName: label,
+					licence: info?.licence ?? ''
+				});
+			}
+		}
+		if (!usedReferees.has(key)) {
+			usedReferees.set(key, { label, memberNum: valid ?? '' });
+		}
+		return usfaElement(tag, { MemberNum: valid ?? '' });
+	};
+
+	const eventNodes: string[] = [];
+
+	for (const input of events) {
+		const eventTitle = input.event.title ?? input.event.category;
+		if (input.event.isTeam) {
+			errors.push({ kind: 'team-skipped', eventTitle });
+			continue;
+		}
+		const { phases, left } = collectIndividualData(
+			input.rounds,
+			input.table,
+			input.results,
+			input.allStages
+		);
+		const eventYear =
+			options.year ?? (Number(input.competition.starts.slice(0, 4)) || new Date().getUTCFullYear());
+		const startedUnplaced = input.results.unplaced.filter((row) => {
+			const code = left.get(row.fencer.id);
+			return code === 'E' || code === 'A';
+		});
+		const usfa = evaluateUsfaEvent(
+			input.results.places.map(({ place, fencer }) => ({
+				id: fencer.id,
+				place,
+				rating: fencer.rating ?? null
+			})),
+			{
+				year: eventYear,
+				category: input.event.category,
+				totalCompetitors: input.results.places.length + startedUnplaced.length
+			}
+		);
+
+		const resultNodes: string[] = [
+			...input.results.places.map(({ place, fencer }) => {
+				const earned = usfa.earned.get(fencer.id);
+				return usfaElement('Result', {
+					Place: String(place),
+					MemberNum: resolveFencerMemberNum(fencer, eventTitle),
+					LastName: fencer.family.toUpperCase(),
+					FirstName: fencer.given,
+					Earned: earned ?? null
+				});
+			}),
+			...startedUnplaced.map(({ fencer }) => {
+				const code = left.get(fencer.id);
+				return usfaElement('Result', {
+					Place: code === 'E' ? 'EXC' : 'DNF',
+					MemberNum: resolveFencerMemberNum(fencer, eventTitle),
+					LastName: fencer.family.toUpperCase(),
+					FirstName: fencer.given
+				});
+			})
+		];
+
+		const renderElimBout = (
+			bout: Tableau['tables'][number]['bouts'][number],
+			boutNum: number
+		): string | null => {
+			if (!bout.top && !bout.bottom) return null;
+			const top = bout.top;
+			const bottom = bout.bottom;
+			const isTopBye = !top;
+			const isBottomBye = !bottom;
+			const outSide = bout.out && bout.winner ? (bout.winner === 'top' ? 'bottom' : 'top') : null;
+			const outCode = bout.out === 'excluded' ? 'EXC' : 'MED';
+
+			const renderSide = (
+				tag: 'Competitor1' | 'Competitor2',
+				side: 'top' | 'bottom',
+				entry: Tableau['tables'][number]['bouts'][number]['top'],
+				otherIsBye: boolean,
+				hitsIndex: 0 | 1
+			): string => {
+				if (!entry) return usfaElement(tag, { Status: 'BYE' });
+				const memberNum = resolveFencerMemberNum(entry.fencer, eventTitle);
+				if (outSide === side) {
+					return usfaElement(tag, { MemberNum: memberNum, Status: outCode });
+				}
+				if (otherIsBye || outSide !== null) {
+					return usfaElement(tag, { MemberNum: memberNum });
+				}
+				if (!bout.winner) {
+					return usfaElement(tag, { MemberNum: memberNum, Score: '', Status: '' });
+				}
+				return usfaElement(tag, {
+					MemberNum: memberNum,
+					Score: String(bout.hits?.[hitsIndex] ?? 0),
+					Status: bout.winner === side ? 'V' : 'D'
+				});
+			};
+
+			const refNames = [
+				printed(bout.where.referee),
+				...(bout.where.assistants ?? []).map((a) => printed(a.referee))
+			].filter(Boolean);
+			const uniqueRefs = [...new Set(refNames)].slice(0, 4);
+			const refNodes = uniqueRefs
+				.map((name, idx) => resolveBoutReferee(name, `Referee${idx + 1}`))
+				.filter((node): node is string => node !== null);
+
+			return usfaElement('Bout', { BoutNum: String(boutNum) }, [
+				renderSide('Competitor1', 'top', top, isBottomBye, 0),
+				renderSide('Competitor2', 'bottom', bottom, isTopBye, 1),
+				...refNodes
+			]);
+		};
+
+		const roundNodes: string[] = [];
+		for (const [phaseIndex, phase] of phases.entries()) {
+			const roundNum = phaseIndex + 1;
+			if (phase.kind === 'pools') {
+				const drawn = phase.drawn;
+				const next = phases[phaseIndex + 1];
+				const numPromoted = next ? phaseParticipants(next).length : drawn.ranking.length;
+				const poolNodes = drawn.pools.map((pool, poolIndex) => {
+					const active = pool.fencers.filter((fencer) => !fencer.out);
+					const positionOf = new Map(active.map((fencer, idx) => [fencer.id, idx + 1]));
+					const boutNodes = pool.bouts.flatMap((bout) => {
+						if (bout.annulled || bout.right.out || bout.left.out) return [];
+						const pos1 = positionOf.get(bout.right.id);
+						const pos2 = positionOf.get(bout.left.id);
+						if (!pos1 || !pos2) return [];
+						const c1 = usfaElement('Competitor1', {
+							PoolPosition: String(pos1),
+							MemberNum: resolveFencerMemberNum(bout.right, eventTitle),
+							Score: bout.result ? String(bout.result.hits[0]) : '',
+							Status: bout.result ? (bout.result.winner === 'right' ? 'V' : 'D') : ''
+						});
+						const c2 = usfaElement('Competitor2', {
+							PoolPosition: String(pos2),
+							MemberNum: resolveFencerMemberNum(bout.left, eventTitle),
+							Score: bout.result ? String(bout.result.hits[1]) : '',
+							Status: bout.result ? (bout.result.winner === 'left' ? 'V' : 'D') : ''
+						});
+						return [usfaElement('Bout', {}, [c1, c2])];
+					});
+					const ref1Name = printed(pool.where.referee);
+					const ref2Raw = pool.second ? printed(pool.second.where.referee) : '';
+					const ref2Name =
+						ref2Raw && ref2Raw.toLowerCase() !== ref1Name.toLowerCase() ? ref2Raw : '';
+					const poolRefNodes = [
+						resolveBoutReferee(ref1Name, 'Referee1'),
+						resolveBoutReferee(ref2Name, 'Referee2')
+					].filter((node): node is string => node !== null);
+
+					return usfaElement('Pool', { PoolNum: poolIndex + 1 }, [
+						usfaElement('Bouts', {}, boutNodes),
+						...poolRefNodes
+					]);
+				});
+				roundNodes.push(
+					usfaElement(
+						'Round',
+						{ RoundNum: roundNum, RoundType: 'Pool', NumPromoted: String(numPromoted) },
+						[usfaElement('Pools', {}, poolNodes)]
+					)
+				);
+			} else {
+				const made = phase.table;
+				const deTables: string[] = [];
+				const mainTables = [...made.tables];
+				if (made.final.length && !mainTables.some((t) => t.size === 2)) {
+					mainTables.push(...made.final);
+				}
+				for (const round of mainTables) {
+					const bouts = round.bouts
+						.map((bout, idx) => renderElimBout(bout, idx + 1))
+						.filter((node): node is string => node !== null);
+					if (bouts.length) {
+						deTables.push(
+							usfaElement('DETable', { TableName: `T${round.size}` }, [
+								usfaElement('Bouts', {}, bouts)
+							])
+						);
+					}
+				}
+				if (made.third) {
+					const thirdBout = renderElimBout(made.third, 1);
+					if (thirdBout) {
+						deTables.push(
+							usfaElement('DETable', { TableName: 'FO3' }, [usfaElement('Bouts', {}, [thirdBout])])
+						);
+					}
+				}
+				roundNodes.push(
+					usfaElement('Round', { RoundNum: roundNum, RoundType: 'DE' }, [
+						usfaElement('DETables', {}, deTables)
+					])
+				);
+			}
+		}
+
+		eventNodes.push(
+			usfaElement(
+				'Event',
+				{
+					EventID: options.tournamentId && input.event.externalId ? input.event.externalId : null,
+					EventCode: usfaEventCode(input.event),
+					IsTeam: 'false'
+				},
+				[usfaElement('FinalResults', {}, resultNodes), usfaElement('RoundScores', {}, roundNodes)]
+			)
+		);
+	}
+
+	if (!eventNodes.length) {
+		errors.push({ kind: 'no-events' });
+	}
+
+	const refereeNodes = [...usedReferees.values()].map(({ label, memberNum }) => {
+		const parsed = names(label);
+		return usfaElement('Referee', {
+			MemberNum: memberNum,
+			LastName: parsed.family.toUpperCase(),
+			FirstName: parsed.given
+		});
+	});
+
+	const xml =
+		'<?xml version="1.0" encoding="utf-8"?>\n' +
+		usfaElement(
+			'FencingResults',
+			{
+				Version: '2.0',
+				Source: options.source ?? 'Fency',
+				TournamentID: options.tournamentId ?? null
+			},
+			[usfaElement('Events', {}, eventNodes), usfaElement('Referees', {}, refereeNodes)]
+		) +
+		'\n';
+
+	return {
+		xml,
+		errors,
+		eventsExported: eventNodes.length,
+		refereesExported: refereeNodes.length
+	};
 }
 
 /**

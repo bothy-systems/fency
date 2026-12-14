@@ -1329,7 +1329,7 @@
 	"format_presets_more": "Meer nationale formats",
 	"venue_quick_save": "“{value1}” opslaan als herbruikbare locatie",
 	"rating_field": "Classificatie",
-	"download_for_usfa": "Download voor USA Fencing (CSV)",
+	"download_for_usfa": "USA Fencing-classificaties downloaden (CSV)",
 	"download_for_askfred": "Download voor AskFRED (.frd)",
 	"results_other_federations": "Overige bondsexports",
 	"results_usfa_event_rating": "Toernooiklasse: {value1} (onofficieel)",
@@ -1491,7 +1491,7 @@
 	"results_action_print": "Afdrukken",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "USA Fencing classificaties (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "Alle",
@@ -1831,5 +1831,14 @@
 	"pool_annulled": "Geannuleerd",
 	"bronze_pending": "Partij om de derde plaats volgt nog",
 	"redraw_pistes": "De vorige baantoewijzingen blijven bij de oude loting.",
-	"seed_count": "Geplaatste deelnemers"
+	"seed_count": "Geplaatste deelnemers",
+	"download_for_usfa_results": "Download voor USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing vereist een 9-cijferig lidnummer voor elke schermer en scheidsrechter vóór het uploaden:",
+	"usfa_results_missing_fencer": "{value1} (schermer)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (schermer)",
+	"usfa_results_missing_referee": "{value1} (scheidsrechter)",
+	"usfa_results_download_anyway": "Toch downloaden",
+	"usfa_results_exported": "{value1} onderdelen geëxporteerd naar {value2}.",
+	"usfa_results_tournament_button": "Exporteer USA Fencing (.results)"
 }

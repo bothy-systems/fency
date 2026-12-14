@@ -5,7 +5,10 @@ import {
 	compareClassification,
 	evaluateUsfaEvent,
 	normalizeClassification,
-	parseClassification
+	normalizeUsfaMemberNum,
+	parseClassification,
+	usfaEventCode,
+	usfaResultsFilename
 } from './usfa.ts';
 
 test('normalizeClassification and parseClassification handle standard USA Fencing formats', () => {
@@ -129,4 +132,42 @@ test('AskFRED CSV Rating column is auto-detected and seeds national points, then
 	assert.equal(preview.get('rohan'), 2);
 	assert.equal(preview.get('maya'), 3);
 	assert.equal(preview.has('hannah'), false);
+});
+
+test('normalizeUsfaMemberNum validates 9-digit USFA IDs and strips USA/USFA prefixes', () => {
+	assert.equal(normalizeUsfaMemberNum('100123456'), '100123456');
+	assert.equal(normalizeUsfaMemberNum('USA100123456'), '100123456');
+	assert.equal(normalizeUsfaMemberNum('USFA-100 123 456'), '100123456');
+	assert.equal(normalizeUsfaMemberNum('12345'), null);
+	assert.equal(normalizeUsfaMemberNum('GBR100123456'), null);
+	assert.equal(normalizeUsfaMemberNum(''), null);
+});
+
+test('usfaEventCode formats USA Fencing event code prefixes, genders, and weapons', () => {
+	assert.equal(usfaEventCode({ weapon: 'foil', gender: 'men', category: 'Open' }), 'D1AMF');
+	assert.equal(usfaEventCode({ weapon: 'epee', gender: 'women', category: 'Div I-A' }), 'D1AWE');
+	assert.equal(usfaEventCode({ weapon: 'sabre', gender: 'mixed', category: 'Div II' }), 'DV2XS');
+	assert.equal(usfaEventCode({ weapon: 'foil', gender: 'women', category: 'Div III' }), 'DV3WF');
+	assert.equal(usfaEventCode({ weapon: 'epee', gender: 'men', category: 'Senior' }), 'SNRME');
+	assert.equal(usfaEventCode({ weapon: 'sabre', gender: 'women', category: 'Junior' }), 'U20WS');
+	assert.equal(usfaEventCode({ weapon: 'foil', gender: 'mixed', category: 'Cadet' }), 'U17XF');
+	assert.equal(usfaEventCode({ weapon: 'epee', gender: 'men', category: 'Y14' }), 'Y14ME');
+	assert.equal(usfaEventCode({ weapon: 'foil', gender: 'women', category: 'Vet 50' }), 'V50WF');
+	assert.equal(usfaEventCode({ weapon: 'sabre', gender: 'men', category: 'Veteran' }), 'VETMS');
+	assert.equal(
+		usfaEventCode({ weapon: 'foil', gender: 'mixed', category: 'Open', mode: 'seated' }),
+		'CHRXF'
+	);
+	assert.equal(
+		usfaEventCode({ weapon: 'epee', gender: 'men', category: 'Senior', isTeam: true }),
+		'STMME'
+	);
+});
+
+test('usfaResultsFilename formats USFAResults_<date>_<Name>.results filenames', () => {
+	assert.equal(
+		usfaResultsFilename('Fall Open & ROC', '2026-10-18'),
+		'USFAResults_2026Oct18_FallOpenROC.results'
+	);
+	assert.equal(usfaResultsFilename('Local Event'), 'USFAResults_LocalEvent.results');
 });

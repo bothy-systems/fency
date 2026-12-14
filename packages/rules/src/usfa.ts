@@ -391,3 +391,105 @@ export function evaluateUsfaEvent(
 		earned
 	};
 }
+
+/**
+ * Extracts a valid 9-digit USA Fencing member number (stripping whitespace, hyphens, or a leading
+ * `USA`/`USFA` prefix), or returns `null` if missing or malformed.
+ */
+export function normalizeUsfaMemberNum(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const cleaned = raw
+		.trim()
+		.replace(/^(?:USFA|USA)[\s-]*/i, '')
+		.replaceAll(/[\s-]+/g, '');
+	return /^\d{9}$/.test(cleaned) ? cleaned : null;
+}
+
+const USFA_GENDERS = { men: 'M', women: 'W', mixed: 'X' } as const;
+const USFA_WEAPONS = { foil: 'F', epee: 'E', sabre: 'S' } as const;
+
+function individualEventPrefix(category: string, mode?: 'standing' | 'seated'): string {
+	const raw = category.trim();
+	if (
+		mode === 'seated' ||
+		/\b(wheelchair|seated|para|parafencing|cat(?:egory)?\s*[abc])\b/i.test(raw)
+	) {
+		return 'CHR';
+	}
+	// Check Div I-A before Div I, and Div III before Div II / Div I.
+	if (/\b(div(?:ision)?\s*(?:i|1)\s*-?\s*a|d1a)\b/i.test(raw)) return 'D1A';
+	if (/\b(div(?:ision)?\s*(?:iii|3)|dv3)\b/i.test(raw)) return 'DV3';
+	if (/\b(div(?:ision)?\s*(?:ii|2)|dv2)\b/i.test(raw)) return 'DV2';
+	if (/\b(div(?:ision)?\s*(?:i|1)|dv1)\b/i.test(raw)) return 'DV1';
+	const youth = /\b(?:y|youth|u(?:nder)?)\s*-?\s*(8|10|12|14)\b/i.exec(raw);
+	if (youth?.[1]) return `Y${youth[1]}`;
+	if (/\b(cadet|cdt|u(?:nder)?\s*-?\s*17)\b/i.test(raw)) return 'U17';
+	if (/\b(junior|jr|u(?:nder)?\s*-?\s*20)\b/i.test(raw)) return 'U20';
+	const vetAge = /\b(?:vet(?:eran)?|v)\s*-?\s*(40|50|60|70|80)\b/i.exec(raw);
+	if (vetAge?.[1]) return `V${vetAge[1]}`;
+	if (/\b(vet(?:eran)?s?)\b/i.test(raw)) return 'VET';
+	if (/\bopen\b/i.test(raw)) return 'D1A';
+	if (/\b(senior|sr)\b/i.test(raw)) return 'SNR';
+	return 'D1A';
+}
+
+function teamEventPrefix(category: string): string {
+	const raw = category.trim();
+	if (/\b(cadet|cdt|u(?:nder)?\s*-?\s*1[67])\b/i.test(raw)) return 'CTM';
+	if (/\b(junior|jr|u(?:nder)?\s*-?\s*(?:19|20))\b/i.test(raw)) return 'JTM';
+	if (/\b(vet(?:eran)?s?|v\s*-?\s*(?:40|50|60|70|80))\b/i.test(raw)) return 'VTM';
+	if (/\b(?:y|youth|u(?:nder)?)\s*-?\s*14\b/i.test(raw)) return '14TM';
+	if (/\b(?:y|youth|u(?:nder)?)\s*-?\s*10\b/i.test(raw)) return '10TM';
+	return 'STM';
+}
+
+/**
+ * Builds the USA Fencing `EventCode` attribute used in `.results` XML files (e.g. `D1AMF`,
+ * `DV2WE`, `U17XS`, `Y14MF`, `VETWE`, `STMMF`).
+ */
+export function usfaEventCode(event: {
+	weapon: 'foil' | 'epee' | 'sabre';
+	gender: 'men' | 'women' | 'mixed';
+	category: string;
+	mode?: 'standing' | 'seated';
+	isTeam?: boolean;
+}): string {
+	const prefix = event.isTeam
+		? teamEventPrefix(event.category)
+		: individualEventPrefix(event.category, event.mode);
+	return `${prefix}${USFA_GENDERS[event.gender]}${USFA_WEAPONS[event.weapon]}`.toUpperCase();
+}
+
+const USFA_MONTHS = [
+	'',
+	'Jan',
+	'Feb',
+	'Mar',
+	'Apr',
+	'May',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dec'
+];
+
+/**
+ * Formats a USA Fencing `.results` filename (`USFAResults_<YYYY><Mon><DD>_<Name>.results`).
+ */
+export function usfaResultsFilename(name: string, starts?: string): string {
+	const clean = name
+		.trim()
+		.split(/\s+/)
+		.map((part) => {
+			const alnum = part.replaceAll(/[^A-Za-z0-9]/g, '');
+			return alnum ? alnum.slice(0, 1).toUpperCase() + alnum.slice(1) : '';
+		})
+		.join('');
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(starts?.trim() ?? '');
+	const month = match?.[2] ? USFA_MONTHS[Number(match[2])] : '';
+	const datePrefix = match && month ? `${match[1]}${month}${match[3]}_` : '';
+	return `USFAResults_${datePrefix}${clean || 'Tournament'}.results`;
+}

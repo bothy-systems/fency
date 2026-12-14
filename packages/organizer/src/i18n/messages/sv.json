@@ -1330,7 +1330,7 @@
 	"format_presets_more": "Fler nationella format",
 	"venue_quick_save": "Spara ”{value1}” som återanvändbar tävlingsplats",
 	"rating_field": "Rating",
-	"download_for_usfa": "Ladda ner för USA Fencing (CSV)",
+	"download_for_usfa": "Ladda ner USA Fencing-klassificeringar (CSV)",
 	"download_for_askfred": "Ladda ner för AskFRED (.frd)",
 	"results_other_federations": "Övriga förbundsexporter",
 	"results_usfa_event_rating": "Klassrating: {value1} (inofficiell)",
@@ -1492,7 +1492,7 @@
 	"results_action_print": "Skriv ut",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "USA Fencing klassificeringar (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "Alla",
@@ -1832,5 +1832,14 @@
 	"pool_annulled": "Annullerad",
 	"bronze_pending": "Matchen om tredje plats återstår",
 	"redraw_pistes": "Tidigare pisttilldelningar hör till den gamla lottningen.",
-	"seed_count": "Seedade deltagare"
+	"seed_count": "Seedade deltagare",
+	"download_for_usfa_results": "Ladda ner för USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "USA Fencing kräver ett 9-siffrigt medlemsnummer för varje fäktare och domare före uppladdning:",
+	"usfa_results_missing_fencer": "{value1} (fäktare)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (fäktare)",
+	"usfa_results_missing_referee": "{value1} (domare)",
+	"usfa_results_download_anyway": "Ladda ner ändå",
+	"usfa_results_exported": "Exporterade {value1} klasser till {value2}.",
+	"usfa_results_tournament_button": "Exportera USA Fencing (.results)"
 }

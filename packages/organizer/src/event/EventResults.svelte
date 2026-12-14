@@ -12,12 +12,20 @@
 		standings
 	} from '@fency/rules/competition';
 	import { slug, title as canonicalTitle } from '@fency/rules/events';
+	import type { UsfaResultsOutput } from '@fency/rules/export';
 	import type { State } from '@fency/rules/kept';
+	import { usfaResultsFilename } from '@fency/rules/usfa';
 	import { saveWithReceipt } from '../save.ts';
 	import type { EventData } from './Event.svelte';
 
 	import Results from './Results.svelte';
-	import { buildEventAudit, buildEventFrd, buildEventXml } from './team-export.ts';
+	import {
+		buildEventAudit,
+		buildEventFrd,
+		buildEventUsfaResults,
+		buildEventXml
+	} from './team-export.ts';
+	import UsfaResultsNotice from './UsfaResultsNotice.svelte';
 
 	let {
 		closeout,
@@ -57,6 +65,7 @@
 		new Map([
 			['csv', t('results_action_csv')],
 			['british-fencing.csv', t('results_action_sport80')],
+			['results', t('results_action_usfa_results')],
 			['askfred.frd', t('results_action_askfred')],
 			['usafencing.csv', t('results_action_usfa')],
 			['xml', t('results_action_fie_xml')],
@@ -65,6 +74,11 @@
 	);
 	type Receipt = { revision: string; state: 'saved' | 'requested' };
 	let files = $state<Record<string, Receipt>>({});
+	let usfaPending = $state<{ filename: string; output: UsfaResultsOutput } | null>(null);
+	$effect(() => {
+		void revision;
+		usfaPending = null;
+	});
 	const saved = $derived.by(() => {
 		const current = Object.entries(files).filter(([, receipt]) => receipt.revision === revision);
 		const list = (state: Receipt['state']) =>
@@ -90,6 +104,33 @@
 		);
 		if (state && version === revision) files[ending] = { revision: version, state };
 	}
+	async function saveUsfaFile(filename: string, xml: string) {
+		const version = revision;
+		const state = await saveWithReceipt(filename, 'application/xml', xml);
+		if (state && version === revision) files.results = { revision: version, state };
+	}
+	async function exportUsfaResults() {
+		if (!results) return;
+		const eventTitle = title(data.event);
+		const output = buildEventUsfaResults(
+			data,
+			eventTitle,
+			poolStages,
+			deStages,
+			eventStages,
+			results
+		);
+		const filename = usfaResultsFilename(
+			`${data.competition.name} ${canonicalTitle(data.event)}`,
+			data.competition.starts
+		);
+		if (output.errors.length) {
+			usfaPending = { filename, output };
+			return;
+		}
+		usfaPending = null;
+		await saveUsfaFile(filename, output.xml);
+	}
 </script>
 
 <Results
@@ -105,6 +146,7 @@
 	csv={(text) => download('csv', 'text/csv', text)}
 	sport80={(text) => download('british-fencing.csv', 'text/csv', text, '-')}
 	usfa={(text) => download('usafencing.csv', 'text/csv', text, '-')}
+	usfaResults={isSparring || isTeam ? undefined : exportUsfaResults}
 	frd={isSparring
 		? undefined
 		: () =>
@@ -133,4 +175,19 @@
 					'text/plain',
 					buildEventAudit(data, title(data.event), eventStages, given, results, entered)
 				)}
-/>
+>
+	{#snippet notice()}
+		{#if usfaPending}
+			<UsfaResultsNotice
+				issues={usfaPending.output.errors}
+				onDownloadAnyway={() => {
+					if (!usfaPending) return;
+					const { filename, output } = usfaPending;
+					usfaPending = null;
+					void saveUsfaFile(filename, output.xml);
+				}}
+				onDismiss={() => (usfaPending = null)}
+			/>
+		{/if}
+	{/snippet}
+</Results>

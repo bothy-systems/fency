@@ -13,6 +13,7 @@
 	let {
 		bronzePending = false,
 		closeout,
+		notice,
 		warning,
 		results,
 		saved = '',
@@ -23,12 +24,14 @@
 		csv,
 		sport80,
 		usfa,
+		usfaResults,
 		frd,
 		xml,
 		audit
 	}: {
 		bronzePending?: boolean;
 		closeout?: Snippet;
+		notice?: Snippet;
 		warning?: string;
 		saved?: string;
 		results: ReturnType<typeof standings>;
@@ -40,8 +43,10 @@
 		csv: (text: string) => unknown;
 		/** Given the British Fencing Sport:80 CSV text, to hand to the browser as a file. */
 		sport80: (text: string) => unknown;
-		/** Given the USA Fencing results CSV text, to hand to the browser as a file. */
+		/** Given the USA Fencing ratings summary CSV text, to hand to the browser as a file. */
 		usfa?: (text: string) => unknown;
+		/** Download the event as an official USA Fencing .results XML file. */
+		usfaResults?: () => unknown;
 		/** Download the event as an AskFRED .frd results XML file. */
 		frd?: () => unknown;
 		xml?: () => unknown;
@@ -151,6 +156,15 @@
 										{t('results_action_sport80')}
 									</button>
 								{:else if isUsa}
+									{#if usfaResults}
+										<button
+											type="button"
+											aria-label={t('download_for_usfa_results')}
+											onclick={usfaResults}
+										>
+											{t('results_action_usfa_results')}
+										</button>
+									{/if}
 									{#if frd}
 										<button type="button" aria-label={t('download_for_askfred')} onclick={frd}>
 											{t('results_action_askfred')}
@@ -175,7 +189,7 @@
 									<button type="button" onclick={audit}>{t('results_dt_audit_report')}</button>
 								{/if}
 
-								{#if !isGbr || (!isUsa && (frd || usfa))}<small class="other"
+								{#if !isGbr || (!isUsa && (usfaResults || frd || usfa))}<small class="other"
 										>{t('results_other_federations')}</small
 									>{/if}
 								{#if !isGbr}
@@ -185,6 +199,15 @@
 										onclick={() => sport80(sport80Csv(results))}
 									>
 										{t('download_for_sport80')}
+									</button>
+								{/if}
+								{#if !isUsa && usfaResults}
+									<button
+										type="button"
+										aria-label={t('download_for_usfa_results')}
+										onclick={usfaResults}
+									>
+										{t('download_for_usfa_results')}
 									</button>
 								{/if}
 								{#if !isUsa && frd}
@@ -214,6 +237,7 @@
 			{/if}
 		</header>
 		{#if saved}<p class="hint no-print" aria-live="polite">{saved}</p>{/if}
+		{@render notice?.()}
 		{#if !matches.size}<p class="hint no-print">
 				{t('find_fencer_none')}
 				<button

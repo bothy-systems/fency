@@ -1377,7 +1377,7 @@
 	"format_presets_more": "Другие национальные форматы",
 	"venue_quick_save": "Сохранить «{value1}» как площадку",
 	"rating_field": "Разряд",
-	"download_for_usfa": "Скачать для USA Fencing (CSV)",
+	"download_for_usfa": "Скачать разряды USA Fencing (CSV)",
 	"download_for_askfred": "Скачать для AskFRED (.frd)",
 	"results_other_federations": "Экспорт для других федераций",
 	"results_usfa_event_rating": "Категория турнира: {value1} (неофициально)",
@@ -1539,7 +1539,7 @@
 	"results_action_print": "Печать",
 	"results_action_csv": "CSV",
 	"results_action_sport80": "British Fencing CSV",
-	"results_action_usfa": "USA Fencing CSV",
+	"results_action_usfa": "Разряды USA Fencing (CSV)",
 	"results_action_askfred": "AskFRED (.frd)",
 	"results_action_fie_xml": "FIE XML",
 	"fency_overview_filter_all": "Все",
@@ -1889,5 +1889,14 @@
 	"pool_annulled": "Аннулировано",
 	"bronze_pending": "Ожидается бой за третье место",
 	"redraw_pistes": "Назначения дорожек остаются привязаны к предыдущей жеребьёвке.",
-	"seed_count": "Сеяные участники"
+	"seed_count": "Сеяные участники",
+	"download_for_usfa_results": "Скачать для USA Fencing (.results)",
+	"results_action_usfa_results": "USA Fencing (.results)",
+	"usfa_results_missing_heading": "Для загрузки в USA Fencing требуется 9-значный номер участника для каждого фехтовальщика и судьи:",
+	"usfa_results_missing_fencer": "{value1} (фехтовальщик)",
+	"usfa_results_missing_fencer_event": "{value1} · {value2} (фехтовальщик)",
+	"usfa_results_missing_referee": "{value1} (судья)",
+	"usfa_results_download_anyway": "Скачать всё равно",
+	"usfa_results_exported": "Экспортировано видов: {value1} в {value2}.",
+	"usfa_results_tournament_button": "Экспорт USA Fencing (.results)"
 }

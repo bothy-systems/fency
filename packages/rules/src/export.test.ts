@@ -17,7 +17,8 @@ import {
 	poolLayoutReport,
 	resultsCsv,
 	sport80Csv,
-	usfaResultsCsv
+	usfaResultsCsv,
+	usfaResultsXml
 } from './export.ts';
 import { Log } from './log.ts';
 
@@ -624,4 +625,212 @@ test('askFredTeamFrd exports team events with TeamDatabase and non-colliding mem
 	);
 	assert.ok(frd.includes('<Rating Weapon="Foil">A2025</Rating>'));
 	assert.ok(frd.includes('<Referee RefereeID="-1" FirstName="Pat" LastName="Reed"/>'));
+});
+
+test('usfaResultsXml exports USA Fencing FencingResults 2.0 XML', () => {
+	const desk = new Log('desk');
+	const ev = 'usfa-ev';
+	const roster = [
+		{ id: 'f1', given: 'Alice', family: 'Smith', licence: '100111222', rating: 'U' },
+		{ id: 'f2', given: 'Beth', family: 'Jones', licence: 'USA100222333', rating: 'E24' },
+		{ id: 'f3', given: 'Cara', family: 'Lee', licence: '100333444', rating: 'U' },
+		{ id: 'f4', given: 'Dana', family: 'Kim', licence: '100444555', rating: 'U' },
+		{ id: 'f5', given: 'Eva', family: 'Chen', licence: '100555666', rating: 'U' },
+		{ id: 'f6', given: 'Fay', family: 'Park', licence: '100666777', rating: 'U' },
+		{ id: 'f7', given: 'Gina', family: 'NoShow', licence: '', rating: 'U' }
+	];
+	for (const f of roster) {
+		desk.write(keys.fencer(ev, f.id), {
+			given: f.given,
+			family: f.family,
+			club: 'Boston FC',
+			nation: 'USA',
+			licence: f.licence,
+			rating: f.rating,
+			rank: null
+		});
+		desk.write(keys.present(ev, f.id), true);
+	}
+	const activeIds = roster.slice(0, 6).map((f) => f.id);
+	desk.write(keys.pools(ev), { id: 'p1', sizes: [7], order: roster.map((f) => f.id) });
+	// f7 withdraws before fencing (DNS) -> omitted from active pool & FinalResults, no missing-ID error
+	desk.write(keys.out(ev, 'p1', 'f7'), 'withdrew');
+	desk.write(keys.where(ev, 'pool/p1/1'), { piste: '1', referee: 'Sam Taylor' });
+	desk.write(keys.where(ev, 'de/t1/2/1'), { piste: '2', referee: 'Sam Taylor' });
+	activeIds.forEach((winner, i) =>
+		activeIds
+			.slice(i + 1)
+			.forEach((loser) => desk.write(...score(ev, 'p1', winner, loser, [5, i], 'right')))
+	);
+	const drawn = pools(desk.read(), ev)!;
+	// Top 5 advance to T8 (3 byes) with 3rd-place fence-off enabled
+	desk.write(keys.tableau(ev), {
+		id: 't1',
+		pools: 'p1',
+		seeds: seedTableau(drawn.ranking, 5),
+		third: true
+	});
+	desk.write(...tableScore(ev, 't1', '8/2', ['f5', 'f4'], [15, 10], 'top'));
+	desk.write(...tableScore(ev, 't1', '4/1', ['f1', 'f5'], [15, 8], 'top'));
+	desk.write(...tableScore(ev, 't1', '4/2', ['f3', 'f2'], null, 'bottom', 'withdrew'));
+	desk.write(...tableScore(ev, 't1', '3/1', ['f5', 'f3'], [15, 11], 'top'));
+	desk.write(...tableScore(ev, 't1', '2/1', ['f1', 'f2'], [15, 12], 'top'));
+	const tab = tableau(desk.read(), ev)!;
+	const state = desk.read();
+
+	const out = usfaResultsXml(
+		[
+			{
+				competition: { name: 'Fall Open', venue: 'Boston', starts: '2026-10-18' },
+				event: { id: ev, weapon: 'sabre', gender: 'women', category: 'Open' },
+				rounds: [drawn],
+				table: tab,
+				results: standings(state, ev)!
+			}
+		],
+		{
+			referees: [{ label: 'Sam Taylor', licence: '100999888' }]
+		}
+	);
+
+	assert.deepEqual(out.errors, []);
+	assert.equal(out.eventsExported, 1);
+	assert.equal(out.refereesExported, 1);
+	assertWellFormedXml(out.xml);
+
+	const has = (snippet: string) =>
+		assert.ok(out.xml.includes(snippet), `Expected:\n${snippet}\n\nin:\n${out.xml}`);
+
+	// Root & local tournament (no TournamentID or EventID)
+	has('<?xml version="1.0" encoding="utf-8"?>');
+	has('<FencingResults Version="2.0" Source="Fency">');
+	assert.ok(!out.xml.includes('TournamentID='));
+	has('<Event EventCode="D1AWS" IsTeam="false">');
+	assert.ok(!out.xml.includes('EventID='));
+
+	// Final results: uppercase LastName, normalized 9-digit USFA ID, E26 earned by 1st place
+	has('<Result Place="1" MemberNum="100111222" LastName="SMITH" FirstName="Alice" Earned="E26" />');
+	has('<Result Place="2" MemberNum="100222333" LastName="JONES" FirstName="Beth" />');
+	// DNS f7 is excluded from FinalResults
+	assert.ok(!out.xml.includes('NOSHOW'));
+
+	// Pool round: NumPromoted="5", PoolPosition 1..6, scores & V/D, pool referee
+	has('<Round RoundNum="1" RoundType="Pool" NumPromoted="5">');
+	has('<Pool PoolNum="1">');
+	has('<Competitor1 PoolPosition="1" MemberNum="100111222" Score="5" Status="V" />');
+	has('<Referee1 MemberNum="100999888" />');
+
+	// DE round: T8 bye (present fencer has MemberNum only, absent has Status="BYE"), MED withdrawal, FO3
+	has('<Round RoundNum="2" RoundType="DE">');
+	has('<DETable TableName="T8">');
+	has('<Competitor1 MemberNum="100111222" />');
+	has('<Competitor2 Status="BYE" />');
+	// Semifinal withdrawal: f3 withdrew -> Status="MED" without Score; winner f2 has MemberNum only
+	has('<Competitor1 MemberNum="100333444" Status="MED" />');
+	has('<Competitor2 MemberNum="100222333" />');
+	// 3rd-place fence-off uses TableName="FO3"
+	has('<DETable TableName="FO3">');
+	// Final bout includes referee
+	has('<DETable TableName="T2">');
+	// Top-level deduplicated Referees section
+	has('<Referee MemberNum="100999888" LastName="TAYLOR" FirstName="Sam" />');
+});
+
+test('usfaResultsXml reports missing 9-digit USFA member IDs once per fencer and referee and bundles multiple events', () => {
+	const desk = new Log('desk');
+	const makeEvent = (ev: string, fencers: [string, string, string, string][]) => {
+		for (const [id, given, family, licence] of fencers) {
+			desk.write(keys.fencer(ev, id), {
+				given,
+				family,
+				club: 'Metro FC',
+				nation: 'USA',
+				licence,
+				rank: null
+			});
+			desk.write(keys.present(ev, id), true);
+		}
+		const ids = fencers.map(([id]) => id);
+		desk.write(keys.pools(ev), { id: 'p1', sizes: [ids.length], order: ids });
+		desk.write(keys.where(ev, 'pool/p1/1'), { piste: '1', referee: 'Alex Ref' });
+		ids.forEach((w, i) =>
+			ids.slice(i + 1).forEach((l) => desk.write(...score(ev, 'p1', w, l, [5, 2], 'right')))
+		);
+		const drawn = pools(desk.read(), ev)!;
+		desk.write(keys.tableau(ev), { id: 't1', pools: 'p1', seeds: seedTableau(drawn.ranking, 3) });
+		desk.write(...tableScore(ev, 't1', '4/2', [ids[1]!, ids[2]!], [15, 9], 'top'));
+		desk.write(...tableScore(ev, 't1', '2/1', [ids[0]!, ids[1]!], [15, 11], 'top'));
+		const state = desk.read();
+		return {
+			rounds: [drawn],
+			table: tableau(state, ev)!,
+			results: standings(state, ev)!
+		};
+	};
+
+	const e1 = makeEvent('ev1', [
+		['a1', 'One', 'Alpha', '100000001'],
+		['a2', 'Two', 'Beta', '12345'], // invalid (not 9 digits)
+		['a3', 'Three', 'Gamma', '100000003']
+	]);
+	const e2 = makeEvent('ev2', [
+		['b1', 'Four', 'Delta', '100000004'],
+		['b2', 'Five', 'Epsilon', '100000005'],
+		['b3', 'Six', 'Zeta', '100000006']
+	]);
+
+	const out = usfaResultsXml(
+		[
+			{
+				competition: { name: 'Multi ROC', venue: 'NYC', starts: '2026-11-01' },
+				event: {
+					id: 'ev1',
+					weapon: 'foil',
+					gender: 'men',
+					category: 'Div II',
+					title: "Div II Men's Foil",
+					externalId: '8801'
+				},
+				...e1
+			},
+			{
+				competition: { name: 'Multi ROC', venue: 'NYC', starts: '2026-11-01' },
+				event: {
+					id: 'ev2',
+					weapon: 'epee',
+					gender: 'women',
+					category: 'Y14',
+					title: "Y14 Women's Epee",
+					externalId: '8802'
+				},
+				...e2
+			}
+		],
+		{
+			tournamentId: '5500',
+			referees: [{ label: 'Alex Ref', licence: '' }]
+		}
+	);
+
+	assertWellFormedXml(out.xml);
+	assert.equal(out.eventsExported, 2);
+	assert.equal(out.refereesExported, 1);
+	assert.ok(out.xml.includes('TournamentID="5500"'));
+	assert.ok(out.xml.includes('<Event EventID="8801" EventCode="DV2MF" IsTeam="false">'));
+	assert.ok(out.xml.includes('<Event EventID="8802" EventCode="Y14WE" IsTeam="false">'));
+
+	// Missing IDs reported once each (not repeated per bout)
+	assert.deepEqual(out.errors, [
+		{
+			kind: 'missing-fencer-id',
+			eventTitle: "Div II Men's Foil",
+			personName: 'Two BETA',
+			licence: '12345'
+		},
+		{
+			kind: 'missing-referee-id',
+			personName: 'Alex Ref',
+			licence: ''
+		}
+	]);
 });
