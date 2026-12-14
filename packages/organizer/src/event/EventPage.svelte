@@ -107,7 +107,12 @@
 				(next.target === 'add' && roster?.canAdd()) ||
 				(next.target === 'check' && next.attention && (roster?.canReviewAbsence() ?? true)))
 	);
-	const needsBar = $derived(recommend || ctrl.changed || ctrl.clashes.length > 0);
+	const needsBar = $derived(
+		recommend ||
+			ctrl.changed ||
+			ctrl.clashes.length > 0 ||
+			(ctrl.showing === 'entries' && (ctrl.undoing || ctrl.redoing))
+	);
 	$effect(() => session.connect());
 	$effect(() => ctrl.syncLocalServer());
 	$effect(() => ctrl.syncNamedTab());

@@ -1,11 +1,13 @@
 <script lang="ts">
 	let {
 		prompt,
+		compact = false,
 		names,
 		onpick,
 		oncancel
 	}: {
 		prompt: string;
+		compact?: boolean;
 		names: [string, string];
 		onpick: (index: 0 | 1, prompt: HTMLElement) => void;
 		oncancel: (prompt: HTMLElement) => void;
@@ -30,6 +32,7 @@
 	bind:this={group}
 	onkeydown={navigate}
 	class="ask priority-choice no-print"
+	class:compact
 	role="group"
 	tabindex="-1"
 	aria-label={prompt}
@@ -60,5 +63,25 @@
 	.priority-choice:focus-visible {
 		outline: 2px solid var(--ink);
 		outline-offset: -2px;
+	}
+	.priority-choice.compact {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		line-height: 1.15;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0 0.25rem;
+		font-size: var(--text-xs);
+	}
+	.compact span {
+		grid-column: auto;
+	}
+	.compact .button {
+		min-height: 2rem;
+		font-size: inherit;
+		line-height: 1.15;
+		padding: 0 0.2rem;
 	}
 </style>

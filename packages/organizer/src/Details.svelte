@@ -136,10 +136,7 @@
 </div>
 <div class="field">
 	<label for="venue">{t('where_it_is_751c66')}</label>
-	<span class="hint" hidden={compact && !!matchedVenue} id="venue-hint"
-		>{t('the_hall_and_87f936')}</span
-	>
-	{#if venues.length > 0 && venues.length <= 6 && (!compact || !matchedVenue)}
+	{#if venues.length > 0 && venues.length <= 6}
 		<div class="venue-picks" role="group" aria-label={t('saved_venues_pick')}>
 			{#each venues as saved (saved.id)}
 				<button
@@ -170,21 +167,25 @@
 		options={venueOptions}
 		oninput={onVenueInput}
 	/>
-	{#if venues.length}
+	<div
+		id="venue-hint"
+		role="status"
+		class="venue-status"
+		class:linked={!!matchedVenue}
+		class:unmatched={!!venues.length && !matchedVenue && !!venueValue.trim()}
+	>
 		{#if matchedVenue}
-			<p class="venue-status linked" role="status">
-				{#if matchedVenue.pistes.length}
-					{t('venue_linked_pistes', {
+			{matchedVenue.pistes.length
+				? t('venue_linked_pistes', {
 						value1: t('venue_pistes_count_plural', { count: matchedVenue.pistes.length })
-					})}
-				{:else}
-					{t('venue_linked_saved')}
-				{/if}
-			</p>
-		{:else if venueValue.trim()}
-			<p class="venue-status unmatched" role="status">{t('venue_not_saved_note')}</p>
+					})
+				: t('venue_linked_saved')}
+		{:else if venues.length && venueValue.trim()}
+			{t('venue_not_saved_note')}
+		{:else}
+			{t('the_hall_and_87f936')}
 		{/if}
-	{/if}
+	</div>
 </div>
 {#snippet geography()}
 	<div class={compact ? 'field-grid pair' : 'stack'}>
@@ -384,6 +385,7 @@
 	}
 
 	.venue-status {
+		color: var(--ink-soft);
 		margin: 0.35rem 0 0;
 		font-size: var(--text-sm);
 	}

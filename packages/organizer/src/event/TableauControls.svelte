@@ -176,6 +176,9 @@
 </div>
 
 <style>
+	.work-tools > :global(.action-menu:last-child) {
+		margin-inline-start: auto;
+	}
 	.tableau-controls:not(:has(> :not(.swap-panel), > .swap-panel[open])),
 	.swap-panel:not([open]) {
 		display: none;

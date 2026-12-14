@@ -46,7 +46,7 @@
 				>{t('value1_to_settle_99b84c', { value1: clashes })} <span aria-hidden="true">↑</span></a
 			>
 		{:else if label}
-			<div class="recommendation">
+			<div class="recommendation" class:scoring={next.target === 'score'}>
 				<strong aria-live="polite" aria-atomic="true">{next.say}</strong>
 				{#if showing !== next.part}
 					<a
@@ -130,6 +130,9 @@
 		font-size: inherit;
 		line-height: inherit;
 		min-height: var(--target);
+	}
+	.scoring .button {
+		order: -1;
 	}
 	.undo {
 		margin-inline-start: auto;

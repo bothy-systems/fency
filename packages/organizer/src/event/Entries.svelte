@@ -9,6 +9,7 @@
 	import type { RankingSource } from '@fency/rules/rankings';
 	import { bfStatus, isBfCompetition } from './bf.ts';
 	import { orderRoster, rankOf, rosterMatches } from './roster.ts';
+	import AttendanceFilter from './AttendanceFilter.svelte';
 	import EntryForm from './EntryForm.svelte';
 	import Paste from './Paste.svelte';
 	import PaymentBadge, { type PaymentBadgeStatus } from './PaymentBadge.svelte';
@@ -239,13 +240,7 @@
 							placeholder={t('a_name_or_e3ac64')}
 						/>
 					</label>
-					<select class="scope" aria-label={t('here_aa3b17')} bind:value={filter}>
-						<option value="all">{t('fency_overview_filter_all')} ({entered.length})</option>
-						<option value="here">{t('here_aa3b17')} ({present.length})</option>
-						<option value="missing"
-							>{t('ux_missing', { value1: entered.length - present.length })}</option
-						>
-					</select>
+					<AttendanceFilter entered={entered.length} present={present.length} bind:filter />
 					{#if anySeeded}
 						<label class="sorting">
 							{t('sort_by')}
@@ -372,13 +367,6 @@
 </svelte:element>
 
 <style>
-	.scope {
-		font-variant-numeric: tabular-nums;
-		width: auto;
-		max-width: 100%;
-		min-height: var(--target);
-		font-size: var(--text-sm);
-	}
 	.family {
 		text-transform: uppercase;
 	}
@@ -555,8 +543,7 @@
 		.finding {
 			grid-column: 1/-1;
 		}
-		.sorting select,
-		.scope {
+		.sorting select {
 			width: 100%;
 			min-width: 0;
 		}

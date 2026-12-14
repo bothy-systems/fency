@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ActionMenu } from '@fency/design/ui';
+	import { ActionMenu, ScoreToolbar } from '@fency/design/ui';
 	import { canStart } from './readiness.ts';
 	// The direct elimination: making the tableau from the pools' ranking (or from those here),
 	// its bouts and their scores, its papers, and throwing it away. The page keeps the log, and
@@ -211,6 +211,17 @@
 				search = '';
 			}}
 		/>
+	{:else}
+		<ScoreToolbar>
+			<div class="finished-table">
+				<strong>{t('tableau_e86755')}</strong>
+				<span
+					>{t('pool_all_in', {
+						value1: tableauBouts(table).filter((bout) => !bout.bye && bout.winner).length
+					})}</span
+				>
+			</div>
+		</ScoreToolbar>
 	{/if}
 	<TableauControls
 		{log}
@@ -472,6 +483,16 @@
 {/if}
 
 <style>
+	.finished-table {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
+		min-height: 2.375rem;
+	}
+	.finished-table span {
+		color: var(--good);
+	}
 	.plan::after {
 		content: '▾' / '';
 		margin-left: var(--space-1);

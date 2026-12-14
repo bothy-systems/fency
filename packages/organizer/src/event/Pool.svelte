@@ -2,14 +2,13 @@
 	// One pool: its sheet, as referees know it (a row a fencer, V or D and their hits against each
 	// opponent), and its bouts in the order fenced, each with its score to type.
 	import { poolScores } from './pool-scores.svelte.ts';
-	import { PriorityChoice, PrintSignatures, ScoreInput } from '@fency/design/ui';
+	import { PrintSignatures, ScoreInput } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import { continueScoring } from './score-navigation.ts';
 	import { type Card, type Out, type pools, type Where } from '@fency/rules/competition';
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { poolBoutAt } from './bouts.ts';
-	import BoutCards from './BoutCards.svelte';
+	import PoolBoutTools from './PoolBoutTools.svelte';
 	import PoolHeader, { type PoolSheetHeader } from './PoolHeader.svelte';
 	import Sheet from './Sheet.svelte';
 
@@ -139,39 +138,17 @@
 				>
 			</label>
 		</form>
-		{#if level[bout.key]}
-			<PriorityChoice
-				prompt={t('level_at_value1_c77a29', { value1: level[bout.key]![0] })}
-				names={[bout.right.name, bout.left.name]}
-				oncancel={(prompt) => {
-					resetScore(bout, prompt);
-					void continueScoring(prompt, true);
-				}}
-				onpick={(index, prompt) => {
-					void continueScoring(prompt);
-					const hits = level[bout.key]!;
-					resetScore(bout, prompt);
-					onscore(bout, hits, index === 0 ? 'right' : 'left');
-				}}
-			/>
-		{:else if problems[bout.key]}
-			<p class="error" role="alert">{problems[bout.key]}</p>
-		{:else if bout.result && bout.result.hits[0] === bout.result.hits[1]}
-			<p class="ask">
-				{t('value1_won_on_02b8be', {
-					value1: bout.result.winner === 'right' ? bout.right.name : bout.left.name
-				})}
-			</p>
-		{/if}
-		{#if bout.result && needsAttention}
-			<p class="ask">
-				<button
-					type="button"
-					class="link-button"
-					onclick={(event) => resetScore(bout, event.currentTarget)}>{t('de_use_record')}</button
-				>
-			</p>
-		{/if}
+		<PoolBoutTools
+			{bout}
+			{at}
+			level={level[bout.key]}
+			problem={problems[bout.key]}
+			{cards}
+			{resetScore}
+			{onscore}
+			{oncard}
+			{onback}
+		/>
 		{#if onopenmatch && !bout.annulled}
 			<p class="team-sheet-row">
 				<button
@@ -197,15 +174,6 @@
 				</label>
 			</p>
 		{/if}
-		<BoutCards
-			fencers={[bout.right, bout.left]}
-			cards={cards.filter((one) => one.at === at)}
-			{at}
-			pCards={true}
-			disabled={bout.annulled}
-			{oncard}
-			{onback}
-		/>
 	</li>
 {/snippet}
 
@@ -275,7 +243,7 @@
 			</details>
 		</div>
 
-		<div>
+		<div class="bout-list">
 			<h4 class:standard={pool.rule !== 'fallback'}>
 				{t('bouts_in_the_ac6d52', {
 					value1: pool.rule === 'fallback' ? t('our_own_order_137fa3') : ''
@@ -313,7 +281,7 @@
 						{t('value1_sends_these_aad75c', { value1: pool.where.referee })}
 					</p>
 				{/if}
-				<ol>
+				<ol style:--rows={Math.ceil(pool.bouts.length / 2)}>
 					{#each pool.bouts as bout, order (bout.key)}
 						{@render boutItem(bout, order)}
 					{/each}
@@ -409,11 +377,24 @@
 	.piste-bouts {
 		min-width: 0;
 	}
-	/* The bouts in columns, top to bottom then across, as many as the card has room for: a
-	   pool's fifteen or twenty-one bouts take a few lines, not a page. */
+	/* Keep a fixed split by bout number. Balancing columns by height moves
+	   unrelated score fields across the page as soon as a card opens. */
+	@media screen {
+		.bout-list {
+			container: bout-list / inline-size;
+			min-width: 0;
+		}
+		@container bout-list (min-width: 43rem) {
+			:global(.pools-grid:not(.incomplete)) .bout-list > ol {
+				display: grid;
+				grid-auto-flow: column;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				grid-template-rows: repeat(var(--rows), auto);
+				column-gap: var(--space-4);
+			}
+		}
+	}
 	ol {
-		columns: 19rem;
-		column-gap: var(--space-4);
 		margin: 0;
 		padding-left: 1.8em;
 	}
@@ -496,8 +477,6 @@
 		text-align: right;
 	}
 
-	.ask,
-	.error,
 	.team-sheet-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -562,9 +541,7 @@
 		.team-sheet-row,
 		.with,
 		ol label :global(.score-input),
-		.status,
-		.ask,
-		.error {
+		.status {
 			display: none;
 		}
 		li {
