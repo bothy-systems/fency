@@ -64,7 +64,7 @@ export function sport80Csv(results: Standings) {
 			fencer.licence,
 			fencer.given,
 			fencer.family,
-			fencer.dob ?? ''
+			fieDate(fencer.dob)?.replaceAll('.', '/') ?? fencer.dob ?? ''
 		])
 	];
 	return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';

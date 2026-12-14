@@ -42,6 +42,7 @@ The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--ru
 - `Pagination`: previous/next links with translated labels; preserves native navigation and
   renders nothing without a destination.
 - `QrCode`: offline crisp-edge SVG QR code with no network calls or `@html`.
+- `BirthDate` supports native full-date entry and a year-only mode. Pass the local date as `max` and separate the visible input `id` from the submitted `name` to preserve imported date strings.
 - `ScoreInput` renders a native numeric field inside a fencer’s label. Use `compact` in dense pool lists. Keep score validation in the form.
 - `ScoreToolbar` groups view controls and filters above a scoring list. It wraps by default. Use `scroll` for a single row of pool shortcuts.
 - `StatusRow` aligns a label, current state and optional action across a list. Details wrap below the label on narrow screens.

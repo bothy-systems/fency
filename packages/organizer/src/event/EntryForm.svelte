@@ -1,8 +1,13 @@
 <script lang="ts">
-	// "Add one fencer" / edit fencer form extracted from Entries.svelte, with smart locale/event
-	// autocomplete for inline fencer lookup, club-to-region autofill, region/division, nation, and USA ratings.
 	import { flushSync, untrack } from 'svelte';
-	import { ConfirmChange, Autocomplete, type AutocompleteOption } from '@fency/design/ui';
+	import { entryColumns } from './entry-fields.ts';
+	import { localDay } from '../competition-start.ts';
+	import {
+		BirthDate,
+		ConfirmChange,
+		Autocomplete,
+		type AutocompleteOption
+	} from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
 	import { PLACES, put, type Fencer, type Details } from '@fency/rules/competition';
@@ -70,14 +75,6 @@
 		ask: (path: string) => Promise<Response>;
 		oncancel: () => void;
 	} = $props();
-
-	const placeLabels = [
-		t('ranking_2ef9d5'),
-		t('ranking_second'),
-		t('ranking_third'),
-		t('ranking_fourth'),
-		t('ranking_fifth')
-	];
 
 	const initial = untrack(() => entryFields(changing));
 	const resume = untrack(() => saved.read());
@@ -212,20 +209,7 @@
 		})
 	);
 	const ratingOptions = usaRatings();
-	const FIELDS = $derived([
-		['family', t('ffe_family'), 60],
-		['given', t('ffe_given'), 60],
-		['club', t('club_72e81f'), 100],
-		...(showRegion
-			? ([['division', isUsa ? t('division_field') : t('region_field'), 80]] as const)
-			: []),
-		['nation', t('nation_114113'), 3],
-		...(showHomeNation ? ([['homeNation', t('home_nation_field'), 3]] as const) : []),
-		['licence', t('licence_field'), 40],
-		...(showRating ? ([['rating', t('rating_field'), 8]] as const) : []),
-		['dob', t('dob_field'), 20],
-		...PLACES.slice(0, shown).map((place, i) => [place, placeLabels[i] ?? '', 6] as const)
-	] as const);
+	const FIELDS = $derived(entryColumns(t, shown, isUsa, showRegion, showHomeNation, showRating));
 	const ranked = (field: string) => PLACES.some((place) => place === field);
 
 	function pickClub(option: AutocompleteOption) {
@@ -355,9 +339,10 @@
 						(field === 'club' || field === 'division' || field === 'rating' || ranked(field)))}
 				<div
 					class="entry-field"
+					class:birth={field === 'dob'}
 					class:extra={!['family', 'given', 'club', 'nation', 'licence'].includes(field)}
 				>
-					<label for={field}>{label}</label>
+					<label for={field === 'dob' ? 'birth-date' : field}>{label}</label>
 					{#if field === 'family'}
 						<Autocomplete
 							id={field}
@@ -440,6 +425,16 @@
 							maxlength={length}
 							bind:value={draft.licence}
 							disabled={fieldDisabled}
+						/>
+					{:else if field === 'dob'}
+						<BirthDate
+							id="birth-date"
+							name={field}
+							bind:value={draft.dob}
+							max={localDay(new Date())}
+							disabled={fieldDisabled}
+							yearOnlyLabel={t('birth_year_only')}
+							oninvalid={() => flushSync(() => (expanded = true))}
 						/>
 					{:else if field === 'rating'}
 						<Autocomplete
@@ -576,6 +571,14 @@
 		margin-bottom: var(--space-1);
 		font-size: var(--text-sm);
 		font-weight: 700;
+	}
+	.entry-fields {
+		container-type: inline-size;
+	}
+	@container (min-width: 16rem) {
+		.birth {
+			grid-column: span 2;
+		}
 	}
 	.entry-fields input:disabled {
 		color: var(--ink-soft);

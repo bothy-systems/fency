@@ -1,3 +1,4 @@
+export { default as BirthDate } from './BirthDate.svelte';
 export { default as ActionMenu } from './ActionMenu.svelte';
 export { default as Autocomplete, type AutocompleteOption } from './Autocomplete.svelte';
 export { default as Badge, type BadgeTone } from './Badge.svelte';

@@ -30,7 +30,7 @@ test('an event’s results leave as a CSV, Sport:80 CSV, and as the FIE’s XML'
 						club: 'Salle Paul, Cambridge',
 						nation: 'GBR',
 						licence: '12345',
-						dob: '14/05/2001',
+						dob: '2001-05-14',
 						rank: 7
 					}
 				: { name: people[id], club: '', rank: null }

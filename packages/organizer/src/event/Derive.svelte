@@ -3,29 +3,30 @@
 	// a women's DE out of mixed pools, or running a plate event for eliminated fencers).
 	import { Autocomplete } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
-	const { label: say, path: pagePath, t } = useI18n();
+	const { label: say, path: pagePath, t, title } = useI18n();
 	import { stageCandidates, type EventStage, type SourceSlice } from '@fency/rules/competition';
 	import { CATEGORIES, GENDERS, WEAPONS, type Gender, type Weapon } from '@fency/rules/events';
 	import { orderedCategories } from '@fency/rules/regions';
+	import { plateCategory, takenCategories } from './plate.ts';
+	import type { EventData } from '../data/api.ts';
 	import { useOrganizer } from '../organizer.ts';
 
 	let {
 		stage,
 		stageLabel,
-		parentEvent,
-		competitionId,
+		data,
 		oncreate,
 		onclose
 	}: {
 		stage: EventStage;
 		stageLabel: string;
-		parentEvent: { id: string; weapon: Weapon; gender: Gender; category: string };
-		competitionId: string;
+		data: EventData;
 		oncreate: (childId: string, slice: SourceSlice, selected: string[]) => Promise<void>;
 		onclose: () => void;
 	} = $props();
 
 	const organizer = useOrganizer();
+	const parentEvent = $derived(data.event);
 	const info = $derived(stageCandidates(stage));
 	const candidates = $derived(info?.candidates ?? []);
 	const advanced = $derived(candidates.filter((one) => one.group === 'advanced'));
@@ -37,13 +38,16 @@
 	let picked = $state<Set<string>>(new Set());
 	let weapon = $state<Weapon>('foil');
 	let gender = $state<Gender>('mixed');
-	let category = $state('Senior');
+	const taken = $derived(takenCategories([parentEvent, ...(data.events ?? [])], weapon, gender));
+	const plate = $derived(plateCategory(parentEvent.category, taken));
+	let preferPlate = $state(false);
+	let category = $derived(
+		preferPlate || taken.has(parentEvent.category) ? plate : parentEvent.category
+	);
+	const duplicate = $derived(taken.has(category.trim()));
 	let busy = $state(false);
 	let problem = $state('');
 	let initialised = false;
-
-	const plateCategory = (base: string) =>
-		base.toLowerCase().includes('plate') ? base : `${base} Plate`.slice(0, 40);
 
 	function applyPreset(next: Exclude<SourceSlice, 'selected'>) {
 		slice = next;
@@ -58,19 +62,9 @@
 							? women
 							: men;
 		picked = new Set(matching.map((one) => one.fencer.id));
-		if (next === 'women') {
-			gender = 'women';
-			category = parentEvent.category;
-		} else if (next === 'men') {
-			gender = 'men';
-			category = parentEvent.category;
-		} else if (next === 'eliminated') {
-			gender = parentEvent.gender;
-			category = plateCategory(parentEvent.category);
-		} else {
-			gender = parentEvent.gender;
-			category = parentEvent.category;
-		}
+		gender = next === 'women' || next === 'men' ? next : parentEvent.gender;
+		preferPlate = next === 'eliminated';
+		category = preferPlate || taken.has(parentEvent.category) ? plate : parentEvent.category;
 		problem = '';
 	}
 
@@ -97,10 +91,11 @@
 
 	async function submit(submitted: SubmitEvent) {
 		submitted.preventDefault();
-		if (selectedOrder.length < 2 || busy) return;
+		if (selectedOrder.length < 2 || busy || duplicate) return;
 		busy = true;
 		problem = '';
 		try {
+			const competitionId = data.competition.id;
 			const body = new FormData();
 			body.set('weapon', weapon);
 			body.set('gender', gender);
@@ -184,7 +179,7 @@
 		{/if}
 	</div>
 
-	<form onsubmit={submit}>
+	<form onsubmit={submit} oninput={() => (problem = '')}>
 		<ul class="picks">
 			{#each candidates as candidate (candidate.fencer.id)}
 				<li>
@@ -231,18 +226,26 @@
 					bind:value={category}
 					required
 					maxlength={40}
-					options={orderedCategories('', [
-						parentEvent.category,
-						plateCategory(parentEvent.category),
-						...CATEGORIES
-					])}
+					options={orderedCategories('', [parentEvent.category, plate, ...CATEGORIES])}
 				/>
 			</div>
 		</div>
 
-		{#if problem}<p class="error" role="alert">{problem}</p>{/if}
+		{#if duplicate}
+			<p class="tools" role="status">
+				{t('already_has_event', { event: title({ weapon, gender, category: category.trim() }) })}
+				<button
+					type="button"
+					class="link-button"
+					onclick={() => {
+						category = plate;
+						problem = '';
+					}}>{plate}</button
+				>
+			</p>
+		{:else if problem}<p class="error" role="alert">{problem}</p>{/if}
 		<p class="tools">
-			<button class="button" disabled={selectedOrder.length < 2 || busy}>
+			<button class="button" disabled={selectedOrder.length < 2 || busy || duplicate}>
 				{t('derive_submit', { value1: selectedOrder.length })}
 			</button>
 		</p>

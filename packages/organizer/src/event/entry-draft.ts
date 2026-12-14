@@ -53,10 +53,4 @@ export const fieldPlaceholder = (field: string, changing: boolean, country: stri
 				? 'A26'
 				: undefined;
 export const fieldAutocomplete = (field: string) =>
-	field === 'family'
-		? 'family-name'
-		: field === 'given'
-			? 'given-name'
-			: field === 'dob'
-				? 'bday'
-				: undefined;
+	field === 'family' ? 'family-name' : field === 'given' ? 'given-name' : undefined;

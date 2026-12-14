@@ -988,6 +988,7 @@
 	"pool_pistes_label": "Lopers per poule",
 	"pool_pistes_one": "1 loper per poule (standaard)",
 	"pool_pistes_two": "2 lopers per poule (zittend schema)",
+	"birth_year_only": "Alleen jaar",
 	"dob_field": "Geboortedatum",
 	"download_for_sport80": "Downloaden voor British Fencing (CSV)",
 	"order_reg_refund_declined": "Refund request declined",

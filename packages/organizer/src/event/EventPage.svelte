@@ -377,8 +377,7 @@
 				<Derive
 					{stage}
 					{stageLabel}
-					parentEvent={data.event}
-					competitionId={data.competition.id}
+					{data}
 					oncreate={(childId, slice, selected) =>
 						ctrl.createDerived(stage, childId, slice, selected)}
 					onclose={() => (ctrl.deriving = null)}
