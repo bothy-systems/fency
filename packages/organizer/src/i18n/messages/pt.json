@@ -1811,5 +1811,15 @@
 	"late_block": "Resolva as chegadas tardias antes de iniciar esta ronda.",
 	"late_full": "Todas as poules estão completas.",
 	"no_free_pistes": "Sem pistas livres",
-	"timetable_piste_assigned": "Pista atribuída"
+	"timetable_piste_assigned": "Pista atribuída",
+	"org_reg_unconfirmed_heading": "Inscrições gratuitas por confirmar ({count})",
+	"org_reg_unconfirmed_help": "Estes convidados enviaram a inscrição gratuita mas ainda não clicaram na ligação de confirmação no e-mail. Confirme uma inscrição para os adicionar à lista de inscritos e enviar o recibo.",
+	"org_reg_unconfirmed_awaiting": "A aguardar e-mail",
+	"org_reg_unconfirmed_expired": "Ligação expirada",
+	"org_reg_confirm_button": "Confirmar inscrição",
+	"org_reg_resend_button": "Reenviar e-mail",
+	"org_reg_dismiss_button": "Dispensar",
+	"org_reg_done_unconfirmed_confirmed": "Inscrição confirmada e adicionada à lista de inscritos.",
+	"org_reg_done_unconfirmed_resent": "E-mail de confirmação reenviado.",
+	"org_reg_done_unconfirmed_dismissed": "Inscrição por confirmar dispensada."
 }

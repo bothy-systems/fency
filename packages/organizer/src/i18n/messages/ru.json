@@ -1869,5 +1869,15 @@
 	"late_block": "До начала этого раунда решите вопрос об участии опоздавших.",
 	"late_full": "Все группы заполнены.",
 	"no_free_pistes": "Нет свободных дорожек",
-	"timetable_piste_assigned": "Дорожка назначена"
+	"timetable_piste_assigned": "Дорожка назначена",
+	"org_reg_unconfirmed_heading": "Неподтвержденные бесплатные заявки ({count})",
+	"org_reg_unconfirmed_help": "Эти гости отправили бесплатную заявку, но еще не перешли по ссылке подтверждения в письме. Подтвердите заявку, чтобы добавить их в стартовый список и отправить квитанцию.",
+	"org_reg_unconfirmed_awaiting": "Ожидает письма",
+	"org_reg_unconfirmed_expired": "Ссылка истекла",
+	"org_reg_confirm_button": "Подтвердить заявку",
+	"org_reg_resend_button": "Отправить письмо еще раз",
+	"org_reg_dismiss_button": "Скрыть",
+	"org_reg_done_unconfirmed_confirmed": "Заявка подтверждена и добавлена в стартовый список.",
+	"org_reg_done_unconfirmed_resent": "Письмо с подтверждением отправлено повторно.",
+	"org_reg_done_unconfirmed_dismissed": "Неподтвержденная заявка скрыта."
 }

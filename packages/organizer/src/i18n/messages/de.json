@@ -1811,5 +1811,15 @@
 	"late_block": "Klären Sie vor Beginn dieser Runde die Teilnahme der verspätet Eingetroffenen.",
 	"late_full": "Alle Runden sind voll.",
 	"no_free_pistes": "Keine freien Bahnen",
-	"timetable_piste_assigned": "Bahn zugewiesen"
+	"timetable_piste_assigned": "Bahn zugewiesen",
+	"org_reg_unconfirmed_heading": "Unbestätigte kostenlose Meldungen ({count})",
+	"org_reg_unconfirmed_help": "Diese Gäste haben das kostenlose Meldeformular abgeschickt, aber den Bestätigungslink in ihrer E-Mail noch nicht angeklickt. Bestätige eine Meldung, um sie zur Startliste hinzuzufügen und ihre Bestätigung zu senden.",
+	"org_reg_unconfirmed_awaiting": "Wartet auf E-Mail",
+	"org_reg_unconfirmed_expired": "Link abgelaufen",
+	"org_reg_confirm_button": "Meldung bestätigen",
+	"org_reg_resend_button": "E-Mail erneut senden",
+	"org_reg_dismiss_button": "Verwerfen",
+	"org_reg_done_unconfirmed_confirmed": "Meldung bestätigt und zur Startliste hinzugefügt.",
+	"org_reg_done_unconfirmed_resent": "Bestätigungs-E-Mail erneut gesendet.",
+	"org_reg_done_unconfirmed_dismissed": "Unbestätigte Meldung verworfen."
 }

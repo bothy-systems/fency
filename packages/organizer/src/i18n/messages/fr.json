@@ -1812,5 +1812,15 @@
 	"late_block": "Réglez les arrivées tardives avant de commencer ce tour.",
 	"late_full": "Toutes les poules sont pleines.",
 	"no_free_pistes": "Aucune piste libre",
-	"timetable_piste_assigned": "Piste attribuée"
+	"timetable_piste_assigned": "Piste attribuée",
+	"org_reg_unconfirmed_heading": "Inscriptions gratuites non confirmées ({count})",
+	"org_reg_unconfirmed_help": "Ces invités ont envoyé le formulaire gratuit mais n’ont pas encore cliqué sur le lien de confirmation dans leur e-mail. Confirmez une inscription pour les ajouter à la liste de départ et envoyer leur reçu.",
+	"org_reg_unconfirmed_awaiting": "En attente d’e-mail",
+	"org_reg_unconfirmed_expired": "Lien expiré",
+	"org_reg_confirm_button": "Confirmer l’inscription",
+	"org_reg_resend_button": "Renvoyer l’e-mail",
+	"org_reg_dismiss_button": "Ignorer",
+	"org_reg_done_unconfirmed_confirmed": "Inscription confirmée et ajoutée à la liste de départ.",
+	"org_reg_done_unconfirmed_resent": "E-mail de confirmation renvoyé.",
+	"org_reg_done_unconfirmed_dismissed": "Inscription non confirmée ignorée."
 }

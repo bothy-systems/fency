@@ -1869,5 +1869,15 @@
 	"late_block": "Przed rozpoczęciem tej rundy rozstrzygnij udział spóźnionych zawodników.",
 	"late_full": "Wszystkie grupy są pełne.",
 	"no_free_pistes": "Brak wolnych plansz",
-	"timetable_piste_assigned": "Przydzielono planszę"
+	"timetable_piste_assigned": "Przydzielono planszę",
+	"org_reg_unconfirmed_heading": "Niepotwierdzone bezpłatne zgłoszenia ({count})",
+	"org_reg_unconfirmed_help": "Ci goście wysłali bezpłatny formularz zgłoszeniowy, ale nie kliknęli jeszcze linku potwierdzającego w e-mailu. Potwierdź zgłoszenie, aby dodać ich do listy startowej i wysłać potwierdzenie.",
+	"org_reg_unconfirmed_awaiting": "Oczekuje na e-mail",
+	"org_reg_unconfirmed_expired": "Link wygasł",
+	"org_reg_confirm_button": "Potwierdź zgłoszenie",
+	"org_reg_resend_button": "Wyślij e-mail ponownie",
+	"org_reg_dismiss_button": "Odrzuć",
+	"org_reg_done_unconfirmed_confirmed": "Zgłoszenie potwierdzone i dodane do listy startowej.",
+	"org_reg_done_unconfirmed_resent": "E-mail potwierdzający został wysłany ponownie.",
+	"org_reg_done_unconfirmed_dismissed": "Niepotwierdzone zgłoszenie odrzucono."
 }

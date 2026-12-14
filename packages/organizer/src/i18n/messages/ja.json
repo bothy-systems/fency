@@ -1787,5 +1787,15 @@
 	"late_block": "このラウンドを開始する前に、遅れて到着した選手の参加を確認してください。",
 	"late_full": "すべてのプールが満員です。",
 	"no_free_pistes": "空きピストなし",
-	"timetable_piste_assigned": "ピスト割り当て済み"
+	"timetable_piste_assigned": "ピスト割り当て済み",
+	"org_reg_unconfirmed_heading": "未確認の無料エントリー ({count})",
+	"org_reg_unconfirmed_help": "無料エントリーを送信済みですが、メールの確認リンクをまだクリックしていない参加者です。確定すると出場者リストに追加され、受付控えが送信されます。",
+	"org_reg_unconfirmed_awaiting": "メール確認待ち",
+	"org_reg_unconfirmed_expired": "期限切れ",
+	"org_reg_confirm_button": "エントリーを確定",
+	"org_reg_resend_button": "メールを再送信",
+	"org_reg_dismiss_button": "取り消す",
+	"org_reg_done_unconfirmed_confirmed": "エントリーを確定し、出場者リストに追加しました。",
+	"org_reg_done_unconfirmed_resent": "確認メールを再送信しました。",
+	"org_reg_done_unconfirmed_dismissed": "未確認のエントリーを取り消しました。"
 }

@@ -1799,5 +1799,15 @@
 	"late_block": "A forduló megkezdése előtt rendezze a későn érkezők helyzetét.",
 	"late_full": "Minden csoport betelt.",
 	"no_free_pistes": "Nincs szabad pást",
-	"timetable_piste_assigned": "Pást kijelölve"
+	"timetable_piste_assigned": "Pást kijelölve",
+	"org_reg_unconfirmed_heading": "Megerősítetlen ingyenes nevezések ({count})",
+	"org_reg_unconfirmed_help": "Ezek a vendégek beküldték az ingyenes nevezést, de még nem kattintottak az e-mailben kapott megerősítő linkre. Erősítsd meg a nevezést, hogy felkerüljenek a rajtlistára és megkapják a visszaigazolást.",
+	"org_reg_unconfirmed_awaiting": "E-mailre vár",
+	"org_reg_unconfirmed_expired": "Link lejárt",
+	"org_reg_confirm_button": "Nevezés megerősítése",
+	"org_reg_resend_button": "E-mail újraküldése",
+	"org_reg_dismiss_button": "Elvetés",
+	"org_reg_done_unconfirmed_confirmed": "Nevezés megerősítve és hozzáadva a rajtlistához.",
+	"org_reg_done_unconfirmed_resent": "Megerősítő e-mail újraküldve.",
+	"org_reg_done_unconfirmed_dismissed": "Megerősítetlen nevezés elvetve."
 }

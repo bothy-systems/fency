@@ -1811,5 +1811,15 @@
 	"late_block": "Handel late aankomsten af voordat je deze ronde start.",
 	"late_full": "Alle poules zijn vol.",
 	"no_free_pistes": "Geen vrije pistes",
-	"timetable_piste_assigned": "Piste toegewezen"
+	"timetable_piste_assigned": "Piste toegewezen",
+	"org_reg_unconfirmed_heading": "Onbevestigde gratis inschrijvingen ({count})",
+	"org_reg_unconfirmed_help": "Deze gasten hebben het gratis inschrijfformulier ingediend maar nog niet op de bevestigingslink in hun e-mail geklikt. Bevestig een inschrijving om hen op de startlijst te zetten en hun bevestiging te sturen.",
+	"org_reg_unconfirmed_awaiting": "Wacht op e-mail",
+	"org_reg_unconfirmed_expired": "Link verlopen",
+	"org_reg_confirm_button": "Inschrijving bevestigen",
+	"org_reg_resend_button": "E-mail opnieuw sturen",
+	"org_reg_dismiss_button": "Negeren",
+	"org_reg_done_unconfirmed_confirmed": "Inschrijving bevestigd en toegevoegd aan de startlijst.",
+	"org_reg_done_unconfirmed_resent": "Bevestigingsmail opnieuw verzonden.",
+	"org_reg_done_unconfirmed_dismissed": "Onbevestigde inschrijving genegeerd."
 }

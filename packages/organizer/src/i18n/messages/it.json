@@ -1811,5 +1811,15 @@
 	"late_block": "Gestisci gli arrivi in ritardo prima di iniziare questo turno.",
 	"late_full": "Tutti i gironi sono pieni.",
 	"no_free_pistes": "Nessuna pedana libera",
-	"timetable_piste_assigned": "Pedana assegnata"
+	"timetable_piste_assigned": "Pedana assegnata",
+	"org_reg_unconfirmed_heading": "Iscrizioni gratuite non confermate ({count})",
+	"org_reg_unconfirmed_help": "Questi ospiti hanno inviato il modulo gratuito ma non hanno ancora cliccato sul link di conferma nella loro e-mail. Conferma un’iscrizione per aggiungerli alla lista di partenza e inviare la ricevuta.",
+	"org_reg_unconfirmed_awaiting": "In attesa di e-mail",
+	"org_reg_unconfirmed_expired": "Link scaduto",
+	"org_reg_confirm_button": "Conferma iscrizione",
+	"org_reg_resend_button": "Reinvia e-mail",
+	"org_reg_dismiss_button": "Ignora",
+	"org_reg_done_unconfirmed_confirmed": "Iscrizione confermata e aggiunta alla lista di partenza.",
+	"org_reg_done_unconfirmed_resent": "E-mail di conferma reinviata.",
+	"org_reg_done_unconfirmed_dismissed": "Iscrizione non confermata ignorata."
 }

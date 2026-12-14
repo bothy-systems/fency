@@ -1814,5 +1814,15 @@
 	"late_block": "Resolve late arrivals before starting this round.",
 	"late_full": "All pools are full.",
 	"no_free_pistes": "No free pistes",
-	"timetable_piste_assigned": "Piste assigned"
+	"timetable_piste_assigned": "Piste assigned",
+	"org_reg_unconfirmed_heading": "Unconfirmed free entries ({count})",
+	"org_reg_unconfirmed_help": "These guests submitted the free entry form but have not clicked the confirmation link in their email yet. Confirm an entry to add them to the start list and send their receipt.",
+	"org_reg_unconfirmed_awaiting": "Awaiting email",
+	"org_reg_unconfirmed_expired": "Link expired",
+	"org_reg_confirm_button": "Confirm entry",
+	"org_reg_resend_button": "Resend email",
+	"org_reg_dismiss_button": "Dismiss",
+	"org_reg_done_unconfirmed_confirmed": "Entry confirmed and added to the start list.",
+	"org_reg_done_unconfirmed_resent": "Confirmation email resent.",
+	"org_reg_done_unconfirmed_dismissed": "Unconfirmed entry dismissed."
 }

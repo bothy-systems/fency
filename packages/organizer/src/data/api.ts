@@ -184,6 +184,13 @@ export type AttentionOrder = {
 	disputeStatus: string | null;
 };
 
+export type UnconfirmedRegistration = RegistrationItem & {
+	orderId: string;
+	created: string;
+	canResend: boolean;
+	expired: boolean;
+};
+
 export type RegistrationsData = {
 	currency: string;
 	totals: {
@@ -195,9 +202,11 @@ export type RegistrationsData = {
 		waitlisted: number;
 		offered: number;
 		pendingRefunds: number;
+		unconfirmed?: number;
 	};
 	events: { id: string; weapon: Weapon; gender: Gender; category: string }[];
 	registrations: RegistrationItem[];
+	unconfirmed?: UnconfirmedRegistration[];
 	waitlist: RegistrationItem[];
 	refundRequests: RegistrationItem[];
 	attentionOrders: AttentionOrder[];

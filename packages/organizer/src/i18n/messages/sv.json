@@ -1812,5 +1812,15 @@
 	"late_block": "Hantera sena ankomster innan du startar den här omgången.",
 	"late_full": "Alla pouler är fulla.",
 	"no_free_pistes": "Inga lediga pister",
-	"timetable_piste_assigned": "Pist tilldelad"
+	"timetable_piste_assigned": "Pist tilldelad",
+	"org_reg_unconfirmed_heading": "Obekräftade gratisanmälningar ({count})",
+	"org_reg_unconfirmed_help": "Dessa gäster har skickat in gratisanmälan men inte klickat på bekräftelselänken i sitt mejl ännu. Bekräfta en anmälan för att lägga till dem på startlistan och skicka deras kvitto.",
+	"org_reg_unconfirmed_awaiting": "Väntar på mejl",
+	"org_reg_unconfirmed_expired": "Länk har gått ut",
+	"org_reg_confirm_button": "Bekräfta anmälan",
+	"org_reg_resend_button": "Skicka mejl igen",
+	"org_reg_dismiss_button": "Avfärda",
+	"org_reg_done_unconfirmed_confirmed": "Anmälan bekräftad och tillagd på startlistan.",
+	"org_reg_done_unconfirmed_resent": "Bekräftelsemejl skickat igen.",
+	"org_reg_done_unconfirmed_dismissed": "Obekräftad anmälan avfärdad."
 }

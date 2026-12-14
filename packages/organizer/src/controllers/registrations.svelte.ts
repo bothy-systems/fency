@@ -44,7 +44,10 @@ export function createRegistrationsController(
 		waitlist_offered: t('org_reg_done_waitlist_offered'),
 		waitlist_removed: t('org_reg_done_waitlist_removed'),
 		event_refunded: t('org_reg_done_event_refunded'),
-		attention_cleared: t('org_reg_done_attention_cleared')
+		attention_cleared: t('org_reg_done_attention_cleared'),
+		unconfirmed_confirmed: t('org_reg_done_unconfirmed_confirmed'),
+		unconfirmed_resent: t('org_reg_done_unconfirmed_resent'),
+		unconfirmed_dismissed: t('org_reg_done_unconfirmed_dismissed')
 	};
 
 	const connect = (): (() => void) => resource.connect();
@@ -153,6 +156,7 @@ export function createRegistrationsController(
 		Boolean(
 			data &&
 			(data.registrations.length ||
+				(data.unconfirmed?.length ?? 0) > 0 ||
 				data.waitlist.length ||
 				data.refundRequests.length ||
 				data.attentionOrders.length)

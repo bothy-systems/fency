@@ -1781,5 +1781,15 @@
 	"late_block": "请先处理迟到情况，再开始本轮比赛。",
 	"late_full": "所有小组均已满员。",
 	"no_free_pistes": "暂无空闲剑道",
-	"timetable_piste_assigned": "已分配剑道"
+	"timetable_piste_assigned": "已分配剑道",
+	"org_reg_unconfirmed_heading": "未确认的免费报名 ({count})",
+	"org_reg_unconfirmed_help": "这些访客提交了免费报名表，但尚未点击邮件中的确认链接。确认报名后将把他们加入参赛名单并发送确认收据。",
+	"org_reg_unconfirmed_awaiting": "等待邮件确认",
+	"org_reg_unconfirmed_expired": "链接已过期",
+	"org_reg_confirm_button": "确认报名",
+	"org_reg_resend_button": "重新发送邮件",
+	"org_reg_dismiss_button": "忽略",
+	"org_reg_done_unconfirmed_confirmed": "报名已确认并加入参赛名单。",
+	"org_reg_done_unconfirmed_resent": "确认邮件已重新发送。",
+	"org_reg_done_unconfirmed_dismissed": "已忽略未确认的报名。"
 }

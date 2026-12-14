@@ -1811,5 +1811,15 @@
 	"late_block": "Afklar de sene ankomster, før du starter denne runde.",
 	"late_full": "Alle puljer er fulde.",
 	"no_free_pistes": "Ingen ledige pister",
-	"timetable_piste_assigned": "Piste tildelt"
+	"timetable_piste_assigned": "Piste tildelt",
+	"org_reg_unconfirmed_heading": "Ubekræftede gratis tilmeldinger ({count})",
+	"org_reg_unconfirmed_help": "Disse gæster har indsendt den gratis tilmelding, men har endnu ikke klikket på bekræftelseslinket i deres e-mail. Bekræft en tilmelding for at tilføje dem til startlisten og sende deres kvittering.",
+	"org_reg_unconfirmed_awaiting": "Afventer e-mail",
+	"org_reg_unconfirmed_expired": "Link udløbet",
+	"org_reg_confirm_button": "Bekræft tilmelding",
+	"org_reg_resend_button": "Send e-mail igen",
+	"org_reg_dismiss_button": "Afvis",
+	"org_reg_done_unconfirmed_confirmed": "Tilmelding bekræftet og tilføjet til startlisten.",
+	"org_reg_done_unconfirmed_resent": "Bekræftelses-e-mail sendt igen.",
+	"org_reg_done_unconfirmed_dismissed": "Ubekræftet tilmelding afvist."
 }

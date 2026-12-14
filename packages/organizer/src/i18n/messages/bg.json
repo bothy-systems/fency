@@ -1811,5 +1811,15 @@
 	"late_block": "Уточнете участието на закъснелите преди началото на този кръг.",
 	"late_full": "Всички групи са пълни.",
 	"no_free_pistes": "Няма свободни пътеки",
-	"timetable_piste_assigned": "Пътеката е определена"
+	"timetable_piste_assigned": "Пътеката е определена",
+	"org_reg_unconfirmed_heading": "Непотвърдени безплатни заявки ({count})",
+	"org_reg_unconfirmed_help": "Тези гости са подали безплатна заявка, но все още не са отворили връзката за потвърждение в имейла си. Потвърдете заявката, за да ги добавите в стартовия списък и да изпратите потвърждение.",
+	"org_reg_unconfirmed_awaiting": "Очаква имейл",
+	"org_reg_unconfirmed_expired": "Изтекла връзка",
+	"org_reg_confirm_button": "Потвърди заявката",
+	"org_reg_resend_button": "Изпрати имейл отново",
+	"org_reg_dismiss_button": "Отхвърли",
+	"org_reg_done_unconfirmed_confirmed": "Заявката е потвърдена и добавена в стартовия списък.",
+	"org_reg_done_unconfirmed_resent": "Имейлът за потвърждение е изпратен отново.",
+	"org_reg_done_unconfirmed_dismissed": "Непотвърдената заявка е отхвърлена."
 }
