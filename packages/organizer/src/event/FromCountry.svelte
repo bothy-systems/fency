@@ -6,6 +6,7 @@
 	import { InputAction, NationSelect } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { names, put, type Fencer } from '@fency/rules/competition';
+	import type { Weapon } from '@fency/rules/events';
 	import { orderedNations } from '@fency/rules/nations';
 	import { askBf, isBfCompetition, today } from './bf.ts';
 	const { t, nameOf, locale } = useI18n();
@@ -14,6 +15,7 @@
 		lookup,
 		onstart,
 		event,
+		weapon,
 		country,
 		bf,
 		entered,
@@ -25,6 +27,7 @@
 		lookup: string;
 		onstart: () => void;
 		event: string;
+		weapon: Weapon;
 		country: string;
 		bf: boolean;
 		entered: Fencer[];
@@ -66,7 +69,7 @@
 
 	// Asked as it's typed (debounced) or immediately on submit: the newest answer only.
 	let asked = 0;
-	async function search(words: string, from: string, nth: number) {
+	async function search(words: string, from: string, eventWeapon: Weapon, nth: number) {
 		if (nth !== asked) return;
 		searching = true;
 		failed = false;
@@ -76,7 +79,7 @@
 			? (explicitBfNumber(words) ??
 				(from === 'GBR' || (!from && isBfCompetition(country)) ? bfNumber(words) : null))
 			: null;
-		const query = new URLSearchParams({ q: words, nation: from });
+		const query = new URLSearchParams({ q: words, nation: from, weapon: eventWeapon });
 		const [stored, member] = await Promise.all([
 			ask(`/fencers?${query}`)
 				.then(async (response) =>
@@ -134,6 +137,7 @@
 	$effect(() => {
 		const words = typed.trim();
 		const from = nation;
+		const eventWeapon = weapon;
 		// Never leave a previous query's Add buttons live during the debounce.
 		const nth = ++asked;
 		found = [];
@@ -143,7 +147,7 @@
 		searching = words.length >= 3;
 		if (words.length < 3) return;
 		added = '';
-		const timer = setTimeout(() => void search(words, from, nth), 200);
+		const timer = setTimeout(() => void search(words, from, eventWeapon, nth), 200);
 		return () => clearTimeout(timer);
 	});
 
@@ -151,7 +155,7 @@
 		submitted.preventDefault();
 		const words = typed.trim();
 		if (words.length < 3) return;
-		void search(words, nation, ++asked);
+		void search(words, nation, weapon, ++asked);
 	}
 
 	const already = (one: Found) =>

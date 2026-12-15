@@ -11,7 +11,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
 	import { PLACES, put, type Fencer, type Details } from '@fency/rules/competition';
-	import type { Gender } from '@fency/rules/events';
+	import type { Gender, Weapon } from '@fency/rules/events';
 	import { homeNationOptions } from '@fency/rules/geography';
 	import { hasRegions, usaRatings } from '@fency/rules/regions';
 	import {
@@ -42,7 +42,7 @@
 		lookup,
 		onstart,
 		event,
-		gender,
+		kind,
 		bf,
 		country,
 		shown,
@@ -61,7 +61,7 @@
 		lookup: string;
 		onstart: () => void;
 		event: string;
-		gender: Gender;
+		kind: { weapon: Weapon; gender: Gender };
 		bf: boolean;
 		country: string;
 		shown: number;
@@ -175,8 +175,8 @@
 		}
 		inlineMatches = [];
 		const seq = ++lookupSeq;
+		const params = new URLSearchParams({ q: query, weapon: kind.weapon });
 		const timer = setTimeout(() => {
-			const params = new URLSearchParams({ q: query });
 			if (/^[A-Z]{3}$/.test(nation)) params.set('nation', nation);
 			void ask(`/fencers?${params}`)
 				.then(async (response) => {
@@ -315,6 +315,7 @@
 	{#if !changing}
 		<fieldset disabled={!ready} aria-label={t('add_from_country')}>
 			<FromCountry
+				weapon={kind.weapon}
 				bind:directory
 				{lookup}
 				{onstart}
@@ -465,7 +466,7 @@
 					{/if}
 				</div>
 			{/each}
-			{#if gender === 'mixed' || changing?.gender}
+			{#if kind.gender === 'mixed' || changing?.gender}
 				<div class="entry-field">
 					<label for="entry-gender">{t('derive_gender_field')}</label>
 					<select
