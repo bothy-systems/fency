@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Incheckning med skanner",
+	"scan_prompt": "Skanna ett kort eller ange namn eller nummer",
+	"scan_already": "Redan incheckad",
+	"scan_locked": "Incheckning låst",
+	"scan_choose": "Välj en fäktare att checka in",
+	"scan_undone": "Incheckning ångrad",
+	"scan_failed": "Kunde inte spara. Kontrollera listan.",
 	"schedule_shortage": "Ingen ledig domare",
 	"desk_waiting_result": "Inväntar tidigare resultat",
 	"desk_past_estimate": "{value1} min efter beräknat slut",

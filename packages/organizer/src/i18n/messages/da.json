@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Indtjekning med scanner",
+	"scan_prompt": "Scan et kort eller indtast navn eller nummer",
+	"scan_already": "Allerede tjekket ind",
+	"scan_locked": "Indtjekning låst",
+	"scan_choose": "Vælg en fægter til indtjekning",
+	"scan_undone": "Indtjekning fortrudt",
+	"scan_failed": "Kunne ikke gemme. Tjek listen.",
 	"schedule_shortage": "Ingen ledig dommer",
 	"desk_waiting_result": "Afventer tidligere resultat",
 	"desk_past_estimate": "{value1} min over forventet tid",

@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Presença por leitura",
+	"scan_prompt": "Leia o cartão ou introduza um nome ou número",
+	"scan_already": "Presença já confirmada",
+	"scan_locked": "Registo bloqueado",
+	"scan_choose": "Escolha a pessoa a registar",
+	"scan_undone": "Presença anulada",
+	"scan_failed": "Não foi possível guardar. Verifique a lista.",
 	"schedule_shortage": "Nenhum árbitro disponível",
 	"desk_waiting_result": "A aguardar um resultado anterior",
 	"desk_past_estimate": "{value1} min após o fim previsto",

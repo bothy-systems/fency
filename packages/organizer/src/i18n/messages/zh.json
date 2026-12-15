@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "扫码签到",
+	"scan_prompt": "请刷卡或输入姓名或号码",
+	"scan_already": "已签到",
+	"scan_locked": "签到已锁定",
+	"scan_choose": "请选择要签到的选手",
+	"scan_undone": "已撤销签到",
+	"scan_failed": "签到保存失败，请检查名单。",
 	"schedule_shortage": "无可用裁判",
 	"desk_waiting_result": "等待之前的比赛结果",
 	"desk_past_estimate": "已超过预计结束时间{value1}分钟",

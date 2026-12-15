@@ -440,7 +440,7 @@ export function preferredLicence(
 
 type Credential = { licence?: string | null; nation?: string | null; federationKeys?: string[] };
 
-/** Keep only the two export issuers and their anchor. Changing an entry's primary key
+/** Keep verified membership numbers for offline check-in. Changing an entry’s primary key
  * invalidates the snapshot. A name match alone never authorises a membership number. */
 export function federationSnapshot(
 	entry: Credential,
@@ -449,19 +449,14 @@ export function federationSnapshot(
 	const primary = fencerKey(entry);
 	if (!/^[A-Z]{3}\d{1,21}$/.test(primary) || !Array.isArray(keys) || !keys.includes(primary))
 		return {};
-	const linked = [primary];
-	for (const issuer of ['USA', 'GBR']) {
-		if (primary.startsWith(issuer)) continue;
-		const matches = [
-			...new Set(
-				keys.filter(
-					(key): key is string =>
-						typeof key === 'string' && key.startsWith(issuer) && /^[A-Z]{3}\d{1,21}$/.test(key)
-				)
+	const linked = [
+		...new Set([
+			primary,
+			...keys.filter(
+				(key): key is string => typeof key === 'string' && /^[A-Z]{3}\d{1,21}$/.test(key)
 			)
-		];
-		if (matches.length === 1 && matches[0]) linked.push(matches[0]);
-	}
+		])
+	];
 	return linked.length > 1 ? { federationKeys: linked } : {};
 }
 
@@ -471,11 +466,11 @@ export function federationNumber(entry: Credential, issuer: 'USA' | 'GBR') {
 	const raw = entry.licence?.trim().toUpperCase().replaceAll(/[\s-]/g, '') ?? '';
 	if (!/^(?:[A-Z]{3}|USFA)?\d+$/.test(raw)) return '';
 	const primary = fencerKey(entry);
-	const key = primary.startsWith(issuer)
-		? primary
-		: federationSnapshot(entry, entry.federationKeys).federationKeys?.find((k) =>
-				k.startsWith(issuer)
-			);
+	// Exports require a single unambiguous number for the requested federation.
+	const matches = federationSnapshot(entry, entry.federationKeys).federationKeys?.filter((k) =>
+		k.startsWith(issuer)
+	);
+	const key = primary.startsWith(issuer) ? primary : matches?.length === 1 ? matches[0] : undefined;
 	const digits = key ? key.slice(3) : /^\d+$/.test(primary) ? primary : '';
 	if (issuer === 'USA') return normalizeUsfaMemberNum(digits) ?? '';
 	return key ? digits : /^\d{3,8}$/.test(digits) ? digits : '';

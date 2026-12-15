@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ScanCheckIn from '../ScanCheckIn.svelte';
 	// The check-in desk (/referee/<id>, for one the organisers put there): each event's entries by
 	// family name, to tick off as they arrive, and to print as a compact sheet. Once an
 	// event's pools are drawn, who's in it is settled, and the ticks are only shown.
@@ -13,11 +14,13 @@
 	let {
 		log,
 		events,
+		aliases,
 		payments = {},
 		set
 	}: {
 		log: Parameters<typeof fencers>[0];
 		events: Event[];
+		aliases?: Record<string, string[]>;
 		payments?: Record<string, PaymentBadgeStatus>;
 		set: (sets: [string, unknown][]) => unknown;
 	} = $props();
@@ -94,6 +97,7 @@
 </script>
 
 <div class="desk">
+	<ScanCheckIn {log} {events} {aliases} {set} />
 	<div class="field find no-print">
 		<label for="find">{t('desk_find')}</label>
 		<input id="find" type="search" bind:value={find} autocomplete="off" />

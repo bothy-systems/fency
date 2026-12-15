@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Bejelentkezés leolvasóval",
+	"scan_prompt": "Olvass be egy kártyát, vagy írj be egy nevet vagy számot",
+	"scan_already": "Már bejelentkezett",
+	"scan_locked": "Bejelentkezés zárolva",
+	"scan_choose": "Válassz vívót a bejelentkezéshez",
+	"scan_undone": "Bejelentkezés visszavonva",
+	"scan_failed": "Sikertelen mentés. Ellenőrizd a listát.",
 	"schedule_shortage": "Nincs szabad versenybíró",
 	"desk_waiting_result": "Korábbi eredményre vár",
 	"desk_past_estimate": "{value1} perccel a becsült befejezés után",

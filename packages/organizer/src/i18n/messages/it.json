@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Appello con scanner",
+	"scan_prompt": "Scansiona una tessera o inserisci un nome o un numero",
+	"scan_already": "Presenza già confermata",
+	"scan_locked": "Appello bloccato",
+	"scan_choose": "Scegli chi registrare",
+	"scan_undone": "Presenza annullata",
+	"scan_failed": "Salvataggio non riuscito. Controlla l’elenco.",
 	"schedule_shortage": "Nessun arbitro disponibile",
 	"desk_waiting_result": "In attesa del risultato precedente",
 	"desk_past_estimate": "{value1} min oltre la fine prevista",

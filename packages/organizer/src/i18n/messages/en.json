@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Scan check-in",
+	"scan_prompt": "Scan a card or enter a name or number",
+	"scan_already": "Already checked in",
+	"scan_locked": "Check-in locked",
+	"scan_choose": "Choose a fencer to check in",
+	"scan_undone": "Check-in undone",
+	"scan_failed": "Couldn’t save check-in. Check the roster.",
 	"schedule_shortage": "No available referee",
 	"desk_waiting_result": "Waiting for earlier result",
 	"desk_past_estimate": "{value1} min past estimated finish",

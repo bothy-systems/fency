@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Inchecken met scanner",
+	"scan_prompt": "Scan een pas of voer een naam of nummer in",
+	"scan_already": "Al ingecheckt",
+	"scan_locked": "Inchecken geblokkeerd",
+	"scan_choose": "Kies wie je wilt inchecken",
+	"scan_undone": "Inchecken ongedaan gemaakt",
+	"scan_failed": "Opslaan mislukt. Controleer de lijst.",
 	"schedule_shortage": "Geen scheidsrechter beschikbaar",
 	"desk_waiting_result": "Wacht op eerdere uitslag",
 	"desk_past_estimate": "{value1} min na geschatte eindtijd",

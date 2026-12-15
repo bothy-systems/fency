@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Pointage par scan",
+	"scan_prompt": "Scannez une carte ou saisissez un nom ou un numéro",
+	"scan_already": "Déjà présent",
+	"scan_locked": "Pointage verrouillé",
+	"scan_choose": "Choisissez un tireur à pointer",
+	"scan_undone": "Pointage annulé",
+	"scan_failed": "Échec du pointage. Vérifiez la liste.",
 	"schedule_shortage": "Aucun arbitre disponible",
 	"desk_waiting_result": "En attente du résultat précédent",
 	"desk_past_estimate": "{value1} min après la fin estimée",

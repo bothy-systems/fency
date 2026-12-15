@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Odprawa skanerem",
+	"scan_prompt": "Zeskanuj kartę lub wpisz nazwisko albo numer",
+	"scan_already": "Obecność już potwierdzona",
+	"scan_locked": "Odprawa zablokowana",
+	"scan_choose": "Wybierz zawodnika do odprawy",
+	"scan_undone": "Cofnięto odprawę",
+	"scan_failed": "Nie udało się zapisać. Sprawdź listę.",
 	"schedule_shortage": "Brak dostępnego sędziego",
 	"desk_waiting_result": "Oczekiwanie na wcześniejszy wynik",
 	"desk_past_estimate": "{value1} min po przewidywanym końcu",

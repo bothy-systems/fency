@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Check-in per Scanner",
+	"scan_prompt": "Karte scannen oder Namen oder Nummer eingeben",
+	"scan_already": "Bereits eingecheckt",
+	"scan_locked": "Check-in gesperrt",
+	"scan_choose": "Person zum Einchecken wählen",
+	"scan_undone": "Check-in rückgängig gemacht",
+	"scan_failed": "Speichern fehlgeschlagen. Bitte Liste prüfen.",
 	"schedule_shortage": "Kein Kampfrichter verfügbar",
 	"desk_waiting_result": "Vorheriges Ergebnis fehlt",
 	"desk_past_estimate": "{value1} Min. über Plan",

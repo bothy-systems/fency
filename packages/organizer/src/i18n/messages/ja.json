@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "スキャン受付",
+	"scan_prompt": "カードをスキャンするか、氏名または番号を入力してください",
+	"scan_already": "受付済み",
+	"scan_locked": "受付はロックされています",
+	"scan_choose": "受付する選手を選択してください",
+	"scan_undone": "受付を取り消しました",
+	"scan_failed": "保存できませんでした。名簿を確認してください。",
 	"schedule_shortage": "対応できる審判がいません",
 	"desk_waiting_result": "前の試合結果を待っています",
 	"desk_past_estimate": "終了予定から{value1}分経過",

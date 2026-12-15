@@ -1,4 +1,11 @@
 {
+	"scan_checkin": "Registro por escáner",
+	"scan_prompt": "Escanea una tarjeta o introduce un nombre o número",
+	"scan_already": "Presencia ya confirmada",
+	"scan_locked": "Registro bloqueado",
+	"scan_choose": "Elige a quién registrar",
+	"scan_undone": "Registro deshecho",
+	"scan_failed": "No se pudo guardar. Comprueba la lista.",
 	"schedule_shortage": "No hay árbitros disponibles",
 	"desk_waiting_result": "En espera de un resultado anterior",
 	"desk_past_estimate": "{value1} min después del fin previsto",

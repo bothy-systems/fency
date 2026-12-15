@@ -69,6 +69,7 @@ export type CompetitionEventSummary = EventSummary & {
 };
 
 export type CompetitionDetailData = {
+	aliases?: Record<string, string[]>;
 	competition: Competition;
 	events: CompetitionEventSummary[];
 	organisers: CompetitionPerson[];

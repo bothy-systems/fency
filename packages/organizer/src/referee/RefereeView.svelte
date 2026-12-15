@@ -23,6 +23,7 @@
 		events,
 		payments = {},
 		desk = false,
+		aliases,
 		me,
 		postLog,
 		devicePrefix,
@@ -35,6 +36,7 @@
 		events: RefereeEvent[];
 		payments?: Record<string, PaymentStatus>;
 		desk?: boolean;
+		aliases?: Record<string, string[]>;
 		me: { id: string; label: string };
 		postLog: (init: RequestInit) => Promise<Response>;
 		devicePrefix?: string;
@@ -186,7 +188,13 @@
 	{/if}
 
 	{#if desk}
-		{#if ready}<Desk {log} {events} {payments} set={(writes) => session.write(writes)} />{/if}
+		{#if ready}<Desk
+				{aliases}
+				{log}
+				{events}
+				{payments}
+				set={(writes) => session.write(writes)}
+			/>{/if}
 	{:else if open}
 		{#key open.id}
 			{#if isTeamEvent(open.event)}
