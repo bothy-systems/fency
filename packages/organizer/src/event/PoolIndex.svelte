@@ -2,7 +2,7 @@
 	import { usePoolDrafts } from './pool-drafts.ts';
 	import { tick, onMount, type Snippet } from 'svelte';
 	import { focusScore, nextScore } from './score-navigation.ts';
-	import { ScoreToolbar } from '@fency/design/ui';
+	import { ScoreToolbar, SegmentedTabs } from '@fency/design/ui';
 	import type { DrawnPools } from '@fency/rules/competition';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
@@ -15,6 +15,7 @@
 		assignments,
 		printSheets,
 		round,
+		panel,
 		view = $bindable(),
 		incomplete = $bindable()
 	}: {
@@ -26,6 +27,7 @@
 		drawn: DrawnPools;
 		target: number;
 		round: number;
+		panel: string;
 		view: string;
 		incomplete: boolean;
 	} = $props();
@@ -33,7 +35,8 @@
 	onMount(() => {
 		// Another event can change the preferred view while this bout is unfinished.
 		try {
-			const preferred = localStorage.getItem('fency-pool-view') ?? 'all';
+			const saved = localStorage.getItem('fency-pool-view');
+			const preferred = saved === 'sheet' || saved === 'bouts' ? saved : 'all';
 			view = preferred === 'all' ? preferred : (drafts.viewFor(drawn, target) ?? preferred);
 		} catch {
 			/* Optional desk preference. */
@@ -94,15 +97,16 @@
 			>
 		{/if}
 		{@render more()}{/snippet}
-	<select
-		aria-label={t('pools_ux_view')}
+	<SegmentedTabs
+		label={t('pools_d46fbd')}
 		value={view}
-		onchange={(e) => setView(e.currentTarget.value)}
-	>
-		<option value="all">{t('fency_overview_filter_all')}</option>
-		<option value="sheet">{t('pools_ux_view')}</option>
-		<option value="bouts">{t('sparring_bouts_tab')}</option>
-	</select>
+		items={[
+			{ id: panel + '-all', controls: panel, value: 'all', label: t('fency_overview_filter_all') },
+			{ id: panel + '-sheet', controls: panel, value: 'sheet', label: t('pools_ux_view') },
+			{ id: panel + '-bouts', controls: panel, value: 'bouts', label: t('sparring_bouts_tab') }
+		]}
+		onchange={setView}
+	/>
 	<label
 		><input type="checkbox" bind:checked={incomplete} disabled={drawn.bouts === drawn.fenced} />
 		{t('ux_incomplete')}</label

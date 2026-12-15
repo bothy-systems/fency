@@ -144,6 +144,7 @@
 			.join(', ');
 	import PoolIndex from './PoolIndex.svelte';
 	let incomplete = $state(false);
+	const panel = $props.id();
 	let view = $state('all');
 	$effect(() => {
 		if (!drawn || drawn.fenced === drawn.bouts) incomplete = false;
@@ -255,6 +256,7 @@
 		)}
 	{/snippet}
 	<PoolIndex
+		{panel}
 		{target}
 		{tag}
 		{schedule}
@@ -290,6 +292,9 @@
 		<PoolMove bind:this={mover} {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
 	{/key}
 	<div
+		id={panel}
+		role="tabpanel"
+		aria-labelledby={panel + '-' + view}
 		data-view={view}
 		class="pools-grid pools"
 		class:quietTools={incomplete && drawn.fenced < drawn.bouts}
