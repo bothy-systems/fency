@@ -125,7 +125,6 @@ describe('referee controllers', () => {
 				],
 				target: () => 5,
 				seeds: () => null,
-				ranks: () => [null, null],
 				kept: () => null,
 				cards: () => [],
 				storage: 'restored-bout',
@@ -144,7 +143,6 @@ describe('referee controllers', () => {
 				],
 				target: () => 5,
 				seeds: () => null,
-				ranks: () => [null, null],
 				kept: () => null,
 				cards: () => [],
 				storage: 'broken-bout',
@@ -336,7 +334,6 @@ describe('referee controllers', () => {
 				],
 				target: () => 5,
 				seeds: () => [1, 8],
-				ranks: () => [null, null],
 				kept: () => null,
 				cards: () => cardsSignal.value,
 				storage: 'bout-test',
@@ -362,6 +359,11 @@ describe('referee controllers', () => {
 			ctrl.give(ctrl.stalled.to, 'p-red');
 			expect(ctrl.clock.running).toBe(false);
 			expect(ctrl.score).toEqual([1, 1]);
+
+			// A lead overrides seeding, even when the original higher seed is behind.
+			ctrl.tap({ hit: 1 });
+			expect(ctrl.stalled.to).toEqual([0]);
+			ctrl.undo();
 
 			// Level at 1-1: lower seed (seed 8, index 1) gets P-black.
 			expect(ctrl.stalled.colour).toBe('p-black');

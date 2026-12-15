@@ -65,7 +65,7 @@
 	"a_minute_with_e70454": "一分钟内双方均无得分。双方各得一张 P红牌，各记对方一分：比分变为 {value1}–{value2}。",
 	"give_both_a_43e71d": "向双方出示 P红牌",
 	"is_behind_c96b7d": "比分落后",
-	"is_ranked_lower_06afdd": "比分打平且排名较低（{value1}）",
+	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "比分打平且种子位次较低（{value1}）",
 	"a_second_minute_f1124c": "再次一分钟无得分。{value1}{value2}，因此领受 P黑牌，{value3} 赢得比赛。",
 	"give_value1_a_637b85": "向 {value1} 出示 P黑牌",

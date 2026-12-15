@@ -65,7 +65,7 @@
 	"a_minute_with_e70454": "Egy perc találat nélkül. Mindkét vívó P-piros lapot kap, egy-egy büntetőtalálattal: az állás {value1}–{value2}.",
 	"give_both_a_43e71d": "P-piros mindkettőnek",
 	"is_behind_c96b7d": "hátrányban van",
-	"is_ranked_lower_06afdd": "rosszabb helyen áll a ranglistán ({value1}), és az eredmény döntetlen",
+	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "rosszabb a kiemelése ({value1}), és az eredmény döntetlen",
 	"a_second_minute_f1124c": "Újabb perc találat nélkül. {value1} {value2}, ezért P-fekete lapot kap; az asszót {value3} nyeri.",
 	"give_value1_a_637b85": "P-fekete: {value1}",

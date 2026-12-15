@@ -6,6 +6,7 @@
 	import { get, type State } from '@fency/rules/kept';
 
 	let {
+		advantage,
 		log,
 		event,
 		table,
@@ -14,6 +15,7 @@
 		tag,
 		isTeam = false
 	}: {
+		advantage: (bout: DrawnTableau['ready'][number]) => 0 | 1 | null;
 		log: State;
 		event: string;
 		table: DrawnTableau;
@@ -26,6 +28,7 @@
 
 <div class="slips" data-part="slips{tag}">
 	{#each table.ready as bout (bout.key)}
+		{@const favoured = advantage(bout)}
 		{@const singleBout =
 			bout.name === 'Final' ||
 			bout.key === '3/1' ||
@@ -49,7 +52,8 @@
 				<p>
 					<span>{side.seed}</span>
 					<strong
-						>{side.fencer.name}{#if sideLabel}
+						>{side.fencer.name}{#if favoured === sideIdx}
+							{t('p_black_mark')}{/if}{#if sideLabel}
 							({sideLabel}){/if}</strong
 					>
 					<span>
@@ -67,6 +71,7 @@
 				</ol>
 			{/each}
 			<footer>
+				{#if favoured !== null}<span>{t('p_black_mark')} {t('team_pblack_advantage')}</span>{/if}
 				{t('to_value1_hits_e348a8', { value1: target })} <b></b>
 				{t('referees_signature_4b05f8')} <b></b>
 			</footer>

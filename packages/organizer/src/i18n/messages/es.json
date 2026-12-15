@@ -65,7 +65,7 @@
 	"a_minute_with_e70454": "Un minuto sin tocados. Ambos tiradores reciben una P-roja, un tocado en contra para cada uno: el marcador pasa a {value1}–{value2}.",
 	"give_both_a_43e71d": "Dar una P-roja a ambos",
 	"is_behind_c96b7d": "va por detrás",
-	"is_ranked_lower_06afdd": "tiene una clasificación inferior ({value1}) y el marcador está empatado",
+	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "es peor cabeza de serie ({value1}) y el marcador está empatado",
 	"a_second_minute_f1124c": "Un segundo minuto sin tocados. {value1} {value2}, así que recibe una P-negra y {value3} gana el asalto.",
 	"give_value1_a_637b85": "Dar una P-negra a {value1}",

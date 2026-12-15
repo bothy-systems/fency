@@ -65,7 +65,7 @@
 	"a_minute_with_e70454": "Une minute sans touche. Les deux tireurs reçoivent un P-rouge, soit une touche contre chacun : le score passe à {value1}–{value2}.",
 	"give_both_a_43e71d": "Donner un P-rouge aux deux",
 	"is_behind_c96b7d": "est mené au score",
-	"is_ranked_lower_06afdd": "est moins bien classé ({value1}) et le score est à égalité",
+	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "a un moins bon classement initial ({value1}) et le score est à égalité",
 	"a_second_minute_f1124c": "Une deuxième minute sans touche. {value1} {value2} : ce tireur reçoit donc un P-noir et {value3} remporte le match.",
 	"give_value1_a_637b85": "Donner un P-noir à {value1}",

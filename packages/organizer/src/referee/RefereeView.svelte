@@ -216,7 +216,6 @@
 					target={open.target}
 					epee={open.event.weapon === 'epee'}
 					seeds={open.seeds}
-					ranks={open.ranks}
 					kept={open.kept}
 					cards={open.given.filter((one) => one.at === open.at)}
 					storage="fency-bout-{open.id}"

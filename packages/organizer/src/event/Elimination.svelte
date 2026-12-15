@@ -29,6 +29,7 @@
 	import TableauControls from './TableauControls.svelte';
 
 	let {
+		entrySeeds,
 		log,
 		event,
 		stage,
@@ -64,6 +65,7 @@
 		derive,
 		onopenmatch
 	}: {
+		entrySeeds: ReadonlyMap<string, number>;
 		log: State;
 		event: string;
 		stage: DeStage;
@@ -117,6 +119,7 @@
 	} = $props();
 
 	const ctrl = createEliminationController({
+		entrySeeds: () => entrySeeds,
 		log: () => log,
 		event: () => event,
 		stage: () => stage,
@@ -353,6 +356,7 @@
 			class:queue
 		>
 			<Tableau
+				advantage={ctrl.advantage}
 				{queue}
 				{resting}
 				{matches}
@@ -376,6 +380,7 @@
 	{@render unsigned()}
 
 	<BoutSlips
+		advantage={ctrl.advantage}
 		{log}
 		{event}
 		{table}

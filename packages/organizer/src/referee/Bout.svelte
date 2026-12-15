@@ -19,7 +19,6 @@
 		target,
 		epee,
 		seeds,
-		ranks,
 		kept,
 		cards,
 		storage,
@@ -35,12 +34,10 @@
 		/** Both can be hit at once. */
 		epee: boolean;
 		/**
-		 * The two fencers' seeding into the tableau, where this is a direct elimination bout: there
+		 * The two fencers' initial competition seeding, where this is a direct elimination bout: there
 		 * non-combativity is penalised, and the lower seed loses a bout that's level.
 		 */
 		seeds: [number, number] | null;
-		/** The ranking each came to the competition with, where they have one. */
-		ranks: [number | null, number | null];
 		/** The result already sent, when this is a correction. */
 		kept: { hits: [number, number]; winner: 0 | 1 } | null;
 		/** The cards given in this bout so far. */
@@ -60,7 +57,6 @@
 		sides: () => sides,
 		target: () => target,
 		seeds: () => seeds,
-		ranks: () => ranks,
 		kept: () => kept,
 		cards: () => cards,
 		storage: untrack(() => storage),

@@ -1,7 +1,9 @@
 // Pure helper that builds a referee's ordered pool and DE bout lists from the competition log.
+import { initialPair } from '../p-black.ts';
 import type { useI18n } from '../i18n/index.ts';
 import {
 	cards,
+	initialSeeds,
 	keys,
 	mirrored,
 	score,
@@ -35,7 +37,6 @@ export type Run = {
 	teamSides: [Fencer, Fencer];
 	target: number;
 	seeds: [number, number] | null;
-	ranks: [number | null, number | null];
 	kept: { hits: [number, number]; winner: 0 | 1 } | null;
 	given: ReturnType<typeof cards>;
 	asked: boolean;
@@ -74,6 +75,9 @@ export function refereeViewData(
 		return {
 			event,
 			given: cards(log, event.id),
+			entrySeeds: allBouts.some(({ bout }) => theirs(bout.where))
+				? initialSeeds(log, event.id)
+				: new Map<string, number>(),
 			every: [
 				...allPools.flatMap((pool) =>
 					pool.second
@@ -144,8 +148,7 @@ export function refereeViewData(
 										sides: [bout.left, bout.right] as [typeof bout.left, typeof bout.right],
 										teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
 										target,
-										seeds: [bout.left.seed, bout.right.seed] as [number, number],
-										ranks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
+										seeds: null,
 										kept:
 											bout.result &&
 											mirrored({
@@ -180,7 +183,7 @@ export function refereeViewData(
 				};
 			})
 		),
-		...mine.flatMap(({ event, given, bouts }) =>
+		...mine.flatMap(({ event, given, bouts, entrySeeds }) =>
 			bouts.map(({ table, bout, target, ordinal, totalDe }) => {
 				const base = `${say(bout.name)}${bout.name === 'Final' || bout.key === '3/1' ? '' : text('bout_value1_49b6c0', { value1: bout.number })}`;
 				const at = totalDe > 1 ? `DE ${ordinal}, ${base}` : base;
@@ -198,11 +201,7 @@ export function refereeViewData(
 							sides: [sure(bout.bottom).fencer, sure(bout.top).fencer] as [Fencer, Fencer],
 							teamSides: [sure(bout.top).fencer, sure(bout.bottom).fencer] as [Fencer, Fencer],
 							target,
-							seeds: [sure(bout.bottom).seed, sure(bout.top).seed] as [number, number],
-							ranks: [sure(bout.bottom).fencer.rank, sure(bout.top).fencer.rank] as [
-								number | null,
-								number | null
-							],
+							seeds: initialPair(entrySeeds, sure(bout.bottom).fencer.id, sure(bout.top).fencer.id),
 							kept:
 								bout.hits &&
 								bout.winner &&

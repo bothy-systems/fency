@@ -469,6 +469,7 @@
 		{:else if stage.stage === 1 || stage.before || stage.table}
 			<section aria-labelledby={tabId} class:away={ctrl.away(tabId)}>
 				<Elimination
+					entrySeeds={ctrl.entrySeeds}
 					log={session.log}
 					event={ctrl.eventId}
 					{stage}

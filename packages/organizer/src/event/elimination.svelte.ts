@@ -8,11 +8,13 @@ import {
 	type SeedingConfig
 } from '@fency/rules/competition';
 import { get, type State } from '@fency/rules/kept';
+import { initialPair, pBlackSide } from '../p-black.ts';
 import { deTab } from './bouts.ts';
 
 export type EliminationBout = DrawnTableau['ready'][number];
 
 export type EliminationControllerOptions = {
+	entrySeeds: () => ReadonlyMap<string, number>;
 	log: () => State;
 	event: () => string;
 	stage: () => DeStage;
@@ -72,6 +74,16 @@ export function createEliminationController(options: EliminationControllerOption
 		void options.score(bout.key, pair, hits, winner, out);
 	}
 
+	function advantage(bout: EliminationBout) {
+		if (!table || bout.bye || bout.winner || !bout.top || !bout.bottom) return null;
+		if (options.isTeam()) {
+			const saved = get(options.log(), 'matchMeta', options.event(), `${table.id}/${bout.key}`);
+			// The team sheet can override the draw. Wait until sides are assigned.
+			return saved?.pBlackAdvantage ?? null;
+		}
+		return pBlackSide(initialPair(options.entrySeeds(), bout.top.fencer.id, bout.bottom.fencer.id));
+	}
+
 	/** Coin-toss 1–2–3 vs 4–5–6 sides for every unstarted ready team match in the tableau (FIE o.99.3). */
 	function drawReadySides() {
 		if (!table || !options.isTeam()) return;
@@ -85,7 +97,9 @@ export function createEliminationController(options: EliminationControllerOption
 			const existing = get(log, 'matchMeta', eventId, matchId);
 			const coin: 0 | 1 = random() < 0.5 ? 0 : 1;
 			const pBlackAdvantage: 0 | 1 =
-				existing?.pBlackAdvantage ?? (bout.top.seed <= bout.bottom.seed ? 0 : 1);
+				existing?.pBlackAdvantage ??
+				pBlackSide(initialPair(options.entrySeeds(), bout.top.fencer.id, bout.bottom.fencer.id)) ??
+				0;
 			writes.push(
 				put('matchMeta', eventId, matchId, {
 					...existing,
@@ -100,6 +114,7 @@ export function createEliminationController(options: EliminationControllerOption
 	}
 
 	return {
+		advantage,
 		get table() {
 			return table;
 		},

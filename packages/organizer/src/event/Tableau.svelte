@@ -19,6 +19,7 @@
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { continueScoring } from './score-navigation.ts';
 	import { deBoutAt } from './bouts.ts';
+	import PBlackMark from './PBlackMark.svelte';
 	import BoutCards from './BoutCards.svelte';
 	import BoutWhere from './BoutWhere.svelte';
 
@@ -26,6 +27,7 @@
 	type Bout = Table['tables'][number]['bouts'][number];
 	type Side = 'top' | 'bottom';
 	let {
+		advantage,
 		table,
 		resting,
 		matches,
@@ -42,6 +44,7 @@
 		onback,
 		onopenmatch
 	}: {
+		advantage: (bout: Bout) => 0 | 1 | null;
 		table: Table;
 		queue: boolean;
 		resting: Set<string>;
@@ -178,6 +181,7 @@
 		>
 	{/each}
 </nav>
+<PBlackMark legend inactive={!table.ready.some((bout) => advantage(bout) !== null)} />
 {#if table.swaps.length}
 	<ul class="hint swaps">
 		{#each table.swaps as swap (`${swap.round}-${swap.moved.id}-${swap.swappedWith.id}`)}
@@ -224,6 +228,7 @@
 					{/if}
 					<div class="bouts">
 						{#each round.bouts as bout (bout.key)}
+							{@const favoured = advantage(bout)}
 							<div
 								class="bout"
 								class:review={!!drafts[bout.key] && drafts[bout.key]?.source !== signature(bout)}
@@ -257,9 +262,10 @@
 										{@const who = bout[side]}
 										<label class:won={bout.winner === side && !bout.bye}>
 											<span class="seed">{who?.seed ?? ''}</span>
-											<span class="name"
-												>{who ? who.fencer.name : bout.bye ? t('bye_128901') : '–'}</span
-											>
+											<span class="name">
+												{who ? who.fencer.name : bout.bye ? t('bye_128901') : '–'}
+												{#if favoured === index}<PBlackMark />{/if}
+											</span>
 											{#if !bout.bye}
 												<ScoreInput
 													oncancel={() => clearDraft(bout.key)}
