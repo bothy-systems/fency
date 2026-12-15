@@ -43,6 +43,7 @@
 		onRemove: () => unknown;
 	} = $props();
 
+	let moreOpen = $state<boolean>();
 	const number = (typed: string) => (Number(typed) >= 1 ? Math.floor(Number(typed)) : null);
 	const THRESHOLDS = [64, 32, 16, 8, 4, 2] as const;
 </script>
@@ -50,10 +51,12 @@
 {#snippet exemptions(stage: Exclude<Round, { kind: 'cut' }>)}
 	<details
 		class="more"
-		open={!!stage.exempt ||
-			(stage.kind === 'pools' && !!stage.banded) ||
-			(stage.kind === 'de' &&
-				(!!stage.bypass || !!stage.fieBands || !!stage.videoFrom || !!stage.callRoomFrom))}
+		ontoggle={(event) => (moreOpen = event.currentTarget.open)}
+		open={moreOpen ??
+			(!!stage.exempt ||
+				(stage.kind === 'pools' && !!stage.banded) ||
+				(stage.kind === 'de' &&
+					(!!stage.bypass || !!stage.fieBands || !!stage.videoFrom || !!stage.callRoomFrom)))}
 	>
 		<summary>{t('more_d47d7c')}</summary>
 		{#if stage.kind === 'pools' && !team}

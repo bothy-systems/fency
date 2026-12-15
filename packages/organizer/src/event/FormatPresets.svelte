@@ -44,6 +44,7 @@
 			(preset) => Boolean(preset.country) && Boolean(countryCode) && preset.country !== countryCode
 		)
 	);
+	let presetsOpen = $state<boolean>();
 	const activeInOther = $derived(otherNationalPresets.some((preset) => preset.id === activePreset));
 
 	const COPY: Record<FormatPresetId, { name: string; flow: string }> = $derived({
@@ -169,7 +170,11 @@
 		{/if}
 	</div>
 	{#if !team && expanded && !query.trim() && otherNationalPresets.length}
-		<details class="more-presets" open={activeInOther}>
+		<details
+			class="more-presets"
+			open={presetsOpen ?? activeInOther}
+			ontoggle={(event) => (presetsOpen = event.currentTarget.open)}
+		>
 			<summary>{t('format_presets_more')}</summary>
 			<div class="preset-grid">
 				{#each otherNationalPresets as preset (preset.id)}
