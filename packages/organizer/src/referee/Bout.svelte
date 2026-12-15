@@ -19,6 +19,7 @@
 		target,
 		epee,
 		seeds,
+		poolRanks,
 		kept,
 		cards,
 		storage,
@@ -33,11 +34,10 @@
 		target: number;
 		/** Both can be hit at once. */
 		epee: boolean;
-		/**
-		 * The two fencers' initial competition seeding, where this is a direct elimination bout: there
-		 * non-combativity is penalised, and the lower seed loses a bout that's level.
-		 */
+		/** Initial competition seeds for DE, or the drawn seeds for a pool bout. */
 		seeds: [number, number] | null;
+		/** Pool bouts use distinct entry rankings ahead of drawn seeds. */
+		poolRanks?: [number | null, number | null];
 		/** The result already sent, when this is a correction. */
 		kept: { hits: [number, number]; winner: 0 | 1 } | null;
 		/** The cards given in this bout so far. */
@@ -57,6 +57,7 @@
 		sides: () => sides,
 		target: () => target,
 		seeds: () => seeds,
+		poolRanks: () => poolRanks,
 		kept: () => kept,
 		cards: () => cards,
 		storage: untrack(() => storage),

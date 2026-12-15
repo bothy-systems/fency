@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "A minute with no hit. Both fencers get a P-red, a hit against each: it goes to {value1}–{value2}.",
 	"give_both_a_43e71d": "Give both a P-red",
 	"is_behind_c96b7d": "is behind",
+	"is_ranked_lower_06afdd": "is ranked lower ({value1}) and the score is level",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "is the lower seed ({value1}) and the score is level",
 	"a_second_minute_f1124c": "A second minute with no hit. {value1} {value2}, so they get a P-black and {value3} wins the bout.",

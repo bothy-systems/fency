@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "1分間得点がありません。両者にPレッドが出され、それぞれ相手に1点が加算されます。スコアは{value1}–{value2}になります。",
 	"give_both_a_43e71d": "両者にPレッドを出す",
 	"is_behind_c96b7d": "得点で負けている",
+	"is_ranked_lower_06afdd": "ランキングが下位（{value1}）で同点",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "シードが下位（{value1}）で同点",
 	"a_second_minute_f1124c": "再び1分間得点がありません。{value1}は{value2}ためPブラックとなり、{value3}の勝利です。",

@@ -37,6 +37,7 @@ export type Run = {
 	teamSides: [Fencer, Fencer];
 	target: number;
 	seeds: [number, number] | null;
+	poolRanks?: [number | null, number | null];
 	kept: { hits: [number, number]; winner: 0 | 1 } | null;
 	given: ReturnType<typeof cards>;
 	asked: boolean;
@@ -148,7 +149,8 @@ export function refereeViewData(
 										sides: [bout.left, bout.right] as [typeof bout.left, typeof bout.right],
 										teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
 										target,
-										seeds: null,
+										seeds: [bout.left.seed, bout.right.seed] as [number, number],
+										poolRanks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
 										kept:
 											bout.result &&
 											mirrored({

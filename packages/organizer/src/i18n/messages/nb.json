@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "Ett minutt uten treff. Begge fektere får P-rødt, ett treff imot hver: stillingen går til {value1}–{value2}.",
 	"give_both_a_43e71d": "Gi begge P-rødt",
 	"is_behind_c96b7d": "ligger under",
+	"is_ranked_lower_06afdd": "er lavere ranket ({value1}) og stillingen er uavgjort",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "er lavere seedet ({value1}) og stillingen er uavgjort",
 	"a_second_minute_f1124c": "Et nytt minutt uten treff. {value1} {value2}, og får derfor P-svart slik at {value3} vinner kampen.",

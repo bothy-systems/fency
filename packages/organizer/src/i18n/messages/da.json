@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "Et minut uden træffer. Begge fægtere får P-rødt kort, en straftræffer imod hver: stillingen bliver {value1}–{value2}.",
 	"give_both_a_43e71d": "Giv begge P-rødt kort",
 	"is_behind_c96b7d": "er bagud",
+	"is_ranked_lower_06afdd": "ligger lavere på ranglisten ({value1}), og stillingen er uafgjort",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "er seedet lavere ({value1}), og stillingen er uafgjort",
 	"a_second_minute_f1124c": "Endnu et minut uden træffer. {value1} {value2}, så vedkommende får P-sort kort, og {value3} vinder kampen.",

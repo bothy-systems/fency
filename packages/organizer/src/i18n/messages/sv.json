@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "En minut utan stöt. Båda fäktarna får P-rött kort, en stöt mot vardera: ställningen blir {value1}–{value2}.",
 	"give_both_a_43e71d": "Ge båda P-rött kort",
 	"is_behind_c96b7d": "ligger under",
+	"is_ranked_lower_06afdd": "är lägre rankad ({value1}) och det är oavgjort",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "är lägre seedad ({value1}) och det är oavgjort",
 	"a_second_minute_f1124c": "Ännu en minut utan stöt. {value1} {value2}, och får därför P-svart kort så {value3} vinner matchen.",

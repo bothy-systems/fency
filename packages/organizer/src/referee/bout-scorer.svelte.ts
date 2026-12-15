@@ -18,6 +18,7 @@ export type BoutControllerOptions = {
 	sides: () => [BoutFencer, BoutFencer];
 	target: () => number;
 	seeds: () => [number, number] | null;
+	poolRanks?: () => [number | null, number | null] | undefined;
 	kept: () => { hits: [number, number]; winner: 0 | 1 } | null;
 	cards: () => (Card & { id: string })[];
 	storage: string;
@@ -96,10 +97,11 @@ export function createBoutController(options: BoutControllerOptions) {
 	const lost = $derived(([0, 1] as const).find((side) => held(side, 'p-black')));
 
 	// Non-combativity, a minute with no hit (t.124). First both get a P-red, a hit against each.
-	// Then the one behind gets a P-black; level, use initial seeding (t.124.1.b). None one hit from the end.
+	// At equal scores DE uses initial seeding. Pool bouts retain their entry ranking rule.
 	const stalled = $derived.by(() => {
 		const target = options.target();
 		const sides = options.sides();
+		const [rank0, rank1] = options.poolRanks?.() ?? [null, null];
 		const seeds = options.seeds();
 		if (score[0] === target - 1 && score[1] === target - 1)
 			return {
@@ -117,15 +119,19 @@ export function createBoutController(options: BoutControllerOptions) {
 				to: [0, 1] as (0 | 1)[]
 			};
 		const level = score[0] === score[1];
-		if (!seeds) return { says: '', to: [] as (0 | 1)[] };
-		const behind = level ? (pBlackSide(seeds) === 0 ? 1 : 0) : score[0] < score[1] ? 0 : 1;
+		const ranked = rank0 !== null && rank1 !== null && rank0 !== rank1;
+		const by: [number, number] | null = ranked ? [rank0, rank1] : seeds;
+		if (!by) return { says: '', to: [] as (0 | 1)[] };
+		const behind = level ? (pBlackSide(by) === 0 ? 1 : 0) : score[0] < score[1] ? 0 : 1;
 		const against = options.t('value1_against_value2_46ddcc', {
-			value1: seeds[behind],
-			value2: seeds[behind === 0 ? 1 : 0]
+			value1: by[behind],
+			value2: by[behind === 0 ? 1 : 0]
 		});
 		const why = !level
 			? options.t('is_behind_c96b7d')
-			: options.t('is_the_lower_c9eccb', { value1: against });
+			: ranked
+				? options.t('is_ranked_lower_06afdd', { value1: against })
+				: options.t('is_the_lower_c9eccb', { value1: against });
 		return {
 			says: options.t('a_second_minute_f1124c', {
 				value1: sides[behind].name,

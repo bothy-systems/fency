@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "Um minuto sem toque. Ambos recebem um P-vermelho e um toque de penalização: o resultado passa a {value1}–{value2}.",
 	"give_both_a_43e71d": "Dar um P-vermelho a ambos",
 	"is_behind_c96b7d": "está em desvantagem",
+	"is_ranked_lower_06afdd": "tem uma classificação inferior ({value1}) e o resultado está empatado",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "tem uma posição inicial inferior ({value1}) e o resultado está empatado",
 	"a_second_minute_f1124c": "Segundo minuto sem toque. {value1} {value2}, pelo que recebe um P-preto e {value3} vence o assalto.",

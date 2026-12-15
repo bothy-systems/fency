@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "Minuta bez trafienia. Oboje otrzymują P-czerwoną, czyli po trafieniu karnym: wynik zmienia się na {value1}–{value2}.",
 	"give_both_a_43e71d": "Przyznaj obojgu P-czerwoną",
 	"is_behind_c96b7d": "przegrywa",
+	"is_ranked_lower_06afdd": "jest niżej w rankingu ({value1}) przy remisie",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "ma niższy numer rozstawienia ({value1}) przy remisie",
 	"a_second_minute_f1124c": "Druga minuta bez trafienia. {value1} {value2}, więc otrzymuje P-czarną i walkę wygrywa {value3}.",

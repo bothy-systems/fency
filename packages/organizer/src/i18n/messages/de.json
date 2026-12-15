@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "Eine Minute ohne Treffer. Beide Fechter erhalten P-Rot und damit jeweils einen Straftreffer: neuer Stand {value1}–{value2}.",
 	"give_both_a_43e71d": "Beiden P-Rot geben",
 	"is_behind_c96b7d": "liegt zurück",
+	"is_ranked_lower_06afdd": "steht in der Rangliste niedriger ({value1}) und es herrscht Gleichstand",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "ist niedriger gesetzt ({value1}) und es herrscht Gleichstand",
 	"a_second_minute_f1124c": "Eine zweite Minute ohne Treffer. {value1} {value2}, erhält daher P-Schwarz und {value3} gewinnt das Gefecht.",

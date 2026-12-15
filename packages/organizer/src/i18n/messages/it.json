@@ -65,6 +65,7 @@
 	"a_minute_with_e70454": "Un minuto senza stoccate. Entrambi ricevono un P-rosso, una stoccata di penalità ciascuno: il punteggio passa a {value1}–{value2}.",
 	"give_both_a_43e71d": "Assegna un P-rosso a entrambi",
 	"is_behind_c96b7d": "è in svantaggio",
+	"is_ranked_lower_06afdd": "ha una posizione peggiore in classifica ({value1}) e il punteggio è pari",
 	"p_black_mark": "P+",
 	"is_the_lower_c9eccb": "ha una posizione peggiore nel seeding ({value1}) e il punteggio è pari",
 	"a_second_minute_f1124c": "Un secondo minuto senza stoccate. {value1} {value2}, quindi riceve un P-nero e {value3} vince l’assalto.",
