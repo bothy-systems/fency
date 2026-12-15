@@ -45,7 +45,7 @@
 	{disabled}
 />
 {#if !disabled && value && adjusted !== value}<small class="hint"
-		>{eventDate} → {adjusted || '—'}</small
+		>{eventDate} → {adjusted || t('seeding_protect_none')}</small
 	>{/if}
 {#if report}
 	<div class="evidence">
