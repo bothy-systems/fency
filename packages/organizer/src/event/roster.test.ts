@@ -37,3 +37,16 @@ it('reviews unlicensed namesakes across spelling and club changes, but respects 
 	expect(entryMatches(roster, { ...fencer, family: 'New' })).toEqual(roster);
 	expect(entryMatches(roster, { ...fencer, family: 'Oneil', licence: '' })).toEqual([]);
 });
+
+it('uses linked credentials only while the selected licence is still present', () => {
+	const picked = {
+		...fencer,
+		licence: 'FIE12345',
+		keys: ['GBR108567', 'FIE12345'],
+		homeNation: '',
+		rating: ''
+	};
+	expect(entryMatches([fencer], picked, picked)).toEqual([fencer]);
+	expect(entryMatches([fencer], { ...picked, licence: 'FIE98765' }, picked)).toEqual([]);
+	expect(entryMatches([fencer], { ...fencer, nation: 'CAN' })).toEqual([]);
+});

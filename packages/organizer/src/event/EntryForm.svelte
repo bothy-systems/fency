@@ -11,7 +11,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
 	import { PLACES, put, type Fencer, type Details } from '@fency/rules/competition';
-	import type { Gender, Weapon } from '@fency/rules/events';
+	import type { Gender } from '@fency/rules/events';
 	import { homeNationOptions } from '@fency/rules/geography';
 	import { hasRegions, usaRatings } from '@fency/rules/regions';
 	import {
@@ -30,6 +30,7 @@
 
 	import {
 		entryFields,
+		suggestionFields,
 		fieldPlaceholder,
 		fieldAutocomplete,
 		suggestedFields,
@@ -42,7 +43,7 @@
 		lookup,
 		onstart,
 		event,
-		kind,
+		gender,
 		bf,
 		country,
 		shown,
@@ -61,7 +62,7 @@
 		lookup: string;
 		onstart: () => void;
 		event: string;
-		kind: { weapon: Weapon; gender: Gender };
+		gender: Gender;
 		bf: boolean;
 		country: string;
 		shown: number;
@@ -120,7 +121,10 @@
 	const regionCountry = $derived(draft.nation.trim().toUpperCase() || country);
 	const isUsa = $derived(regionCountry.trim().toUpperCase() === 'USA');
 	const showRating = $derived(
-		isUsa || entered.some((fencer) => Boolean(fencer.rating)) || Boolean(changing?.rating)
+		isUsa ||
+			Boolean(draft.rating) ||
+			entered.some((fencer) => Boolean(fencer.rating)) ||
+			Boolean(changing?.rating)
 	);
 	const showRegion = $derived(
 		showRating ||
@@ -175,7 +179,7 @@
 		}
 		inlineMatches = [];
 		const seq = ++lookupSeq;
-		const params = new URLSearchParams({ q: query, weapon: kind.weapon });
+		const params = new URLSearchParams({ q: query, country });
 		const timer = setTimeout(() => {
 			if (/^[A-Z]{3}$/.test(nation)) params.set('nation', nation);
 			void ask(`/fencers?${params}`)
@@ -227,14 +231,7 @@
 		suppressLookupFor = [given, family].filter(Boolean).join(' ');
 		draft.family = family;
 		draft.given = given;
-		const next = {
-			club: picked.club || '',
-			nation: picked.nation || '',
-			homeNation: picked.homeNation ?? '',
-			licence: picked.licence || '',
-			rating: picked.rating ?? '',
-			division: picked.region || lookupClubRegion(picked.club, clubRegions) || ''
-		};
+		const next = suggestionFields(picked, clubRegions);
 		// A replacement match may lack details. Retire the previous match's autofill
 		// without clearing fields the organiser has since typed by hand.
 		for (const field of suggestedFields) {
@@ -248,7 +245,9 @@
 	let review = $state<{ draft: string; candidate: Details }>();
 	let formElement: HTMLFormElement;
 	const matches = $derived(
-		review?.draft === JSON.stringify(draft) ? entryMatches(entered, review.candidate) : []
+		review?.draft === JSON.stringify(draft)
+			? entryMatches(entered, review.candidate, suggested)
+			: []
 	);
 	function checkExisting(one: Fencer) {
 		if (!ready || one.present || drawnIn.has(one.id)) return;
@@ -265,7 +264,7 @@
 		if (!ready || stale || !form.reportValidity()) return;
 		const fencer = readEntryForm(form, FIELDS, changing);
 		if (!fencer) return;
-		if (!changing && !distinct && entryMatches(entered, fencer).length) {
+		if (!changing && !distinct && entryMatches(entered, fencer, suggested).length) {
 			review = { draft: JSON.stringify(draft), candidate: fencer };
 			flushSync();
 			form.querySelector('.matches')?.scrollIntoView({ block: 'nearest' });
@@ -315,7 +314,6 @@
 	{#if !changing}
 		<fieldset disabled={!ready} aria-label={t('add_from_country')}>
 			<FromCountry
-				weapon={kind.weapon}
 				bind:directory
 				{lookup}
 				{onstart}
@@ -466,7 +464,7 @@
 					{/if}
 				</div>
 			{/each}
-			{#if kind.gender === 'mixed' || changing?.gender}
+			{#if gender === 'mixed' || changing?.gender}
 				<div class="entry-field">
 					<label for="entry-gender">{t('derive_gender_field')}</label>
 					<select

@@ -4,6 +4,7 @@ import {
 	categoriesForCountry,
 	dates,
 	eventAddresses,
+	preferredLicence,
 	fencerKey,
 	isCompetitionScope,
 	isEventMode,
@@ -207,4 +208,14 @@ test('categoriesForCountry tailors suggestions by country and identifies 10-touc
 	assert.equal(isTenTouchCategory('Cadet'), false);
 	assert.equal(isTenTouchCategory('Senior'), false);
 	assert.equal(isTenTouchCategory('Open'), false);
+});
+
+test('an explicit issuer wins over host country and foreign memberships retain their prefix', () => {
+	const keys = ['GBR42466', 'FIE10213', 'USA100000001'];
+	assert.equal(preferredLicence(keys, 'GBR', 'GBR', 'FIE10213'), 'FIE10213');
+	assert.equal(preferredLicence(keys, 'GBR', 'USA'), 'USA100000001');
+	assert.equal(preferredLicence(keys, 'GBR', 'GBR'), '42466');
+	assert.equal(preferredLicence(keys, 'USA', 'GBR', 'USFA100000001'), '100000001');
+	assert.equal(fencerKey({ licence: 'USFA 100000001', nation: 'CAN' }), 'USA100000001');
+	assert.equal(preferredLicence([...keys, 'USA100000002'], 'GBR', 'USA'), '');
 });

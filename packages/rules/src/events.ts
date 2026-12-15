@@ -368,7 +368,10 @@ export function meant(email: string) {
  * make one person of two.
  */
 export function fencerKey(fencer: { licence?: string | null; nation?: string | null }) {
-	const licence = (fencer.licence ?? '').toUpperCase().replaceAll(/[^A-Z0-9]/g, '');
+	const licence = (fencer.licence ?? '')
+		.toUpperCase()
+		.replaceAll(/[^A-Z0-9]/g, '')
+		.replace(/^USFA(?=\d+$)/, 'USA');
 	if (!licence) return '';
 	const nation = (fencer.nation ?? '').toUpperCase().replaceAll(/[^A-Z]/g, '');
 	return /^[A-Z]/.test(licence) ? licence : `${nation}${licence}`;
@@ -393,4 +396,43 @@ export function nationOfKey(key: string): string {
 	const match = /^([A-Z]{3})\d+$/.exec(key.trim().toUpperCase());
 	const code = match?.[1] ?? '';
 	return code && flagCode(code) ? code : '';
+}
+
+/** Use the issuer prefix when supplied. Bare numbers in legacy entries use the recorded nation. */
+export function membershipMatch(
+	a: { licence: string; nation: string },
+	b: { licence: string; nation: string }
+) {
+	const left = fencerKey(a);
+	const right = fencerKey(b);
+	if (!left || !right) return 'unknown';
+	if (left === right) return 'same';
+	if (
+		(!a.nation && /^\d+$/.test(left) && right === b.nation + left) ||
+		(!b.nation && /^\d+$/.test(right) && left === a.nation + right)
+	)
+		return 'unknown';
+	return 'different';
+}
+
+/** Preserve a foreign issuer when the member represents another nation. */
+export function preferredLicence(
+	keys: readonly string[],
+	nation: string,
+	country?: string | null,
+	typed = ''
+) {
+	const query = typed.toUpperCase().replace(/^USFA(?=\d+$)/, 'USA');
+	if (/^[A-Z]+\d+$/.test(query) && keys.includes(query)) return licenceOf(query, nation);
+	const exact = /^\d+$/.test(query)
+		? keys.filter((key) => key.replace(/^[A-Z]+/, '') === query)
+		: [];
+	const candidates = exact.length ? exact : keys;
+	for (const code of [country, nation]) {
+		if (!code || !/^[A-Z]{3}$/.test(code)) continue;
+		const matching = candidates.filter((key) => key.startsWith(code) && /^\d+$/.test(key.slice(3)));
+		if (matching.length === 1 && matching[0]) return licenceOf(matching[0], nation);
+		if (matching.length > 1) return '';
+	}
+	return candidates.map((key) => licenceOf(key, nation)).find(Boolean) ?? '';
 }

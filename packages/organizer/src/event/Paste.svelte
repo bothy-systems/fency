@@ -148,8 +148,17 @@
 		names.slice(0, 4).join(', ') +
 		(names.length > 4 ? t('and_value1_more_77c14b', { value1: names.length - 4 }) : '');
 
-	const aboutOne = (fencer: { club: string; nation: string; rank: number | null }) =>
+	const aboutOne = (fencer: {
+		given: string;
+		family: string;
+		licence: string;
+		club: string;
+		nation: string;
+		rank: number | null;
+	}) =>
 		[
+			[fencer.given, fencer.family].join(' '),
+			fencer.licence,
 			fencer.club || t('no_club_0e1852'),
 			fencer.nation,
 			fencer.rank && t('ranked_value1_6a2df5', { value1: fencer.rank })

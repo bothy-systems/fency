@@ -14,7 +14,8 @@ export const today = () => new Date().toISOString().slice(0, 10);
  * known), and it throws when BF can't be asked.
  */
 export async function askBf(ask: Ask, licence: string) {
-	const response = await ask(`/bf/${licence}`);
+	const number = licence.replace(/^GBR[ -]*/i, '');
+	const response = await ask(`/bf/${number}`);
 	if (!response.ok) throw new Error(`BF answered ${response.status}`);
 	const { member }: { member: BfMember | null } = await response.json();
 	return member;
@@ -26,7 +27,8 @@ export const isBfCompetition = (country: string | null | undefined) =>
 
 /** A fencer whose licence could be a British Fencing membership number. */
 export const isBfLicence = (fencer: Pick<Fencer, 'licence' | 'nation'>) =>
-	/^\d{1,9}$/.test(fencer.licence) && (!fencer.nation || fencer.nation === 'GBR');
+	/^GBR[ -]*\d{1,9}$/i.test(fencer.licence) ||
+	(/^\d{1,9}$/.test(fencer.licence) && (!fencer.nation || fencer.nation === 'GBR'));
 
 const same = (a: string, b: string) =>
 	a.trim().toLowerCase().replaceAll(/\s+/g, ' ') === b.trim().toLowerCase().replaceAll(/\s+/g, ' ');

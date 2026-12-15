@@ -1,5 +1,6 @@
 import type { Fencer } from '@fency/rules/competition';
 
+import { lookupClubRegion, type FencerSuggestion } from '../autocomplete.ts';
 import { draftChannel } from './desk-drafts.svelte.ts';
 
 /** Keep raw input, including incomplete dates and rankings. Parsing belongs to submission. */
@@ -34,7 +35,7 @@ export const suggestedFields = [
 export type SuggestedFields = Pick<
 	ReturnType<typeof entryFields>,
 	(typeof suggestedFields)[number]
->;
+> & { keys?: string[] };
 
 export const entryDraft = draftChannel<{
 	id?: string;
@@ -54,3 +55,18 @@ export const fieldPlaceholder = (field: string, changing: boolean, country: stri
 				: undefined;
 export const fieldAutocomplete = (field: string) =>
 	field === 'family' ? 'family-name' : field === 'given' ? 'given-name' : undefined;
+
+export function suggestionFields(
+	picked: FencerSuggestion,
+	clubRegions: Readonly<Record<string, string>>
+): SuggestedFields {
+	return {
+		keys: picked.keys,
+		club: picked.club || '',
+		nation: picked.nation || '',
+		homeNation: picked.homeNation ?? '',
+		licence: picked.licence || '',
+		rating: picked.rating ?? '',
+		division: picked.region || lookupClubRegion(picked.club, clubRegions) || ''
+	};
+}

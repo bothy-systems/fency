@@ -1,6 +1,7 @@
 import {
 	entriesFromTable,
 	sameEntry,
+	needsIdentityReview,
 	matchingEntry,
 	type Fencer,
 	type Details,
@@ -62,7 +63,7 @@ export function reviewImport(
 		const entry =
 			source.format === 'xml'
 				? source.entries[index]
-				: entriesFromTable([cells], columns, false)[0];
+				: entriesFromTable(headed ? [source.rows[0] ?? [], cells] : [cells], columns, headed)[0];
 		const skipped = !!change?.skip;
 		const invalid = cells.flatMap((cell, i) => (badRank(columns[i], cell) ? [i] : []));
 		const row: ReviewRow = {
@@ -83,7 +84,10 @@ export function reviewImport(
 		const target = matchingEntry(entered, entry);
 		const found =
 			(target && targets.get(target.id)) ??
-			kept.find((other) => other.entry && sameEntry(other.entry, entry));
+			kept.find(
+				(other) =>
+					other.entry && (sameEntry(other.entry, entry) || needsIdentityReview(other.entry, entry))
+			);
 		if (found) {
 			row.duplicate = found.index;
 			row.exact = JSON.stringify(found.entry) === JSON.stringify(entry);

@@ -1,3 +1,5 @@
+import { fencerKey, membershipMatch } from '@fency/rules/events';
+import type { SuggestedFields } from './entry-draft.ts';
 import {
 	sameEntry,
 	type Details,
@@ -61,11 +63,13 @@ export const rankOf = (fencer: Fencer) => {
 const fold = (s: string) => searchText(s).trim().replace(/\s+/g, ' ');
 
 /** A matching name warrants review when at least one licence is unknown. */
-export function entryMatches(entered: Fencer[], candidate: Details) {
+export function entryMatches(entered: Fencer[], candidate: Details, suggested?: SuggestedFields) {
+	const keys = suggested && membershipMatch(candidate, suggested) === 'same' ? suggested.keys : [];
 	return entered.filter(
 		(one) =>
+			keys?.includes(fencerKey(one)) ||
 			sameEntry(one, candidate) ||
-			(!(one.licence && candidate.licence) &&
+			(membershipMatch(one, candidate) === 'unknown' &&
 				fold(one.family) === fold(candidate.family) &&
 				fold(one.given) === fold(candidate.given))
 	);

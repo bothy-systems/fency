@@ -2693,3 +2693,27 @@ test('resolving a namesake uses the latest ranking and privacy after earlier upd
 	assert.equal(result.hidden, true);
 	assert.equal(result.club, 'West');
 });
+
+test('roster imports distinguish issuers and flag conflicts before changing a licence holder', () => {
+	const a = {
+		id: 'a',
+		name: 'Ada ONE',
+		given: 'Ada',
+		family: 'ONE',
+		nation: 'GBR',
+		club: 'City',
+		licence: '123456',
+		rank: 4,
+		present: true
+	};
+	const b = { ...a, given: 'Ben', nation: 'CAN' };
+	assert.deepEqual(mergeEntries([a], [b], false).added, [b]);
+	assert.equal(mergeEntries([], [a, b], false).added.length, 2);
+	assert.equal(mergeEntries([a], [{ ...b, licence: 'GBR 123456' }], false).doubtful.length, 1);
+	assert.equal(
+		mergeEntries([a], [{ ...a, licence: 'GBR123456', rank: 1 }], true).changed[0]?.[1].rank,
+		4
+	);
+	const bare = { ...a, club: '', licence: '' };
+	assert.equal(mergeEntries([bare], [{ ...bare, rank: 1 }], false).doubtful.length, 1);
+});

@@ -26,6 +26,7 @@
 //
 // One key per fencer and per bout, so two laptops entering different fencers, or scoring
 // different bouts, never clash. A bout's score belongs to its draw: draw again and it starts clean.
+import { licenceOf, membershipMatch } from './events.ts';
 import {
 	barrageNeeded,
 	compose,
@@ -1726,6 +1727,17 @@ export function entriesFromTable(
 	columns: readonly EntryColumn[],
 	headed: boolean
 ): Details[] {
+	// The country represented need not be the issuer of the licence column.
+	const heading = headed
+		? (rows[0]?.[columns.indexOf('licence')]?.trim().replace(/[_-]+/g, ' ') ?? '')
+		: '';
+	const issuer = /^fie\b/i.test(heading)
+		? 'FIE'
+		: /^(usfa|usa fencing)\b/i.test(heading)
+			? 'USA'
+			: /^(bf|british fencing)\b/i.test(heading)
+				? 'GBR'
+				: '';
 	return rows.slice(headed ? 1 : 0).flatMap((row) => {
 		const typed: Record<string, string> = {};
 		columns.forEach((column, index) => {
@@ -1739,12 +1751,14 @@ export function entriesFromTable(
 		const rating = rawRating ? normalizeClassification(rawRating) || rawRating.toUpperCase() : '';
 		const dob = typed.dob?.trim();
 		const gender = readGender(typed.gender);
+		const nation = (typed.nation ?? '').toUpperCase();
+		const number = typed.licence?.trim() ?? '';
 		return {
 			given,
 			family,
 			club: typed.club ?? '',
-			nation: (typed.nation ?? '').toUpperCase(),
-			licence: typed.licence ?? '',
+			nation,
+			licence: issuer && /^\d+$/.test(number) ? licenceOf(issuer + number, nation) : number,
 			rank: rankOf(typedRank),
 			...(division && { division }),
 			...(homeNation && { homeNation }),
@@ -2858,12 +2872,22 @@ export function initialSeeds(state: State, event: string): Map<string, number> {
 	);
 }
 
-/** Whether two entries are the same fencer: the same licence, or the same names and club. */
-export const sameEntry = (a: Details, b: Details) =>
-	a.licence && b.licence
-		? a.licence === b.licence
-		: [a.given, a.family, a.club].join('\n').toLowerCase() ===
-			[b.given, b.family, b.club].join('\n').toLowerCase();
+const sameName = (a: Details, b: Details) => called(a) === called(b);
+
+/** A name alone is a review candidate, never sufficient to overwrite an entry. */
+export function sameEntry(a: Details, b: Details) {
+	const match = membershipMatch(a, b);
+	if (match !== 'unknown') return match === 'same';
+	return (
+		sameName(a, b) &&
+		((Boolean(a.club.trim()) && a.club.trim().toLowerCase() === b.club.trim().toLowerCase()) ||
+			(Boolean(a.licence) && a.licence === b.licence))
+	);
+}
+
+export function needsIdentityReview(a: Details, b: Details) {
+	return sameName(a, b) && membershipMatch(a, b) === 'unknown';
+}
 
 const FIELDS = [
 	'given',
@@ -3060,7 +3084,7 @@ const called = (fencer: Details) => `${fencer.given}\n${fencer.family}`.toLowerC
 /** Prefer an explicit licence even if a namesake without one is earlier in the roster. */
 export function matchingEntry(entered: Fencer[], fencer: Details) {
 	return (
-		(fencer.licence ? entered.find((one) => one.licence === fencer.licence) : undefined) ??
+		(fencer.licence ? entered.find((one) => membershipMatch(one, fencer) === 'same') : undefined) ??
 		entered.find((one) => sameEntry(one, fencer))
 	);
 }
@@ -3104,6 +3128,15 @@ export function mergeEntries(entered: Fencer[], list: Details[], fixed: boolean)
 		if (list.slice(0, index).some((found) => sameEntry(found, fencer)))
 			return already.push(named(fencer));
 		const found = matchingEntry(entered, fencer);
+		if (found && !sameName(found, fencer)) {
+			doubtful.push({
+				id: found.id,
+				was: found,
+				adds: fencer,
+				merged: updatedEntry(found, fencer, fixed)
+			});
+			return;
+		}
 		if (found) {
 			const now = updatedEntry(found, fencer, fixed);
 			if (!!now.hidden !== !!found.hidden || FIELDS.some((field) => now[field] !== found[field]))
@@ -3111,15 +3144,19 @@ export function mergeEntries(entered: Fencer[], list: Details[], fixed: boolean)
 			else already.push(named(fencer));
 			return;
 		}
-		const namesake = entered.find(
-			(one) => called(one) === called(fencer) && !(one.licence && fencer.licence)
-		);
+		const namesake = entered.find((one) => needsIdentityReview(one, fencer));
 		if (!namesake) return added.push(fencer);
+		const proposed = updatedEntry(namesake, fencer, fixed);
+		if (
+			!!proposed.hidden === !!namesake.hidden &&
+			FIELDS.every((field) => proposed[field] === namesake[field])
+		)
+			return already.push(named(fencer));
 		doubtful.push({
 			id: namesake.id,
 			was: namesake,
 			adds: fencer,
-			merged: updatedEntry(namesake, fencer, fixed)
+			merged: proposed
 		});
 	});
 	return {

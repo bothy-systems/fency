@@ -206,7 +206,7 @@
 				bind:this={form}
 				{saved}
 				{event}
-				{kind}
+				gender={kind.gender}
 				{bf}
 				{country}
 				{shown}

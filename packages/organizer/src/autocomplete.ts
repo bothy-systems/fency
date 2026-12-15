@@ -4,6 +4,7 @@ import { names } from '@fency/rules/competition';
 import { orderedNations } from '@fency/rules/nations';
 
 export type FencerSuggestion = {
+	keys?: string[];
 	key: string;
 	name: string;
 	given?: string;

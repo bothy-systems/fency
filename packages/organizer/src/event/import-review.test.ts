@@ -30,7 +30,12 @@ it('can keep the later occurrence, repair a name and clear a rank without touchi
 		6: { cells: ['Wu', 'Leo', 'City', '206', ''] }
 	});
 	expect(result.blocked).toBe(false);
-	expect(result.entries.map((row) => row.licence)).toEqual(['201', '202', '205', '206']);
+	expect(result.entries.map((row) => row.licence)).toEqual([
+		'GBR201',
+		'GBR202',
+		'GBR205',
+		'GBR206'
+	]);
 	expect(result.entries[1]?.club).toBe('West');
 	expect(result.entries[3]?.rank).toBeNull();
 });
@@ -49,4 +54,17 @@ it('checks repeated XML licences without altering the source', () => {
 it('locates problems in the original sheet even across empty lines and spacers', () => {
 	const result = check('Name,Rank\nAda Bell,1\n\n,\nLeo Wu,?\nAda Bell,2');
 	expect(result.review.map((row) => row.line)).toEqual([2, 6, 5]);
+});
+
+it('respects the issuer identified by the mapped column in CSV and the explicit XML licence', () => {
+	expect(check('Name,Nation,FIE ID\nAda West,GBR,01234').entries[0]?.licence).toBe('FIE01234');
+	expect(check('Name,Nation,USFA ID\nAda West,CAN,100000001').entries[0]?.licence).toBe(
+		'USA100000001'
+	);
+	expect(check('Name,Nation,BF Ref\nAda West,GBR,00123').entries[0]?.licence).toBe('00123');
+	expect(
+		check(
+			'<Tireurs><Tireur Nom="FIRST" Licence="123" Nation="CAN"/><Tireur Nom="SECOND" Licence="123" Nation="GBR"/></Tireurs>'
+		).entries
+	).toHaveLength(2);
 });

@@ -6,7 +6,7 @@
 	import { InputAction, NationSelect } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { names, put, type Fencer } from '@fency/rules/competition';
-	import type { Weapon } from '@fency/rules/events';
+	import { fencerKey, membershipMatch } from '@fency/rules/events';
 	import { orderedNations } from '@fency/rules/nations';
 	import { askBf, isBfCompetition, today } from './bf.ts';
 	const { t, nameOf, locale } = useI18n();
@@ -15,7 +15,6 @@
 		lookup,
 		onstart,
 		event,
-		weapon,
 		country,
 		bf,
 		entered,
@@ -27,7 +26,7 @@
 		lookup: string;
 		onstart: () => void;
 		event: string;
-		weapon: Weapon;
+
 		country: string;
 		bf: boolean;
 		entered: Fencer[];
@@ -41,6 +40,7 @@
 	const nation = $derived(picked ?? country);
 	type Found = {
 		key: string;
+		keys?: string[];
 		name: string;
 		given?: string;
 		family?: string;
@@ -69,7 +69,7 @@
 
 	// Asked as it's typed (debounced) or immediately on submit: the newest answer only.
 	let asked = 0;
-	async function search(words: string, from: string, eventWeapon: Weapon, nth: number) {
+	async function search(words: string, from: string, nth: number) {
 		if (nth !== asked) return;
 		searching = true;
 		failed = false;
@@ -79,7 +79,7 @@
 			? (explicitBfNumber(words) ??
 				(from === 'GBR' || (!from && isBfCompetition(country)) ? bfNumber(words) : null))
 			: null;
-		const query = new URLSearchParams({ q: words, nation: from, weapon: eventWeapon });
+		const query = new URLSearchParams({ q: words, nation: from, country });
 		const [stored, member] = await Promise.all([
 			ask(`/fencers?${query}`)
 				.then(async (response) =>
@@ -112,17 +112,20 @@
 		if (member?.member) {
 			const one = member.member;
 			const at = list.findIndex(
-				(row) => row.licence === one.licence || row.key === `GBR${one.licence}`
+				(row) => fencerKey(row) === `GBR${one.licence}` || row.key === `GBR${one.licence}`
 			);
 			const existing = at >= 0 ? list.splice(at, 1)[0] : undefined;
 			list.unshift({
 				key: existing?.key ?? `GBR${one.licence}`,
+				keys: existing?.keys,
+				rating: existing?.rating,
 				name: `${one.given} ${one.family.toUpperCase()}`,
 				given: one.given,
 				family: one.family,
 				club: one.club || existing?.club || '',
 				nation: one.nation || existing?.nation || 'GBR',
-				licence: one.licence,
+				licence:
+					(one.nation || existing?.nation || 'GBR') === 'GBR' ? one.licence : 'GBR' + one.licence,
 				competition: existing?.competition ?? '',
 				region: existing?.region,
 				homeNation: existing?.homeNation,
@@ -137,7 +140,7 @@
 	$effect(() => {
 		const words = typed.trim();
 		const from = nation;
-		const eventWeapon = weapon;
+
 		// Never leave a previous query's Add buttons live during the debounce.
 		const nth = ++asked;
 		found = [];
@@ -147,7 +150,7 @@
 		searching = words.length >= 3;
 		if (words.length < 3) return;
 		added = '';
-		const timer = setTimeout(() => void search(words, from, eventWeapon, nth), 200);
+		const timer = setTimeout(() => void search(words, from, nth), 200);
 		return () => clearTimeout(timer);
 	});
 
@@ -155,14 +158,16 @@
 		submitted.preventDefault();
 		const words = typed.trim();
 		if (words.length < 3) return;
-		void search(words, nation, weapon, ++asked);
+		void search(words, nation, ++asked);
 	}
 
 	const already = (one: Found) =>
 		entered.some(
 			(fencer) =>
-				(one.licence && fencer.licence.toLowerCase() === one.licence.toLowerCase()) ||
-				`${fencer.given} ${fencer.family}`.toLowerCase() === one.name.toLowerCase()
+				membershipMatch(fencer, one) === 'same' ||
+				one.keys?.includes(fencerKey(fencer)) ||
+				(membershipMatch(fencer, one) === 'unknown' &&
+					`${fencer.given} ${fencer.family}`.toLowerCase() === one.name.toLowerCase())
 		);
 
 	const bfSummary = (one: Found) => {
