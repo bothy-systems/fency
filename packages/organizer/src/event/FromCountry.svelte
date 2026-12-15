@@ -48,7 +48,7 @@
 		nation: string;
 		licence: string;
 		competition: string;
-		rating?: string;
+		ratingReport?: import('@fency/rules/classification').RatingReport;
 		region?: string;
 		homeNation?: string;
 		rank?: number | null;
@@ -118,7 +118,7 @@
 			list.unshift({
 				key: existing?.key ?? `GBR${one.licence}`,
 				keys: existing?.keys,
-				rating: existing?.rating,
+				ratingReport: existing?.ratingReport,
 				name: `${one.given} ${one.family.toUpperCase()}`,
 				given: one.given,
 				family: one.family,
@@ -200,7 +200,7 @@
 				rank: one.rank ?? null,
 				...(one.region ? { division: one.region } : {}),
 				...(one.homeNation ? { homeNation: one.homeNation } : {}),
-				...(one.rating ? { rating: one.rating } : {})
+				...(one.ratingReport ? { ratingReport: one.ratingReport } : {})
 			})
 		]);
 		if (one.bf) {
@@ -256,7 +256,10 @@
 					<span class="who">
 						<span class="headline">
 							<strong>{one.name}</strong>
-							{#if one.rating}<span class="rating-pill">{one.rating}</span>{/if}
+							{#if one.ratingReport}<span class="rating-pill"
+									>{t('classification_report', { value1: one.ratingReport.reported })} · {one
+										.ratingReport.observed}</span
+								>{/if}
 							{#if one.licence}<span class="licence">{one.licence}</span>{/if}
 						</span>
 						<small

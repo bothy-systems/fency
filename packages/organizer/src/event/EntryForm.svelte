@@ -13,7 +13,7 @@
 	import { PLACES, put, type Fencer, type Details } from '@fency/rules/competition';
 	import type { Gender } from '@fency/rules/events';
 	import { homeNationOptions } from '@fency/rules/geography';
-	import { hasRegions, usaRatings } from '@fency/rules/regions';
+	import { hasRegions } from '@fency/rules/regions';
 	import {
 		fencerSuggestionNames,
 		fencerSuggestionOptions,
@@ -30,10 +30,9 @@
 
 	import {
 		entryFields,
-		suggestionFields,
+		applySuggestion,
 		fieldPlaceholder,
 		fieldAutocomplete,
-		suggestedFields,
 		type SuggestedFields,
 		type entryDraft
 	} from './entry-draft.ts';
@@ -42,6 +41,7 @@
 		directory = $bindable(),
 		lookup,
 		onstart,
+		eventDate,
 		event,
 		gender,
 		bf,
@@ -61,6 +61,7 @@
 		directory?: HTMLInputElement;
 		lookup: string;
 		onstart: () => void;
+		eventDate: string;
 		event: string;
 		gender: Gender;
 		bf: boolean;
@@ -82,7 +83,7 @@
 	let restored = $state(!!resume);
 	const original = resume?.original ?? JSON.stringify(initial);
 	let draft = $state(resume?.fields ?? initial);
-	let expanded = $state(resume?.expanded ?? false);
+	let expanded = $state(resume?.expanded ?? !!initial.ratingReport);
 	let suggested = $state.raw<SuggestedFields | undefined>(resume?.suggested);
 	let confirmation: ReturnType<typeof ConfirmChange>;
 	const dirty = $derived(JSON.stringify(draft) !== original);
@@ -122,7 +123,7 @@
 	const isUsa = $derived(regionCountry.trim().toUpperCase() === 'USA');
 	const showRating = $derived(
 		isUsa ||
-			Boolean(draft.rating) ||
+			Boolean(draft.rating || draft.ratingReport) ||
 			entered.some((fencer) => Boolean(fencer.rating)) ||
 			Boolean(changing?.rating)
 	);
@@ -212,7 +213,8 @@
 			allGroup: t('country_group_all')
 		})
 	);
-	const ratingOptions = usaRatings();
+	import { entryClassification } from '@fency/rules/classification';
+	import EntryRating from './EntryRating.svelte';
 	const FIELDS = $derived(entryColumns(t, shown, isUsa, showRegion, showHomeNation, showRating));
 	const ranked = (field: string) => PLACES.some((place) => place === field);
 
@@ -231,14 +233,8 @@
 		suppressLookupFor = [given, family].filter(Boolean).join(' ');
 		draft.family = family;
 		draft.given = given;
-		const next = suggestionFields(picked, clubRegions);
-		// A replacement match may lack details. Retire the previous match's autofill
-		// without clearing fields the organiser has since typed by hand.
-		for (const field of suggestedFields) {
-			if (next[field] || suggested?.[field] === draft[field]) draft[field] = next[field];
-		}
-		suggested = next;
-		if (draft.division || draft.rating || draft.homeNation) expanded = true;
+		suggested = applySuggestion(draft, picked, clubRegions, suggested);
+		if (draft.division || draft.ratingReport || draft.homeNation) expanded = true;
 		inlineMatches = [];
 	}
 
@@ -264,6 +260,10 @@
 		if (!ready || stale || !form.reportValidity()) return;
 		const fencer = readEntryForm(form, FIELDS, changing);
 		if (!fencer) return;
+		if (!fixed && fencer.rating && fencer.rating !== changing?.rating)
+			fencer.rating = entryClassification(fencer.rating, eventDate);
+		if (draft.ratingReport && fencer.licence === (changing ?? suggested)?.licence)
+			fencer.ratingReport = draft.ratingReport;
 		if (!changing && !distinct && entryMatches(entered, fencer, suggested).length) {
 			review = { draft: JSON.stringify(draft), candidate: fencer };
 			flushSync();
@@ -338,7 +338,7 @@
 						(field === 'club' || field === 'division' || field === 'rating' || ranked(field)))}
 				<div
 					class="entry-field"
-					class:birth={field === 'dob'}
+					class:wide={field === 'dob' || (field === 'rating' && !!draft.ratingReport)}
 					class:extra={!['family', 'given', 'club', 'nation', 'licence'].includes(field)}
 				>
 					<label for={field === 'dob' ? 'birth-date' : field}>{label}</label>
@@ -436,13 +436,12 @@
 							oninvalid={() => flushSync(() => (expanded = true))}
 						/>
 					{:else if field === 'rating'}
-						<Autocomplete
-							id={field}
-							name={field}
-							options={ratingOptions}
-							ariaLabel={label}
-							maxlength={length}
+						<EntryRating
+							{eventDate}
+							{label}
+							{length}
 							placeholder={fieldPlaceholder(field, !!changing, country)}
+							report={draft.ratingReport}
 							bind:value={draft.rating}
 							disabled={fieldDisabled}
 						/>
@@ -575,7 +574,7 @@
 		container-type: inline-size;
 	}
 	@container (min-width: 16rem) {
-		.birth {
+		.wide {
 			grid-column: span 2;
 		}
 	}

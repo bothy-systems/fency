@@ -2919,6 +2919,7 @@ const withPlaces = (fencer: Details, given: Partial<Record<Place, number | null>
 	...(fencer.division && { division: fencer.division }),
 	...(fencer.homeNation && { homeNation: fencer.homeNation }),
 	...(fencer.rating && { rating: fencer.rating }),
+	...(fencer.ratingReport && { ratingReport: fencer.ratingReport }),
 	...(fencer.dob && { dob: fencer.dob }),
 	...(fencer.gender && { gender: fencer.gender }),
 	...(fencer.hidden && { hidden: true })
@@ -3102,6 +3103,7 @@ export const updatedEntry = (was: Fencer, now: Details, fixed: boolean): Details
 			division: fixed ? was.division : now.division || was.division,
 			homeNation: fixed ? was.homeNation : now.homeNation || was.homeNation,
 			rating: fixed ? was.rating : now.rating || was.rating,
+			ratingReport: fixed ? was.ratingReport : (now.ratingReport ?? was.ratingReport),
 			dob: now.dob || was.dob,
 			gender: now.gender || was.gender,
 			hidden: was.hidden || now.hidden

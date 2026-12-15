@@ -14,6 +14,7 @@ export type FencerSuggestion = {
 	licence: string;
 	competition?: string;
 	rating?: string;
+	ratingReport?: import('@fency/rules/classification').RatingReport;
 	region?: string;
 	homeNation?: string;
 	gender?: '' | 'men' | 'women';
@@ -117,7 +118,13 @@ export function fencerSuggestionOptions(fencers: readonly FencerSuggestion[]): {
 	for (const one of fencers) {
 		const { family } = fencerSuggestionNames(one);
 		const value = family || one.name;
-		const detail = [one.club, one.region, one.nation, one.licence, one.rating]
+		const detail = [
+			one.club,
+			one.region,
+			one.nation,
+			one.licence,
+			one.ratingReport && [one.ratingReport.reported, one.ratingReport.observed].join(' · ')
+		]
 			.filter(Boolean)
 			.join(' · ');
 		const key = `${value}\0${one.name}\0${detail}`;

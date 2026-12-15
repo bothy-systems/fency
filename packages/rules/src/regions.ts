@@ -258,10 +258,13 @@ export function orderedCategories(
 }
 
 /** Smart-ordered USA Fencing ratings for autocomplete (current season first). */
-export function usaRatings(year = new Date().getUTCFullYear()): AutocompleteOption[] {
+export function usaRatings(
+	year = new Date().getUTCFullYear(),
+	month = new Date().getUTCMonth() + 1
+): AutocompleteOption[] {
 	const letters = ['A', 'B', 'C', 'D', 'E'] as const;
 	const out: AutocompleteOption[] = [];
-	for (let offset = 0; offset < 4; offset++) {
+	for (let offset = 0; offset < (month < 8 ? 5 : 4); offset++) {
 		const yy = String((year - offset) % 100).padStart(2, '0');
 		for (const letter of letters) {
 			out.push({ value: `${letter}${yy}` });

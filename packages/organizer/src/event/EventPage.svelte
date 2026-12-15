@@ -320,6 +320,7 @@
 			/>
 		{:else}
 			<Entries
+				eventDate={data.competition.starts}
 				bind:this={roster}
 				event={ctrl.eventId}
 				kind={data.event}

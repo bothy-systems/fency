@@ -16,6 +16,7 @@
 	import Rankings from './Rankings.svelte';
 	import { useOrganizer } from '../organizer.ts';
 	let {
+		eventDate,
 		event,
 		kind,
 		bf,
@@ -35,6 +36,7 @@
 		set,
 		id
 	}: {
+		eventDate: string;
 		event: string;
 		kind: { weapon: Weapon; gender: Gender; category: string };
 		bf: boolean;
@@ -132,7 +134,11 @@
 	const rows = $derived(printing ? ordered : listed);
 	// What the event looks up in fency.events' public records, for an event of its kind.
 
-	const ask = (path: string) => organizer.api.lookup.query(path, kind);
+	const ask = (path: string) =>
+		organizer.api.lookup.query(
+			path.startsWith('/fencers?') ? path + '&asOf=' + encodeURIComponent(eventDate) : path,
+			kind
+		);
 	// A box for each of the event's rankings, and for any a fencer has a place in already.
 	const shown = $derived(
 		Math.max(
@@ -203,6 +209,7 @@
 	{#if composing && ready && (!editing || changing)}
 		{#key editing}
 			<EntryForm
+				{eventDate}
 				bind:this={form}
 				{saved}
 				{event}
@@ -318,7 +325,11 @@
 											><strong><span class="family">{fencer.family}</span> {fencer.given}</strong
 											></button
 										>
-										{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span>{/if}
+										{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span
+											>{:else if fencer.ratingReport}<span class="bf-flag muted"
+												>{t('classification_report', { value1: fencer.ratingReport.reported })} · {fencer
+													.ratingReport.observed}</span
+											>{/if}
 										{#if flag}
 											<span class="bf-flag {flag.tone}" title={flag.detail}>{flag.label}</span>
 										{/if}
@@ -356,7 +367,7 @@
 	{/if}
 
 	<fieldset class:concealed={filtered} disabled={!ready} aria-label={t('import_heading')}>
-		<Paste {event} {kind} {entered} {present} {drawn} {set} {id} />
+		<Paste {eventDate} {event} {kind} {entered} {present} {drawn} {set} {id} />
 	</fieldset>
 
 	{#if !sparring}

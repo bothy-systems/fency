@@ -4,6 +4,7 @@
 // the shape it should be reads as nothing kept. Writing goes through `put`, which takes only a
 // value of the kind's shape. Shapes the log kept before (a fencer's one `name`, the `format` and
 // `targets` an event had before its rounds were a list) are read here and nowhere else.
+import { readRatingReport, type RatingReport } from './classification.ts';
 import type { Entry } from './log.ts';
 import type { Clash, Move } from './pools.ts';
 import { at } from './sure.ts';
@@ -116,6 +117,8 @@ export type Details = {
 	homeNation?: string;
 	/** Optional national classification / rating (e.g. USA Fencing "A26", "C24", "U"). */
 	rating?: string;
+	/** A public result is a hint for the organiser, independent of the rating used for seeding. */
+	ratingReport?: RatingReport;
 	/** Optional date of birth, kept for federation result exports (e.g. Sport:80 CSV) and never published. */
 	dob?: string;
 	/** Optional gender on an entry, for splitting mixed pools into separate DE events. */
@@ -166,6 +169,7 @@ const details: Reader<Details> = (value) => {
 	const old = text(given.name);
 	const parsedDivision = text(given.division)?.trim();
 	const parsedHomeNation = text(given.homeNation)?.trim().toUpperCase();
+	const report = readRatingReport(given.ratingReport);
 	const parsedRating = text(given.rating)?.trim();
 	const parsedDob = text(given.dob)?.trim();
 	const parsedGender = entryGender(given.gender);
@@ -184,6 +188,7 @@ const details: Reader<Details> = (value) => {
 		),
 		...(parsedDivision && { division: parsedDivision }),
 		...(parsedHomeNation && { homeNation: parsedHomeNation }),
+		...(report && { ratingReport: report }),
 		...(parsedRating && { rating: parsedRating }),
 		...(parsedDob && { dob: parsedDob }),
 		...(parsedGender && { gender: parsedGender }),

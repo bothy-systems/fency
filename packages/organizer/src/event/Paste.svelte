@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { entryClassification } from '@fency/rules/classification';
 	import { draftChannel } from './desk-drafts.svelte.ts';
 	import type { Corrections, EditingRow } from './import-review.ts';
 	import { type EntryColumn, mergeEntries } from '@fency/rules/competition';
@@ -43,6 +44,7 @@
 	import ImportPreview from './ImportPreview.svelte';
 	const { t } = useI18n();
 	let {
+		eventDate,
 		event,
 		kind,
 		entered,
@@ -51,6 +53,7 @@
 		set,
 		id
 	}: {
+		eventDate: string;
 		event: string;
 		kind: { weapon: Weapon; gender: Gender };
 		entered: Fencer[];
@@ -120,7 +123,11 @@
 	const review = $derived(
 		reviewImport(inspected, columns, headed, changes, entered, current.editing?.index)
 	);
-	const parsed = $derived(review.entries);
+	const parsed = $derived(
+		review.entries.map((row) =>
+			row.rating ? { ...row, rating: entryClassification(row.rating, eventDate) } : row
+		)
+	);
 	function updatePaste(value: string) {
 		if (value === pastedText) return;
 		if (value.trim()) brought = '';

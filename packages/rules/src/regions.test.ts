@@ -108,7 +108,9 @@ test('orderedCategories tailors suggestions to USA vs international conventions'
 });
 
 test('usaRatings starts with the requested season and ends with Unrated', () => {
-	const ratings = usaRatings(2026);
+	const ratings = usaRatings(2026, 8);
+	assert.ok(!ratings.some((o) => o.value === 'E22'));
+	assert.ok(usaRatings(2026, 7).some((o) => o.value === 'E22'));
 	assert.equal(ratings[0]?.value, 'A26');
 	assert.equal(ratings.at(-1)?.value, 'U');
 });

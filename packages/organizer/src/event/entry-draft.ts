@@ -14,6 +14,7 @@ export function entryFields(fencer?: Fencer) {
 		homeNation: fencer?.homeNation ?? '',
 		licence: fencer?.licence ?? '',
 		rating: fencer?.rating ?? '',
+		ratingReport: fencer?.ratingReport,
 		dob: fencer?.dob ?? '',
 		rank: String(fencer?.rank ?? ''),
 		second: String(fencer?.second ?? ''),
@@ -66,7 +67,24 @@ export function suggestionFields(
 		nation: picked.nation || '',
 		homeNation: picked.homeNation ?? '',
 		licence: picked.licence || '',
-		rating: picked.rating ?? '',
+		rating: '',
 		division: picked.region || lookupClubRegion(picked.club, clubRegions) || ''
 	};
+}
+
+export function applySuggestion(
+	draft: ReturnType<typeof entryFields>,
+	picked: FencerSuggestion,
+	clubRegions: Readonly<Record<string, string>>,
+	suggested?: SuggestedFields
+) {
+	const next = suggestionFields(picked, clubRegions);
+	// A replacement match may lack details. Retire the previous match's autofill
+	// without clearing fields the organiser has since typed by hand.
+	for (const field of suggestedFields) {
+		if (next[field] || suggested?.[field] === draft[field]) draft[field] = next[field];
+	}
+	draft.ratingReport = picked.ratingReport;
+	draft.rating = '';
+	return next;
 }
