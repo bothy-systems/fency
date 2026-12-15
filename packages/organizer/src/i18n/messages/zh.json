@@ -1807,7 +1807,7 @@
 	"seed_count": "种子选手",
 	"download_for_usfa_results": "下载 USA Fencing 结果文件 (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "上传至 USA Fencing 前，每位选手和裁判都需要填写 9 位会员编号：",
+	"usfa_results_missing_heading": "上传前请核对以下运动员和裁判。每人都需要一个唯一的 9 位 USA Fencing 会员编号。",
 	"usfa_results_missing_fencer": "{value1}（选手）",
 	"usfa_results_missing_fencer_event": "{value1} · {value2}（选手）",
 	"usfa_results_missing_referee": "{value1}（裁判）",

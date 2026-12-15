@@ -1837,7 +1837,7 @@
 	"seed_count": "Gesetzte Teilnehmer",
 	"download_for_usfa_results": "Für USA Fencing herunterladen (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing verlangt vor dem Hochladen eine 9-stellige Mitgliedsnummer für alle Fechter und Kampfrichter:",
+	"usfa_results_missing_heading": "Prüfen Sie diese Fechter und Kampfrichter vor dem Hochladen. Jede Person benötigt eine eindeutige 9-stellige USA Fencing-Mitgliedsnummer.",
 	"usfa_results_missing_fencer": "{value1} (Fechter)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (Fechter)",
 	"usfa_results_missing_referee": "{value1} (Kampfrichter)",

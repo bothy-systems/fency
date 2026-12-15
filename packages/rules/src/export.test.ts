@@ -20,6 +20,9 @@ import {
 	usfaResultsCsv,
 	usfaResultsXml
 } from './export.ts';
+import { federationSnapshot, federationNumber } from './events.ts';
+import { get, put } from './kept.ts';
+import { readRatingReport } from './classification.ts';
 import { Log } from './log.ts';
 
 const event = 'e1';
@@ -694,6 +697,28 @@ test('usfaResultsXml exports USA Fencing FencingResults 2.0 XML', () => {
 	);
 
 	assert.deepEqual(out.errors, []);
+	const ambiguous = usfaResultsXml(
+		[
+			{
+				competition: { name: 'Open', venue: 'Boston', starts: '2026-10-18' },
+				event: { id: ev, weapon: 'sabre', gender: 'women', category: 'Open' },
+				rounds: [drawn],
+				table: tab,
+				results: standings(state, ev)!
+			}
+		],
+		{
+			referees: [
+				{ label: 'Sam Taylor', licence: '100999888' },
+				{ label: 'SAM TAYLOR', licence: '100999777' }
+			]
+		}
+	);
+	assert.deepEqual(
+		ambiguous.errors.map((issue) => issue.kind),
+		['missing-referee-id']
+	);
+	assert.doesNotMatch(ambiguous.xml, /100999(888|777)/);
 	assert.equal(out.eventsExported, 1);
 	assert.equal(out.refereesExported, 1);
 	assertWellFormedXml(out.xml);
@@ -833,4 +858,98 @@ test('usfaResultsXml reports missing 9-digit USFA member IDs once per fencer and
 			licence: ''
 		}
 	]);
+});
+
+test('linked membership numbers travel with a selected credential, not a replacement or an ambiguous match', () => {
+	const entry = {
+		licence: 'FIE63438',
+		nation: 'CAN',
+		given: 'Ada',
+		family: 'One',
+		club: '',
+		rank: null
+	};
+	const credentials = ['USA100235027', 'GBR012345', 'FIE63438'];
+	const log = new Log('desk');
+	log.write(
+		...put('fencer', 'event', 'entrant', { ...entry, ...federationSnapshot(entry, credentials) })
+	);
+	const saved = get(log.read(), 'fencer', 'event', 'entrant')!;
+	assert.equal(federationNumber(saved, 'USA'), '100235027');
+	assert.equal(federationNumber(saved, 'GBR'), '012345');
+	assert.equal(federationNumber({ ...saved, licence: 'FIE63439' }, 'USA'), '');
+	assert.equal(
+		federationNumber(
+			{ ...entry, ...federationSnapshot(entry, [...credentials, 'USA999999999']) },
+			'USA'
+		),
+		''
+	);
+	assert.equal(federationNumber({ ...entry, licence: '100235027' }, 'USA'), '');
+	assert.equal(federationNumber({ ...entry, licence: 'USFA-100 235 027' }, 'USA'), '100235027');
+});
+
+test('USA files agree on membership, starters and awards, and preserve unknown ratings', () => {
+	const details = {
+		competition: { name: 'Open', venue: 'Boston', starts: '2026-05-01' },
+		event: { id: 'e', weapon: 'foil' as const, gender: 'women' as const, category: 'Open' }
+	};
+	const places = ['FIE63438', 'USA100000002', 'USFA-100000002', 'GBR12345', '100000004'].map(
+		(licence, i) => ({
+			place: i + 1,
+			note: '',
+			fencer: {
+				id: String(i),
+				name: 'Test ' + i,
+				given: 'Test',
+				family: 'F' + i,
+				nation: 'CAN',
+				club: '',
+				rank: null,
+				present: true,
+				licence,
+				...(i === 0 ? { federationKeys: ['FIE63438', 'USA100235027'] } : {}),
+				...(i === 1 ? { rating: 'U' } : {})
+			}
+		})
+	);
+	const withdrawn = {
+		fencer: { ...places[0]!.fencer, id: '6', licence: 'USA100000006' },
+		note: 'Did not finish'
+	};
+	const results = { final: true, places, unplaced: [withdrawn] };
+	const csv = usfaResultsCsv(results, { year: 2026 });
+	assert.match(csv, /1,F0,Test,,100235027,,E26,E1/);
+	assert.match(csv, /2,F1,Test,,,U,,E1/);
+	assert.match(sport80Csv(results), /4,12345,Test,F3/);
+	const xml = usfaResultsXml([{ ...details, rounds: [], table: null, results }]);
+	assert.equal(xml.errors.length, 4);
+	assert.match(xml.xml, /Place="DNF" MemberNum="100000006"/);
+	const frd = askFredFrd(details, [], null, results);
+	assert.match(frd, /Membership Type="USFA">100235027/);
+	assert.match(frd, /Rating="E2026"/);
+	assert.match(xml.xml, /MemberNum="100235027".*Earned="E26"/);
+	for (const file of [csv, frd, xml.xml])
+		assert.doesNotMatch(file, /FIE63438|GBR12345|100000002|100000004/);
+	assert.match(
+		usfaResultsCsv({ ...results, unplaced: [{ ...withdrawn, note: 'Did not start' }] }),
+		/100235027,,,NR/
+	);
+	const pending = readRatingReport({
+		event: '12345678-1234-1234-1234-123456789012',
+		reported: 'A25',
+		weapon: 'foil',
+		observed: '2025-06-15',
+		asOf: '2026-05-01'
+	});
+	const unresolved = {
+		...results,
+		places: places.map((row) => ({ ...row, fencer: { ...row.fencer, ratingReport: pending } }))
+	};
+	for (const file of [
+		usfaResultsCsv(unresolved, { year: 2026 }),
+		askFredFrd(details, [], null, unresolved),
+		usfaResultsXml([{ ...details, rounds: [], table: null, results: unresolved }]).xml
+	])
+		assert.doesNotMatch(file, /A25|A2025|E26|E2026/);
 });

@@ -1840,7 +1840,7 @@
 	"seed_count": "Seeded entries",
 	"download_for_usfa_results": "Download for USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing requires a 9-digit member number for every fencer and referee before uploading:",
+	"usfa_results_missing_heading": "Check these fencers and referees before uploading. Each needs a unique 9-digit USA Fencing member number.",
 	"usfa_results_missing_fencer": "{value1} (fencer)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (fencer)",
 	"usfa_results_missing_referee": "{value1} (referee)",

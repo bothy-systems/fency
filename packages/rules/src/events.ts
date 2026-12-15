@@ -1,4 +1,5 @@
 // The words for a competition's events and dates, as organisers and fencers read them.
+import { normalizeUsfaMemberNum } from './usfa.ts';
 import { flagCode } from './nations.ts';
 
 /**
@@ -435,4 +436,47 @@ export function preferredLicence(
 		if (matching.length > 1) return '';
 	}
 	return candidates.map((key) => licenceOf(key, nation)).find(Boolean) ?? '';
+}
+
+type Credential = { licence?: string | null; nation?: string | null; federationKeys?: string[] };
+
+/** Keep only the two export issuers and their anchor. Changing an entry's primary key
+ * invalidates the snapshot. A name match alone never authorises a membership number. */
+export function federationSnapshot(
+	entry: Credential,
+	keys: unknown
+): { federationKeys?: string[] } {
+	const primary = fencerKey(entry);
+	if (!/^[A-Z]{3}\d{1,21}$/.test(primary) || !Array.isArray(keys) || !keys.includes(primary))
+		return {};
+	const linked = [primary];
+	for (const issuer of ['USA', 'GBR']) {
+		if (primary.startsWith(issuer)) continue;
+		const matches = [
+			...new Set(
+				keys.filter(
+					(key): key is string =>
+						typeof key === 'string' && key.startsWith(issuer) && /^[A-Z]{3}\d{1,21}$/.test(key)
+				)
+			)
+		];
+		if (matches.length === 1 && matches[0]) linked.push(matches[0]);
+	}
+	return linked.length > 1 ? { federationKeys: linked } : {};
+}
+
+/** A bare licence belongs to the recorded country. For older records with no
+ * country, accept only the target format, never another issuer's prefix. */
+export function federationNumber(entry: Credential, issuer: 'USA' | 'GBR') {
+	const raw = entry.licence?.trim().toUpperCase().replaceAll(/[\s-]/g, '') ?? '';
+	if (!/^(?:[A-Z]{3}|USFA)?\d+$/.test(raw)) return '';
+	const primary = fencerKey(entry);
+	const key = primary.startsWith(issuer)
+		? primary
+		: federationSnapshot(entry, entry.federationKeys).federationKeys?.find((k) =>
+				k.startsWith(issuer)
+			);
+	const digits = key ? key.slice(3) : /^\d+$/.test(primary) ? primary : '';
+	if (issuer === 'USA') return normalizeUsfaMemberNum(digits) ?? '';
+	return key ? digits : /^\d{3,8}$/.test(digits) ? digits : '';
 }

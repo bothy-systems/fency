@@ -1837,7 +1837,7 @@
 	"seed_count": "Seedede deltagere",
 	"download_for_usfa_results": "Download til USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing kræver et 9-cifret medlemsnummer for hver fægter og dommer før upload:",
+	"usfa_results_missing_heading": "Kontrollér disse fægtere og dommere før upload. Hver person skal have et entydigt 9-cifret USA Fencing-medlemsnummer.",
 	"usfa_results_missing_fencer": "{value1} (fægter)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (fægter)",
 	"usfa_results_missing_referee": "{value1} (dommer)",

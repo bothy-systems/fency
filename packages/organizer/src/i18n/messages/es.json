@@ -1837,7 +1837,7 @@
 	"seed_count": "Inscripciones con clasificación",
 	"download_for_usfa_results": "Descargar para USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing exige un número de miembro de 9 dígitos para cada tirador y árbitro antes de subir el archivo:",
+	"usfa_results_missing_heading": "Revisa estos tiradores y árbitros antes de subir el archivo. Cada persona necesita un número de socio único de USA Fencing de 9 dígitos.",
 	"usfa_results_missing_fencer": "{value1} (tirador)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (tirador)",
 	"usfa_results_missing_referee": "{value1} (árbitro)",

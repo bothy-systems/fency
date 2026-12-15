@@ -26,7 +26,7 @@
 //
 // One key per fencer and per bout, so two laptops entering different fencers, or scoring
 // different bouts, never clash. A bout's score belongs to its draw: draw again and it starts clean.
-import { licenceOf, membershipMatch } from './events.ts';
+import { federationSnapshot, licenceOf, membershipMatch } from './events.ts';
 import {
 	barrageNeeded,
 	compose,
@@ -2914,6 +2914,7 @@ const withPlaces = (fencer: Details, given: Partial<Record<Place, number | null>
 	club: fencer.club,
 	nation: fencer.nation,
 	licence: fencer.licence,
+	...federationSnapshot(fencer, fencer.federationKeys),
 	rank: given.rank ?? null,
 	...later(given),
 	...(fencer.division && { division: fencer.division }),
@@ -3099,6 +3100,7 @@ export const updatedEntry = (was: Fencer, now: Details, fixed: boolean): Details
 			club: fixed ? was.club : now.club || was.club,
 			nation: now.nation || was.nation,
 			licence: now.licence || was.licence,
+			federationKeys: now.federationKeys ?? was.federationKeys,
 			rank: null,
 			division: fixed ? was.division : now.division || was.division,
 			homeNation: fixed ? was.homeNation : now.homeNation || was.homeNation,

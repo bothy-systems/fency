@@ -4,6 +4,7 @@
 // the shape it should be reads as nothing kept. Writing goes through `put`, which takes only a
 // value of the kind's shape. Shapes the log kept before (a fencer's one `name`, the `format` and
 // `targets` an event had before its rounds were a list) are read here and nowhere else.
+import { federationSnapshot } from './events.ts';
 import { readRatingReport, type RatingReport } from './classification.ts';
 import type { Entry } from './log.ts';
 import type { Clash, Move } from './pools.ts';
@@ -101,6 +102,7 @@ export type Details = {
 	/** The three letters the IOC and the FIE know a country by: GBR. */
 	nation: string;
 	licence: string;
+	federationKeys?: string[];
 	/** A place in the event's first ranking (`rankings`), which seeds them. */
 	rank: number | null;
 	/**
@@ -182,6 +184,10 @@ const details: Reader<Details> = (value) => {
 		club: text(given.club) ?? '',
 		nation: text(given.nation) ?? '',
 		licence: text(given.licence) ?? '',
+		...federationSnapshot(
+			{ licence: text(given.licence), nation: text(given.nation) },
+			given.federationKeys
+		),
 		rank: number(given.rank) ?? null,
 		...Object.fromEntries(
 			LATER.flatMap((place) => (number(given[place]) ? [[place, number(given[place])]] : []))

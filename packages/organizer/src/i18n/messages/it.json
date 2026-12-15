@@ -1837,7 +1837,7 @@
 	"seed_count": "Iscritti con classifica",
 	"download_for_usfa_results": "Scarica per USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing richiede un numero tessera di 9 cifre per ogni atleta e arbitro prima del caricamento:",
+	"usfa_results_missing_heading": "Controlla questi schermidori e arbitri prima del caricamento. Ogni persona deve avere un numero di iscrizione USA Fencing univoco di 9 cifre.",
 	"usfa_results_missing_fencer": "{value1} (atleta)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (atleta)",
 	"usfa_results_missing_referee": "{value1} (arbitro)",

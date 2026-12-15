@@ -493,3 +493,31 @@ export function usfaResultsFilename(name: string, starts?: string): string {
 	const datePrefix = match && month ? `${match[1]}${month}${match[3]}_` : '';
 	return `USFAResults_${datePrefix}${clean || 'Tournament'}.results`;
 }
+
+export const startedUnplaced = ({ note }: { note: string }) =>
+	note === 'Excluded' || note === 'Did not finish';
+
+/** Use one field size and award calculation for live results, the desk and all exports.
+ * A withdrawal after starting counts towards field size. A no-show does not. */
+export function evaluateUsfaStandings(
+	results: {
+		places: readonly {
+			place: number;
+			fencer: { id: string; rating?: string; ratingReport?: unknown };
+		}[];
+		unplaced: readonly { note: string }[];
+	},
+	options: { year?: number; category?: string }
+) {
+	const evaluation = evaluateUsfaEvent(
+		results.places.map(({ place, fencer }) => ({ place, id: fencer.id, rating: fencer.rating })),
+		{
+			...options,
+			totalCompetitors: results.places.length + results.unplaced.filter(startedUnplaced).length
+		}
+	);
+	// An unresolved report is not evidence of U. Don't suggest a lesser award as a promotion.
+	for (const { fencer } of results.places)
+		if (fencer.ratingReport && !fencer.rating) evaluation.earned.delete(fencer.id);
+	return evaluation;
+}

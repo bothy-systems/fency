@@ -11,7 +11,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
 	import { PLACES, put, type Fencer, type Details } from '@fency/rules/competition';
-	import type { Gender } from '@fency/rules/events';
+	import { federationSnapshot, type Gender } from '@fency/rules/events';
 	import { homeNationOptions } from '@fency/rules/geography';
 	import { hasRegions } from '@fency/rules/regions';
 	import {
@@ -260,6 +260,7 @@
 		if (!ready || stale || !form.reportValidity()) return;
 		const fencer = readEntryForm(form, FIELDS, changing);
 		if (!fencer) return;
+		Object.assign(fencer, federationSnapshot(fencer, changing?.federationKeys ?? suggested?.keys));
 		if (!fixed && fencer.rating && fencer.rating !== changing?.rating)
 			fencer.rating = entryClassification(fencer.rating, eventDate);
 		if (draft.ratingReport && fencer.licence === (changing ?? suggested)?.licence)

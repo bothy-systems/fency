@@ -1813,7 +1813,7 @@
 	"seed_count": "シード選手",
 	"download_for_usfa_results": "USA Fencing用ファイルをダウンロード (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing へのアップロードには、すべての選手と審判の9桁の会員番号が必要です:",
+	"usfa_results_missing_heading": "アップロード前に以下の選手と審判を確認してください。各自に固有の9桁の USA Fencing 会員番号が必要です。",
 	"usfa_results_missing_fencer": "{value1} (選手)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (選手)",
 	"usfa_results_missing_referee": "{value1} (審判)",

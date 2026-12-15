@@ -1895,7 +1895,7 @@
 	"seed_count": "Rozstawieni uczestnicy",
 	"download_for_usfa_results": "Pobierz dla USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing wymaga 9-cyfrowego numeru członkowskiego każdego zawodnika i sędziego przed przesłaniem:",
+	"usfa_results_missing_heading": "Przed wysłaniem sprawdź tych zawodników i sędziów. Każda osoba musi mieć unikalny 9-cyfrowy numer członkowski USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (zawodnik)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (zawodnik)",
 	"usfa_results_missing_referee": "{value1} (sędzia)",

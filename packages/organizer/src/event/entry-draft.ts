@@ -62,7 +62,7 @@ export function suggestionFields(
 	clubRegions: Readonly<Record<string, string>>
 ): SuggestedFields {
 	return {
-		keys: picked.keys,
+		keys: [...new Set([picked.key, ...(picked.keys ?? [])])],
 		club: picked.club || '',
 		nation: picked.nation || '',
 		homeNation: picked.homeNation ?? '',

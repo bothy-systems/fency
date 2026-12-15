@@ -13,7 +13,7 @@ import { isTeamEvent, type EventFormat, type EventParticipants } from './events.
 import type { State } from './kept.ts';
 import { pistesGiven } from './pistes.ts';
 import { parseClock, type TimetableEntry } from './schedule.ts';
-import { evaluateUsfaEvent, normalizeClassification } from './usfa.ts';
+import { evaluateUsfaStandings, evaluateUsfaEvent, normalizeClassification } from './usfa.ts';
 
 export type LiveMachinePiste = {
 	piste: string;
@@ -133,17 +133,7 @@ export function evaluateLiveUsfa(
 	const year = Number.isFinite(parsedYear) && parsedYear >= 2000 ? parsedYear : undefined;
 
 	if (results && results.places.length > 0) {
-		const placed = results.places.map(({ place, fencer }) => ({
-			id: fencer.id,
-			place,
-			rating: fencer.rating ?? null
-		}));
-		const totalCompetitors = results.places.length + results.unplaced.length;
-		const evaluated = evaluateUsfaEvent(placed, {
-			year,
-			category: event.category,
-			totalCompetitors
-		});
+		const evaluated = evaluateUsfaStandings(results, { year, category: event.category });
 		const group = results.final ? evaluated.actual : evaluated.potential;
 		return {
 			eventRating: group !== 'NR' ? { group, potential: !results.final } : null,

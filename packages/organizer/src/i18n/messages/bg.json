@@ -1837,7 +1837,7 @@
 	"seed_count": "Поставени участници",
 	"download_for_usfa_results": "Изтегляне за USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing изисква 9-цифрен членски номер за всеки фехтовач и съдия преди качване:",
+	"usfa_results_missing_heading": "Проверете тези състезатели и съдии преди качване. Всеки трябва да има уникален 9-цифрен членски номер на USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (фехтовач)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (фехтовач)",
 	"usfa_results_missing_referee": "{value1} (съдия)",

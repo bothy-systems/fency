@@ -6,7 +6,7 @@
 	import { InputAction, NationSelect } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { names, put, type Fencer } from '@fency/rules/competition';
-	import { fencerKey, membershipMatch } from '@fency/rules/events';
+	import { federationSnapshot, fencerKey, membershipMatch } from '@fency/rules/events';
 	import { orderedNations } from '@fency/rules/nations';
 	import { askBf, isBfCompetition, today } from './bf.ts';
 	const { t, nameOf, locale } = useI18n();
@@ -197,6 +197,7 @@
 				club: one.club,
 				nation: one.nation,
 				licence: one.licence,
+				...federationSnapshot(one, [one.key, ...(one.keys ?? [])]),
 				rank: one.rank ?? null,
 				...(one.region ? { division: one.region } : {}),
 				...(one.homeNation ? { homeNation: one.homeNation } : {}),

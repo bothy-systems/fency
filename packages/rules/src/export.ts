@@ -1,7 +1,5 @@
-// An event's results as files to take away: a CSV for a spreadsheet, and the FIE's XML, which
-// federations and other fencing software read. The XML's element and attribute names are the
-// FIE's own, which are French, and follow its "XML input and output files for FIE fencing
-// competitions" (version 20180201), whose section numbers the comments below give.
+import { federationNumber } from './events.ts';
+// FIE XML names and section references follow "XML input and output files for FIE fencing competitions" (20180201).
 import {
 	names,
 	printed,
@@ -14,9 +12,9 @@ import {
 	type tableau
 } from './competition.ts';
 import {
-	evaluateUsfaEvent,
+	evaluateUsfaStandings,
+	startedUnplaced,
 	normalizeClassification,
-	normalizeUsfaMemberNum,
 	parseClassification,
 	usfaEventCode
 } from './usfa.ts';
@@ -63,11 +61,20 @@ export function resultsCsv(results: Standings) {
  * Unplaced fencers (DNS or excluded) are omitted, as Sport:80 ranks only placed finishers.
  */
 export function sport80Csv(results: Standings) {
+	const ids = exportNumbers(
+		results.places.map((row) => row.fencer),
+		'GBR'
+	);
 	const rows = [
 		['Rank', 'BFA', 'First Name', 'Last Name', 'DOB'],
 		...results.places.map(({ place, fencer }) => [
 			place,
-			fencer.licence,
+			// Compare compact numbers for duplicates, but preserve the desk's British formatting.
+			ids.has(fencer.id) &&
+			/^[\d\s-]+$/.test(fencer.licence) &&
+			fencer.nation.toUpperCase() === 'GBR'
+				? fencer.licence
+				: (ids.get(fencer.id) ?? ''),
 			fencer.given,
 			fencer.family,
 			fieDate(fencer.dob)?.replaceAll('.', '/') ?? fencer.dob ?? ''
@@ -85,13 +92,10 @@ export function usfaResultsCsv(
 	results: Standings,
 	options: { year?: number; category?: string } = {}
 ) {
-	const evaluation = evaluateUsfaEvent(
-		results.places.map(({ place, fencer }) => ({
-			id: fencer.id,
-			place,
-			rating: fencer.rating ?? null
-		})),
-		options
+	const evaluation = evaluateUsfaStandings(results, options);
+	const ids = exportNumbers(
+		results.places.map((row) => row.fencer),
+		'USA'
 	);
 	const rows = [
 		[
@@ -109,8 +113,8 @@ export function usfaResultsCsv(
 			fencer.family,
 			fencer.given,
 			fencer.club,
-			fencer.licence,
-			fencer.rating ?? 'U',
+			ids.get(fencer.id) ?? '',
+			normalizeClassification(fencer.rating),
 			evaluation.earned.get(fencer.id) ?? '',
 			evaluation.actual
 		])
@@ -1018,7 +1022,28 @@ function buildFrdClubDatabase(clubs: Iterable<string>) {
 	return { clubIds, node };
 }
 
+/** A number can recur across events, but never identify two entrants in the same field. */
+function exportNumbers(
+	entries: readonly { id: string; licence?: string; nation?: string; federationKeys?: string[] }[],
+	issuer: 'USA' | 'GBR'
+) {
+	const ids = new Map<string, string>();
+	const owners = new Map<string, string>();
+	for (const entry of entries) {
+		const number = federationNumber(entry, issuer);
+		if (!number) continue;
+		const other = owners.get(number);
+		if (other !== undefined && other !== entry.id) {
+			ids.delete(other);
+			continue;
+		}
+		owners.set(number, entry.id);
+		ids.set(entry.id, number);
+	}
+	return ids;
+}
 function renderFrdFencer(
+	memberNumber: string | undefined,
 	fencerId: number,
 	fencer: {
 		given: string;
@@ -1034,8 +1059,8 @@ function renderFrdFencer(
 ) {
 	const clubKey = fencer.club.trim();
 	const children: string[] = [];
-	if (fencer.licence.trim()) {
-		children.push(textElement('Membership', { Type: 'USFA' }, fencer.licence.trim()));
+	if (memberNumber) {
+		children.push(textElement('Membership', { Type: 'USFA' }, memberNumber));
 	}
 	const rating = frdRating(fencer.rating);
 	if (rating) {
@@ -1103,20 +1128,13 @@ export function askFredFrd(
 	);
 	const weapon = FRD_WEAPONS[event.weapon];
 	const fencerGender = FRD_FENCER_GENDER[event.gender];
+	const numbers = exportNumbers(everyone, 'USA');
 	const fencerIds = new Map(everyone.map((fencer, index) => [fencer.id, -(index + 1)]));
 	const { clubIds, node: clubDb } = buildFrdClubDatabase(everyone.map((f) => f.club));
 
 	const eventYear =
 		options.year ?? (Number(competition.starts.slice(0, 4)) || new Date().getUTCFullYear());
-	const usfa = evaluateUsfaEvent(
-		results.places.map(({ place, fencer }) => ({
-			id: fencer.id,
-			place,
-			rating: fencer.rating ?? null
-		})),
-		{ year: eventYear, category: event.category }
-	);
-
+	const usfa = evaluateUsfaStandings(results, { year: eventYear, category: event.category });
 	const nonDnsUnplaced = results.unplaced.filter((row) => left.get(row.fencer.id) !== 'F');
 	const entries = results.places.length + nonDnsUnplaced.length || everyone.length;
 
@@ -1303,6 +1321,7 @@ export function askFredFrd(
 		{},
 		everyone.map((fencer, index) =>
 			renderFrdFencer(
+				numbers.get(fencer.id),
 				fencerIds.get(fencer.id) ?? -(index + 1),
 				fencer,
 				weapon,
@@ -1350,6 +1369,7 @@ export function askFredTeamFrd(
 		}
 	}
 	const membersList = [...uniqueMembers.values()];
+	const numbers = exportNumbers(membersList, 'USA');
 	const memberIds = new Map(
 		membersList.map((member, index) => [member.id, -(equipes.length + index + 1)])
 	);
@@ -1549,6 +1569,7 @@ export function askFredTeamFrd(
 		{},
 		membersList.map((member, index) =>
 			renderFrdFencer(
+				numbers.get(member.id),
 				memberIds.get(member.id) ?? -(equipes.length + index + 1),
 				member,
 				weapon,
@@ -1662,33 +1683,27 @@ export function usfaResultsXml(
 ): UsfaResultsOutput {
 	const errors: UsfaValidationIssue[] = [];
 	const reportedMissing = new Set<string>();
-	const refereeLookup = new Map(
-		(options.referees ?? []).map((ref) => [printed(ref.label).toLowerCase(), ref])
+	const refs = options.referees ?? [];
+	const refIds = exportNumbers(
+		refs.map((r, i) => ({ ...r, id: String(i) })),
+		'USA'
 	);
+	const refereeLookup = new Map<string, ExportReferee>();
+	for (const [i, ref] of refs.entries()) {
+		const key = printed(ref.label).toLowerCase();
+		refereeLookup.set(key, {
+			...ref,
+			licence: refereeLookup.has(key) ? '' : (refIds.get(String(i)) ?? '')
+		});
+	}
 	const usedReferees = new Map<string, { label: string; memberNum: string }>();
-
-	const resolveFencerMemberNum = (fencer: Fencer, eventTitle?: string): string => {
-		const valid = normalizeUsfaMemberNum(fencer.licence);
-		if (valid) return valid;
-		const key = `fencer:${fencer.id}:${fencer.family}:${fencer.given}`;
-		if (!reportedMissing.has(key)) {
-			reportedMissing.add(key);
-			errors.push({
-				kind: 'missing-fencer-id',
-				eventTitle,
-				personName: fencer.name || `${fencer.given} ${fencer.family}`.trim(),
-				licence: fencer.licence
-			});
-		}
-		return '';
-	};
 
 	const resolveBoutReferee = (raw: string, tag: string): string | null => {
 		const label = printed(raw);
 		if (!label) return null;
 		const key = label.toLowerCase();
 		const info = refereeLookup.get(key);
-		const valid = normalizeUsfaMemberNum(info?.licence);
+		const valid = info?.licence;
 		if (!valid) {
 			const missingKey = `referee:${key}`;
 			if (!reportedMissing.has(missingKey)) {
@@ -1714,7 +1729,7 @@ export function usfaResultsXml(
 			errors.push({ kind: 'team-skipped', eventTitle });
 			continue;
 		}
-		const { phases, left } = collectIndividualData(
+		const { phases, everyone, left } = collectIndividualData(
 			input.rounds,
 			input.table,
 			input.results,
@@ -1722,39 +1737,46 @@ export function usfaResultsXml(
 		);
 		const eventYear =
 			options.year ?? (Number(input.competition.starts.slice(0, 4)) || new Date().getUTCFullYear());
-		const startedUnplaced = input.results.unplaced.filter((row) => {
-			const code = left.get(row.fencer.id);
-			return code === 'E' || code === 'A';
+		const withdrawals = input.results.unplaced.filter(startedUnplaced);
+		const usfa = evaluateUsfaStandings(input.results, {
+			year: eventYear,
+			category: input.event.category
 		});
-		const usfa = evaluateUsfaEvent(
-			input.results.places.map(({ place, fencer }) => ({
-				id: fencer.id,
-				place,
-				rating: fencer.rating ?? null
-			})),
-			{
-				year: eventYear,
-				category: input.event.category,
-				totalCompetitors: input.results.places.length + startedUnplaced.length
-			}
+		const numbers = exportNumbers(
+			everyone.filter((f) => left.get(f.id) !== 'F'),
+			'USA'
 		);
+		const resolveFencerMemberNum = (fencer: Fencer): string => {
+			const valid = numbers.get(fencer.id);
+			if (valid) return valid;
+			const key = `fencer:${input.event.id}:${fencer.id}:${fencer.family}:${fencer.given}`;
+			if (!reportedMissing.has(key)) {
+				reportedMissing.add(key);
+				errors.push({
+					kind: 'missing-fencer-id',
+					eventTitle,
+					personName: fencer.name || `${fencer.given} ${fencer.family}`.trim(),
+					licence: fencer.licence
+				});
+			}
+			return '';
+		};
 
 		const resultNodes: string[] = [
 			...input.results.places.map(({ place, fencer }) => {
 				const earned = usfa.earned.get(fencer.id);
 				return usfaElement('Result', {
 					Place: String(place),
-					MemberNum: resolveFencerMemberNum(fencer, eventTitle),
+					MemberNum: resolveFencerMemberNum(fencer),
 					LastName: fencer.family.toUpperCase(),
 					FirstName: fencer.given,
 					Earned: earned ?? null
 				});
 			}),
-			...startedUnplaced.map(({ fencer }) => {
-				const code = left.get(fencer.id);
+			...withdrawals.map(({ fencer, note }) => {
 				return usfaElement('Result', {
-					Place: code === 'E' ? 'EXC' : 'DNF',
-					MemberNum: resolveFencerMemberNum(fencer, eventTitle),
+					Place: note === 'Excluded' ? 'EXC' : 'DNF',
+					MemberNum: resolveFencerMemberNum(fencer),
 					LastName: fencer.family.toUpperCase(),
 					FirstName: fencer.given
 				});
@@ -1781,7 +1803,7 @@ export function usfaResultsXml(
 				hitsIndex: 0 | 1
 			): string => {
 				if (!entry) return usfaElement(tag, { Status: 'BYE' });
-				const memberNum = resolveFencerMemberNum(entry.fencer, eventTitle);
+				const memberNum = resolveFencerMemberNum(entry.fencer);
 				if (outSide === side) {
 					return usfaElement(tag, { MemberNum: memberNum, Status: outCode });
 				}
@@ -1831,13 +1853,13 @@ export function usfaResultsXml(
 						if (!pos1 || !pos2) return [];
 						const c1 = usfaElement('Competitor1', {
 							PoolPosition: String(pos1),
-							MemberNum: resolveFencerMemberNum(bout.right, eventTitle),
+							MemberNum: resolveFencerMemberNum(bout.right),
 							Score: bout.result ? String(bout.result.hits[0]) : '',
 							Status: bout.result ? (bout.result.winner === 'right' ? 'V' : 'D') : ''
 						});
 						const c2 = usfaElement('Competitor2', {
 							PoolPosition: String(pos2),
-							MemberNum: resolveFencerMemberNum(bout.left, eventTitle),
+							MemberNum: resolveFencerMemberNum(bout.left),
 							Score: bout.result ? String(bout.result.hits[1]) : '',
 							Status: bout.result ? (bout.result.winner === 'left' ? 'V' : 'D') : ''
 						});

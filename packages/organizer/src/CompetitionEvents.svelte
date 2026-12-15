@@ -43,7 +43,7 @@
 					tasks.get(e.id)?.part === 'results'
 			)
 	);
-	let usfaPending = $state<{ filename: string; output: UsfaResultsOutput } | null>(null);
+	let usfaPending = $state.raw<UsfaResultsOutput | null>(null);
 	let usfaSaved = $state('');
 	async function saveUsfaResults(filename: string, output: UsfaResultsOutput) {
 		const state = await saveWithReceipt(filename, 'application/xml', output.xml);
@@ -54,7 +54,7 @@
 			});
 		}
 	}
-	async function exportTournamentUsfaResults() {
+	async function exportTournamentUsfaResults(confirmedXml?: string) {
 		if (!ctrl.data) return;
 		const refs = ctrl.data.referees.map((ref) => ({
 			label: ref.name || ref.email,
@@ -66,8 +66,8 @@
 		const output = buildCompetitionUsfaResults(ctrl.log, competition, events, refs, title);
 		if (!output.eventsExported) return;
 		const filename = usfaResultsFilename(competition.name, competition.starts);
-		if (output.errors.length) {
-			usfaPending = { filename, output };
+		if (output.errors.length && confirmedXml !== output.xml) {
+			usfaPending = output;
 			return;
 		}
 		usfaPending = null;
@@ -122,7 +122,7 @@
 		{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
 	</h2>
 	{#if hasFinishedUsfaEvents}
-		<button type="button" class="button quiet" onclick={exportTournamentUsfaResults}>
+		<button type="button" class="button quiet" onclick={() => exportTournamentUsfaResults()}>
 			{t('usfa_results_tournament_button')}
 		</button>
 	{/if}
@@ -130,13 +130,13 @@
 {#if usfaSaved}<p class="hint" aria-live="polite">{usfaSaved}</p>{/if}
 {#if usfaPending}
 	<UsfaResultsNotice
-		issues={usfaPending.output.errors}
+		issues={usfaPending.errors}
 		showEvent
 		onDownloadAnyway={() => {
 			if (!usfaPending) return;
-			const { filename, output } = usfaPending;
+			const output = usfaPending;
 			usfaPending = null;
-			void saveUsfaResults(filename, output);
+			void exportTournamentUsfaResults(output.xml);
 		}}
 		onDismiss={() => (usfaPending = null)}
 	/>

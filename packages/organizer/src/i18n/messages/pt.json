@@ -1837,7 +1837,7 @@
 	"seed_count": "Inscrições com classificação",
 	"download_for_usfa_results": "Transferir para USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "A USA Fencing exige um número de membro de 9 dígitos para cada atirador e árbitro antes do envio:",
+	"usfa_results_missing_heading": "Verifique estes esgrimistas e árbitros antes de enviar. Cada pessoa precisa de um número de membro único da USA Fencing com 9 dígitos.",
 	"usfa_results_missing_fencer": "{value1} (atirador)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (atirador)",
 	"usfa_results_missing_referee": "{value1} (árbitro)",

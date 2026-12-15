@@ -1837,7 +1837,7 @@
 	"seed_count": "Geplaatste deelnemers",
 	"download_for_usfa_results": "Download voor USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "USA Fencing vereist een 9-cijferig lidnummer voor elke schermer en scheidsrechter vóór het uploaden:",
+	"usfa_results_missing_heading": "Controleer deze schermers en scheidsrechters vóór het uploaden. Iedereen heeft een uniek USA Fencing-lidnummer van 9 cijfers nodig.",
 	"usfa_results_missing_fencer": "{value1} (schermer)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (schermer)",
 	"usfa_results_missing_referee": "{value1} (scheidsrechter)",

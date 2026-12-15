@@ -1825,7 +1825,7 @@
 	"seed_count": "Kiemelt indulók",
 	"download_for_usfa_results": "Letöltés USA Fencinghez (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "A USA Fencing feltöltés előtt minden vívóhoz és bíróhoz 9 jegyű tagsági számot kér:",
+	"usfa_results_missing_heading": "Feltöltés előtt ellenőrizd ezeket a vívókat és versenybírókat. Mindenkinek egyedi, 9 számjegyű USA Fencing tagsági számra van szüksége.",
 	"usfa_results_missing_fencer": "{value1} (vívó)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (vívó)",
 	"usfa_results_missing_referee": "{value1} (bíró)",

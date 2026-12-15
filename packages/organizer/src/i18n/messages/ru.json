@@ -1895,7 +1895,7 @@
 	"seed_count": "Сеяные участники",
 	"download_for_usfa_results": "Скачать для USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
-	"usfa_results_missing_heading": "Для загрузки в USA Fencing требуется 9-значный номер участника для каждого фехтовальщика и судьи:",
+	"usfa_results_missing_heading": "Перед загрузкой проверьте этих спортсменов и судей. Каждому нужен уникальный 9-значный номер участника USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (фехтовальщик)",
 	"usfa_results_missing_fencer_event": "{value1} · {value2} (фехтовальщик)",
 	"usfa_results_missing_referee": "{value1} (судья)",

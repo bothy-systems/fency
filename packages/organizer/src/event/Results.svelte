@@ -8,7 +8,7 @@
 	const { t } = useI18n();
 	import type { standings } from '@fency/rules/competition';
 	import { resultsCsv, sport80Csv, usfaResultsCsv } from '@fency/rules/export';
-	import { evaluateUsfaEvent } from '@fency/rules/usfa';
+	import { evaluateUsfaStandings } from '@fency/rules/usfa';
 
 	let {
 		bronzePending = false,
@@ -60,14 +60,7 @@
 	const eventYear = $derived(Number(starts.slice(0, 4)) || new Date().getUTCFullYear());
 	const usfaEval = $derived.by(() => {
 		if (warning || !results || !isUsa) return null;
-		return evaluateUsfaEvent(
-			results.places.map(({ place, fencer }) => ({
-				id: fencer.id,
-				place,
-				rating: fencer.rating ?? null
-			})),
-			{ year: eventYear, category }
-		);
+		return evaluateUsfaStandings(results, { year: eventYear, category });
 	});
 	const showNation = $derived(
 		!!results &&
@@ -280,7 +273,7 @@
 							>
 							{#if showRating}
 								<td class="rating">
-									{result.fencer.rating || 'U'}{#if earned}
+									{result.fencer.rating || ''}{#if earned}
 										<span class="earned">→ {earned}</span>{/if}
 								</td>
 							{/if}

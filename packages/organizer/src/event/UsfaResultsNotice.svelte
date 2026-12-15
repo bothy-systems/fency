@@ -29,7 +29,7 @@
 			<div class="body">
 				<p>{t('usfa_results_missing_heading')}</p>
 				<ul>
-					{#each missing as issue (`${issue.kind}:${issue.eventTitle ?? ''}:${issue.personName ?? ''}`)}
+					{#each missing as issue (issue)}
 						<li>
 							{#if issue.kind === 'missing-referee-id'}
 								{t('usfa_results_missing_referee', { value1: issue.personName ?? '' })}
