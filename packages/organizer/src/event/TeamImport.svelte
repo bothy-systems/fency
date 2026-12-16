@@ -3,6 +3,7 @@
 	// or AskFRED / Sport:80 CSV/TSV, paste quick roster lines, or build teams grouped
 	// by club/nation from another individual event in the same competition.
 	import { FileDropzone, SegmentedTabs, type SegmentedTab } from '@fency/design/ui';
+	import WorksheetPicker from './WorksheetPicker.svelte';
 	import { ImportFile } from './import-file.svelte.ts';
 	import { useI18n } from '../i18n/index.ts';
 	const { title, t } = useI18n();
@@ -156,16 +157,22 @@
 
 	{#if mode === 'file'}
 		<FileDropzone
-			accept=".xml,.csv,.tsv,.txt,text/xml,application/xml,text/csv,text/plain"
+			accept=".xlsx,.xml,.csv,.tsv,.txt,text/xml,application/xml,text/csv,text/plain"
 			fileName={file.text ? file.name : ''}
 			regionLabel={t('team_import_heading')}
-			inputLabel={t('team_import_drop_cta')}
-			buttonLabel={t('team_import_drop_cta')}
+			inputLabel={t('import_drop_cta')}
+			buttonLabel={t('import_drop_cta')}
 			orLabel={t('import_drop_or')}
 			hint={t('team_import_formats')}
 			clearLabel={t('card_cancel')}
 			onfile={readFile}
 			onclear={clearDraft}
+		/>
+		<WorksheetPicker
+			{file}
+			reset={() => {
+				notice = '';
+			}}
 		/>
 	{:else if mode === 'paste'}
 		<textarea
@@ -194,7 +201,9 @@
 	{/if}
 
 	{#if mode === 'file' && file.failed}
-		<p class="error" role="alert">{file.name} · {t('import_choose_other')}</p>
+		<p class="error" role="alert">
+			{file.name} · {file.isWorkbook ? t('import_bad_workbook') : t('import_choose_other')}
+		</p>
 	{:else if parsed.error}
 		<p class="error" role="alert">{parsed.error}</p>
 	{:else if parsed.teams.length}

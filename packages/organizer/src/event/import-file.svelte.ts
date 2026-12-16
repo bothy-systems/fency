@@ -1,16 +1,31 @@
+import { worksheets, workbookLimit, type Worksheet } from './xlsx.ts';
+
 /** A replacement immediately retires the previous preview, even if reading the new file fails. */
 export class ImportFile {
 	name = $state('');
-	text = $state('');
-	failed = $state(false);
+	private source = $state('');
+	sheets = $state.raw<Worksheet[]>([]);
+	selected = $state(0);
+	get text() {
+		return this.sheets[this.selected]?.text ?? this.source;
+	}
+	private readFailed = $state(false);
+	get isWorkbook() {
+		return /\.xlsx$/i.test(this.name);
+	}
+	get failed() {
+		return this.readFailed || this.sheets[this.selected]?.text === null;
+	}
 	loading = $state(false);
 	private version = 0;
 
 	clear() {
 		this.version++;
 		this.name = '';
-		this.text = '';
-		this.failed = false;
+		this.source = '';
+		this.sheets = [];
+		this.selected = 0;
+		this.readFailed = false;
 		this.loading = false;
 	}
 
@@ -19,14 +34,19 @@ export class ImportFile {
 		this.loading = true;
 		const version = this.version;
 		try {
+			const excel = /\.xlsx$/i.test(picked.name);
+			if (excel && picked.size > workbookLimit) throw new Error('Workbook too large');
 			const bytes = await picked.arrayBuffer();
 			if (version !== this.version) return;
-			const start = new TextDecoder('ascii').decode(bytes.slice(0, 200));
-			const encoding = /encoding=["']([\w-]+)["']/i.exec(start)?.[1] ?? 'utf-8';
-			this.text = new TextDecoder(encoding).decode(bytes);
+			if (excel) this.sheets = worksheets(bytes);
+			else {
+				const start = new TextDecoder('ascii').decode(bytes.slice(0, 200));
+				const encoding = /encoding=["']([\w-]+)["']/i.exec(start)?.[1] ?? 'utf-8';
+				this.source = new TextDecoder(encoding).decode(bytes);
+			}
 		} catch {
 			if (version !== this.version) return;
-			this.failed = true;
+			this.readFailed = true;
 		}
 		this.name = picked.name;
 		this.loading = false;

@@ -27,7 +27,8 @@
 		"@fency/i18n": "workspace:*",
 		"@fency/opp2": "workspace:*",
 		"@fency/piste": "workspace:*",
-		"@fency/rules": "workspace:*"
+		"@fency/rules": "workspace:*",
+		"fflate": "0.8.3"
 	},
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "catalog:",

@@ -3,6 +3,7 @@
 	import { draftChannel } from './desk-drafts.svelte.ts';
 	import type { Corrections, EditingRow } from './import-review.ts';
 	import { type EntryColumn, mergeEntries } from '@fency/rules/competition';
+	import WorksheetPicker from './WorksheetPicker.svelte';
 	import { ImportFile } from './import-file.svelte.ts';
 	type Mode = 'file' | 'paste';
 	type Adjustments = {
@@ -25,7 +26,7 @@
 </script>
 
 <script lang="ts">
-	// Adding many fencers at once: upload a file (CSV, FIE XML, Engarde .fff) or paste
+	// Adding many fencers at once: upload a file (XLSX, CSV, FIE XML, Engarde .fff) or paste
 	// from a spreadsheet, preview & adjust column mappings live, then commit in one batch.
 	import { FileDropzone, SegmentedTabs } from '@fency/design/ui';
 	import { untrack } from 'svelte';
@@ -275,7 +276,7 @@
 		<FileDropzone
 			bind:this={dropzone}
 			id="file"
-			accept=".csv,.xml,.fff,.txt,text/csv,text/xml,application/xml,text/plain"
+			accept=".xlsx,.csv,.xml,.fff,.txt,text/csv,text/xml,application/xml,text/plain"
 			showDropzone={inspected.format === 'empty'}
 			regionLabel={t('bring_in_a_6cb7e2')}
 			inputLabel={t('or_bring_them_566355')}
@@ -284,8 +285,17 @@
 			hint={t('import_formats')}
 			onfile={readFile}
 		/>
+		<WorksheetPicker
+			{file}
+			reset={() => {
+				adjustments.file = blank();
+				brought = '';
+			}}
+		/>
 		{#if file.failed}
-			<p class="error" role="alert">{file.name} · {t('import_choose_other')}</p>
+			<p class="error" role="alert">
+				{file.name} · {file.isWorkbook ? t('import_bad_workbook') : t('import_choose_other')}
+			</p>
 		{:else if file.name && inspected.format === 'empty'}
 			<p class="error" role="alert">{t('import_empty_file')}</p>
 		{/if}

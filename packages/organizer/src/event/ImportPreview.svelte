@@ -73,6 +73,7 @@
 	]);
 
 	const formatLabel = $derived.by(() => {
+		if (mode === 'file' && /\.xlsx$/i.test(fileName)) return 'Excel (.xlsx)';
 		if (inspected.format === 'xml') return t('import_format_xml');
 		if (inspected.format === 'fff') return t('import_format_fff');
 		if (inspected.format === 'tsv') return t('import_format_tsv');
