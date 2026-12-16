@@ -8,8 +8,19 @@ The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--ru
 `--control-border`, `--hover`, `--accent`, `--accent-soft`, `--accent-border`, `--sun-soft`,
 `--sun-ink`, `--sun-border`, `--mint-soft`, `--good`, `--bad`, `--bad-soft`, `--bad-border`,
 `--bad-ring`, `--scrim`, `--font-display`, `--font-body`, `--font-mono`, `--radius`,
-`--radius-sm`, `--radius-xs`, `--target`, `--text-xs`, `--text-sm`, `--text`, `--text-xl`, and
+`--radius-sm`, `--radius-xs`, `--target`, `--text-xs`, `--text-sm`, `--text`, `--text-lg`, `--text-xl`, `--leading`, and
 `--space-0` through `--space-6`. Brand colours, type and density stay in the host.
+
+## Organizer typography
+
+The `.organizer` shell applies the host type scale to screen headings, standalone field labels,
+introductory text and table headers. Keep the heading level that describes the document structure.
+For repeated content, choose a role in `controls.css` instead of setting a local font size.
+
+- Use `work-title` for events and pools, and `work-name` for participants and teams.
+- Use `work-action` for a recommended step and `work-meta` for supporting details such as clubs.
+- Use `work-label` on label text when the control sits inside the label. This lets the input retain its own size.
+- Use `work-kicker` for short group headings and `work-caption` for compact navigation details.
 
 ## Components (`@fency/design/ui`)
 

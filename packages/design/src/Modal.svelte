@@ -219,7 +219,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		flex-shrink: 0;
+		min-width: 0;
+		max-width: 100%;
 	}
 	@media print {
 		.modal-backdrop {

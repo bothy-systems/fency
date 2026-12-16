@@ -315,11 +315,6 @@
 </form>
 
 <style>
-	.choices .field > label {
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
 	.add-event {
 		container-type: inline-size;
 	}

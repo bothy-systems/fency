@@ -47,7 +47,7 @@
 			>
 		{:else if label}
 			<div class="recommendation" class:scoring={next.target === 'score'}>
-				<strong aria-live="polite" aria-atomic="true">{next.say}</strong>
+				<strong class="work-action" aria-live="polite" aria-atomic="true">{next.say}</strong>
 				{#if showing !== next.part}
 					<a
 						class="button compact"
@@ -115,6 +115,7 @@
 		gap: var(--space-2);
 	}
 	strong {
+		text-wrap: balance;
 		font-variant-numeric: tabular-nums;
 	}
 	strong::first-letter {
@@ -166,9 +167,12 @@
 			flex-basis: 10rem;
 		}
 	}
-	@container (max-width: 24rem) {
+	@container (max-width: 27rem) {
 		.undo {
 			flex-basis: 5.5rem;
+		}
+		.undo:has(:global(button:only-of-type)) {
+			flex-basis: var(--target);
 		}
 	}
 </style>

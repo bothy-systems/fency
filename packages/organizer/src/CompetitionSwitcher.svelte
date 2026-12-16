@@ -195,7 +195,7 @@
 	}
 	.menu-kicker {
 		padding: 0.25rem 0.65rem;
-		font-size: 0.68rem;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;

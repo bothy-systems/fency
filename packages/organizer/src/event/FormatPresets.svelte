@@ -108,7 +108,7 @@
 
 <div class="presets" role="region" aria-labelledby="format-presets-heading">
 	<div class="presets-head">
-		<h3 id="format-presets-heading" class="subhead">{t('format_presets_heading')}</h3>
+		<h3 id="format-presets-heading" class="subhead work-kicker">{t('format_presets_heading')}</h3>
 		{#if !team && !disabled}
 			<button
 				type="button"
@@ -232,11 +232,6 @@
 	}
 	.subhead {
 		margin: 0;
-		font-size: var(--text-sm);
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--ink-soft);
 	}
 	input[type='search'] {
 		margin-bottom: var(--space-2);
@@ -288,7 +283,7 @@
 		line-height: 1.25;
 	}
 	.preset span {
-		font-size: 0.85rem;
+		font-size: var(--text-sm);
 		line-height: 1.3;
 		color: var(--ink-soft);
 	}

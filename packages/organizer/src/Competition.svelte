@@ -237,8 +237,8 @@
 					{#if (!organizer.desktop.available || showAccount) && !ctrl.signedIn && organizer.lan?.()?.mode !== 'client'}
 						<!-- On this device alone until someone signs in: other people come with an account. -->
 						<section class="work-section" id="account" aria-labelledby="account-title">
-							<h2 id="account-title">{t('local_only')}</h2>
-							<p>{t('local_competition_help')}</p>
+							<h2 class="work-name" id="account-title">{t('local_only')}</h2>
+							<p class="work-meta">{t('local_competition_help')}</p>
 							{#if organizer.signIn}
 								<button class="button quiet small" onclick={organizer.signIn}
 									>{t('local_sign_in')}</button
@@ -356,13 +356,7 @@
 {/if}
 
 <style>
-	.meta-bar .intro,
-	#account p {
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
-	}
 	#account h2 {
-		font-size: var(--text);
 		margin-bottom: var(--space-1);
 	}
 
@@ -444,7 +438,7 @@
 		padding: 0.15rem 0.55rem;
 		border: 0;
 		border-radius: var(--radius-xs);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		color: var(--ink-soft);

@@ -427,7 +427,7 @@
 		padding: 0.12rem 0.45rem;
 		border-radius: var(--radius-xs);
 		background: var(--surface);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		color: var(--ink);
@@ -448,7 +448,7 @@
 	}
 	.licence {
 		font-family: var(--font-mono);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		color: var(--ink-soft);
 	}
 	.row-actions {

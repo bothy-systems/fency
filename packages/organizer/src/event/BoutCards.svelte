@@ -121,11 +121,11 @@
 	}
 	.given .penalty {
 		padding: 0 0.4em;
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 	}
 	.who {
 		min-width: 0;
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		color: var(--ink-soft);
 		overflow-wrap: anywhere;
 	}
@@ -146,7 +146,7 @@
 		color: var(--bad);
 	}
 	.trigger {
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		color: var(--ink-soft);
 		min-height: 1.5rem;
 		padding-block: 0.15rem;
@@ -170,12 +170,12 @@
 		max-width: 100%;
 		min-height: 2rem;
 		padding: 0.1em 1.85em 0.1em 0.5em;
-		font-size: 0.8rem;
+		font-size: var(--text-sm);
 	}
 	.small {
 		min-height: 2rem;
 		padding: 0 0.7em;
-		font-size: 0.8rem;
+		font-size: var(--text-sm);
 	}
 	@media print {
 		.bout-cards {

@@ -150,9 +150,9 @@
 		onclick={(e) => {
 			e.preventDefault();
 			inspect(row.entry, row.id);
-		}}><strong>{row.name}</strong></a
+		}}><strong class="work-name">{row.name}</strong></a
 	>
-	{#if detail(row)}<small>{detail(row)}</small>{/if}
+	{#if detail(row)}<small class="work-meta">{detail(row)}</small>{/if}
 {/snippet}
 {#if rows.length}
 	<details bind:this={panel} class="review no-print" bind:open>

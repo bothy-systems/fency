@@ -90,8 +90,8 @@
 					{/if}
 					<tr class:eliminated={cut !== null && rowIndex >= cut}>
 						<td class="n">{line.place}</td>
-						<td>{line.fencer.name}</td>
-						<td>{line.fencer.club}</td>
+						<td class="work-name">{line.fencer.name}</td>
+						<td class="work-meta">{line.fencer.club}</td>
 						<td class="n">{line.victories}/{line.bouts}</td>
 						<td class="n">{line.indicator > 0 ? '+' : ''}{line.indicator}</td>
 						<td class="n">{line.scored}</td>
@@ -100,8 +100,8 @@
 				{#each drawn.out as { fencer, status, started } (fencer.id)}
 					<tr>
 						<td></td>
-						<td>{fencer.name}</td>
-						<td>{fencer.club}</td>
+						<td class="work-name">{fencer.name}</td>
+						<td class="work-meta">{fencer.club}</td>
 						<td colspan="3">
 							{status === 'excluded'
 								? t('excluded_bef1fd')

@@ -392,7 +392,6 @@
 	}
 	.stage-card h3 {
 		margin: 0;
-		font-size: var(--text);
 	}
 	.stage-card h3::first-letter {
 		text-transform: uppercase;
@@ -415,7 +414,7 @@
 		display: inline-block;
 		padding: 0.1rem 0.45rem;
 		border-radius: var(--radius-xs);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.03em;
 		text-transform: uppercase;

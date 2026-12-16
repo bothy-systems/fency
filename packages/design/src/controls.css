@@ -744,3 +744,55 @@ main:is(.narrow, .column) {
 		background: none;
 	}
 }
+
+/* Working typography for the organizer. Keep paper, public pages and large displays
+   independent. Only standalone field labels shrink: nested controls inherit their font. */
+@media screen {
+	.organizer main h1 {
+		font-size: var(--text-xl);
+	}
+	.organizer main h2,
+	.organizer .work-title {
+		font-size: var(--text-lg);
+		font-weight: 600;
+		line-height: 1.25;
+		letter-spacing: -0.015em;
+	}
+	.organizer main h3,
+	.organizer .work-name {
+		font-size: var(--text);
+		font-weight: 600;
+		line-height: var(--leading);
+	}
+	.organizer .work-name {
+		letter-spacing: normal;
+	}
+	.organizer .field > label[for],
+	.organizer .work-label,
+	.organizer .work-action {
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.organizer .intro,
+	.organizer .work-meta {
+		font-size: var(--text-sm);
+		font-weight: 400;
+		color: var(--ink-soft);
+	}
+	.organizer .work-kicker {
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+	.organizer .work-caption {
+		font-size: var(--text-xs);
+		line-height: 1.35;
+		font-variant-numeric: tabular-nums;
+	}
+	.organizer :where(main) thead th {
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+}

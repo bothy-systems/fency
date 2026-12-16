@@ -128,7 +128,7 @@
 		save={(entryChecks) => reshape(list, { ...regulations, entryChecks })}
 	/>{/key}
 <div class="pipeline" role="region" aria-labelledby="format-stages-heading">
-	<h3 id="format-stages-heading" class="subhead">{t('format_stages_heading')}</h3>
+	<h3 id="format-stages-heading" class="subhead work-kicker">{t('format_stages_heading')}</h3>
 
 	{#if list.length && !settled(0) && canAddStage}
 		{#if team}
@@ -395,11 +395,6 @@
 	}
 	.subhead {
 		margin: 0 0 var(--space-2);
-		font-size: var(--text-sm);
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--ink-soft);
 	}
 	.format {
 		display: grid;
@@ -451,7 +446,7 @@
 		background: var(--card);
 		color: var(--ink-soft);
 		font: inherit;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 600;
 		cursor: pointer;
 		transition:

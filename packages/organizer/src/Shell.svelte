@@ -85,7 +85,7 @@
 	}}
 />
 
-<div class="shell" class:collapsed class:app class:mac={app && isMac}>
+<div class="shell organizer" class:collapsed class:app class:mac={app && isMac}>
 	{#if app}
 		<a class="skip-link" href="#organizer-main">{t('a11y_skip_to_main')}</a>
 	{/if}
@@ -181,11 +181,7 @@
 		padding: var(--space-4) var(--pane-edge, var(--space-5)) var(--space-6);
 	}
 	.pane :global(main h1) {
-		font-size: var(--text-xl);
 		margin-block: 0 var(--space-1);
-	}
-	.pane :global(:is(.panel, .work-section) h2) {
-		font-size: var(--text-lg);
 	}
 	/* What a page is and its parts stay at the top as it scrolls, as a window's toolbar does. */
 	.pane :global(.toolbar) {

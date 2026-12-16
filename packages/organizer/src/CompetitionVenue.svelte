@@ -159,7 +159,11 @@
 	{#if creating && (!linkedVenue || changingVenue)}
 		<form class="new-venue" onsubmit={createVenue}>
 			<label class="field"
-				>{t('venue_name_label')}<input name="name" required maxlength="200" /></label
+				><span class="work-label">{t('venue_name_label')}</span><input
+					name="name"
+					required
+					maxlength="200"
+				/></label
 			>
 			<input type="hidden" name="country" value={competition.country ?? ''} />
 			<input type="hidden" name="jurisdiction" value={competition.jurisdiction ?? ''} />

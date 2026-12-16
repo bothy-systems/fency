@@ -175,7 +175,7 @@
 	<h3>{ctrl.editing ? t('team_edit_heading') : t('team_add_heading')}</h3>
 	<div class="team-fields">
 		<label class="field">
-			<span>{t('team_name_label')}</span>
+			<span class="work-label">{t('team_name_label')}</span>
 			<input
 				id="team-name"
 				data-add={!ctrl.editing ? true : undefined}
@@ -209,7 +209,7 @@
 			/>
 		</div>
 		<label class="field short">
-			<span>{t('ranking_2ef9d5')}</span>
+			<span class="work-label">{t('ranking_2ef9d5')}</span>
 			<input name="rank" type="number" min="1" max="9999" value={ctrl.editing?.rank ?? ''} />
 		</label>
 		<div class="form-actions">
@@ -260,7 +260,7 @@
 						/>
 						<span class="team-title">
 							{#if seed}<span class="seed-pill">#{seed}</span>{/if}
-							<strong>{team.name}</strong>
+							<strong class="work-name">{team.name}</strong>
 							{#if team.club && team.club.trim().toLowerCase() !== team.name
 										.trim()
 										.toLowerCase()}<span class="meta">{team.club}</span>{/if}

@@ -229,6 +229,11 @@
 </div>
 
 <style>
+	/* Anchor screen-reader column labels inside the scrolling table. */
+	.legs-wrap {
+		position: relative;
+	}
+
 	.legs-table {
 		width: 100%;
 		border-collapse: collapse;
@@ -301,7 +306,7 @@
 		border-radius: var(--radius-xs);
 		background: var(--accent-soft);
 		color: var(--accent);
-		font-size: 0.72rem;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		line-height: 1.2;
 		white-space: nowrap;
@@ -311,7 +316,7 @@
 		flex-shrink: 0;
 		min-height: 2rem;
 		padding: 0.15rem 0.55rem;
-		font-size: 0.78rem;
+		font-size: var(--text-sm);
 		border: 1px solid var(--control-border);
 		border-radius: var(--radius-xs);
 		background: var(--card);

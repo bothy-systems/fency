@@ -141,14 +141,13 @@
 	}
 	.lineup-head h3 {
 		margin: 0;
-		font-size: 1rem;
 	}
 	.lineup-meta {
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
-		font-size: 0.78rem;
+		font-size: var(--text-sm);
 	}
 	.code-mini {
 		padding: 0.08rem 0.4rem;
@@ -201,7 +200,7 @@
 		border-radius: 999px;
 		background: var(--paper);
 		border: 1px solid var(--control-border);
-		font-size: 0.78rem;
+		font-size: var(--text-sm);
 		font-weight: 700;
 		color: var(--ink-soft);
 	}
@@ -214,6 +213,9 @@
 		margin-top: var(--space-1);
 	}
 	@media print {
+		.lineup-head h3 {
+			font-size: 1rem;
+		}
 		.lineups {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			margin-bottom: 8pt;

@@ -184,8 +184,8 @@
 					<span class="event-title-row">
 						<WeaponIcon weapon={event.weapon} size={16} />
 						<span class="event-name"
-							>{#if event.uploaded}<strong>{title(event)}</strong>{:else}<a href={url}
-									><strong>{title(event)}</strong></a
+							>{#if event.uploaded}<strong class="work-title">{title(event)}</strong>{:else}<a
+									href={url}><strong class="work-title">{title(event)}</strong></a
 								>{/if}
 							{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
 									>{t('event_format_team_badge')}</span
@@ -220,7 +220,7 @@
 				</div>
 				{#if event.uploaded}<small>{t('results_uploaded_df621e')}</small>
 				{:else if primary}<div class="actions">
-						<a class="task" class:alert={primary.alert} href={url + primary.hash}
+						<a class="task work-action" class:alert={primary.alert} href={url + primary.hash}
 							><span
 								>{primary.label}{#if primary.alert}<span class="sr-only">
 										· {context}</span
@@ -228,7 +228,7 @@
 							><span class="forward-arrow" aria-hidden="true">→</span></a
 						>
 						{#each secondary as action (action.hash)}
-							<a class="slot" class:alert={action.alert} href={url + action.hash}
+							<a class="slot work-meta" class:alert={action.alert} href={url + action.hash}
 								>{action.label}<span class="sr-only"> · {context}</span><span
 									class="forward-arrow"
 									aria-hidden="true">→</span
@@ -316,7 +316,6 @@
 	.actions .slot {
 		margin: 0;
 		min-height: var(--target);
-		color: var(--ink-soft);
 		display: flex;
 		gap: var(--space-1);
 		align-items: center;
@@ -392,12 +391,6 @@
 		background: var(--sun-soft);
 		box-shadow: inset 3px 0 var(--sun-ink);
 	}
-	.event-title-row strong {
-		font-size: var(--text-lg);
-		font-weight: 600;
-		line-height: 1.25;
-		letter-spacing: -0.015em;
-	}
 	.event-title-row {
 		display: grid;
 		grid-template-columns: 16px minmax(0, 1fr);
@@ -425,9 +418,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-1);
-		font-weight: 600;
 		text-decoration: none;
-		font-size: var(--text-sm);
 		min-height: var(--target);
 	}
 	.urgent .task,

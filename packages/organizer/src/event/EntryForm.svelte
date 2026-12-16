@@ -342,7 +342,7 @@
 					class:wide={field === 'dob' || (field === 'rating' && !!draft.ratingReport)}
 					class:extra={!['family', 'given', 'club', 'nation', 'licence'].includes(field)}
 				>
-					<label for={field === 'dob' ? 'birth-date' : field}>{label}</label>
+					<label class="work-label" for={field === 'dob' ? 'birth-date' : field}>{label}</label>
 					{#if field === 'family'}
 						<Autocomplete
 							id={field}
@@ -466,7 +466,7 @@
 			{/each}
 			{#if gender === 'mixed' || changing?.gender}
 				<div class="entry-field">
-					<label for="entry-gender">{t('derive_gender_field')}</label>
+					<label class="work-label" for="entry-gender">{t('derive_gender_field')}</label>
 					<select
 						id="entry-gender"
 						name="gender"
@@ -546,7 +546,6 @@
 		margin-inline-start: auto;
 	}
 	.entry-form h3 {
-		font-size: var(--text);
 		margin: 0;
 	}
 	.entry-form fieldset,
@@ -568,8 +567,6 @@
 	.entry-field > label {
 		display: block;
 		margin-bottom: var(--space-1);
-		font-size: var(--text-sm);
-		font-weight: 700;
 	}
 	.entry-fields {
 		container-type: inline-size;

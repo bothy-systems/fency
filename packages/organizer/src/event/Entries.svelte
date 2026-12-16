@@ -322,7 +322,8 @@
 											class="name"
 											aria-label={t('change_value1_a6091e', { value1: fencer.name })}
 											onclick={() => change(fencer.id)}
-											><strong><span class="family">{fencer.family}</span> {fencer.given}</strong
+											><strong class="work-name"
+												><span class="family">{fencer.family}</span> {fencer.given}</strong
 											></button
 										>
 										{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span
@@ -424,7 +425,7 @@
 		padding: 0.1rem 0.45rem;
 		border: 0;
 		border-radius: var(--radius-xs);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		line-height: 1.25;

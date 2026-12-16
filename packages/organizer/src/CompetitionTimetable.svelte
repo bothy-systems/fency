@@ -149,6 +149,7 @@
 								>
 								<td class="event"
 									><a
+										class="work-action"
 										href={path('/competitions/' + competition.id + '/events/' + row.eventId) +
 											'#' +
 											(row.kind === 'pool' ? poolTab(round) : deTab(round)) +

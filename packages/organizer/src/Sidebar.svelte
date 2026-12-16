@@ -114,7 +114,7 @@
 
 			<div class="section">
 				<div class="section-head">
-					<span class="section-title">{t('events_8d14f6')}</span>
+					<span class="work-kicker">{t('events_8d14f6')}</span>
 					{#if activeEvents.length}<a
 							class="section-plus"
 							href={pagePath(compBase) + '#add-event'}
@@ -162,7 +162,10 @@
 									<span class="row-icon"><WeaponIcon weapon={event.weapon} size={15} /></span>
 									<span class="event-copy">
 										<span class="truncate">{eventTitle}</span>
-										{#if detail}<span hidden={!explain} class="event-detail" id="stage-{event.id}"
+										{#if detail}<span
+												hidden={!explain}
+												class="event-detail work-caption"
+												id="stage-{event.id}"
 												>{task?.progress ? poolProgress(task.progress) : detail}</span
 											>{/if}
 									</span>
@@ -183,7 +186,7 @@
 
 		<div class="section">
 			<div class="section-head">
-				<span class="section-title">{t('comp_tab_venue')}</span>
+				<span class="work-kicker">{t('comp_tab_venue')}</span>
 				{#if ctrl.venues.length > 0}
 					<a class="section-all" href={pagePath('/venues')} aria-current={ctrl.here('/venues')}
 						>{t('derive_preset_all', { value1: ctrl.venues.length })}</a
@@ -246,7 +249,7 @@
 			<div class="section">
 				<div class="section-head">
 					<a
-						class="section-title-link"
+						class="section-title-link work-kicker"
 						href={pagePath('/payouts')}
 						aria-current={ctrl.here('/payouts')}>{t('your_payouts')}</a
 					>
@@ -384,13 +387,7 @@
 		padding-inline: 0.55rem;
 		margin-bottom: 0.1rem;
 	}
-	.section-title,
 	.section-title-link {
-		font-size: 0.7rem;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-soft);
 		text-decoration: none;
 	}
 	.section-title-link:hover {
@@ -440,9 +437,7 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		font-variant-numeric: tabular-nums;
-		font-size: var(--text-xs);
-		line-height: 1.35;
+
 		font-weight: 400;
 		color: var(--ink-soft);
 	}
@@ -516,7 +511,7 @@
 		white-space: nowrap;
 	}
 	.row-meta {
-		font-size: 0.72rem;
+		font-size: var(--text-xs);
 		color: var(--ink-soft);
 		white-space: nowrap;
 		flex-shrink: 0;

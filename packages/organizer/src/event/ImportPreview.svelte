@@ -391,7 +391,7 @@
 	.orig-head {
 		display: block;
 		margin-bottom: 0.1rem;
-		font-size: 0.72rem;
+		font-size: var(--text-xs);
 		color: var(--ink-soft);
 		font-weight: 500;
 	}

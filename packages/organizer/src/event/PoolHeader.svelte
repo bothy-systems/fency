@@ -43,7 +43,7 @@
 {/if}
 <header>
 	<div class="identity">
-		<h3>{t('pool_value1_29a55d', { value1: number })}</h3>
+		<h3 class="work-title">{t('pool_value1_29a55d', { value1: number })}</h3>
 		<div class="progress no-print">
 			<span
 				>{scored === active && active

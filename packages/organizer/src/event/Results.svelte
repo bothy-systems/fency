@@ -267,7 +267,7 @@
 							<td class="place"
 								>{#if warning}{place ?? ''}{:else if place !== null}<Medal {place} />{/if}</td
 							>
-							<th scope="row"
+							<th class="work-name" scope="row"
 								>{result.fencer.name}{#if result.note}<span class="secondary">{result.note}</span
 									>{/if}</th
 							>
@@ -278,7 +278,7 @@
 								</td>
 							{/if}
 							{#if showNation}<td class="nation">{result.fencer.nation}</td>{/if}
-							<td>{result.fencer.club}</td>
+							<td class="work-meta">{result.fencer.club}</td>
 						</tr>
 					{/each}
 				</tbody>
