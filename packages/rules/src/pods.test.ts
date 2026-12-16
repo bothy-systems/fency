@@ -245,6 +245,16 @@ test('autopilotStep enforces FIE 10-minute rest guard and assigns sticky non-con
 	// 3 minutes later: Semi-final 4/1 (f1 vs f4) is unassigned, but both fencers are still resting!
 	const rest = restUntilByFencer(log.read(), event, 10, t0 + 3 * 60_000);
 	assert.ok(rest.has(b1.top!.fencer.id));
+	const protectedRest = autopilotStep({
+		state: log.read(),
+		event,
+		table: { ...readTable(), minimumRest: 10 },
+		venuePistes: ['1'],
+		config: { active: true, pistes: ['1'], restMinutes: 0 },
+		ignoreRestKeys: new Set(['4/1']),
+		nowMs: t0 + 3 * 60_000
+	});
+	assert.ok(protectedRest.resting.some((r) => r.boutKey === '4/1'));
 
 	const held = autopilotStep({
 		state: log.read(),
@@ -486,4 +496,31 @@ test('fillPodReferees assigns distinct non-conflicting free referees across sect
 	]);
 	assert.equal(partial.filter(Boolean).length, 3);
 	assert.equal(partial[3], '');
+});
+
+test('moving a piste keeps video, judges and call room check-in on the original bout', () => {
+	const { event, log, readTable } = setupTableau(16);
+	const place = readTable().tables[0]!.bouts[0]!.place;
+	const crew = {
+		assistants: [
+			{ role: 'V' as const, referee: 'Video' },
+			{ role: 'A' as const, referee: 'Judge' }
+		],
+		reported: [true, false] as [boolean, boolean],
+		time: '11:30'
+	};
+	log.write(
+		...put('where', event, place, { ...crew, piste: '1', official: 'old', referee: 'Old' })
+	);
+	const table = readTable();
+	for (const changes of [
+		assignBranch(table, '8/1', { piste: '3', referee: 'New' }),
+		assignPods(table, 8, [{ piste: '3', referee: 'New' }])
+	]) {
+		assert.deepEqual(changes.find((w) => w.place === place)?.where, {
+			...crew,
+			piste: '3',
+			referee: 'New'
+		});
+	}
 });

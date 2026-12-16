@@ -110,7 +110,9 @@ export function createDePistesController(options: DePistesControllerOptions) {
 	let stopDraft = $state<number | null>(null);
 	const stopThrough = $derived(stopDraft ?? saved?.through ?? selectedOption?.through ?? 2);
 	let restDraft = $state<number | null>(null);
-	const restMinutes = $derived(restDraft ?? saved?.restMinutes ?? 10);
+	const restMinutes = $derived(
+		Math.max(options.table().minimumRest ?? 0, restDraft ?? saved?.restMinutes ?? 10)
+	);
 	let autoRefDraft = $state<boolean | null>(null);
 	const autoRef = $derived(autoRefDraft ?? saved?.autoRef !== false);
 	let stickyDraft = $state<boolean | null>(null);
@@ -179,7 +181,7 @@ export function createDePistesController(options: DePistesControllerOptions) {
 	function fillRefsFromPool() {
 		const opt = selectedOption;
 		if (!opt || !selectedRefs.length) return;
-		const picked = fillPodReferees(options.log(), opt.pods, selectedRefs);
+		const picked = fillPodReferees(options.log(), opt.pods, selectedRefs, options.table());
 		const next = { ...podOverrides };
 		opt.pods.forEach((pod, index) => {
 			const key = `${opt.through}:${pod.index}`;

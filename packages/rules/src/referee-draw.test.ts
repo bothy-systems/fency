@@ -4,6 +4,7 @@ import { keys, pools, put, standings, tableau } from './competition.ts';
 import { fieXml, refereeUsageCsv } from './export.ts';
 import { Log } from './log.ts';
 import {
+	crewReview,
 	drawPoolReferees,
 	drawTableReferees,
 	parseReferees,
@@ -319,4 +320,70 @@ test('drawPoolReferees avoids compatriot/club conflicts and same-wave double-boo
 	assert.ok(usage.every((r) => r.date === '2026-12-06' && r.estimatedMinutes >= 60));
 	const csv = refereeUsageCsv(usage);
 	assert.ok(csv.startsWith('Date,Referee,Nation,Club,Category,Pools,Pool bouts,DE bouts'));
+});
+
+test('t.50 and o.80 stage settings restrict the whole quarter and preserve the rest floor', () => {
+	const desk = new Log('desk');
+	const ids = Array.from({ length: 16 }, (_, i) => 'id' + i);
+	for (const [i, id] of ids.entries()) {
+		desk.write(keys.fencer(event, id), {
+			given: 'F',
+			family: id,
+			nation: i === 0 ? 'USA' : 'ITA',
+			club: '',
+			rank: i + 1
+		});
+		desk.write(keys.present(event, id), true);
+	}
+	desk.write(keys.rounds(event), [
+		{
+			kind: 'de',
+			hits: 15,
+			third: false,
+			quarterNeutral: true,
+			minimumRest: 10,
+			videoFrom: 16,
+			judgesFrom: 4
+		}
+	]);
+	desk.write(keys.tableau(event, 1), { id: 'main', pools: '', seeds: ids });
+	const table = tableau(desk.read(), event)!;
+	assert.equal(table.judgesFrom, 4);
+	const refs: FieReferee[] = [{ id: 'us', label: 'USA ref', nation: 'USA', club: '' }];
+	const issues = crewReview(table, refs, 16);
+	assert.equal(issues.filter((n) => n.role === 'V').length, 8);
+	assert.equal(issues.filter((n) => n.role === 'A').length, 0);
+	assert.equal(
+		crewReview({ ...table, judgesFrom: 16 }, refs).filter((n) => n.role === 'A').length,
+		16
+	);
+	const second = table.tables[0]!.bouts[1]!;
+	desk.write(
+		...put('where', event, second.place, { piste: '1', official: 'us', referee: 'USA ref' })
+	);
+	assert.ok(
+		crewReview(tableau(desk.read(), event)!, refs).some(
+			(n) => n.name === 'USA ref' && n.place === second.place
+		)
+	);
+	const result = drawTableReferees(table, refs);
+	assert.deepEqual(
+		result.unfilled,
+		table.tables[0]!.bouts.slice(0, 2).map((b) => b.place)
+	);
+	assert.equal(result.writes.length, 6);
+	assert.equal(
+		drawTableReferees({ ...table, quarterNeutral: false }, refs, { through: 16 }).writes.length,
+		8
+	);
+	assert.equal(drawTableReferees(table, [{ ...refs[0]!, nation: '' }]).writes.length, 0);
+	const times = scheduleTableau(
+		table,
+		Array.from({ length: 8 }, (_, i) => String(i + 1)),
+		{ startTime: '10:00', boutMinutes: 15, restMinutes: 0 }
+	);
+	assert.equal(
+		times.find((w) => w.place === table.tables[1]!.bouts[0]!.place)?.where.time,
+		'10:25'
+	);
 });

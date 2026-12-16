@@ -260,6 +260,10 @@ export type Round =
 			bypass?: number;
 			fieBands?: boolean;
 			videoFrom?: number;
+			/** Absent inherits the legacy video threshold. Zero explicitly disables judges. */
+			judgesFrom?: number;
+			quarterNeutral?: boolean;
+			minimumRest?: number;
 			callRoomFrom?: number;
 			callRoomMinutes?: number;
 	  };
@@ -287,6 +291,9 @@ const oneRound: Reader<Round> = (value) => {
 				bypass: count,
 				fieBands: flag,
 				videoFrom: count,
+				judgesFrom: count,
+				quarterNeutral: flag,
+				minimumRest: count,
 				callRoomFrom: count,
 				callRoomMinutes: count
 			}

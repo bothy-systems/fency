@@ -47,7 +47,7 @@
 
 	let moreOpen = $state<boolean>();
 	const number = (typed: string) => (Number(typed) >= 1 ? Math.floor(Number(typed)) : null);
-	const THRESHOLDS = [64, 32, 16, 8, 4, 2] as const;
+	import DeStageOptions from './DeStageOptions.svelte';
 </script>
 
 {#snippet exemptions(stage: Exclude<Round, { kind: 'cut' }>)}
@@ -58,7 +58,13 @@
 			(!!stage.exempt ||
 				(stage.kind === 'pools' && !!stage.banded) ||
 				(stage.kind === 'de' &&
-					(!!stage.bypass || !!stage.fieBands || !!stage.videoFrom || !!stage.callRoomFrom)))}
+					(!!stage.quarterNeutral ||
+						!!stage.minimumRest ||
+						!!stage.judgesFrom ||
+						!!stage.bypass ||
+						!!stage.fieBands ||
+						!!stage.videoFrom ||
+						!!stage.callRoomFrom)))}
 	>
 		<summary>{t('more_d47d7c')}</summary>
 		{#if stage.kind === 'pools' && !team}
@@ -111,59 +117,8 @@
 				{t(team && !stage.exempt ? 'de_fie_team_pairs_label' : 'de_fie_bands_label')}
 			</label>
 		{/if}
-		{#if stage.kind === 'de' && (!stage.to || !!stage.videoFrom || !!stage.callRoomFrom)}
-			<div class="more-row">
-				<label>
-					{t('de_video_from_label')}
-					<select
-						disabled={locked}
-						value={stage.videoFrom ? String(stage.videoFrom) : ''}
-						onchange={(picked) =>
-							onAlter({
-								videoFrom: picked.currentTarget.value
-									? Number(picked.currentTarget.value)
-									: undefined
-							})}
-					>
-						<option value="">{t('de_threshold_off')}</option>
-						{#each THRESHOLDS as size (size)}
-							<option value={String(size)}>{`T${size}`}</option>
-						{/each}
-					</select>
-				</label>
-				<label>
-					{t('de_call_room_from_label')}
-					<select
-						disabled={locked}
-						value={stage.callRoomFrom ? String(stage.callRoomFrom) : ''}
-						onchange={(picked) =>
-							onAlter({
-								callRoomFrom: picked.currentTarget.value
-									? Number(picked.currentTarget.value)
-									: undefined
-							})}
-					>
-						<option value="">{t('de_threshold_off')}</option>
-						{#each THRESHOLDS as size (size)}
-							<option value={String(size)}>{`T${size}`}</option>
-						{/each}
-					</select>
-				</label>
-				{#if stage.callRoomFrom}
-					<label>
-						{t('de_call_room_minutes_label')}
-						<input
-							type="number"
-							min="5"
-							max="90"
-							disabled={locked}
-							value={stage.callRoomMinutes ?? 20}
-							onchange={(typed) =>
-								onAlter({ callRoomMinutes: number(typed.currentTarget.value) ?? 20 })}
-						/>
-					</label>
-				{/if}
-			</div>
+		{#if stage.kind === 'de'}
+			<DeStageOptions {stage} {locked} {onAlter} />
 		{/if}
 	</details>
 {/snippet}
@@ -550,13 +505,6 @@
 	.more {
 		flex-basis: 100%;
 		font-size: var(--text-sm);
-	}
-	.more-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		margin-top: var(--space-1);
 	}
 	.more summary {
 		width: fit-content;

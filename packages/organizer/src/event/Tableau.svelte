@@ -345,6 +345,7 @@
 										compact={queue}
 										{bout}
 										roundSize={round.size}
+										judgesFrom={table.judgesFrom}
 										{videoFrom}
 										feeders={unfinishedFeeders(table, bout.key)}
 										{onwhere}

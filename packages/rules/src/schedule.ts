@@ -187,7 +187,7 @@ export function scheduleTableau(
 	const boutMinutes = Math.max(5, Math.round(options.boutMinutes ?? 20));
 	// FIE Organisation Rules (August 2026), o.80.3. Allow ten minutes from the later
 	// feeder finish by default. Local formats can explicitly override the interval.
-	const restMinutes = Math.max(0, Math.round(options.restMinutes ?? 10));
+	const restMinutes = Math.max(table.minimumRest ?? 0, Math.round(options.restMinutes ?? 10));
 	const through = options.through ?? 2;
 	const date = options.date?.trim() || undefined;
 

@@ -156,8 +156,26 @@ test('o.86.1 Grand Prix eliminates 30% and keeps existing World Cup plans at 25%
 	assert.equal(matchingPreset(grandPrix), 'fie_grand_prix');
 	assert.equal(matchingPreset(worldCup), 'fie_world_cup');
 	assert.deepEqual(grandPrix.slice(2), [
-		{ kind: 'de', hits: 15, third: false, to: 32, bypass: 16 },
-		{ kind: 'de', hits: 15, third: false, exempt: 16, fieBands: true }
+		{
+			kind: 'de',
+			hits: 15,
+			third: false,
+			to: 32,
+			bypass: 16,
+			minimumRest: 10,
+			quarterNeutral: true
+		},
+		{
+			kind: 'de',
+			hits: 15,
+			third: false,
+			exempt: 16,
+			fieBands: true,
+			minimumRest: 10,
+			quarterNeutral: true,
+			judgesFrom: 4,
+			videoFrom: 64
+		}
 	]);
 	assert.deepEqual(grandPrix.slice(2), worldCup.slice(2));
 });

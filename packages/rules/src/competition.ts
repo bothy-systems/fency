@@ -661,6 +661,9 @@ export function runnable(list: Round[]): Round[] {
 			...(to && { to }),
 			...(bypass && { bypass }),
 			...(fieBands && { fieBands }),
+			...(round.judgesFrom !== undefined && { judgesFrom: round.judgesFrom }),
+			...(round.quarterNeutral && { quarterNeutral: true }),
+			...(round.minimumRest && { minimumRest: round.minimumRest }),
 			...(round.videoFrom && { videoFrom: round.videoFrom }),
 			...(round.callRoomFrom && { callRoomFrom: round.callRoomFrom }),
 			...(round.callRoomFrom && round.callRoomMinutes && { callRoomMinutes: round.callRoomMinutes })
@@ -860,8 +863,26 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 			// FIE o.86.1 allows a 20–30% World Cup cut. Default to 25%.
 			{ kind: 'pools', hits: 5 },
 			{ kind: 'cut', keep: 75, percent: true },
-			{ kind: 'de', hits: 15, third: false, to: 32, bypass: 16 },
-			{ kind: 'de', hits: 15, third: false, exempt: 16, fieBands: true }
+			{
+				kind: 'de',
+				hits: 15,
+				third: false,
+				to: 32,
+				bypass: 16,
+				minimumRest: 10,
+				quarterNeutral: true
+			},
+			{
+				kind: 'de',
+				hits: 15,
+				third: false,
+				exempt: 16,
+				fieBands: true,
+				minimumRest: 10,
+				quarterNeutral: true,
+				judgesFrom: 4,
+				videoFrom: 64
+			}
 		]
 	},
 	{
@@ -872,8 +893,26 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 			// preliminary table and o.87.2 exempt seeds follow the World Cup format.
 			{ kind: 'pools', hits: 5 },
 			{ kind: 'cut', keep: 70, percent: true },
-			{ kind: 'de', hits: 15, third: false, to: 32, bypass: 16 },
-			{ kind: 'de', hits: 15, third: false, exempt: 16, fieBands: true }
+			{
+				kind: 'de',
+				hits: 15,
+				third: false,
+				to: 32,
+				bypass: 16,
+				minimumRest: 10,
+				quarterNeutral: true
+			},
+			{
+				kind: 'de',
+				hits: 15,
+				third: false,
+				exempt: 16,
+				fieBands: true,
+				minimumRest: 10,
+				quarterNeutral: true,
+				judgesFrom: 4,
+				videoFrom: 64
+			}
 		]
 	},
 	{
@@ -949,6 +988,9 @@ const sameRound = (a: Round, b: Round): boolean => {
 			a.hits === b.hits &&
 			a.third === b.third &&
 			a.videoFrom === b.videoFrom &&
+			a.judgesFrom === b.judgesFrom &&
+			!!a.quarterNeutral === !!b.quarterNeutral &&
+			(a.minimumRest ?? 0) === (b.minimumRest ?? 0) &&
 			a.callRoomFrom === b.callRoomFrom &&
 			a.callRoomMinutes === b.callRoomMinutes &&
 			a.to === b.to &&
@@ -2527,6 +2569,9 @@ function drawnDeStage(
 
 	return {
 		id: seeding.id,
+		...(spec.quarterNeutral && { quarterNeutral: true }),
+		...(spec.minimumRest && { minimumRest: spec.minimumRest }),
+		...(spec.judgesFrom !== undefined && { judgesFrom: spec.judgesFrom }),
 		held: Boolean(seeding.held),
 		to: stopAt,
 		repechageFrom: useRepechage ? repechageFrom : null,

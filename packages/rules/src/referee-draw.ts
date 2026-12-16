@@ -12,11 +12,12 @@ import {
 } from './competition.ts';
 import { isTeamEvent, type EventFormat, type EventParticipants } from './events.ts';
 import type { State } from './kept.ts';
+import { principalFields } from './pods.ts';
 import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
 import { defaultBoutMinutes, defaultPoolWaveMinutes, parseClock } from './schedule.ts';
 import { at } from './sure.ts';
 
-function officialId(person: { official?: string; referee: string }, pool: FieReferee[]) {
+function officialId(person: { official?: string; referee: string }, pool: WorkingReferee[]) {
 	return (
 		person.official ||
 		(person.referee.trim()
@@ -153,6 +154,73 @@ export function refereeConflict(
 
 export type RefereeRole = 'P' | 'V' | 'A';
 
+/** Recheck kept and manual appointments when the next opponents become known.
+ * Judges may share a nationality with one another (t.48.5), but not a person.
+ * Only report required or already staffed roles for bouts that can be called.
+ */
+export function crewReview(table: DrawnTableau, refs: WorkingReferee[], videoFrom = 0) {
+	const fields = principalFields(table);
+	const notices: { place: string; role: RefereeRole; slot: number; name: string; bout: string }[] =
+		[];
+	const byId = new Map(refs.map((r) => [r.id, r]));
+	for (const round of [
+		...table.tables,
+		...(table.third ? [{ size: 4, bouts: [table.third] }] : [])
+	]) {
+		for (const bout of round.bouts) {
+			if (!bout.top || !bout.bottom || bout.winner || bout.bye) continue;
+			const field = fields.get(bout.place);
+			const crew = bout.where.assistants ?? [];
+			const judges = round.size <= (table.judgesFrom ?? videoFrom);
+			const video = round.size <= videoFrom;
+			if (!judges && !video && !field && !crew.length) continue;
+			const members = crewSlots(bout.where, video, judges);
+			const seen = new Map<string, RefereeRole>();
+			const assigned = new Set<string>();
+			for (const { person, role, slot } of members) {
+				const ref = person && byId.get(officialId(person, refs) ?? '');
+				const nation = nationKey(ref?.nation ?? '');
+				const other = seen.get(nation);
+				const conflict =
+					!ref ||
+					!nation ||
+					assigned.has(ref.id) ||
+					(other && !(role === 'A' && other === 'A')) ||
+					(role === 'P' && (field?.pending || field?.nations.has(nation))) ||
+					[bout.top, bout.bottom].some(
+						(s) => !s.fencer.nation?.trim() || nationKey(s.fencer.nation) === nation
+					);
+				if (conflict)
+					notices.push({
+						place: bout.place,
+						role,
+						slot,
+						name: person?.referee ?? '',
+						bout: bout.top.fencer.name + ' / ' + bout.bottom.fencer.name
+					});
+				if (ref) assigned.add(ref.id);
+				if (!other) seen.set(nation, role);
+			}
+		}
+	}
+	return notices;
+}
+
+function crewSlots(where: Where, video: boolean, judges: boolean) {
+	const assistants = where.assistants ?? [];
+	const v = assistants.find((a) => a.role === 'V');
+	const assistantsOnPiste = assistants.filter((a) => a.role === 'A');
+	return [
+		{ role: 'P' as const, slot: 0, person: where },
+		...(video || v ? [{ role: 'V' as const, slot: 0, person: v }] : []),
+		...Array.from({ length: Math.max(assistantsOnPiste.length, judges ? 2 : 0) }, (_, slot) => ({
+			role: 'A' as const,
+			slot,
+			person: assistantsOnPiste[slot]
+		}))
+	];
+}
+
 export type DrawTableRefereesOptions = {
 	/** Event weapon to filter qualified referees when referee weapons are recorded. */
 	weapon?: 'foil' | 'epee' | 'sabre';
@@ -217,6 +285,7 @@ export function drawTableReferees(
 	audit: RefereeDrawEntry[];
 	unfilled: string[];
 } {
+	const fields = principalFields(table);
 	const through = options.through ?? 2;
 	const role: RefereeRole = options.role ?? 'P';
 	const fromRound = options.fromRound ?? Infinity;
@@ -274,7 +343,10 @@ export function drawTableReferees(
 		for (const bout of round.bouts) {
 			if (bout.bye || bout.winner) continue;
 			const startMin = scheduledMinute(bout.where, options.defaultDate);
-			const outsideDraw = round.size < through || round.size > fromRound;
+			const outsideDraw =
+				round.size < through ||
+				round.size > fromRound ||
+				(fields.has(bout.place) && (!bout.top || !bout.bottom));
 			const keepPrincipal = role !== 'P' || onlyUnassigned || outsideDraw;
 			const principal = officialId(bout.where, pool);
 			if (keepPrincipal && principal) book(principal, startMin);
@@ -304,8 +376,13 @@ export function drawTableReferees(
 			if (member.role !== role) barred.add(nations.get(officialId(member, referees) ?? '') ?? '');
 		}
 		barred.delete('');
+		const field = fields.get(bout.place);
+		// Leave an unverifiable appointment open for review rather than claiming neutrality.
+		if (field?.pending || (field && (!bout.top || !bout.bottom))) return null;
+		if (field && role === 'P') for (const nation of field.nations.keys()) barred.add(nation);
 		const timeFree = pool.filter(
 			(ref) =>
+				(!field || !!ref.nation?.trim()) &&
 				!exclude.has(ref.id) &&
 				!barred.has(nations.get(ref.id) ?? '') &&
 				!overlaps(ref.id, startMin) &&
@@ -334,6 +411,7 @@ export function drawTableReferees(
 		if (round.size < through || round.size > fromRound) continue;
 		const isFinals = preferCategoryInFinals && round.size <= 8;
 		for (const bout of round.bouts) {
+			if (fields.has(bout.place) && (!bout.top || !bout.bottom)) continue;
 			if (bout.bye || bout.winner) continue;
 			const startMin = scheduledMinute(bout.where, options.defaultDate);
 			const existingAssistants = bout.where.assistants ?? [];

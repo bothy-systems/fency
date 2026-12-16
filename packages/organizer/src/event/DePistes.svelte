@@ -8,6 +8,7 @@
 	import type { State } from '@fency/rules/kept';
 	import { deSectionCount, deSectionLabel } from './bouts.ts';
 	import { createDePistesController } from './de-pistes.svelte.ts';
+	import { crewReview } from '@fency/rules/referee-draw';
 	import DeAutoBar from './DeAutoBar.svelte';
 	import DeRefPicker from './DeRefPicker.svelte';
 	import DeSchedule, { type EventRef } from './DeSchedule.svelte';
@@ -42,6 +43,7 @@
 		onwrites: (writes: [string, unknown][], silent?: boolean) => unknown;
 	} = $props();
 
+	const review = $derived(open ? crewReview(table, workingRefs, videoFrom) : []);
 	const ctrl = createDePistesController({
 		log: () => log,
 		event: () => event,
@@ -59,7 +61,10 @@
 
 {#if ctrl.saved?.active}
 	<DeAutoBar
-		saved={ctrl.saved}
+		saved={{
+			...ctrl.saved,
+			restMinutes: Math.max(table.minimumRest ?? 0, ctrl.saved.restMinutes ?? 10)
+		}}
 		{open}
 		activeRefCount={ctrl.activeRefCount}
 		resting={ctrl.liveResult.resting}
@@ -67,7 +72,7 @@
 		{onopen}
 		{onclose}
 		onstop={ctrl.stopAutopilot}
-		oncallnow={ctrl.callNow}
+		oncallnow={table.minimumRest ? undefined : ctrl.callNow}
 	/>
 {/if}
 
@@ -197,9 +202,17 @@
 						value={String(ctrl.restMinutes)}
 						onchange={(e) => (ctrl.restDraft = Number(e.currentTarget.value))}
 					>
-						<option value="10">{t('de_autopilot_rest_10')}</option>
-						<option value="5">{t('de_autopilot_rest_5')}</option>
-						<option value="0">{t('de_autopilot_rest_off')}</option>
+						{#if table.minimumRest && ![5, 10].includes(table.minimumRest)}<option
+								value={String(table.minimumRest)}
+								>{t('de_autopilot_rest_badge', { value1: table.minimumRest })}</option
+							>{/if}
+						<option disabled={(table.minimumRest ?? 0) > 10} value="10"
+							>{t('de_autopilot_rest_10')}</option
+						>
+						<option disabled={(table.minimumRest ?? 0) > 5} value="5"
+							>{t('de_autopilot_rest_5')}</option
+						>
+						<option disabled={!!table.minimumRest} value="0">{t('de_autopilot_rest_off')}</option>
 					</select>
 				</label>
 				{#if workingRefs.length}
@@ -238,6 +251,29 @@
 			{onwrites}
 		/>
 
+		{#if review.length}
+			<details class="crew-review">
+				<summary>{t('ref_review')} · {review.length}</summary>
+				<ul>
+					{#each review as item (item.place + item.role + item.slot)}
+						<li>
+							{item.bout} ·
+							<strong
+								>{t(
+									item.role === 'P'
+										? 'referee_24d350'
+										: item.role === 'V'
+											? 'de_bout_video_label'
+											: item.slot === 0
+												? 'de_bout_assist_1_label'
+												: 'de_bout_assist_2_label'
+								)}</strong
+							>{item.name ? ' · ' + item.name : ''}
+						</li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
 		<div class="pods-actions">
 			<button type="button" class="button" onclick={ctrl.startAutopilot}>
 				{ctrl.saved?.active
@@ -266,6 +302,10 @@
 {/if}
 
 <style>
+	.crew-review {
+		font-size: var(--text-sm);
+		margin-block: var(--space-2);
+	}
 	:is(
 		.pistes-row .inline,
 		.depth-pills,

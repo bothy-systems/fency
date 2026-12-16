@@ -14,6 +14,7 @@
 		compact = false,
 		roundSize,
 		videoFrom,
+		judgesFrom,
 		feeders = 0,
 		onwhere,
 		onbranch,
@@ -23,6 +24,7 @@
 		compact?: boolean;
 		roundSize: number;
 		videoFrom?: number;
+		judgesFrom?: number;
 		feeders?: number;
 		onwhere: (bout: Bout, where: Where) => void;
 		onbranch?: (bout: Bout) => void;
@@ -75,8 +77,9 @@
 			? `${other(bout.winner)} ${bout.out as Out}`
 			: ''
 	);
-	const showCrew = $derived(
-		Boolean(bout.where.assistants?.length) || Boolean(videoFrom && roundSize <= videoFrom)
+	const showVideo = $derived(roundSize <= (videoFrom ?? 0) || !!assistantName(bout.where, 'V'));
+	const showJudges = $derived(
+		roundSize <= (judgesFrom ?? videoFrom ?? 0) || !!assistantName(bout.where, 'A')
 	);
 </script>
 
@@ -104,7 +107,7 @@
 				/>
 			</label>
 		{/each}
-		{#if showCrew}
+		{#if showVideo}
 			<label>
 				{t('de_bout_video_label')}
 				<input
@@ -114,8 +117,8 @@
 					onchange={(change) => setAssistant('V', 0, change.currentTarget.value)}
 				/>
 			</label>
-			<label>
-				{t('de_bout_assist_1_label')}
+		{/if}{#if showJudges}<label
+				>{t('de_bout_assist_1_label')}
 				<input
 					value={assistantName(bout.where, 'A', 0)}
 					maxlength="200"

@@ -277,13 +277,13 @@ export const TEAM_FORMAT_PRESETS = [
 		id: 'team_world_cup',
 		label: 'FIE World Cup',
 		policy: { fixed: 4, band: 2 },
-		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16 }]
+		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
 	},
 	{
 		id: 'team_worlds',
 		label: 'FIE World Championships',
 		policy: { fixed: 0, band: 1 },
-		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16 }]
+		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
 	},
 
 	{

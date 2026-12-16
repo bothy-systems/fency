@@ -100,11 +100,16 @@
 		drawMessage = t('de_schedule_done', { value1: scheduled.length });
 	}
 
+	const judgesFrom = $derived(table.judgesFrom ?? videoFrom);
 	function drawRole(request: 'P' | 'V' | 'A' = 'P') {
 		const pool = refs.map((ref) => ({ ...ref, weapons: parseWeapons(ref.weapons) }));
 		const assigned = new Map<string, Where>();
 		const available = availableOfficial(reservations(), eventDate);
-		const roles: ('P' | 'V' | 'A')[] = request === 'P' && videoFrom ? ['P', 'V', 'A'] : [request];
+		const roles: ('P' | 'V' | 'A')[] = [request];
+		if (request === 'P') {
+			if (videoFrom) roles.push('V');
+			if (judgesFrom) roles.push('A');
+		}
 		const messages: string[] = [];
 		for (const role of roles) {
 			const result = drawTableReferees(table, pool, {
@@ -114,7 +119,7 @@
 				available,
 				onlyUnassigned: keep,
 				defaultDate: eventDate,
-				...(role !== 'P' && videoFrom ? { fromRound: videoFrom } : {}),
+				fromRound: role === 'V' ? videoFrom : role === 'A' ? judgesFrom : undefined,
 				boutMinutes: scheduleBoutMinutes
 			});
 			for (const w of result.writes) assigned.set(w.place, w.where);
@@ -196,7 +201,8 @@
 				<button type="button" class="button quiet" onclick={() => drawRole('V')}>
 					{t('de_ref_draw_video')}
 				</button>
-				<button type="button" class="button quiet" onclick={() => drawRole('A')}>
+			{/if}
+			{#if judgesFrom}<button type="button" class="button quiet" onclick={() => drawRole('A')}>
 					{t('de_ref_draw_assistants')}
 				</button>
 			{/if}

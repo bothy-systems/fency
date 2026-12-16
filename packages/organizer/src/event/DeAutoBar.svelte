@@ -25,7 +25,7 @@
 		onopen: () => void;
 		onclose: () => void;
 		onstop: () => void;
-		oncallnow: (boutKey: string) => void;
+		oncallnow?: (boutKey: string) => void;
 	} = $props();
 
 	const formatClock = (ms: number) =>
@@ -77,9 +77,13 @@
 						value2: formatClock(item.untilMs)
 					})}
 				</span>
-				<button type="button" class="link-button" onclick={() => oncallnow(item.boutKey)}>
-					{t('de_autopilot_call_now')}
-				</button>
+				{#if oncallnow}<button
+						type="button"
+						class="link-button"
+						onclick={() => oncallnow?.(item.boutKey)}
+					>
+						{t('de_autopilot_call_now')}
+					</button>{/if}
 			</li>
 		{/each}
 	</ul>
