@@ -12,7 +12,7 @@ import { ageIssues, entryReviews, reviewWrite, type EntryChecks } from './eligib
 import { put } from './kept.ts';
 import { Log } from './log.ts';
 import { ARRIVALS_KEY, CAPTAIN_KEY, SCORES_KEY } from './permissions.ts';
-import { TEAM_FORMAT_PRESETS } from './team.ts';
+import { matchingTeamPreset, TEAM_FORMAT_PRESETS } from './team.ts';
 
 const event = '00000000-0000-0000-0000-000000000002';
 const start = '2027-06-05';
@@ -107,7 +107,7 @@ test('o.62 flag the whole delegation, count registered entries, support host exc
 });
 
 test('o.41 quota counts teams, age and licence checks follow each member, empty squads stay pending', () => {
-	const log = desk(TEAM_FORMAT_PRESETS[0].entryChecks);
+	const log = desk(TEAM_FORMAT_PRESETS[0].regulations.entryChecks);
 	const team = { name: 'North', nation: 'GBR', club: '', rank: null };
 	log.write(...put('team', event, 'x', team));
 	assert.equal(reviews(log, true)[0]?.empty, true);
@@ -139,5 +139,73 @@ test('reviews survive offline reload and check-in, but not new evidence or confl
 	assert.equal(reviews(copy)[0]?.conflict, true);
 	assert.equal(reviews(copy)[0]?.review, undefined);
 	log.write(...put('fencer', event, 'a', { ...entrant, licence: 'FIE999' }));
+	assert.equal(reviews(log)[0]?.review, undefined);
+});
+
+test('unresolved evidence stays pending even when the first head passes', () => {
+	const a = desk({ minAge: 13 });
+	const b = new Log('b', a.entries);
+	a.write(...put('fencer', event, 'p', { ...entrant, dob: '2001' }));
+	b.write(...put('fencer', event, 'p', { ...entrant, dob: '2020' }));
+	a.merge(b.entries);
+	const row = reviews(a)[0]!;
+	assert.equal(row.conflict, true);
+	assert.equal(reviewWrite(event, row, 'Official', 1), undefined);
+});
+
+test('host-only quotas require a nation and quota-only teams need no roster', () => {
+	const log = desk({ host: 'GBR', hostLimit: 1 });
+	for (const name of ['North', 'South', 'Unknown'])
+		log.write(
+			...put('team', event, name, {
+				name,
+				nation: name === 'Unknown' ? '' : 'GBR',
+				club: '',
+				rank: null
+			})
+		);
+	const rows = reviews(log, true);
+	assert.deepEqual(
+		rows.map((r) => r.issues),
+		[['perNation'], ['perNation'], ['nation']]
+	);
+	for (const row of rows) log.write(...reviewWrite(event, row, 'Official', 1)!);
+	assert.ok(reviews(log, true).every((row) => row.review));
+});
+
+test('delegation references stay small and a change of membership reopens review', () => {
+	const log = desk({ perNation: 1 });
+	for (let i = 0; i < 100; i++) log.write(...put('fencer', event, 'entry-' + i, entrant));
+	const row = reviews(log)[0]!;
+	assert.ok(row.basis.length < 500);
+	log.write(...reviewWrite(event, row, 'Official', 1)!);
+	assert.ok(reviews(log)[0]?.review);
+	log.write(...put('fencer', event, 'entry-99', null));
+	log.write(...put('fencer', event, 'new', entrant));
+	assert.equal(reviews(log)[0]?.review, undefined);
+});
+
+test('team presets round trip all regulations and recognise custom checks', () => {
+	for (const p of TEAM_FORMAT_PRESETS) {
+		const log = desk();
+		const rounds = p.rounds.map((r) => ({ ...r }));
+		log.write(...formatWrite(event, rounds, p.regulations));
+		const saved = eventRegulations(log.read(), event);
+		assert.equal(matchingTeamPreset(rounds, saved), p.id);
+		assert.equal(matchingTeamPreset(rounds, { ...saved, entryChecks: { minAge: 9 } }), null);
+	}
+});
+
+test('v0.1.510 quota reviews still match exactly the same delegation', () => {
+	const log = desk({ perNation: 1 });
+	for (const id of ['z', 'a']) log.write(...put('fencer', event, id, entrant));
+	const row = reviews(log)[0]!;
+	const legacy = row.basis.replace(/"[a-f0-9]{64}"/, '["a","z"]');
+	assert.notEqual(legacy, row.basis);
+	log.write(
+		...put('entryReview', event, row.entry, row.id, { by: 'Legacy', at: 1, basis: legacy })
+	);
+	assert.equal(reviews(log)[0]?.review?.by, 'Legacy');
+	log.write(...put('fencer', event, 'q', entrant));
 	assert.equal(reviews(log)[0]?.review, undefined);
 });

@@ -1,4 +1,11 @@
 {
+	"checks_older": "Co najmniej {age} lat w dniu {date}",
+	"checks_dirty": "Niezapisane zmiany",
+	"checks_stale": "Kontrole zmieniono w innym miejscu. Odrzuć wersję roboczą, aby zobaczyć bieżące ustawienia.",
+	"checks_replace": "Zastąpić kontrole ustawieniami szablonu?",
+	"checks_custom": "Własny format",
+	"checks_below": "Poniżej wieku minimalnego",
+	"checks_birth": "Sprawdź datę urodzenia",
 	"entry_checks": "Kontrola zgłoszeń",
 	"entry_setup_help": "Zostaw nieużywane pola puste. Wiek ustala się na pierwszy dzień, chyba że podasz osobną datę dla górnej granicy.",
 	"entry_checks_help": "Przed potwierdzeniem sprawdź oficjalne dokumenty. Obecność i losowanie nie ulegną zmianie.",

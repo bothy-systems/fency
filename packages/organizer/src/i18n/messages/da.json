@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} år eller ældre den {date}",
+	"checks_dirty": "Ikke-gemte ændringer",
+	"checks_stale": "Kontrollerne er ændret andetsteds. Kassér kladden for at se de aktuelle indstillinger.",
+	"checks_replace": "Erstat kontrollerne med skabelonens indstillinger?",
+	"checks_custom": "Tilpasset format",
+	"checks_below": "Under minimumsalderen",
+	"checks_birth": "Tjek fødselsdato",
 	"entry_checks": "Tilmeldingskontrol",
 	"entry_setup_help": "Lad ubrugte felter stå tomme. Alderen beregnes på første dag, medmindre der vælges en anden dato for den øvre grænse.",
 	"entry_checks_help": "Tjek de officielle oplysninger før bekræftelse. Fremmøde og lodtrækning ændres ikke.",

@@ -2,6 +2,9 @@
 // Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
 // Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
 import {
+	LOCAL_RULES,
+	type Regulations,
+	type Round,
 	compareRank,
 	written,
 	eventRegulations,
@@ -9,6 +12,7 @@ import {
 	stages,
 	tableauBouts
 } from './competition.ts';
+import { canonicalJson } from './backup.ts';
 import { fencerKey, type Weapon } from './events.ts';
 import {
 	get,
@@ -280,34 +284,46 @@ export const WINTON_LEAGUE_CONFIG: LeagueConfig = {
 export const DEFAULT_TEAM_ROUNDS = [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }];
 
 // Organisation o.29, o.41.3, o.57, o.61.6. The delegation limit counts teams.
-const internationalTeamChecks = { minAge: 13, issuer: 'FIE', authorization: true, perNation: 1 };
+function internationalTeam(competitionClass: string, fixed: number, band: number): Regulations {
+	return {
+		...LOCAL_RULES,
+		authority: 'FIE',
+		competitionClass,
+		edition: '2026-08',
+		reportDays: 10,
+		entryChecks: { minAge: 13, issuer: 'FIE', authorization: true, perNation: 1 },
+		tacticalReturn: true,
+		teamDraw: { fixed, band }
+	};
+}
 export const TEAM_FORMAT_PRESETS = [
 	{
 		id: 'team_world_cup',
-		entryChecks: internationalTeamChecks,
+		regulations: internationalTeam('team_world_cup', 4, 2),
 		label: 'FIE World Cup',
-		policy: { fixed: 4, band: 2 },
 		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
 	},
 	{
 		id: 'team_worlds',
-		entryChecks: internationalTeamChecks,
+		regulations: internationalTeam('team_worlds', 0, 1),
 		label: 'FIE World Championships',
-		policy: { fixed: 0, band: 1 },
 		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
 	},
 
 	{
+		regulations: LOCAL_RULES,
 		id: 'team_de_8' as const,
 		label: 'DE · Places 1–8',
 		rounds: [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }]
 	},
 	{
+		regulations: LOCAL_RULES,
 		id: 'team_de_16' as const,
 		label: 'DE · Places 1–16',
 		rounds: [{ kind: 'de' as const, hits: 45, third: true, placement: 16 }]
 	},
 	{
+		regulations: LOCAL_RULES,
 		id: 'team_pools_de_8' as const,
 		label: 'Pools → DE · Places 1–8',
 		rounds: [
@@ -316,11 +332,20 @@ export const TEAM_FORMAT_PRESETS = [
 		]
 	},
 	{
+		regulations: LOCAL_RULES,
 		id: 'team_de_bronze' as const,
 		label: 'DE + Bronze',
 		rounds: [{ kind: 'de' as const, hits: 45, third: true }]
 	}
 ] as const;
+
+export function matchingTeamPreset(rounds: Round[], regulations: Regulations) {
+	const current = canonicalJson([rounds, regulations]);
+	return (
+		TEAM_FORMAT_PRESETS.find((p) => canonicalJson([p.rounds, p.regulations]) === current)?.id ??
+		null
+	);
+}
 
 const CAPTAIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 

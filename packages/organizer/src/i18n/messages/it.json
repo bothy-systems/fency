@@ -1,4 +1,11 @@
 {
+	"checks_older": "Almeno {age} anni al {date}",
+	"checks_dirty": "Modifiche non salvate",
+	"checks_stale": "I controlli sono cambiati altrove. Scarta la bozza per vedere le impostazioni attuali.",
+	"checks_replace": "Sostituire i controlli con quelli del modello?",
+	"checks_custom": "Formula personalizzata",
+	"checks_below": "Età inferiore al minimo",
+	"checks_birth": "Verifica data di nascita",
 	"entry_checks": "Verifica iscrizioni",
 	"entry_setup_help": "Lascia vuoti i controlli non necessari. L’età è calcolata il primo giorno, salvo data diversa per il limite superiore.",
 	"entry_checks_help": "Controlla i documenti ufficiali prima di confermare. La verifica non modifica le presenze o il sorteggio.",

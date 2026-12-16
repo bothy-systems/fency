@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fullDate } from '@fency/rules/events';
 	import { untrack } from 'svelte';
 	let {
 		id,
@@ -19,18 +20,7 @@
 	} = $props();
 
 	// Display recognised imports in the native picker, preserving the original value until edited.
-	function displayDate(raw: string) {
-		const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
-		const local = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(raw);
-		if (!iso && !local) return '';
-		const year = iso?.[1] ?? local?.[3],
-			month = iso?.[2] ?? local?.[2],
-			day = iso?.[3] ?? local?.[1];
-		const date = year + '-' + month?.padStart(2, '0') + '-' + day?.padStart(2, '0');
-		const parsed = new Date(date);
-		return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(date) ? date : '';
-	}
-	const date = $derived(displayDate(value));
+	const date = $derived(fullDate(value) ?? '');
 	let yearOnly = $state(untrack(() => /^\d{1,4}$/.test(value)));
 	const legacy = $derived(value !== '' && !date && !yearOnly);
 	let lastDate = $state('');

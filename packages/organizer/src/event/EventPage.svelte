@@ -98,6 +98,8 @@
 			: null
 	);
 	const destination = $derived(ctrl.parts.find(([part]) => part === next?.part)?.[1]);
+	let formatPanel = $state<ReturnType<typeof Format>>();
+	let teamRoster = $state<ReturnType<typeof TeamEntries>>();
 	let roster = $state<ReturnType<typeof Entries>>();
 	const recommend = $derived(
 		next &&
@@ -250,6 +252,7 @@
 	<EventBar
 		undo={next && !needsBar && (ctrl.undoing || ctrl.redoing) ? undo : undefined}
 		bind:height={barHeight}
+		editingChecks={formatPanel?.editingChecks() ?? false}
 		competitionId={data.competition.id}
 		parts={ctrl.parts}
 		medicalActive={ctrl.decisions.some(
@@ -308,6 +311,8 @@
 	<section aria-labelledby="entries" class:away={ctrl.away('entries')}>
 		{#if session.ready && ctrl.regulations.entryChecks}
 			{#key ctrl.eventId}<EntryReview
+					inspect={(entry, id) =>
+						ctrl.isTeam ? teamRoster?.showMember(entry, id) : roster?.change(entry)}
 					log={session.log}
 					event={ctrl.eventId}
 					start={data.competition.starts}
@@ -318,6 +323,7 @@
 		{/if}
 		{#if ctrl.isTeam}
 			<TeamEntries
+				bind:this={teamRoster}
 				competitionId={data.competition.id}
 				event={ctrl.eventId}
 				eventTitle={title(data.event)}
@@ -373,6 +379,8 @@
 	{:else}
 		<section aria-labelledby="format" class:away={ctrl.away('format')}>
 			{#key ctrl.eventId}<Format
+					bind:this={formatPanel}
+					event={ctrl.eventId}
 					regulations={ctrl.regulations}
 					list={ctrl.list}
 					eventStages={ctrl.eventStages}

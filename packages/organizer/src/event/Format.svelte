@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ConfirmChange } from '@fency/design/ui';
+	import { canonicalJson } from '@fency/rules/backup';
 	// The event's format pipeline: quick presets at top, then a connected top-to-bottom list of
 	// stages where new pools, cuts, and qualifying DEs insert right at the slot you click, and
 	// unlocked stages can be reordered up and down.
@@ -19,6 +21,7 @@
 	import FormatStage from './FormatStage.svelte';
 
 	let {
+		event,
 		list,
 		regulations,
 		eventStages,
@@ -26,6 +29,7 @@
 		country = '',
 		reshape
 	}: {
+		event: string;
 		list: Round[];
 		regulations: Regulations;
 		eventStages: EventStage[];
@@ -34,6 +38,21 @@
 		reshape: (next: Round[], policy?: Regulations) => unknown;
 	} = $props();
 
+	let editor = $state<ReturnType<typeof EntryPolicy>>();
+	let confirmation: ReturnType<typeof ConfirmChange>;
+	export function editingChecks() {
+		return editor?.hasDraft() ?? false;
+	}
+	async function applyPreset(rounds: Round[], next: Regulations) {
+		const replaces =
+			regulations.entryChecks &&
+			canonicalJson(regulations.entryChecks) !== canonicalJson(next.entryChecks);
+		if (editor?.hasDraft() || replaces) {
+			if (!(await confirmation.ask(t('checks_replace'), []))) return;
+			editor?.discard();
+		}
+		await reshape(rounds, next);
+	}
 	const alter = (at: number, to: Partial<Round>) =>
 		reshape(list.map((round, index) => (index === at ? ({ ...round, ...to } as Round) : round)));
 	/** Which round of pools the one at this place in the list is: 1 for the first. */
@@ -88,9 +107,17 @@
 
 <h2 class="tab-heading" id="format">{t('format_2f3436')}</h2>
 
-<FormatPresets {list} {regulations} {team} {country} disabled={anyDrawn} apply={reshape} />
+<ConfirmChange
+	eyebrow={t('entry_checks')}
+	bind:this={confirmation}
+	cancel={t('card_cancel')}
+	confirm={t('save_these_f15a6c')}
+/>
+<FormatPresets {list} {regulations} {team} {country} disabled={anyDrawn} apply={applyPreset} />
 
 {#key JSON.stringify(regulations.entryChecks)}<EntryPolicy
+		{event}
+		bind:this={editor}
 		policy={regulations.entryChecks}
 		locked={anyDrawn}
 		save={(entryChecks) => reshape(list, { ...regulations, entryChecks })}

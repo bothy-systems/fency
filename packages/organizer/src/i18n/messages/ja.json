@@ -1,4 +1,11 @@
 {
+	"checks_older": "{date}時点で{age}歳以上",
+	"checks_dirty": "未保存の変更",
+	"checks_stale": "別の端末で確認設定が変更されました。下書きを破棄すると現在の設定が表示されます。",
+	"checks_replace": "参加資格の確認設定をプリセットで置き換えますか？",
+	"checks_custom": "カスタム形式",
+	"checks_below": "最低年齢未満",
+	"checks_birth": "生年月日を確認",
 	"entry_checks": "エントリー確認",
 	"entry_setup_help": "不要な項目は空欄にしてください。上限に別の基準日を指定しない限り、初日の年齢を使用します。",
 	"entry_checks_help": "確定前に公式書類を確認してください。出欠と抽選結果は変わりません。",

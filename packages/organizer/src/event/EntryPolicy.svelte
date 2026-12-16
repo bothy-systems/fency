@@ -1,45 +1,83 @@
-<script lang="ts">
+<script module lang="ts">
+	import { draftChannel } from './desk-drafts.svelte.ts';
 	import type { EntryChecks } from '@fency/rules/eligibility';
+	const channel = draftChannel<{ source: string; values: EntryChecks }>();
+</script>
+
+<script lang="ts">
+	import { useOrganizer } from '../organizer.ts';
+	import { canonicalJson } from '@fency/rules/backup';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	let {
+		event,
 		policy,
 		locked,
 		save
-	}: { policy?: EntryChecks; locked: boolean; save: (checks: EntryChecks | undefined) => unknown } =
-		$props();
-	// This editor is keyed to the saved policy by the parent, so local drafts
-	// survive polling and reset after a preset switch, undo or remote update.
+	}: {
+		event: string;
+		policy?: EntryChecks;
+		locked: boolean;
+		save: (checks: EntryChecks | undefined) => unknown;
+	} = $props();
 	import { untrack } from 'svelte';
-	let open = $state(false);
-	const draft = $state<EntryChecks>(untrack(() => ({ ...policy })));
-	function submit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
-		e.preventDefault();
-		if (locked) return;
-		const form = new FormData(e.currentTarget);
-		const text = (key: string) =>
-			String(form.get(key) ?? '')
-				.trim()
-				.toUpperCase();
-		const next: EntryChecks = {};
-		for (const field of ['minAge', 'under', 'guardianUnder', 'perNation', 'hostLimit'] as const) {
-			if (text(field)) next[field] = Number(text(field));
+	const organizer = useOrganizer();
+	const saved = untrack(() => channel(organizer, event));
+	const source = untrack(() => canonicalJson(policy ?? {}));
+	const resume = saved.read();
+	let open = $state(!!resume);
+	let draftSource = $state(resume?.source ?? source);
+	let draft = $state<EntryChecks>(resume?.values ?? untrack(() => ({ ...policy })));
+	function normalized(input: EntryChecks) {
+		const checks = { ...input };
+		for (const key of ['issuer', 'host'] as const) {
+			const code = checks[key]?.trim().toUpperCase();
+			if (code) checks[key] = code;
+			else delete checks[key];
 		}
-		if (next.under && text('cutoff')) next.cutoff = text('cutoff');
-		if (text('issuer')) next.issuer = text('issuer');
-		if (form.has('authorization')) next.authorization = true;
-		if (next.hostLimit && text('host')) next.host = text('host');
-		else delete next.hostLimit;
-		save(Object.keys(next).length ? next : undefined);
+		if (!checks.authorization) delete checks.authorization;
+		if (!checks.cutoff) delete checks.cutoff;
+		return checks;
+	}
+	const next = $derived(normalized(draft));
+	const dirty = $derived(canonicalJson(next) !== source);
+	const stale = $derived(dirty && draftSource !== source);
+	$effect(() => {
+		if (dirty) saved.save({ source: draftSource, values: $state.snapshot(draft) });
+		else {
+			saved.clear();
+			draftSource = source;
+		}
+	});
+	export function hasDraft() {
+		return dirty;
+	}
+	export function discard() {
+		saved.clear();
+		draftSource = source;
+		draft = { ...policy };
+	}
+	function submit(e: SubmitEvent) {
+		e.preventDefault();
+		if (locked || stale) return;
+		saved.clear();
+		save(canonicalJson(next) === '{}' ? undefined : next);
 	}
 </script>
 
 <details class="checks" bind:open>
-	<summary>{t('entry_checks')}{policy ? ' · ' + t('offer_saved') : ''}</summary>
+	<summary
+		>{t('entry_checks')}{dirty
+			? ' · ' + t('checks_dirty')
+			: policy
+				? ' · ' + t('offer_saved')
+				: ''}</summary
+	>
 	{#if open}<p class="hint">{t('entry_setup_help')}</p>
 
+		{#if stale}<p role="alert">{t('checks_stale')}</p>{/if}
 		<form onsubmit={submit}>
-			<fieldset disabled={locked}>
+			<fieldset disabled={locked || !!stale}>
 				<label
 					>{t('entry_min')}<input
 						name="minAge"
@@ -113,12 +151,19 @@
 					)}</label
 				>
 			</fieldset>
-			{#if !locked}<div class="tools">
+			<div class="tools">
+				{#if !locked && !stale}
 					<button class="button" type="submit">{t('save_these_f15a6c')}</button>
-					{#if policy}<button type="button" class="link-button" onclick={() => save(undefined)}
-							>{t('import_clear')}</button
-						>{/if}
-				</div>{/if}
+				{/if}
+				{#if dirty}<button type="button" class="link-button" onclick={discard}
+						>{t('entry_discard')}</button
+					>
+				{:else if policy && !locked}<button
+						type="button"
+						class="link-button"
+						onclick={() => save(undefined)}>{t('import_clear')}</button
+					>{/if}
+			</div>
 		</form>{/if}
 </details>
 

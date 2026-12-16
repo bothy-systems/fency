@@ -6,12 +6,13 @@
 		type EntryReview
 	} from '@fency/rules/eligibility';
 	import type { State } from '@fency/rules/kept';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { searchText } from './roster.ts';
 	import { useOrganizer } from '../organizer.ts';
 	import { useI18n } from '../i18n/index.ts';
 	const { t, locale } = useI18n();
 	let {
+		inspect,
 		log,
 		event,
 		start,
@@ -19,6 +20,7 @@
 		policy,
 		write
 	}: {
+		inspect: (entry: string, id: string) => unknown;
 		log: State;
 		event: string;
 		start: string;
@@ -32,9 +34,31 @@
 	const organizer = useOrganizer();
 	let by = $state(untrack(() => organizer.account()?.name?.trim().slice(0, 100) ?? ''));
 	let query = $state('');
+	const details = (row: EntryReview) =>
+		[row.club, row.nation, row.licence && t('licence_field') + ' ' + row.licence]
+			.filter(Boolean)
+			.join(' · ');
+	const identity = (row: EntryReview) => [row.name, details(row)].filter(Boolean).join(' · ');
+	const duplicates = $derived.by(() => {
+		const seen = new Set<string>(),
+			repeated = new Set<string>();
+		for (const row of rows) {
+			const text = identity(row);
+			if (seen.has(text)) repeated.add(text);
+			seen.add(text);
+		}
+		return repeated;
+	});
+	const detail = (row: EntryReview) =>
+		[
+			details(row),
+			duplicates.has(identity(row)) && '#' + (row.id === 'self' ? row.entry : row.id).slice(-8)
+		]
+			.filter(Boolean)
+			.join(' · ');
 	const words = $derived(searchText(query).split(/\s+/).filter(Boolean));
 	const matches = (row: EntryReview) =>
-		words.every((word) => searchText(row.name + ' ' + row.nation).includes(word));
+		words.every((word) => searchText(row.name + ' ' + detail(row)).includes(word));
 	const visible = $derived(pending.filter(matches));
 	const reviewed = $derived(done.filter(matches));
 	const groups = $derived.by(() => {
@@ -52,18 +76,20 @@
 	const date = (iso: string) =>
 		new Date(iso + 'T00:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC' });
 	function labels(row: EntryReview) {
+		if (row.conflict) return t('incident_review');
 		return row.issues
 			.map((issue) => {
 				switch (issue) {
 					case 'minAge':
-						return t('entry_min') + ' ' + policy.minAge + ' · ' + date(start);
+						return t('checks_below') + ' ' + policy.minAge + ' · ' + date(start);
 					case 'under':
-						return (
-							t('under_age', { age: policy.under ?? 0 }) + ' · ' + date(policy.cutoff || start)
-						);
+						return t('checks_older', {
+							age: policy.under ?? 0,
+							date: date(policy.cutoff || start)
+						});
 					case 'dob':
 						return [
-							t('dob_field'),
+							t('checks_birth'),
 							policy.minAge && t('entry_min') + ' ' + policy.minAge,
 							policy.under &&
 								t('under_age', { age: policy.under }) + ' (' + date(policy.cutoff || start) + ')',
@@ -80,7 +106,7 @@
 					case 'authorization':
 						return t('entry_authority');
 					case 'nation':
-						return t('nation_114113');
+						return t('ref_review') + ' · ' + t('nation_114113');
 					case 'perNation':
 						return t('entry_limit') + ' · ' + row.nation + ' · ' + row.total + ' / ' + row.quota;
 					case 'roster':
@@ -89,21 +115,47 @@
 			})
 			.join(' · ');
 	}
-	async function decide(row: EntryReview) {
-		if (saving) return;
+	let panel = $state<HTMLDetailsElement>();
+	async function decide(row: EntryReview, trigger: HTMLButtonElement) {
+		if (saving || !panel) return;
 		const change = reviewWrite(event, row, row.review ? null : by, Date.now());
 		if (!change) return;
+		const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[data-pending]'));
+		const at = buttons.indexOf(trigger);
+		const next = buttons[at + 1] ?? buttons[at - 1];
 		saving = true;
 		try {
 			await write([change]);
 		} finally {
 			saving = false;
+			await tick();
+			if (
+				panel?.isConnected &&
+				(document.activeElement === document.body || document.activeElement === trigger)
+			) {
+				const target = row.review
+					? Array.from(panel.querySelectorAll<HTMLButtonElement>('button[data-pending]')).find(
+							(b) => b.dataset.pending === row.key
+						)
+					: next;
+				(target?.isConnected ? target : panel.querySelector('summary'))?.focus();
+			}
 		}
 	}
 </script>
 
+{#snippet participant(row: EntryReview)}
+	<a
+		href={team ? '#roster-' + row.entry : '#family'}
+		onclick={(e) => {
+			e.preventDefault();
+			inspect(row.entry, row.id);
+		}}><strong>{row.name}</strong></a
+	>
+	{#if detail(row)}<small>{detail(row)}</small>{/if}
+{/snippet}
 {#if rows.length}
-	<details class="review no-print" bind:open>
+	<details bind:this={panel} class="review no-print" bind:open>
 		<summary
 			>{t('entry_checks')} · {pending.length
 				? t('ref_review') + ' (' + pending.length + ')'
@@ -126,14 +178,18 @@
 						<p class="reason">{reason}</p>
 						{#each group as row (row.key)}
 							<div class="line">
-								<div><strong>{row.name}</strong></div>
-								{#if row.conflict}<span>{t('incident_review')}</span>
-								{:else if !row.empty}
+								<div>{@render participant(row)}</div>
+								{#if row.conflict}<a href="#settle">{t('ref_review')}</a>
+								{:else if !row.issues.includes('roster')}
 									<button
 										type="button"
 										class="link-button"
 										disabled={!by.trim() || saving}
-										onclick={() => decide(row)}>{t('entry_confirm')}</button
+										data-pending={row.key}
+										aria-label={[t('entry_confirm'), row.name, detail(row)]
+											.filter(Boolean)
+											.join(' · ')}
+										onclick={(e) => decide(row, e.currentTarget)}>{t('entry_confirm')}</button
 									>
 								{/if}
 							</div>
@@ -148,7 +204,7 @@
 						{#if row.review}
 							<div class="line">
 								<div>
-									<strong>{row.name}</strong><small>{labels(row)}</small><small
+									{@render participant(row)}<small>{labels(row)}</small><small
 										>{row.review.by} · {new Date(row.review.at).toLocaleString(locale)}</small
 									>
 								</div>
@@ -156,7 +212,10 @@
 									type="button"
 									class="link-button"
 									disabled={saving}
-									onclick={() => decide(row)}>{t('entry_reopen')}</button
+									aria-label={[t('entry_reopen'), row.name, detail(row)]
+										.filter(Boolean)
+										.join(' · ')}
+									onclick={(e) => decide(row, e.currentTarget)}>{t('entry_reopen')}</button
 								>
 							</div>
 						{/if}
@@ -168,10 +227,21 @@
 {/if}
 
 <style>
+	.line a {
+		color: inherit;
+	}
+	.line button {
+		scroll-margin-top: calc(var(--pane-top, 0px) + var(--event-bar-height, 0px) + 6rem);
+	}
 	.reason {
+		position: sticky;
+		top: calc(var(--pane-top, 0px) + var(--event-bar-height, 0px));
+		background: var(--paper);
+		z-index: 1;
+		padding-block: 0.5rem;
 		font-weight: 600;
 		font-size: var(--text-sm);
-		margin: 1rem 0 0.5rem;
+		margin: 0.5rem 0 0;
 		color: var(--ink-soft);
 		max-width: none;
 	}

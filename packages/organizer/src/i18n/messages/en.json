@@ -1,4 +1,11 @@
 {
+	"checks_older": "Age {age} or older on {date}",
+	"checks_dirty": "Unsaved changes",
+	"checks_stale": "Entry checks changed elsewhere. Discard this draft to see the current settings.",
+	"checks_replace": "Replace entry checks with the preset’s settings?",
+	"checks_custom": "Custom format",
+	"checks_below": "Below minimum age",
+	"checks_birth": "Check date of birth",
 	"entry_checks": "Entry checks",
 	"entry_setup_help": "Leave unused checks blank. Age limits use the first day unless you set a separate upper age cutoff.",
 	"entry_checks_help": "Check the official records before confirming. These checks do not change attendance or the draw.",

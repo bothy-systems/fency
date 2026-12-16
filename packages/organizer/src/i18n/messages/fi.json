@@ -1,4 +1,11 @@
 {
+	"checks_older": "Vähintään {age} vuotta {date}",
+	"checks_dirty": "Tallentamattomia muutoksia",
+	"checks_stale": "Tarkistukset ovat muuttuneet muualla. Hylkää luonnos nähdäksesi nykyiset asetukset.",
+	"checks_replace": "Korvataanko tarkistukset mallin asetuksilla?",
+	"checks_custom": "Mukautettu muoto",
+	"checks_below": "Alle vähimmäisiän",
+	"checks_birth": "Tarkista syntymäaika",
 	"entry_checks": "Ilmoittautumisten tarkistus",
 	"entry_setup_help": "Jätä tarpeettomat kentät tyhjiksi. Ikä lasketaan ensimmäisenä päivänä, ellei ylärajalle aseteta eri päivää.",
 	"entry_checks_help": "Tarkista viralliset tiedot ennen vahvistusta. Läsnäolo ja arvonta eivät muutu.",

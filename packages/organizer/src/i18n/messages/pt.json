@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} anos ou mais em {date}",
+	"checks_dirty": "Alterações por guardar",
+	"checks_stale": "As verificações mudaram noutro dispositivo. Descarte o rascunho para ver as definições atuais.",
+	"checks_replace": "Substituir as verificações pelas do modelo?",
+	"checks_custom": "Formato personalizado",
+	"checks_below": "Abaixo da idade mínima",
+	"checks_birth": "Verificar data de nascimento",
 	"entry_checks": "Verificação das inscrições",
 	"entry_setup_help": "Deixe vazios os campos não utilizados. A idade é calculada no primeiro dia, salvo data específica para o limite superior.",
 	"entry_checks_help": "Consulte os registos oficiais antes de confirmar. Esta verificação não altera as presenças nem o sorteio.",

@@ -54,6 +54,16 @@
 		id: () => id()
 	});
 
+	export async function showMember(teamId: string, member: string) {
+		ctrl.finding = '';
+		if (!ctrl.expanded[teamId]) ctrl.toggleExpanded(teamId);
+		await tick();
+		const target =
+			document.getElementById('member-' + teamId + '-' + member) ??
+			document.getElementById('roster-' + teamId);
+		target?.focus({ preventScroll: true });
+		target?.scrollIntoView({ block: 'center' });
+	}
 	async function editTeam(teamId: string) {
 		ctrl.editingTeam = teamId;
 		await tick();
@@ -265,6 +275,7 @@
 						<button
 							type="button"
 							class="button quiet"
+							id={'roster-' + team.id}
 							aria-expanded={isOpen}
 							onclick={() => ctrl.toggleExpanded(team.id)}
 						>

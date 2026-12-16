@@ -18,6 +18,7 @@
 		waiting,
 		unsent,
 		saving,
+		editingChecks = false,
 		unsaved,
 		onretry,
 		onselect
@@ -34,6 +35,7 @@
 		waiting: number;
 		unsent: number;
 		saving: number;
+		editingChecks?: boolean;
 		unsaved: boolean;
 		onretry: () => void;
 		onselect: (name: string) => void;
@@ -119,6 +121,9 @@
 					<strong>{t('sync_auth_expired')}</strong>
 				{:else if unsent && shownConnected}
 					<strong>{t('changes_not_accepted')}</strong>
+				{:else if editingChecks && !shownWaiting}
+					{#if !shownConnected}<strong>{t('no_connection_82de3a')}</strong>{/if}
+					{t('entry_checks')} · {t('checks_dirty')}
 				{:else if shownConnected && !shownWaiting}
 					{t('saved_on_this_441d9b')}
 				{:else}

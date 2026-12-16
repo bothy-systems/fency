@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} años o más el {date}",
+	"checks_dirty": "Cambios sin guardar",
+	"checks_stale": "Las comprobaciones cambiaron en otro dispositivo. Descarta el borrador para ver la configuración actual.",
+	"checks_replace": "¿Sustituir las comprobaciones por las de la plantilla?",
+	"checks_custom": "Formato personalizado",
+	"checks_below": "Por debajo de la edad mínima",
+	"checks_birth": "Verificar fecha de nacimiento",
 	"entry_checks": "Revisión de inscripciones",
 	"entry_setup_help": "Deja en blanco los controles que no uses. La edad se calcula el primer día salvo que indiques otra fecha para el límite superior.",
 	"entry_checks_help": "Consulta los documentos oficiales antes de confirmar. La revisión no cambia la asistencia ni el sorteo.",

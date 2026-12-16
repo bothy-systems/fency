@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} jaar of ouder op {date}",
+	"checks_dirty": "Niet-opgeslagen wijzigingen",
+	"checks_stale": "De controles zijn elders gewijzigd. Verwerp het concept om de huidige instellingen te zien.",
+	"checks_replace": "Controles vervangen door die van de voorinstelling?",
+	"checks_custom": "Aangepaste opzet",
+	"checks_below": "Onder de minimumleeftijd",
+	"checks_birth": "Controleer geboortedatum",
 	"entry_checks": "Inschrijvingen controleren",
 	"entry_setup_help": "Laat ongebruikte velden leeg. De eerste dag geldt als peildatum, tenzij je een aparte datum voor de bovengrens kiest.",
 	"entry_checks_help": "Controleer de officiële gegevens vóór bevestiging. Aanwezigheid en loting blijven ongewijzigd.",

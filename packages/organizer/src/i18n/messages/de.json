@@ -1,4 +1,11 @@
 {
+	"checks_older": "Am {date} mindestens {age} Jahre alt",
+	"checks_dirty": "Ungespeicherte Änderungen",
+	"checks_stale": "Die Prüfungen wurden anderweitig geändert. Entwurf verwerfen, um die aktuellen Einstellungen zu sehen.",
+	"checks_replace": "Meldeprüfungen durch die Einstellungen der Vorlage ersetzen?",
+	"checks_custom": "Eigenes Format",
+	"checks_below": "Unter dem Mindestalter",
+	"checks_birth": "Geburtsdatum prüfen",
 	"entry_checks": "Meldungen prüfen",
 	"entry_setup_help": "Nicht benötigte Felder leer lassen. Für das Alter gilt der erste Tag, außer bei einem eigenen Stichtag für die Obergrenze.",
 	"entry_checks_help": "Vor der Bestätigung die offiziellen Unterlagen prüfen. Anwesenheit und Auslosung bleiben unverändert.",

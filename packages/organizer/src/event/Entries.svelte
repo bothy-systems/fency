@@ -160,7 +160,7 @@
 		return !composing && filter !== 'missing';
 	}
 	const fixed = $derived(!!changing && drawn);
-	async function change(fencer: string) {
+	export async function change(fencer: string) {
 		if (fencer !== editing) {
 			if (form && !(await form.discard())) return;
 			adding = false;

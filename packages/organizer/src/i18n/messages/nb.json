@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} år eller eldre den {date}",
+	"checks_dirty": "Ulagrede endringer",
+	"checks_stale": "Kontrollene er endret et annet sted. Forkast utkastet for å se gjeldende innstillinger.",
+	"checks_replace": "Erstatte kontrollene med malens innstillinger?",
+	"checks_custom": "Tilpasset format",
+	"checks_below": "Under minstealderen",
+	"checks_birth": "Sjekk fødselsdato",
 	"entry_checks": "Påmeldingskontroll",
 	"entry_setup_help": "La ubrukte felt stå tomme. Alder beregnes første dag med mindre en egen dato angis for øvre grense.",
 	"entry_checks_help": "Sjekk de offisielle opplysningene før bekreftelse. Oppmøte og trekning endres ikke.",

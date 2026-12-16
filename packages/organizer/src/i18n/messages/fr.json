@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} ans ou plus au {date}",
+	"checks_dirty": "Modifications non enregistrées",
+	"checks_stale": "Les contrôles ont changé ailleurs. Abandonnez le brouillon pour voir les réglages actuels.",
+	"checks_replace": "Remplacer les contrôles par ceux du modèle ?",
+	"checks_custom": "Formule personnalisée",
+	"checks_below": "Âge inférieur au minimum",
+	"checks_birth": "Vérifier la date de naissance",
 	"entry_checks": "Contrôle des inscriptions",
 	"entry_setup_help": "Laissez les champs inutilisés vides. L’âge est calculé le premier jour, sauf date distincte pour la limite supérieure.",
 	"entry_checks_help": "Consultez les documents officiels avant de confirmer. Ces contrôles ne modifient ni la présence ni le tirage.",

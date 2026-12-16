@@ -1,4 +1,11 @@
 {
+	"checks_older": "{age} år eller äldre den {date}",
+	"checks_dirty": "Osparade ändringar",
+	"checks_stale": "Kontrollerna har ändrats på annat håll. Kasta utkastet för att se aktuella inställningar.",
+	"checks_replace": "Ersätta kontrollerna med mallens inställningar?",
+	"checks_custom": "Anpassat format",
+	"checks_below": "Under minimiåldern",
+	"checks_birth": "Kontrollera födelsedatum",
 	"entry_checks": "Anmälningskontroll",
 	"entry_setup_help": "Lämna oanvända fält tomma. Åldern gäller första dagen om du inte anger ett särskilt datum för den övre gränsen.",
 	"entry_checks_help": "Kontrollera de officiella uppgifterna före bekräftelse. Närvaro och lottning ändras inte.",

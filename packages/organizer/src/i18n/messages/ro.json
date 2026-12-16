@@ -1,4 +1,11 @@
 {
+	"checks_older": "Cel puțin {age} ani la {date}",
+	"checks_dirty": "Modificări nesalvate",
+	"checks_stale": "Verificările s-au schimbat în altă parte. Renunță la schiță pentru a vedea setările actuale.",
+	"checks_replace": "Înlocuiești verificările cu cele ale șablonului?",
+	"checks_custom": "Format personalizat",
+	"checks_below": "Sub vârsta minimă",
+	"checks_birth": "Verifică data nașterii",
 	"entry_checks": "Verificarea înscrierilor",
 	"entry_setup_help": "Lasă goale câmpurile nefolosite. Vârsta se calculează în prima zi, dacă nu alegi altă dată pentru limita superioară.",
 	"entry_checks_help": "Verifică documentele oficiale înainte de confirmare. Prezența și tragerea la sorți nu se modifică.",

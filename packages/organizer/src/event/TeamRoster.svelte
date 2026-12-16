@@ -110,7 +110,9 @@
 										set([put('memberPresent', event, team.id, member.id, e.currentTarget.checked)])}
 								/>
 							</td>
-							<th scope="row">{member.name}</th>
+							<th scope="row" tabindex="-1" id={'member-' + team.id + '-' + member.id}
+								>{member.name}</th
+							>
 							<td>{member.club}</td>
 							<td>{member.licence}</td>
 							<td class="n">{member.rank ?? '–'}</td>

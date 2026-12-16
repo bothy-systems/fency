@@ -1,7 +1,8 @@
 // Organisation o.29, o.57–62. These checks identify evidence to review.
 // They never infer a suspension, refuse an entry or change who is in a draw.
 import { eventRegulations, fencers } from './competition.ts';
-import { federationSnapshot, fencerKey } from './events.ts';
+import { sha256Hex } from './backup.ts';
+import { fullDate as day, federationSnapshot, fencerKey } from './events.ts';
 import { get, keyOf, put, type State, type Regulations } from './kept.ts';
 import { teamMembers } from './team.ts';
 
@@ -17,18 +18,6 @@ type Issue =
 	| 'nation'
 	| 'perNation'
 	| 'roster';
-
-function day(raw: string) {
-	const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
-	const local = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(raw);
-	const year = iso?.[1] ?? local?.[3],
-		month = iso?.[2] ?? local?.[2],
-		date = iso?.[3] ?? local?.[1];
-	if (!year || !month || !date) return;
-	const value = year + '-' + month.padStart(2, '0') + '-' + date.padStart(2, '0');
-	const parsed = new Date(value);
-	if (Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(value)) return value;
-}
 
 // o.29.1–4: a birthday on competition day and a season cutoff are distinct.
 // A year alone is sufficient only if every possible birthday gives the same answer.
@@ -87,6 +76,8 @@ export function entryReviews(state: State, event: string, start: string, team: b
 			.get(key)
 			?.map((e) => e.id)
 			.toSorted();
+	// One digest per affected delegation. Order of offline merges must not matter.
+	const digests = new Map<string, string>();
 	const issuer = code(policy.issuer ?? '');
 	const rounds = version(keyOf('rounds', event));
 	return entries.flatMap((entry) => {
@@ -95,8 +86,13 @@ export function entryReviews(state: State, event: string, start: string, team: b
 			policy.host && nation === code(policy.host)
 				? (policy.hostLimit ?? policy.perNation)
 				: policy.perNation;
-		const group = groups.get(nation) ?? [];
+		let group = groups.get(nation) ?? [];
 		const over = !!quota && group.length > quota;
+		if (over && !digests.has(nation)) {
+			group = group.toSorted();
+			groups.set(nation, group);
+			digests.set(nation, sha256Hex(JSON.stringify(group)));
+		}
 		const members = people.get(entry.id) ?? [];
 		const roster = team && members.length ? members : [entry];
 		const empty = team && !members.length;
@@ -105,7 +101,9 @@ export function entryReviews(state: State, event: string, start: string, team: b
 			const id = team && !empty ? person.id : 'self';
 			const participant = team && !empty ? version(keyOf('member', event, entry.id, id)) : owner;
 			const issues: Issue[] = [];
-			if (quota && !/^[A-Z]{3}$/.test(nation)) issues.push('nation');
+			let licence = person.licence;
+			if ((policy.perNation || policy.hostLimit) && !/^[A-Z]{3}$/.test(nation))
+				issues.push('nation');
 			else if (over) issues.push('perNation');
 			if (empty) {
 				if (policy.minAge || policy.under || policy.guardianUnder || issuer || policy.authorization)
@@ -121,27 +119,28 @@ export function entryReviews(state: State, event: string, start: string, team: b
 					const matches = keys.filter(
 						(k) => k.startsWith(issuer) && /^\d+$/.test(k.slice(issuer.length))
 					);
+					if (matches.length === 1) licence = matches[0] ?? licence;
 					issues.push(matches.length === 1 ? 'licence' : 'issuer');
 				}
 				if (policy.authorization) issues.push('authorization');
 			}
-			if (!issues.length) return [];
 			const key = keyOf('entryReview', event, entry.id, id);
-			const basis = JSON.stringify([
-				start,
-				policy,
-				owner,
-				participant,
-				over ? group.toSorted() : null,
-				issues
-			]);
-			const saved = get(state, 'entryReview', event, entry.id, id);
 			const conflict =
 				rounds?.length !== 1 ||
 				owner?.length !== 1 ||
 				participant?.length !== 1 ||
 				(state.get(key)?.length ?? 0) > 1;
-			const review = !conflict && saved?.basis === basis ? saved : undefined;
+			if (!issues.length && !conflict) return [];
+			const basisFor = (delegation: string | string[] | null) =>
+				JSON.stringify([start, policy, owner, participant, delegation, issues]);
+			const basis = basisFor(digests.get(nation) ?? null);
+			const saved = get(state, 'entryReview', event, entry.id, id);
+			// v0.1.510 stored the sorted IDs in place of the digest. Only compare that
+			// representation on a miss, and never write it back for new reviews.
+			const review =
+				!conflict && saved && (saved.basis === basis || (over && saved.basis === basisFor(group)))
+					? saved
+					: undefined;
 			return [
 				{
 					key,
@@ -153,6 +152,8 @@ export function entryReviews(state: State, event: string, start: string, team: b
 					review,
 					conflict,
 					empty,
+					club: person.club || entry.club,
+					licence,
 					nation,
 					quota,
 					total: group.length
@@ -165,7 +166,7 @@ export function entryReviews(state: State, event: string, start: string, team: b
 export type EntryReview = ReturnType<typeof entryReviews>[number];
 /** Keep the official and input revisions, never copy a date of birth or credential into this record. */
 export function reviewWrite(event: string, row: EntryReview, by: string | null, at: number) {
-	if (row.conflict || row.empty || (by !== null && !by.trim())) return;
+	if (row.conflict || row.issues.includes('roster') || (by !== null && !by.trim())) return;
 	return put(
 		'entryReview',
 		event,

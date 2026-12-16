@@ -475,3 +475,16 @@ export function federationNumber(entry: Credential, issuer: 'USA' | 'GBR') {
 	if (issuer === 'USA') return normalizeUsfaMemberNum(digits) ?? '';
 	return key ? digits : /^\d{3,8}$/.test(digits) ? digits : '';
 }
+
+/** Normalise full imported dates without guessing a day for year-only records. */
+export function fullDate(raw: string) {
+	const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
+	const local = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(raw);
+	const year = iso?.[1] ?? local?.[3],
+		month = iso?.[2] ?? local?.[2],
+		date = iso?.[3] ?? local?.[1];
+	if (!year || !month || !date) return;
+	const value = year + '-' + month.padStart(2, '0') + '-' + date.padStart(2, '0');
+	const parsed = new Date(value);
+	if (Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(value)) return value;
+}

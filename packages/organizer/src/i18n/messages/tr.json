@@ -1,4 +1,11 @@
 {
+	"checks_older": "{date} tarihinde {age} yaşında veya daha büyük",
+	"checks_dirty": "Kaydedilmemiş değişiklikler",
+	"checks_stale": "Kontroller başka yerde değişti. Güncel ayarları görmek için taslağı silin.",
+	"checks_replace": "Kontroller şablon ayarlarıyla değiştirilsin mi?",
+	"checks_custom": "Özel format",
+	"checks_below": "Asgari yaşın altında",
+	"checks_birth": "Doğum tarihini kontrol edin",
 	"entry_checks": "Kayıt kontrolleri",
 	"entry_setup_help": "Kullanılmayan alanları boş bırakın. Üst sınır için başka tarih seçmezseniz ilk günkü yaş esas alınır.",
 	"entry_checks_help": "Onaylamadan önce resmî kayıtları kontrol edin. Katılım ve kura değişmez.",

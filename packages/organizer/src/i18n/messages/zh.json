@@ -1,4 +1,11 @@
 {
+	"checks_older": "截至{date}已满{age}岁",
+	"checks_dirty": "未保存的更改",
+	"checks_stale": "其他设备已更改检查设置。放弃草稿以查看当前设置。",
+	"checks_replace": "用预设替换报名检查设置吗？",
+	"checks_custom": "自定义赛制",
+	"checks_below": "未达到最低年龄",
+	"checks_birth": "核对出生日期",
 	"entry_checks": "报名核查",
 	"entry_setup_help": "不需要核查的项目请留空。年龄以首日为准，年龄上限可另设截止日期。",
 	"entry_checks_help": "请在确认前核对官方记录。核查不会更改签到或抽签结果。",

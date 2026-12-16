@@ -1,4 +1,11 @@
 {
+	"checks_older": "{date} napján legalább {age} éves",
+	"checks_dirty": "Nem mentett módosítások",
+	"checks_stale": "Az ellenőrzések máshol módosultak. Az aktuális beállításokhoz vesse el a piszkozatot.",
+	"checks_replace": "Lecseréli az ellenőrzéseket a sablon beállításaira?",
+	"checks_custom": "Egyéni lebonyolítás",
+	"checks_below": "A korhatár alatt",
+	"checks_birth": "Ellenőrizze a születési dátumot",
 	"entry_checks": "Nevezések ellenőrzése",
 	"entry_setup_help": "A nem használt mezőket hagyja üresen. Az első napi életkor számít, kivéve ha külön dátumot ad meg a felső korhatárhoz.",
 	"entry_checks_help": "Megerősítés előtt ellenőrizze a hivatalos adatokat. A jelenlét és a sorsolás nem változik.",

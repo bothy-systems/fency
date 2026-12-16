@@ -10,7 +10,7 @@
 		type FormatPresetId,
 		type Round
 	} from '@fency/rules/competition';
-	import { TEAM_FORMAT_PRESETS } from '@fency/rules/team';
+	import { matchingTeamPreset, TEAM_FORMAT_PRESETS } from '@fency/rules/team';
 
 	let {
 		list,
@@ -29,22 +29,7 @@
 	} = $props();
 
 	const activePreset = $derived(matchingPreset(list, regulations));
-	const activeTeamPreset = $derived(
-		team
-			? (TEAM_FORMAT_PRESETS.find(
-					(p) =>
-						JSON.stringify(p.rounds) === JSON.stringify(list) &&
-						JSON.stringify(regulations.entryChecks) ===
-							JSON.stringify('entryChecks' in p ? p.entryChecks : undefined) &&
-						('policy' in p
-							? regulations.tacticalReturn &&
-								regulations.teamDraw?.band === p.policy.band &&
-								regulations.teamDraw.fixed === p.policy.fixed &&
-								!regulations.teamDraw.source
-							: !regulations.teamDraw && !regulations.tacticalReturn)
-				)?.id ?? null)
-			: null
-	);
+	const activeTeamPreset = $derived(team ? matchingTeamPreset(list, regulations) : null);
 	const countryCode = $derived(country.trim().toUpperCase());
 	let expanded = $state(false);
 	let query = $state('');
@@ -137,6 +122,19 @@
 		{/if}
 		{#if disabled}<span class="hint">{t('format_presets_locked')}</span>{/if}
 	</div>
+	{#if team ? !activeTeamPreset : !activePreset}
+		<p class="hint">
+			<strong>{t('checks_custom')}</strong> · {list
+				.map((r) =>
+					r.kind === 'pools'
+						? t('pools_d46fbd')
+						: r.kind === 'de'
+							? t('direct_elimination_0df0c0')
+							: t('format_badge_cut')
+				)
+				.join(' → ')}
+		</p>
+	{/if}
 	{#if !team && expanded}<input
 			type="search"
 			aria-label={t('ux_search')}
@@ -156,18 +154,7 @@
 					onclick={() =>
 						apply(
 							preset.rounds.map((r) => ({ ...r })),
-							'policy' in preset
-								? {
-										...LOCAL_RULES,
-										authority: 'FIE',
-										competitionClass: preset.id,
-										edition: '2026-08',
-										reportDays: 10,
-										entryChecks: preset.entryChecks,
-										tacticalReturn: true,
-										teamDraw: preset.policy
-									}
-								: LOCAL_RULES
+							preset.regulations
 						)}
 				>
 					<strong>{preset.label}</strong>
