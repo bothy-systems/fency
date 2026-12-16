@@ -388,7 +388,7 @@ test('t.50 and o.80 stage settings restrict the whole quarter and preserve the r
 	);
 });
 
-function medalTable(repechage?: 16) {
+function medalTable(repechage?: 16, placement?: 8) {
 	const desk = new Log('desk');
 	const ids = Array.from({ length: repechage ?? 8 }, (_, i) => 'id' + i);
 	for (const [i, id] of ids.entries()) {
@@ -401,7 +401,7 @@ function medalTable(repechage?: 16) {
 		});
 		desk.write(keys.present(event, id), true);
 	}
-	const spec = { third: true, ...(repechage && { repechage }) };
+	const spec = { third: true, ...(placement && { placement }), ...(repechage && { repechage }) };
 	desk.write(keys.rounds(event), [
 		{ kind: 'de', hits: 15, ...spec, quarterNeutral: true, judgesFrom: 4 }
 	]);
@@ -467,4 +467,71 @@ test('repêchage medal rounds draw and review judges and share semi-final neutra
 	assert.equal(drawTableReferees(table, [], { role: 'A', fromRound: 4 }).unfilled.length, 2);
 	const us = [{ ...refs[0]!, nation: 'USA' }];
 	assert.equal(drawTableReferees(table, us).unfilled.length, 2);
+});
+
+test('placement draws use the places at stake, reserve retained crews and count bronze once', () => {
+	const { advance, read } = medalTable(undefined, 8);
+	const refs = [{ id: 'r', label: 'Ref', nation: 'GER', club: '' }];
+	const first = read();
+	first.quarterNeutral = false;
+	const early = drawTableReferees(first, refs);
+	assert.ok(first.placements.length);
+	assert.ok(
+		first.placements.every((r) =>
+			r.bouts.every((b) => !early.writes.some((w) => w.place === b.place))
+		)
+	);
+	const semi = advance();
+	const side = semi.placements.find((r) => r.from === 5)!;
+	assert.equal(side.bouts.length, 2);
+	const medal = semi.tables.find((r) => r.size === 4)!.bouts[0]!;
+	const retained = side.bouts[0]!;
+	retained.where = { ...retained.where, time: '11:00', referee: 'Ref', official: 'r' };
+	medal.where = { ...medal.where, time: '11:00' };
+	const restricted = drawTableReferees(semi, refs, { fromRound: 4 });
+	assert.ok(restricted.unfilled.includes(medal.place));
+	assert.ok(!restricted.writes.some((w) => w.place === retained.place));
+	const table = advance();
+	const places = table.placements
+		.flatMap((r) => r.bouts)
+		.filter((b) => !b.winner)
+		.map((b) => b.place);
+	assert.equal(places.length, 3);
+	const review = crewReview(table, refs, 8);
+	assert.deepEqual(
+		review.filter((n) => n.role === 'A' && places.includes(n.place)).map((n) => n.place),
+		[table.third!.place, table.third!.place]
+	);
+	const video = drawTableReferees(table, refs, { role: 'V', fromRound: 8 });
+	assert.deepEqual(
+		video.writes.filter((w) => places.includes(w.place)).map((w) => w.place),
+		places
+	);
+	assert.equal(drawTableReferees(table, refs, { role: 'V', fromRound: 2 }).writes.length, 1);
+});
+
+test('intermediate repêchage crews are reviewed and drawn only for resolved bouts', () => {
+	const { advance } = medalTable(16);
+	const refs = [{ id: 'r', label: 'Ref', nation: 'GER', club: '' }];
+	for (let round = 1; round <= 2; round++) {
+		const table = advance();
+		const ready = table.ready.filter((b) => b.key.startsWith('r/')).map((b) => b.place);
+		assert.equal(ready.length, 4);
+		const places = new Set(table.repechage.flatMap((r) => r.bouts.map((b) => b.place)));
+		const review = crewReview(table, refs, 8);
+		assert.deepEqual(
+			review.filter((n) => n.role === 'V' && places.has(n.place)).map((n) => n.place),
+			ready
+		);
+		const draw = drawTableReferees(table, refs, { role: 'V', fromRound: 8 });
+		assert.deepEqual(
+			draw.writes.filter((w) => places.has(w.place)).map((w) => w.place),
+			ready
+		);
+		assert.ok(
+			!drawTableReferees(table, [{ ...refs[0]!, nation: 'ITA' }]).writes.some((w) =>
+				places.has(w.place)
+			)
+		);
+	}
 });

@@ -257,7 +257,7 @@ export type RefereeDrawEntry = {
 
 /**
  * Proposes a random referee draw across incomplete or complete DE
- * tables (T256, T128, T64, ... Final, plus 3rd-place bout if present), supporting Principal (`P`),
+ * tables (including repêchage, medal and placement rounds), supporting Principal (`P`),
  * Video (`V`), and Assistant (`A`, up to 2 per bout) slots for full 4-referee crews.
  *
  * FIE Technical Rules (August 2026), t.50.3–7 and t.51. This per-bout proposal
@@ -340,7 +340,7 @@ export function drawTableReferees(
 			const outsideDraw =
 				round.size < through ||
 				round.size > fromRound ||
-				(fields.has(bout.place) && (!bout.top || !bout.bottom));
+				((round.sideDraw || fields.has(bout.place)) && (!bout.top || !bout.bottom));
 			const keepPrincipal = role !== 'P' || onlyUnassigned || outsideDraw;
 			const principal = officialId(bout.where, pool);
 			if (keepPrincipal && principal) book(principal, startMin);
@@ -405,7 +405,7 @@ export function drawTableReferees(
 		if (round.size < through || round.size > fromRound) continue;
 		const isFinals = preferCategoryInFinals && round.size <= 8;
 		for (const bout of round.bouts) {
-			if (fields.has(bout.place) && (!bout.top || !bout.bottom)) continue;
+			if ((round.sideDraw || fields.has(bout.place)) && (!bout.top || !bout.bottom)) continue;
 			if (bout.bye || bout.winner) continue;
 			const startMin = scheduledMinute(bout.where, options.defaultDate);
 			const existingAssistants = bout.where.assistants ?? [];

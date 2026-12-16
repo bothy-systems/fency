@@ -385,12 +385,29 @@ const teamClubMap = (state: State, event?: string): Map<string, Set<string>> => 
 	return out;
 };
 
-/** Medal rounds follow the repêchage in a separate bracket. Bronze uses the T4 threshold. */
+/** Crew thresholds follow the places at stake. A 5th-place decider belongs
+ * to the last eight, not the gold final. Bronze is already in placements.
+ * Keep the actual bracket width separate for the t.50 neutrality check. */
 export function crewRounds(table: DrawnTableau) {
 	return [
-		...table.tables,
-		...table.final,
-		...(table.third ? [{ size: 4, bouts: [table.third] }] : [])
+		...[...table.tables, ...table.final].map(({ size, bouts }) => ({
+			size,
+			bouts,
+			sideDraw: false,
+			bracketSize: size
+		})),
+		...table.repechage.map(({ size, bouts }) => ({
+			size,
+			bouts,
+			sideDraw: true,
+			bracketSize: size
+		})),
+		...table.placements.map(({ size, to, bouts }) => ({
+			size: 2 ** Math.ceil(Math.log2(to)),
+			bouts,
+			sideDraw: true,
+			bracketSize: size
+		}))
 	];
 }
 
@@ -407,7 +424,7 @@ export function principalFields(table: DrawnTableau) {
 	if (!table.quarterNeutral) return fields;
 	const semis = (table.final.length ? table.final : table.tables).find((r) => r.size === 4);
 	for (const round of crewRounds(table)) {
-		const width = Math.max(1, round.size <= 4 ? round.bouts.length : round.size / 8);
+		const width = Math.max(1, round.bracketSize <= 4 ? round.bouts.length : round.bracketSize / 8);
 		for (let i = 0; i < round.bouts.length; i += width) {
 			const group = round.bouts.slice(i, i + width);
 			const participants = round.size <= 4 && semis ? semis.bouts : group;
