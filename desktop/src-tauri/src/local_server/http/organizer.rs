@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::diag;
 use crate::local_server::auth::{
-    Role, Session, entry_id_allowed, is_valid_entry, key_allowed, redact_dob,
+    Role, Session, entry_id_allowed, is_valid_entry, key_allowed, staff_entry,
 };
 use crate::local_server::http::{
     LocalServerSignal, LocalServerState, MAX_EXCHANGE_ENTRIES, authenticate_headers, new_uuid_v4,
@@ -499,7 +499,7 @@ fn handle_exchange(
     let next = store.len();
     let mut entries = store.entries_after(body.after);
     if redact {
-        entries = entries.into_iter().map(redact_dob).collect();
+        entries = entries.into_iter().filter_map(staff_entry).collect();
     }
     let events = store.meta.event_ids();
     drop(store);

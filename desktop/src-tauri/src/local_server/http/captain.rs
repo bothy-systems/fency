@@ -11,7 +11,7 @@ use std::sync::Arc;
 use crate::diag;
 use crate::local_server::auth::{
     Role, captain_key_allowed, captain_session_matches_teams, entry_id_allowed, is_valid_entry,
-    normalize_code, redact_dob, resolve_log_state,
+    normalize_code, resolve_log_state, staff_entry,
 };
 use crate::local_server::http::organizer::ExchangeRequest;
 use crate::local_server::http::{
@@ -263,7 +263,7 @@ pub(super) async fn captain_log_exchange(
         let entries: Vec<Entry> = store
             .entries_after(body.after)
             .into_iter()
-            .map(redact_dob)
+            .filter_map(staff_entry)
             .collect();
         let events = store.meta.event_ids();
         drop(store);

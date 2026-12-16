@@ -10,6 +10,7 @@
 		height = $bindable(0),
 		competitionId,
 		parts,
+		medicalActive,
 		showing,
 		ready,
 		connected,
@@ -25,6 +26,7 @@
 		height?: number;
 		competitionId: string;
 		parts: [string, string][];
+		medicalActive: boolean;
 		showing: string;
 		ready: boolean;
 		connected: boolean;
@@ -80,6 +82,8 @@
 			{#each parts as [name, label] (name)}
 				<a
 					href="#{name}"
+					class:medical={medicalActive && name === 'cards'}
+					title={medicalActive && name === 'cards' ? t('incident_medical') : undefined}
 					aria-current={showing === name ? 'page' : undefined}
 					onclick={() => onselect(name)}><span data-tab-label={label}>{label}</span></a
 				>
@@ -132,6 +136,19 @@
 </div>
 
 <style>
+	.medical {
+		position: relative;
+	}
+	.medical::before {
+		content: '';
+		position: absolute;
+		inset-inline-end: 2px;
+		top: 0.6rem;
+		width: 0.42rem;
+		height: 0.42rem;
+		background: var(--accent);
+	}
+
 	@media (max-width: 48rem) {
 		.bar .browse-tabs {
 			mask-image: linear-gradient(to var(--inline-end, right), #000 80%, transparent);

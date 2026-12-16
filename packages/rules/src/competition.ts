@@ -283,6 +283,16 @@ export function explain(state: State, event: string, key: string) {
 				what: `whether ${who(last)} is here`,
 				says: says(kind, (set) => (set ? 'here' : 'not here'), 'not here')
 			};
+		case 'incident':
+			return {
+				what: 'an official decision',
+				says: says(
+					kind,
+					(r) =>
+						[r.by, r.at, r.kind, r.voided ? 'void' : r.end?.outcome].filter(Boolean).join(' · '),
+					'no decision'
+				)
+			};
 		case 'out':
 			return {
 				what: `whether ${who(last)} is out of their pool`,
@@ -739,6 +749,7 @@ const seniorRules = (competitionClass: string): Regulations => ({
 	poolPCards: false,
 	cardGuide: standardGuide(),
 	reportDays: 10,
+	medicalMinutes: 5,
 	exclusionPolicy: 'points'
 });
 
@@ -1026,6 +1037,7 @@ export function matchingPreset(list: Round[], regulations?: Regulations): Format
 				(regulations.poolPCards ?? true) !== (policy.poolPCards ?? true) ||
 				JSON.stringify(regulations.cardGuide ?? standardGuide()) !==
 					JSON.stringify(policy.cardGuide ?? standardGuide()) ||
+				(regulations.medicalMinutes ?? 5) !== (policy.medicalMinutes ?? 5) ||
 				(regulations.reportDays ?? 0) !== (policy.reportDays ?? 0) ||
 				(regulations.eliminationOrder ?? 'draw') !== (policy.eliminationOrder ?? 'draw') ||
 				(regulations.exclusionPolicy ?? 'vacancy') !== (policy.exclusionPolicy ?? 'vacancy'))
@@ -1257,6 +1269,72 @@ export function reportDue(card: Card, days: number | undefined) {
 	if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== card.issued) return;
 	date.setUTCDate(date.getUTCDate() + days);
 	if (Number.isFinite(date.getTime())) return date.toISOString().slice(0, 10);
+}
+
+/** Technical t.45.1–2. The clock starts at medical intervention. Its expiry
+ * is a prompt for an official decision and never determines the result.
+ * Store the limit and local day at the start, even if the format changes. */
+type Incident = Kept<'incident'>;
+export function incidents(state: State, event: string) {
+	const prefix = keyOf('incident', event, '');
+	const rows = [];
+	for (const [key, entries] of state) {
+		if (!key.startsWith(prefix)) continue;
+		const id = key.slice(prefix.length);
+		const item = get(state, 'incident', event, id);
+		if (!item || !entries[0]) continue;
+		rows.push({ id, version: entries[0].id, conflict: entries.length > 1, item });
+	}
+	return rows.toSorted((a, b) => b.item.started - a.item.started || a.id.localeCompare(b.id));
+}
+export function medicalStatus(rows: ReturnType<typeof incidents>, fencer: string, day: string) {
+	const prior = rows.filter(
+		({ item }) => item.fencer === fencer && item.kind === 'medical' && !item.voided
+	);
+	return {
+		active: prior.some(({ item }) => !item.end),
+		repeat: prior.some(({ item }) => item.day === day)
+	};
+}
+export function recordIncident(
+	state: State,
+	event: string,
+	id: string,
+	details: Pick<Incident, 'kind' | 'fencer' | 'day' | 'at' | 'boutId' | 'by'>,
+	now: number,
+	differentReason = false
+) {
+	if (
+		!details.by.trim() ||
+		!details.fencer ||
+		!id ||
+		state.has(keyOf('incident', event, id)) ||
+		(!details.boutId && details.kind !== 'absent')
+	)
+		return;
+	const item: Incident = { ...details, by: details.by.trim(), started: now };
+	if (item.kind === 'medical') {
+		const { active, repeat } = medicalStatus(incidents(state, event), item.fencer, item.day);
+		if (active || (repeat && !differentReason)) return;
+		if (repeat) item.differentReason = true;
+		item.limit = (eventRegulations(state, event).medicalMinutes ?? 5) * 60;
+	}
+	return put('incident', event, id, item);
+}
+export function resolveIncident(
+	state: State,
+	event: string,
+	id: string,
+	version: string,
+	outcome: 'resumed' | 'unable' | 'void',
+	now: number
+) {
+	const current = state.get(keyOf('incident', event, id));
+	const item = get(state, 'incident', event, id);
+	if (!item || item.voided || current?.length !== 1 || current[0]?.id !== version) return;
+	if (outcome === 'void') return put('incident', event, id, { ...item, voided: now });
+	if (item.kind !== 'medical' || item.end) return;
+	return put('incident', event, id, { ...item, end: { outcome, at: now } });
 }
 
 /** The cards given in an event, in the order they were, each with its fencer's name. */

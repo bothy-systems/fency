@@ -691,9 +691,17 @@ pub fn captain_key_allowed(
     false
 }
 
+/// Never send organizer decisions to staff or captain devices.
+pub fn staff_entry(entry: Entry) -> Option<Entry> {
+    if entry.key.split('/').nth(2) == Some("incident") {
+        return None;
+    }
+    Some(redact_dob(entry))
+}
+
 /// Redacts sensitive fields (`dob` from `fencer/*` and `member/*`, and `captainCode` from
 /// `team/*`) before returning log entries to non-organizer roles.
-pub fn redact_dob(mut entry: Entry) -> Entry {
+fn redact_dob(mut entry: Entry) -> Entry {
     if is_event_kind(&entry.key, &["fencer", "member"])
         && let Value::Object(ref mut map) = entry.value
     {
@@ -773,7 +781,12 @@ mod tests {
             replaces: vec![],
             at: now_iso(),
         };
-        let redacted = redact_dob(fencer_entry);
+        let decision = Entry {
+            key: format!("event/{ev}/incident/m1"),
+            ..fencer_entry.clone()
+        };
+        assert!(staff_entry(decision).is_none());
+        let redacted = staff_entry(fencer_entry).unwrap();
         assert!(redacted.value.get("dob").is_none());
         assert_eq!(redacted.value.get("given"), Some(&json!("Alice")));
 

@@ -558,6 +558,7 @@ const regulationReader = shape(
 		poolPCards: flag,
 		cardGuide,
 		reportDays: count,
+		medicalMinutes: count,
 		eliminationOrder: either('draw', 'preLot'),
 		exclusionPolicy: either('vacancy', 'points')
 	}
@@ -721,6 +722,27 @@ const KINDS = {
 	de: {
 		key: (seeding: string, bout: string) => `de/${seeding}/${bout}`,
 		read: shape({ fencers: pair(text), hits: orNull(pair(count)), winner: side }, { out })
+	},
+	// Operational decisions only. No clinical notes or diagnosis in the shared log.
+	incident: {
+		key: (id: string) => `incident/${id}`,
+		read: shape(
+			{
+				kind: either('medical', 'confirmed', 'changed', 'absent'),
+				fencer: text,
+				by: text,
+				day: text,
+				started: count,
+				at: text,
+				boutId: text
+			},
+			{
+				limit: count,
+				differentReason: flag,
+				voided: count,
+				end: shape({ outcome: either('resumed', 'unable'), at: count }, {})
+			}
+		)
 	},
 	card: {
 		key: (card: string) => `card/${card}`,

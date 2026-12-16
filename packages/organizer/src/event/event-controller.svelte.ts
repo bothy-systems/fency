@@ -2,6 +2,7 @@ import type { ChangeLine } from '@fency/design/ui';
 // Reactive projections and typed event commands for EventPage.
 import {
 	cards,
+	incidents,
 	conflicts,
 	fencers,
 	get,
@@ -122,6 +123,7 @@ export function createEventController(
 	const list = $derived(plan(session.log, eventId));
 	const summary = $derived(stageSummary(eventStages));
 	const progression = $derived(stageProgression(eventStages, present));
+	const decisions = $derived(incidents(session.log, eventId));
 	const given = $derived(cards(session.log, eventId));
 	const working = $derived(data.referees.filter((referee) => referee.here));
 	const absent = $derived(data.referees.filter((referee) => !referee.here));
@@ -145,7 +147,7 @@ export function createEventController(
 		eventParts(
 			organizer.i18n.t,
 			eventStages,
-			present.length > 0,
+			present.length > 0 || decisions.length > 0,
 			isSparring
 				? sparringList.length > 0
 				: Boolean(results) && (results?.places.length ?? 0) + (results?.unplaced.length ?? 0) > 0,
@@ -537,6 +539,9 @@ export function createEventController(
 				const at = locations.get(c.boutId);
 				return at ? [{ ...c, at }] : [];
 			});
+		},
+		get decisions() {
+			return decisions;
 		},
 		get activeBouts() {
 			return activeBouts;

@@ -307,6 +307,7 @@ export function undoLabel(
 		else if (kind === 'targets') subject = t('team_col_target');
 		else if (kind === 'seeding') subject = t('sort_by_seeding');
 		else if (kind === 'rankings') subject = t('rankings_title');
+		else if (kind === 'incident') subject = t('incident_title');
 		else if (kind === 'card') {
 			const name =
 				cards.find((card) => card.id === key.split('/').at(-1))?.name ??

@@ -10,6 +10,7 @@
 	const { path: pagePath, title, dates, t } = useI18n();
 	import { useOrganizer } from '../organizer.ts';
 	import { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+	import Decisions from './Decisions.svelte';
 	import Cards from './Cards.svelte';
 	import Derive from './Derive.svelte';
 	import Elimination from './Elimination.svelte';
@@ -250,6 +251,9 @@
 		bind:height={barHeight}
 		competitionId={data.competition.id}
 		parts={ctrl.parts}
+		medicalActive={ctrl.decisions.some(
+			({ item }) => item.kind === 'medical' && !item.end && !item.voided
+		)}
 		showing={ctrl.showing}
 		ready={session.ready}
 		connected={session.connected}
@@ -514,19 +518,34 @@
 			</section>
 		{/if}
 	{/each}
-	{#if ctrl.present.length}
+	{#if ctrl.present.length || ctrl.decisions.length}
 		<section aria-labelledby="cards" class:away={ctrl.away('cards')}>
-			<Cards
-				regulations={ctrl.regulations}
-				follow={ctrl.followCard}
-				given={ctrl.given}
-				excluded={ctrl.summary.excluded}
-				present={ctrl.present}
-				bouts={ctrl.activeBouts}
-				exclude={ctrl.exclude}
-				note={ctrl.recordCard}
-				back={ctrl.removeCard}
-			/>
+			<h2 id="cards" class="ranked tab-heading">{t('cards_a52fcb')}</h2>
+			{#key ctrl.eventId}
+				<Decisions
+					log={session.log}
+					event={ctrl.eventId}
+					team={ctrl.isTeam}
+					entered={ctrl.entered}
+					bouts={ctrl.activeBouts}
+					rows={ctrl.decisions}
+					newId={ctrl.newId}
+					write={ctrl.write}
+				/>
+			{/key}
+			{#if ctrl.present.length}
+				<Cards
+					regulations={ctrl.regulations}
+					follow={ctrl.followCard}
+					given={ctrl.given}
+					excluded={ctrl.summary.excluded}
+					present={ctrl.present}
+					bouts={ctrl.activeBouts}
+					exclude={ctrl.exclude}
+					note={ctrl.recordCard}
+					back={ctrl.removeCard}
+				/>
+			{/if}
 		</section>
 	{/if}
 

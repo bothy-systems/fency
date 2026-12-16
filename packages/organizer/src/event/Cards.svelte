@@ -95,7 +95,6 @@
 	}
 </script>
 
-<h2 id="cards" class="ranked tab-heading">{t('cards_a52fcb')}</h2>
 <div class="work-section discipline">
 	{#each given.filter((one) => one.colour === 'black' && one.appeal !== 'overturned' && !excluded.has(one.fencer)) as one (one.id)}
 		<div class="error">
