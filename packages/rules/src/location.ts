@@ -91,7 +91,8 @@ export function locationOf(row: Located, locale = 'en-GB') {
 				'sv',
 				'da',
 				'nb',
-				'bg'
+				'bg',
+				'fi'
 			].map((lang) => new Intl.DisplayNames([lang], { type: 'region' }).of(iso) ?? '')
 		].map(same)
 	);

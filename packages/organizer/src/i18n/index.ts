@@ -9,21 +9,22 @@ export type OrganizerMessages = typeof en;
 export const organizerEnglish = en;
 
 export const organizerLoaders: Record<ExtraLocale, () => Promise<Catalogue>> = {
-	es: async () => (await import('./messages/es.json', { with: { type: 'json' } })).default,
-	fr: async () => (await import('./messages/fr.json', { with: { type: 'json' } })).default,
-	it: async () => (await import('./messages/it.json', { with: { type: 'json' } })).default,
-	ja: async () => (await import('./messages/ja.json', { with: { type: 'json' } })).default,
-	de: async () => (await import('./messages/de.json', { with: { type: 'json' } })).default,
-	nl: async () => (await import('./messages/nl.json', { with: { type: 'json' } })).default,
-	hu: async () => (await import('./messages/hu.json', { with: { type: 'json' } })).default,
-	pt: async () => (await import('./messages/pt.json', { with: { type: 'json' } })).default,
-	zh: async () => (await import('./messages/zh.json', { with: { type: 'json' } })).default,
-	pl: async () => (await import('./messages/pl.json', { with: { type: 'json' } })).default,
-	ru: async () => (await import('./messages/ru.json', { with: { type: 'json' } })).default,
-	sv: async () => (await import('./messages/sv.json', { with: { type: 'json' } })).default,
-	da: async () => (await import('./messages/da.json', { with: { type: 'json' } })).default,
-	nb: async () => (await import('./messages/nb.json', { with: { type: 'json' } })).default,
-	bg: async () => (await import('./messages/bg.json', { with: { type: 'json' } })).default
+	es: async () => (await import('./messages/es.json')).default,
+	fr: async () => (await import('./messages/fr.json')).default,
+	it: async () => (await import('./messages/it.json')).default,
+	ja: async () => (await import('./messages/ja.json')).default,
+	de: async () => (await import('./messages/de.json')).default,
+	nl: async () => (await import('./messages/nl.json')).default,
+	hu: async () => (await import('./messages/hu.json')).default,
+	pt: async () => (await import('./messages/pt.json')).default,
+	zh: async () => (await import('./messages/zh.json')).default,
+	pl: async () => (await import('./messages/pl.json')).default,
+	ru: async () => (await import('./messages/ru.json')).default,
+	sv: async () => (await import('./messages/sv.json')).default,
+	da: async () => (await import('./messages/da.json')).default,
+	nb: async () => (await import('./messages/nb.json')).default,
+	bg: async () => (await import('./messages/bg.json')).default,
+	fi: async () => (await import('./messages/fi.json')).default
 };
 
 const { loadLocale, provideI18n } = defineI18n(en, organizerLoaders);
