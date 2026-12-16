@@ -559,6 +559,20 @@ const regulationReader = shape(
 		cardGuide,
 		reportDays: count,
 		medicalMinutes: count,
+		entryChecks: shape(
+			{},
+			{
+				minAge: count,
+				under: count,
+				cutoff: text,
+				guardianUnder: count,
+				issuer: text,
+				authorization: flag,
+				perNation: count,
+				host: text,
+				hostLimit: count
+			}
+		),
 		eliminationOrder: either('draw', 'preLot'),
 		exclusionPolicy: either('vacancy', 'points')
 	}
@@ -722,6 +736,10 @@ const KINDS = {
 	de: {
 		key: (seeding: string, bout: string) => `de/${seeding}/${bout}`,
 		read: shape({ fencers: pair(text), hits: orNull(pair(count)), winner: side }, { out })
+	},
+	entryReview: {
+		key: (entry: string, member: string) => `entryReview/${entry}/${member}`,
+		read: shape({ basis: text, by: text, at: count }, {})
 	},
 	// Operational decisions only. No clinical notes or diagnosis in the shared log.
 	incident: {

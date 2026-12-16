@@ -14,6 +14,7 @@
 		type Regulations,
 		type Round
 	} from '@fency/rules/competition';
+	import EntryPolicy from './EntryPolicy.svelte';
 	import FormatPresets from './FormatPresets.svelte';
 	import FormatStage from './FormatStage.svelte';
 
@@ -89,6 +90,11 @@
 
 <FormatPresets {list} {regulations} {team} {country} disabled={anyDrawn} apply={reshape} />
 
+{#key JSON.stringify(regulations.entryChecks)}<EntryPolicy
+		policy={regulations.entryChecks}
+		locked={anyDrawn}
+		save={(entryChecks) => reshape(list, { ...regulations, entryChecks })}
+	/>{/key}
 <div class="pipeline" role="region" aria-labelledby="format-stages-heading">
 	<h3 id="format-stages-heading" class="subhead">{t('format_stages_heading')}</h3>
 

@@ -34,6 +34,8 @@
 			? (TEAM_FORMAT_PRESETS.find(
 					(p) =>
 						JSON.stringify(p.rounds) === JSON.stringify(list) &&
+						JSON.stringify(regulations.entryChecks) ===
+							JSON.stringify('entryChecks' in p ? p.entryChecks : undefined) &&
 						('policy' in p
 							? regulations.tacticalReturn &&
 								regulations.teamDraw?.band === p.policy.band &&
@@ -161,6 +163,7 @@
 										competitionClass: preset.id,
 										edition: '2026-08',
 										reportDays: 10,
+										entryChecks: preset.entryChecks,
 										tacticalReturn: true,
 										teamDraw: preset.policy
 									}

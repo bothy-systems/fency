@@ -283,6 +283,14 @@ export function explain(state: State, event: string, key: string) {
 				what: `whether ${who(last)} is here`,
 				says: says(kind, (set) => (set ? 'here' : 'not here'), 'not here')
 			};
+		case 'entryReview': {
+			const entry = rest[0] ?? '';
+			const person = get(state, 'member', event, entry, last);
+			return {
+				what: 'entry review for ' + (person ? written(person) + ' · ' : '') + who(entry),
+				says: says(kind, (r) => r.by + ' · ' + new Date(r.at).toLocaleString(), 'review pending')
+			};
+		}
 		case 'incident':
 			for (const memberKey of state.keys()) {
 				if (!memberKey.startsWith(`event/${event}/member/`)) continue;
@@ -770,6 +778,8 @@ const seniorRules = (competitionClass: string): Regulations => ({
 	cardGuide: standardGuide(),
 	reportDays: 10,
 	medicalMinutes: 5,
+	// o.29, o.61.6 and o.62. Hosts and pool completion are reviewed exceptions.
+	entryChecks: { minAge: 13, issuer: 'FIE', authorization: true, perNation: 12 },
 	exclusionPolicy: 'points'
 });
 
@@ -1057,6 +1067,7 @@ export function matchingPreset(list: Round[], regulations?: Regulations): Format
 				(regulations.poolPCards ?? true) !== (policy.poolPCards ?? true) ||
 				JSON.stringify(regulations.cardGuide ?? standardGuide()) !==
 					JSON.stringify(policy.cardGuide ?? standardGuide()) ||
+				JSON.stringify(regulations.entryChecks) !== JSON.stringify(policy.entryChecks) ||
 				(regulations.medicalMinutes ?? 5) !== (policy.medicalMinutes ?? 5) ||
 				(regulations.reportDays ?? 0) !== (policy.reportDays ?? 0) ||
 				(regulations.eliminationOrder ?? 'draw') !== (policy.eliminationOrder ?? 'draw') ||

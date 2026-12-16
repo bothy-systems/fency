@@ -21,6 +21,7 @@
 	import { focusUndoneScore, keepScoreVisible } from './score-navigation.ts';
 	import { focusTask, readiness, redrawMessage, resumesWork } from './readiness.ts';
 	import EventActions from './EventActions.svelte';
+	import EntryReview from './EntryReview.svelte';
 	import EventBar from './EventBar.svelte';
 
 	import Format from './Format.svelte';
@@ -305,6 +306,16 @@
 	{#if ctrl.results?.final}{@render outcome()}{/if}
 
 	<section aria-labelledby="entries" class:away={ctrl.away('entries')}>
+		{#if session.ready && ctrl.regulations.entryChecks}
+			{#key ctrl.eventId}<EntryReview
+					log={session.log}
+					event={ctrl.eventId}
+					start={data.competition.starts}
+					team={ctrl.isTeam}
+					policy={ctrl.regulations.entryChecks}
+					write={ctrl.write}
+				/>{/key}
+		{/if}
 		{#if ctrl.isTeam}
 			<TeamEntries
 				competitionId={data.competition.id}
@@ -361,14 +372,14 @@
 		</section>
 	{:else}
 		<section aria-labelledby="format" class:away={ctrl.away('format')}>
-			<Format
-				regulations={ctrl.regulations}
-				list={ctrl.list}
-				eventStages={ctrl.eventStages}
-				team={ctrl.isTeam}
-				country={data.competition.country ?? ''}
-				reshape={ctrl.reshape}
-			/>
+			{#key ctrl.eventId}<Format
+					regulations={ctrl.regulations}
+					list={ctrl.list}
+					eventStages={ctrl.eventStages}
+					team={ctrl.isTeam}
+					country={data.competition.country ?? ''}
+					reshape={ctrl.reshape}
+				/>{/key}
 		</section>
 	{/if}
 

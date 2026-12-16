@@ -279,15 +279,19 @@ export const WINTON_LEAGUE_CONFIG: LeagueConfig = {
 /** Default tournament rounds for a new FIE 45-touch team event: straight DE to 45, places 1–8 fenced. */
 export const DEFAULT_TEAM_ROUNDS = [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }];
 
+// Organisation o.29, o.41.3, o.57, o.61.6. The delegation limit counts teams.
+const internationalTeamChecks = { minAge: 13, issuer: 'FIE', authorization: true, perNation: 1 };
 export const TEAM_FORMAT_PRESETS = [
 	{
 		id: 'team_world_cup',
+		entryChecks: internationalTeamChecks,
 		label: 'FIE World Cup',
 		policy: { fixed: 4, band: 2 },
 		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
 	},
 	{
 		id: 'team_worlds',
+		entryChecks: internationalTeamChecks,
 		label: 'FIE World Championships',
 		policy: { fixed: 0, band: 1 },
 		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]

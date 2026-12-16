@@ -693,7 +693,7 @@ pub fn captain_key_allowed(
 
 /// Never send organizer decisions to staff or captain devices.
 pub fn staff_entry(entry: Entry) -> Option<Entry> {
-    if entry.key.split('/').nth(2) == Some("incident") {
+    if matches!(entry.key.split('/').nth(2), Some("incident" | "entryReview")) {
         return None;
     }
     Some(redact_dob(entry))
@@ -786,6 +786,11 @@ mod tests {
             ..fencer_entry.clone()
         };
         assert!(staff_entry(decision).is_none());
+        let review = Entry {
+            key: format!("event/{ev}/entryReview/a/self"),
+            ..fencer_entry.clone()
+        };
+        assert!(staff_entry(review).is_none());
         let redacted = staff_entry(fencer_entry).unwrap();
         assert!(redacted.value.get("dob").is_none());
         assert_eq!(redacted.value.get("given"), Some(&json!("Alice")));
