@@ -11,6 +11,8 @@
 	"incident_resumed": "再開",
 	"incident_unable": "続行不可",
 	"incident_void": "誤記録",
+	"incident_clock": "端末の時計を確認してください。前回の記録より早い時刻です。",
+	"incident_overlap": "休憩が重複しています。誤った記録を入力ミスとしてマークしてください。",
 	"incident_review": "続行前に矛盾する判定を確認してください。",
 	"incident_help": "記録のみ。得点や棄権は別途更新してください。",
 	"scan_checkin": "カードをスキャン",

@@ -284,12 +284,32 @@ export function explain(state: State, event: string, key: string) {
 				says: says(kind, (set) => (set ? 'here' : 'not here'), 'not here')
 			};
 		case 'incident':
+			for (const memberKey of state.keys()) {
+				if (!memberKey.startsWith(`event/${event}/member/`)) continue;
+				const [, , , team, member] = memberKey.split('/');
+				if (!team || !member) continue;
+				const details = get(state, 'member', event, team, member);
+				if (details)
+					named.set(JSON.stringify([team, member]), written(details) + ' · ' + who(team));
+			}
 			return {
 				what: 'an official decision',
 				says: says(
 					kind,
 					(r) =>
-						[r.by, r.at, r.kind, r.voided ? 'void' : r.end?.outcome].filter(Boolean).join(' · '),
+						[
+							who(r.fencer),
+							r.by,
+							r.at,
+							r.kind,
+							new Date(r.started).toLocaleString(),
+							r.end && r.end.outcome,
+							r.end && new Date(r.end.at).toLocaleString(),
+							r.end && (r.end.at - r.started) / 1000 + ' s',
+							r.voided !== undefined && 'void · ' + new Date(r.voided).toLocaleString()
+						]
+							.filter(Boolean)
+							.join(' · '),
 					'no decision'
 				)
 			};
@@ -1283,16 +1303,31 @@ export function incidents(state: State, event: string) {
 		const id = key.slice(prefix.length);
 		const item = get(state, 'incident', event, id);
 		if (!item || !entries[0]) continue;
-		rows.push({ id, version: entries[0].id, conflict: entries.length > 1, item });
+		rows.push({ id, version: entries[0].id, conflict: entries.length > 1, overlap: false, item });
+	}
+	// Different offline desks allocate independent ids, so key conflicts alone
+	// cannot catch two records covering the same intervention.
+	const latestEnd = new Map<string, (typeof rows)[number]>();
+	for (const row of rows.toSorted((a, b) => a.item.started - b.item.started)) {
+		const { item } = row;
+		if (item.kind !== 'medical' || item.voided !== undefined || row.conflict) continue;
+		const previous = latestEnd.get(item.fencer);
+		const end = previous?.item.end?.at ?? Infinity;
+		if (previous && end > item.started) {
+			row.overlap = true;
+			previous.overlap = true;
+		}
+		if (!previous || (item.end?.at ?? Infinity) > end) latestEnd.set(item.fencer, row);
 	}
 	return rows.toSorted((a, b) => b.item.started - a.item.started || a.id.localeCompare(b.id));
 }
 export function medicalStatus(rows: ReturnType<typeof incidents>, fencer: string, day: string) {
 	const prior = rows.filter(
-		({ item }) => item.fencer === fencer && item.kind === 'medical' && !item.voided
+		({ item, conflict }) =>
+			item.fencer === fencer && item.kind === 'medical' && (conflict || item.voided === undefined)
 	);
 	return {
-		active: prior.some(({ item }) => !item.end),
+		active: prior.some(({ item, conflict, overlap }) => conflict || overlap || !item.end),
 		repeat: prior.some(({ item }) => item.day === day)
 	};
 }
@@ -1314,7 +1349,19 @@ export function recordIncident(
 		return;
 	const item: Incident = { ...details, by: details.by.trim(), started: now };
 	if (item.kind === 'medical') {
-		const { active, repeat } = medicalStatus(incidents(state, event), item.fencer, item.day);
+		const rows = incidents(state, event);
+		if (
+			rows.some(
+				({ item: prior }) =>
+					prior.kind === 'medical' &&
+					prior.fencer === item.fencer &&
+					prior.voided === undefined &&
+					prior.end &&
+					prior.end.at > now
+			)
+		)
+			return;
+		const { active, repeat } = medicalStatus(rows, item.fencer, item.day);
 		if (active || (repeat && !differentReason)) return;
 		if (repeat) item.differentReason = true;
 		item.limit = (eventRegulations(state, event).medicalMinutes ?? 5) * 60;
@@ -1332,8 +1379,14 @@ export function resolveIncident(
 	const current = state.get(keyOf('incident', event, id));
 	const item = get(state, 'incident', event, id);
 	if (!item || item.voided || current?.length !== 1 || current[0]?.id !== version) return;
+	if (now < (item.end?.at ?? item.started)) return;
 	if (outcome === 'void') return put('incident', event, id, { ...item, voided: now });
-	if (item.kind !== 'medical' || item.end) return;
+	if (
+		item.kind !== 'medical' ||
+		item.end ||
+		incidents(state, event).some((row) => row.id === id && row.overlap)
+	)
+		return;
 	return put('incident', event, id, { ...item, end: { outcome, at: now } });
 }
 

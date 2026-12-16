@@ -11,6 +11,8 @@
 	"incident_resumed": "Folytatva",
 	"incident_unable": "Nem tudja folytatni",
 	"incident_void": "Téves bejegyzés",
+	"incident_clock": "Ellenőrizze az eszköz óráját. Az időpont korábbi az utolsó bejegyzésnél.",
+	"incident_overlap": "A szünetek átfedik egymást. Jelölje meg a hibás bejegyzést.",
 	"incident_review": "Folytatás előtt ellenőrizze az ütköző döntéseket.",
 	"incident_help": "Csak naplózás. A pontszámokat és a visszalépéseket külön frissítse.",
 	"scan_checkin": "Kártyaolvasás",

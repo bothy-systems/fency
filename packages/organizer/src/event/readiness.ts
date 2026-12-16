@@ -1,6 +1,7 @@
 import { focusScore, nextScore } from './score-navigation.ts';
 import {
 	conflicts,
+	incidents,
 	firstStaleStage,
 	fencers,
 	plan,
@@ -68,6 +69,12 @@ export function readiness(
 			part: 'settle',
 			attention: true,
 			say: t('value1_to_settle_99b84c', { value1: clashes })
+		};
+	if (incidents(log, id).some((row) => row.overlap))
+		return {
+			part: 'cards',
+			attention: true,
+			say: t('desk_overlap', { value1: t('incident_medical') })
 		};
 	const entered = fencers(log, id);
 	const present = entered.filter((f) => f.present);

@@ -11,6 +11,8 @@
 	"incident_resumed": "Ripresa",
 	"incident_unable": "Impossibile continuare",
 	"incident_void": "Inserito per errore",
+	"incident_clock": "Controlla l’orologio del dispositivo. L’ora precede l’ultima registrazione.",
+	"incident_overlap": "Le pause si sovrappongono. Segna la registrazione errata.",
 	"incident_review": "Verifica le decisioni in conflitto prima di continuare.",
 	"incident_help": "Solo registro. Aggiorna punteggi o ritiri separatamente.",
 	"scan_checkin": "Scansiona tessere",

@@ -11,6 +11,8 @@
 	"incident_resumed": "Reprise",
 	"incident_unable": "Impossible de continuer",
 	"incident_void": "Erreur de saisie",
+	"incident_clock": "Vérifiez l’horloge de l’appareil. Cette heure précède la dernière saisie.",
+	"incident_overlap": "Les pauses se chevauchent. Signalez la saisie erronée.",
 	"incident_review": "Vérifiez les décisions contradictoires avant de continuer.",
 	"incident_help": "Journal uniquement. Modifiez les scores ou les abandons séparément.",
 	"scan_checkin": "Scanner les cartes",

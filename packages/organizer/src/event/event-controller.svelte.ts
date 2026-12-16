@@ -147,7 +147,7 @@ export function createEventController(
 		eventParts(
 			organizer.i18n.t,
 			eventStages,
-			present.length > 0 || decisions.length > 0,
+			entered.length > 0 || decisions.length > 0,
 			isSparring
 				? sparringList.length > 0
 				: Boolean(results) && (results?.places.length ?? 0) + (results?.unplaced.length ?? 0) > 0,

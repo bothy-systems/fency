@@ -11,6 +11,8 @@
 	"incident_resumed": "Reanudado",
 	"incident_unable": "No puede continuar",
 	"incident_void": "Registro erróneo",
+	"incident_clock": "Comprueba el reloj del dispositivo. Esta hora es anterior al último registro.",
+	"incident_overlap": "Las pausas se solapan. Marca el registro incorrecto como erróneo.",
 	"incident_review": "Revisa las decisiones contradictorias antes de continuar.",
 	"incident_help": "Solo registro. Actualiza los resultados o las retiradas por separado.",
 	"scan_checkin": "Escanear carnés",

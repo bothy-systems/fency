@@ -11,6 +11,8 @@
 	"incident_resumed": "Wznowiono",
 	"incident_unable": "Nie może kontynuować",
 	"incident_void": "Błędny wpis",
+	"incident_clock": "Sprawdź zegar urządzenia. Ta godzina jest wcześniejsza niż ostatni wpis.",
+	"incident_overlap": "Przerwy nakładają się. Oznacz nieprawidłowy wpis jako błędny.",
 	"incident_review": "Sprawdź sprzeczne decyzje przed kontynuacją.",
 	"incident_help": "Tylko rejestr. Wyniki i wycofania aktualizuj osobno.",
 	"scan_checkin": "Skanuj karty",

@@ -11,6 +11,8 @@
 	"incident_resumed": "恢复比赛",
 	"incident_unable": "无法继续",
 	"incident_void": "误录",
+	"incident_clock": "请检查设备时钟。此时间早于上次记录。",
+	"incident_overlap": "休息时间重叠。请将不正确的记录标记为误录。",
 	"incident_review": "请先核对有冲突的裁决。",
 	"incident_help": "仅作记录。请另行更新比分或退赛信息。",
 	"scan_checkin": "扫描会员卡",

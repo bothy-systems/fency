@@ -52,6 +52,7 @@
 	let open = $state(false);
 	let pending = $state(false);
 	let failed = $state(false);
+	let clockError = $state(false);
 	const people = $derived(
 		team
 			? teamMembers(log, event).map((m) => ({
@@ -84,6 +85,7 @@
 		return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 	};
 	async function save(change: [string, unknown] | undefined) {
+		clockError = false;
 		if (!change) {
 			failed = true;
 			return;
@@ -126,7 +128,12 @@
 	}
 	function decide(r: Rows[number], outcome: 'resumed' | 'unable' | 'void') {
 		if (pending) return;
-		void save(resolveIncident(log, event, r.id, r.version, outcome, Date.now()));
+		const at = Date.now();
+		if (at < (r.item.end?.at ?? r.item.started)) {
+			clockError = true;
+			return;
+		}
+		void save(resolveIncident(log, event, r.id, r.version, outcome, at));
 	}
 </script>
 
@@ -148,6 +155,7 @@
 			)}</strong
 		>
 		<small>{[item.at, item.by, stamp(item.started)].filter(Boolean).join(' · ')}</small>
+		{#if r.overlap}<strong role="alert">{t('incident_overlap')}</strong>{/if}
 		{#if item.end}
 			<span
 				>{t(item.end.outcome === 'resumed' ? 'incident_resumed' : 'incident_unable')} · {stamp(
@@ -165,7 +173,7 @@
 		{@render summary(r)}
 		<strong role="timer">{duration(elapsed)} / {duration(limit)}</strong>
 		{#if elapsed >= limit}<strong role="status">{t('incident_due')}</strong>{/if}
-		{#if !r.conflict}
+		{#if !r.conflict && !r.overlap}
 			<button
 				type="button"
 				class="button quiet"
@@ -178,11 +186,15 @@
 				disabled={pending}
 				onclick={() => decide(r, 'unable')}>{t('incident_unable')}</button
 			>
-			{@render correct(r)}
 		{/if}
+		{#if !r.conflict}{@render correct(r)}{/if}
 	</div>
 {/each}
+{#if clockError}<p role="alert">{t('incident_clock')}</p>{/if}
 {#if failed || rows.some((r) => r.conflict)}<p role="alert">{t('incident_review')}</p>{/if}
+{#if !open && rows.some((r) => r.overlap && !ongoing(r))}<p role="alert">
+		{t('incident_overlap')}
+	</p>{/if}
 <details bind:open class="decisions">
 	<summary>{t('incident_title')}{rows.length ? ' · ' + rows.length : ''}</summary>
 	<form onsubmit={add}>

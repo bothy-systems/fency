@@ -11,6 +11,8 @@
 	"incident_resumed": "Retomado",
 	"incident_unable": "Sem condições para continuar",
 	"incident_void": "Erro de registo",
+	"incident_clock": "Verifique o relógio do dispositivo. A hora é anterior ao último registo.",
+	"incident_overlap": "As pausas sobrepõem-se. Assinale o registo incorreto.",
 	"incident_review": "Reveja as decisões em conflito antes de continuar.",
 	"incident_help": "Apenas registo. Atualize resultados e desistências separadamente.",
 	"scan_checkin": "Ler cartões",

@@ -11,6 +11,8 @@
 	"incident_resumed": "Devam edildi",
 	"incident_unable": "Devam edemiyor",
 	"incident_void": "Hatalı kayıt",
+	"incident_clock": "Cihazın saatini kontrol edin. Bu saat son kayıttan önce.",
+	"incident_overlap": "Molalar çakışıyor. Yanlış kaydı hatalı olarak işaretleyin.",
 	"incident_review": "Devam etmeden önce çelişkili kararları inceleyin.",
 	"incident_help": "Yalnızca kayıt. Skorları ve çekilmeleri ayrı güncelleyin.",
 	"scan_checkin": "Kartları tara",

@@ -11,6 +11,8 @@
 	"incident_resumed": "Fortgesetzt",
 	"incident_unable": "Fortsetzung nicht möglich",
 	"incident_void": "Falscher Eintrag",
+	"incident_clock": "Geräteuhr prüfen. Diese Zeit liegt vor dem letzten Eintrag.",
+	"incident_overlap": "Die Pausen überschneiden sich. Den falschen Eintrag als fehlerhaft markieren.",
 	"incident_review": "Widersprüchliche Entscheidungen zuerst prüfen.",
 	"incident_help": "Nur Protokoll. Ergebnisse und Aufgaben separat erfassen.",
 	"scan_checkin": "Karten scannen",

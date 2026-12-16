@@ -518,7 +518,7 @@
 			</section>
 		{/if}
 	{/each}
-	{#if ctrl.present.length || ctrl.decisions.length}
+	{#if ctrl.entered.length || ctrl.decisions.length}
 		<section aria-labelledby="cards" class:away={ctrl.away('cards')}>
 			<h2 id="cards" class="ranked tab-heading">{t('cards_a52fcb')}</h2>
 			{#key ctrl.eventId}

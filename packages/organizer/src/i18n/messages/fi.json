@@ -11,6 +11,8 @@
 	"incident_resumed": "Jatkettiin",
 	"incident_unable": "Ei voi jatkaa",
 	"incident_void": "Virheellinen kirjaus",
+	"incident_clock": "Tarkista laitteen kello. Aika on ennen viimeistä kirjausta.",
+	"incident_overlap": "Tauot ovat päällekkäin. Merkitse väärä kirjaus virheelliseksi.",
 	"incident_review": "Tarkista ristiriitaiset päätökset ennen jatkamista.",
 	"incident_help": "Vain kirjaus. Päivitä tulokset ja keskeytykset erikseen.",
 	"scan_checkin": "Skannaa kortteja",

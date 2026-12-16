@@ -11,6 +11,8 @@
 	"incident_resumed": "Återupptaget",
 	"incident_unable": "Kan inte fortsätta",
 	"incident_void": "Felregistrerat",
+	"incident_clock": "Kontrollera enhetens klocka. Tiden är före den senaste registreringen.",
+	"incident_overlap": "Pauserna överlappar. Markera felaktig registrering som felaktigt inmatad.",
 	"incident_review": "Granska motstridiga beslut innan du fortsätter.",
 	"incident_help": "Endast logg. Uppdatera resultat och avbrott separat.",
 	"scan_checkin": "Skanna kort",

@@ -11,6 +11,8 @@
 	"incident_resumed": "Hervat",
 	"incident_unable": "Kan niet verder",
 	"incident_void": "Foutieve invoer",
+	"incident_clock": "Controleer de klok van het apparaat. Dit tijdstip valt vóór de laatste registratie.",
+	"incident_overlap": "De pauzes overlappen. Markeer de onjuiste invoer als fout.",
 	"incident_review": "Controleer tegenstrijdige beslissingen voordat je doorgaat.",
 	"incident_help": "Alleen registratie. Werk scores en opgaven apart bij.",
 	"scan_checkin": "Kaarten scannen",

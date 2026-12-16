@@ -35,12 +35,23 @@
 
 	let commands: QuickActions;
 	const project = eventTasks(t);
-	const tasks = $derived.by(() => {
+	const projected = $derived.by(() => {
 		const id = ctrl.activeCompetition?.id;
 		if (live.current && live.current.competition === id)
 			return project(live.current.log, ctrl.events, live.current);
 		if (live.overview && live.overview.id === id) return live.overview.tasks;
 	});
+	// Event pages release their live log before the next page has opened its copy.
+	// Keep the last labels through that handoff, scoped to this competition.
+	let last = $state.raw<{ id: string; tasks: NonNullable<typeof projected> }>();
+	$effect(() => {
+		const id = ctrl.activeCompetition?.id;
+		if (id && projected) last = { id, tasks: projected };
+		else if (!id || !ctrl.path.includes('/competitions/' + id + '/events/')) last = undefined;
+	});
+	const tasks = $derived(
+		projected ?? (last?.id === ctrl.activeCompetition?.id ? last?.tasks : undefined)
+	);
 	const activeEvents = $derived(ctrl.events.filter((one) => !one.uploaded));
 	function poolProgress({ fenced, bouts }: { fenced: number; bouts: number }) {
 		return t('pools_d46fbd') + ' · ' + fenced + '/' + bouts;
@@ -432,6 +443,7 @@
 		font-variant-numeric: tabular-nums;
 		font-size: var(--text-xs);
 		line-height: 1.35;
+		font-weight: 400;
 		color: var(--ink-soft);
 	}
 	.urgent .event-detail {

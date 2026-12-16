@@ -11,6 +11,8 @@
 	"incident_resumed": "Resumed",
 	"incident_unable": "Unable to continue",
 	"incident_void": "Entered in error",
+	"incident_clock": "Check the device clock. This time is earlier than the last record.",
+	"incident_overlap": "Overlapping breaks. Mark the incorrect record as entered in error.",
 	"incident_review": "Review conflicting decisions before continuing.",
 	"incident_help": "Log only. Update scores or withdrawals separately.",
 	"scan_checkin": "Scan cards",

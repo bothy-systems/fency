@@ -11,6 +11,8 @@
 	"incident_resumed": "Genoptaget",
 	"incident_unable": "Kan ikke fortsætte",
 	"incident_void": "Fejlregistreret",
+	"incident_clock": "Kontrollér enhedens ur. Tidspunktet er før den seneste registrering.",
+	"incident_overlap": "Pauserne overlapper. Markér den forkerte registrering som en fejl.",
 	"incident_review": "Gennemgå modstridende afgørelser, før du fortsætter.",
 	"incident_help": "Kun log. Opdater resultater og udgåede deltagere separat.",
 	"scan_checkin": "Scan kort",
