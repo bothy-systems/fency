@@ -26,7 +26,7 @@
 	} = $props();
 </script>
 
-<div class="slips" data-part="slips{tag}">
+<div dir="ltr" class="slips" data-part="slips{tag}">
 	{#each table.ready as bout (bout.key)}
 		{@const favoured = advantage(bout)}
 		{@const singleBout =

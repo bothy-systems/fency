@@ -257,7 +257,7 @@
 		background: var(--card);
 		color: var(--ink);
 		font: inherit;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 		transition:
 			border-color 0.12s ease,

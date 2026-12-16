@@ -569,7 +569,7 @@ tr.eliminated {
 .skip-link {
 	position: fixed;
 	top: var(--space-1);
-	left: var(--space-1);
+	inset-inline-start: var(--space-1);
 	z-index: 100;
 	padding: var(--space-1) var(--space-2);
 	border: 2px solid var(--ink);
@@ -610,7 +610,7 @@ main[tabindex='-1']:focus:not(:focus-visible),
 	input[list] {
 		appearance: auto;
 		background-image: none;
-		padding-right: 0.8em;
+		padding-inline-end: 0.8em;
 	}
 
 	.button,
@@ -723,11 +723,54 @@ input[type='radio'] {
 select,
 input[list] {
 	appearance: none;
-	padding-right: 2.4em;
+	padding-inline-end: 2.4em;
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%230b0c0c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 	background-repeat: no-repeat;
 	background-position: right 0.8em center;
 	background-size: 1em;
+}
+
+/* Follow the reading direction except for machine-readable values and physical scoring lanes. */
+:is(select, input[list]):dir(rtl) {
+	background-position: left 0.8em center;
+}
+
+:root[dir='rtl'] {
+	--inline-end: left;
+}
+
+.forward-arrow:dir(rtl) {
+	display: inline-block;
+	transform: scaleX(-1);
+}
+
+:root:lang(ar) {
+	--leading: 1.65;
+}
+
+:root:lang(ar) :is(h1, h2, h3, h4, button, .button) {
+	letter-spacing: normal;
+}
+
+:root:lang(ar)
+	:is(
+		input[type='email'],
+		input[type='url'],
+		input[type='tel'],
+		input[type='number'],
+		input[type='time'],
+		.score-input,
+		code,
+		kbd,
+		time,
+		.score
+	) {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+
+:root:lang(ar) :is(input[type='text'], input[type='search'], textarea) {
+	unicode-bidi: plaintext;
 }
 
 [data-screen-theme='dark'] :is(select, input[list]) {
@@ -766,7 +809,7 @@ select:focus-visible {
 	padding: var(--space-2) var(--space-3);
 	font-weight: 600;
 	border: 1px solid var(--rule);
-	border-left-width: 4px;
+	border-inline-start-width: 4px;
 	border-radius: var(--radius-sm);
 }
 
@@ -774,28 +817,28 @@ select:focus-visible {
 	color: var(--bad);
 	background: var(--bad-soft);
 	border-color: var(--bad-border);
-	border-left-color: var(--bad);
+	border-inline-start-color: var(--bad);
 }
 
 .note {
 	color: var(--good);
 	background: var(--mint-soft);
 	border-color: var(--accent-border);
-	border-left-color: var(--good);
+	border-inline-start-color: var(--good);
 }
 
 .warning {
 	color: var(--sun-ink);
 	background: var(--sun-soft);
 	border-color: var(--sun-border);
-	border-left-color: var(--sun);
+	border-inline-start-color: var(--sun);
 }
 
 .callout {
 	color: var(--ink);
 	background: var(--surface);
 	border-color: var(--rule);
-	border-left-color: var(--control-border);
+	border-inline-start-color: var(--control-border);
 	font-weight: 400;
 }
 
@@ -847,7 +890,7 @@ input[type='file'] {
 }
 
 input[type='file']::file-selector-button {
-	margin-right: 1em;
+	margin-inline-end: 1em;
 	padding: 0.45em 0.9em;
 	font: inherit;
 	font-weight: 600;
@@ -870,7 +913,7 @@ input[type='file']::file-selector-button {
 
 :where(:root[data-density='compact']) :where(th, td) {
 	padding: 0.45em 0.7em;
-	text-align: left;
+	text-align: start;
 	vertical-align: top;
 	border-bottom: 1px solid var(--rule);
 }
@@ -883,7 +926,7 @@ input[type='file']::file-selector-button {
 }
 
 :where(:root[data-density='compact']) :where(th.n, td.n) {
-	text-align: right;
+	text-align: end;
 }
 
 /* Opt in on browsing pages; running an event keeps the compact score-sheet defaults above. */
@@ -960,7 +1003,7 @@ input[type='file']::file-selector-button {
 	}
 
 	:where(:root[data-density='compact']) :where(table.stack td:last-child) {
-		margin-left: auto;
+		margin-inline-start: auto;
 	}
 
 	/* A row's own name, where it has one, is the card's first line. */

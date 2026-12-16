@@ -404,7 +404,7 @@
 		width: 3rem;
 	}
 	.rank {
-		text-align: right;
+		text-align: end;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
@@ -459,7 +459,7 @@
 		background: none;
 		color: inherit;
 		font: inherit;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 	.name:hover strong,

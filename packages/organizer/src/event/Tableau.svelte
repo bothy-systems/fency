@@ -201,6 +201,7 @@
 	{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide brackets horizontally.) -->
 	<div
+		dir="ltr"
 		class="scroll"
 		role="region"
 		aria-label={multiSection ? t(SECTION_KEY[group.section]) : t('direct_elimination_0df0c0')}

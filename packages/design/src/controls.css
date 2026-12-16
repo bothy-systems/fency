@@ -478,7 +478,7 @@ main:is(.narrow, .column) {
 	border-block: 1px solid var(--rule);
 }
 .round-tools > .link-button {
-	margin-left: auto;
+	margin-inline-start: auto;
 }
 
 /* Progress readout above a native <progress> bar. */

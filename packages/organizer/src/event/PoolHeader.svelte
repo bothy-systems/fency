@@ -148,7 +148,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		flex-wrap: wrap;
-		margin-right: auto;
+		margin-inline-end: auto;
 	}
 	header h3 {
 		margin: 0;
@@ -179,7 +179,7 @@
 	}
 	.where input {
 		width: 9rem;
-		text-align: left;
+		text-align: start;
 	}
 	.where.piste-field input {
 		width: 3.2rem;

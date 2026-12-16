@@ -362,7 +362,7 @@
 		overflow-wrap: anywhere;
 	}
 	.who > span:first-child {
-		text-align: right;
+		text-align: end;
 	}
 	.result {
 		min-width: 5.2ch;

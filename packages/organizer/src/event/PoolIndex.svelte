@@ -160,7 +160,7 @@
 	@media screen {
 		.schedule-toggle::after {
 			content: '▾' / '';
-			margin-left: var(--space-1);
+			margin-inline-start: var(--space-1);
 		}
 		.schedule-toggle[aria-expanded='true']::after {
 			content: '▴' / '';

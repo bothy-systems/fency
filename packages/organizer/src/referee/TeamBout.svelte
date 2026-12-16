@@ -42,7 +42,7 @@
 	});
 </script>
 
-<section class="team-bout">
+<section dir="ltr" class="team-bout">
 	<header class="tb-head">
 		<div>
 			<p class="eyebrow">{title}</p>

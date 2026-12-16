@@ -295,7 +295,7 @@
 	}
 	.picks .place {
 		min-width: 1.75rem;
-		text-align: right;
+		text-align: end;
 		flex-shrink: 0;
 		color: var(--ink-soft);
 		font-variant-numeric: tabular-nums;

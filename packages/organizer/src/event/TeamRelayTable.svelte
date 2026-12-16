@@ -55,6 +55,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide tables horizontally.) -->
 <div
+	dir="ltr"
 	class="scroll legs-wrap"
 	role="region"
 	aria-label={`${pair[0].name} ${t('v_4c9448')} ${pair[1].name}`}

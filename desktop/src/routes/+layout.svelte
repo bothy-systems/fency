@@ -6,7 +6,7 @@
 	import '@fency/design/controls.css';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { localeOf, regionalLocaleOf } from '@fency/i18n/i18n';
+	import { directionOf, localeOf, regionalLocaleOf } from '@fency/i18n/i18n';
 	import { provideOrganizerI18n } from '@fency/organizer/i18n';
 	import {
 		call,
@@ -238,6 +238,7 @@
 	);
 	$effect(() => {
 		document.documentElement.lang = runtimeRegionalLocale;
+		document.documentElement.dir = directionOf(runtimeLocale);
 	});
 	const organizer = provideOrganizer({
 		base: servedFromLocalServer ? '' : cloudBase,

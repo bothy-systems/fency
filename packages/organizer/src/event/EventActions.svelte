@@ -57,12 +57,12 @@
 							: t('event_go_to', { value1: label })}
 						onclick={follow}
 						>{next.target === 'score' ? t('shell_score') : label}
-						<span aria-hidden="true">→</span></a
+						<span class="forward-arrow" aria-hidden="true">→</span></a
 					>
 				{:else if next.target === 'score' || next.target === 'barrage'}
 					<button class="button compact" onclick={follow}
 						>{next.pool ? t('pool_value1_29a55d', { value1: next.pool }) : t('ux_score')}
-						<span aria-hidden="true">→</span></button
+						<span class="forward-arrow" aria-hidden="true">→</span></button
 					>
 				{:else if next.target === 'add'}
 					<button class="button compact" onclick={onadd}>{t('add_this_fencer_858b00')}</button>

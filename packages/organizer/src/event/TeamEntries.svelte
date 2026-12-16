@@ -408,7 +408,7 @@
 		padding: var(--space-2) var(--space-3);
 	}
 	.team-card.here {
-		border-left: 3px solid var(--accent);
+		border-inline-start: 3px solid var(--accent);
 	}
 	.team-row {
 		justify-content: space-between;

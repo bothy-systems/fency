@@ -74,7 +74,7 @@
 	}
 	small {
 		color: var(--ink-soft);
-		margin-left: auto;
+		margin-inline-start: auto;
 	}
 	.lookup {
 		display: flex;

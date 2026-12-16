@@ -373,7 +373,7 @@
 	.preview-table td {
 		padding: 0.4rem 0.6rem;
 		border-bottom: 1px solid var(--rule);
-		text-align: left;
+		text-align: start;
 		vertical-align: bottom;
 		white-space: nowrap;
 	}

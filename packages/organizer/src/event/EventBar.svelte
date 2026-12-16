@@ -134,7 +134,7 @@
 <style>
 	@media (max-width: 48rem) {
 		.bar .browse-tabs {
-			mask-image: linear-gradient(to right, #000 80%, transparent);
+			mask-image: linear-gradient(to var(--inline-end, right), #000 80%, transparent);
 			padding-inline-end: var(--space-4);
 		}
 	}

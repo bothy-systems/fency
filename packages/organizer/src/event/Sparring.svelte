@@ -132,7 +132,7 @@
 {:else}
 	<div class="panel">
 		<form class="entry" onsubmit={submit}>
-			<div class="matchup">
+			<div dir="ltr" class="matchup">
 				<div class="field who who-a">
 					<label for="sparring-a">{t('sparring_fencer_a')}</label>
 					<select
@@ -480,7 +480,7 @@
 	.standings td {
 		padding: var(--space-1);
 		border-bottom: 1px solid var(--rule);
-		text-align: left;
+		text-align: start;
 	}
 	.standings .n {
 		text-align: end;

@@ -237,11 +237,11 @@
 	}
 	th:last-child,
 	td:last-child {
-		padding-right: 0;
+		padding-inline-end: 0;
 	}
 	th:first-child {
 		text-align: start;
-		padding-left: 0;
+		padding-inline-start: 0;
 		width: 41%;
 	}
 	tbody th {

@@ -327,10 +327,10 @@
 		align-items: center;
 		gap: 0.4rem;
 		width: 100%;
-		padding-left: 2.6rem;
+		padding-inline-start: 2.6rem;
 	}
 	.slot-top {
-		padding-left: 0;
+		padding-inline-start: 0;
 		margin-bottom: var(--space-1);
 	}
 	.slot-button {

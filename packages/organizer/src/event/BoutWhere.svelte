@@ -206,7 +206,7 @@
 		font-size: var(--text-sm);
 	}
 	.more select {
-		padding-right: 2.2em;
+		padding-inline-end: 2.2em;
 	}
 	@media print {
 		.more,

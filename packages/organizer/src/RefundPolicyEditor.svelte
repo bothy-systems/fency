@@ -410,7 +410,7 @@
 	}
 	.preview ul {
 		margin: 0;
-		padding-left: var(--space-3);
+		padding-inline-start: var(--space-3);
 		display: grid;
 		gap: 2px;
 	}

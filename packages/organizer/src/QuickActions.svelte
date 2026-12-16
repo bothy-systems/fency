@@ -134,7 +134,7 @@
 		border: 0;
 		font: inherit;
 		color: var(--ink);
-		text-align: left;
+		text-align: start;
 		padding: 0.55rem 0.8rem;
 		cursor: pointer;
 	}

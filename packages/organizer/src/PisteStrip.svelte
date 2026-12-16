@@ -148,7 +148,7 @@
 		</span>
 	</div>
 
-	<div class="arena">
+	<div dir="ltr" class="arena">
 		{@render fencerSide(first.side, first.role, 'red')}
 		<div class="centre" class:empty={!single && !item.stopwatch}>
 			<!-- m.51.8 and Annex B (pp. 45, 77). Preserve the feed's fractional seconds.

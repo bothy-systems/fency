@@ -208,7 +208,7 @@
 							]
 								.filter(Boolean)
 								.join(' · ')}</span
-						><span aria-hidden="true">→</span>
+						><span class="forward-arrow" aria-hidden="true">→</span>
 					</a>
 				{:else}<small>{event.progress ? howFar(event.progress) : ''}</small>{/if}
 				<ActionMenu compact align="end" label={t('ux_more') + ' · ' + title(event)}>
@@ -281,7 +281,7 @@
 	.slot {
 		display: block;
 		font-size: var(--text-sm);
-		text-align: left;
+		text-align: start;
 		font-variant-numeric: tabular-nums;
 		text-decoration: none;
 		margin-inline-start: calc(var(--space-2) * 2 + 16px);

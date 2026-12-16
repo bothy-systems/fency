@@ -116,7 +116,7 @@
 	td {
 		padding: var(--space-1);
 		border-top: 1px solid var(--rule);
-		text-align: left;
+		text-align: start;
 		vertical-align: top;
 	}
 	thead th {

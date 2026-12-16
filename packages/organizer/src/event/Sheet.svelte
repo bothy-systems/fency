@@ -198,6 +198,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to focus the horizontally scrolling pool sheet.) -->
 <div
+	dir="ltr"
 	class="scroll"
 	role="region"
 	aria-label={number ? t('pool_value1_29a55d', { value1: number }) : t('pools_d46fbd')}

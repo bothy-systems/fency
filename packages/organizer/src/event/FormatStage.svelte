@@ -410,7 +410,7 @@
 <style>
 	.stage-card {
 		padding: var(--space-2) 0 var(--space-2) var(--space-2);
-		border-left: 3px solid var(--control-border);
+		border-inline-start: 3px solid var(--control-border);
 	}
 	.stage-card.is-pools {
 		border-left-color: var(--accent);
@@ -483,7 +483,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.35rem;
-		margin-left: auto;
+		margin-inline-start: auto;
 	}
 	.icon-btn {
 		display: inline-grid;
@@ -530,7 +530,7 @@
 		color: var(--ink-soft);
 	}
 	.cut-main .remove {
-		margin-left: auto;
+		margin-inline-start: auto;
 	}
 
 	.round-options {

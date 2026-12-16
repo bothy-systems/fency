@@ -128,7 +128,7 @@
 		min-height: 100dvh;
 		/* The sidebar's colour and rule run the page's length, however long the page beside it. */
 		background: linear-gradient(
-			to right,
+			to var(--inline-end, right),
 			var(--surface) calc(var(--rail) - 1px),
 			var(--rule) calc(var(--rail) - 1px) var(--rail),
 			transparent var(--rail)

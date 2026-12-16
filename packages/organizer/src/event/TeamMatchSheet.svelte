@@ -250,7 +250,7 @@
 		</button>
 	{/snippet}
 
-	<div class="sheet-print" bind:this={sheetEl}>
+	<div dir="ltr" class="sheet-print" bind:this={sheetEl}>
 		<PrintHeader
 			eyebrow={eventTitle || heading}
 			title={`${pair[0].name} ${evaluation.score[0]} – ${evaluation.score[1]} ${pair[1].name}`}

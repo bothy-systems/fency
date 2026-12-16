@@ -88,7 +88,7 @@
 			{@const r = parseHit(val[0])}
 			{@const l = parseHit(val[1])}
 			{@const tied = r !== null && l !== null && r === l}
-			<div class="bout-row" data-missing={!bout.result ? '' : undefined}>
+			<div dir="ltr" class="bout-row" data-missing={!bout.result ? '' : undefined}>
 				<span class="name right" class:won={bout.result?.winner === 'right'}>{bout.right.name}</span
 				>
 				<input
@@ -187,7 +187,7 @@
 <style>
 	.barrage {
 		margin-top: var(--space-3);
-		border-left: 4px solid var(--sun-border);
+		border-inline-start: 4px solid var(--sun-border);
 	}
 	h3 {
 		margin: 0 0 0.25rem;
@@ -209,7 +209,7 @@
 		overflow-wrap: anywhere;
 	}
 	.name.right {
-		text-align: right;
+		text-align: end;
 	}
 	.name.won {
 		font-weight: 700;

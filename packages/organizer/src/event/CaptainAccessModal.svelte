@@ -443,14 +443,14 @@
 	.access-table td {
 		padding: 0.55rem 0.5rem;
 		border-bottom: 1px solid var(--rule);
-		text-align: left;
+		text-align: start;
 		vertical-align: middle;
 	}
 	.access-table .right {
-		text-align: right;
+		text-align: end;
 	}
 	.meta {
-		margin-left: 0.45rem;
+		margin-inline-start: 0.45rem;
 		color: var(--ink-soft);
 	}
 	.code-chip {

@@ -101,7 +101,7 @@
 		gap: var(--space-2);
 		padding: var(--space-2);
 		border: 1px solid var(--rule);
-		border-left: 4px solid var(--warn, #b45309);
+		border-inline-start: 4px solid var(--warn, #b45309);
 		border-radius: var(--radius-xs);
 		background: var(--surface);
 	}
@@ -116,7 +116,7 @@
 	}
 	.badge {
 		display: inline-block;
-		margin-left: var(--space-1);
+		margin-inline-start: var(--space-1);
 		padding: 1px 6px;
 		border-radius: var(--radius-xs);
 		font-size: var(--text-xs);

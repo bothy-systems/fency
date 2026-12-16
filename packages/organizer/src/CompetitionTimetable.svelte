@@ -340,7 +340,7 @@
 	th,
 	td {
 		padding: var(--space-1) var(--space-2) var(--space-1) 0;
-		text-align: left;
+		text-align: start;
 		border-bottom: 1px solid var(--rule);
 		vertical-align: baseline;
 	}

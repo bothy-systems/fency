@@ -218,7 +218,7 @@
 	.member-table td {
 		padding: 0.4rem 0.45rem;
 		border-bottom: 1px solid var(--rule);
-		text-align: left;
+		text-align: start;
 		vertical-align: middle;
 	}
 	.member-table th:first-child,
@@ -233,7 +233,7 @@
 		margin: 0 auto;
 	}
 	.member-table .right {
-		text-align: right;
+		text-align: end;
 	}
 	.add-member {
 		display: grid;

@@ -18,6 +18,7 @@ import nb from './messages/nb.json' with { type: 'json' };
 import bg from './messages/bg.json' with { type: 'json' };
 import fi from './messages/fi.json' with { type: 'json' };
 import tr from './messages/tr.json' with { type: 'json' };
+import ar from './messages/ar.json' with { type: 'json' };
 
 export const organizerExtraCatalogues: Record<ExtraLocale, Catalogue> = {
 	es,
@@ -36,5 +37,6 @@ export const organizerExtraCatalogues: Record<ExtraLocale, Catalogue> = {
 	nb,
 	bg,
 	fi,
-	tr
+	tr,
+	ar
 };

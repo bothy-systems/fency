@@ -100,6 +100,7 @@
 		class:scored={!!bout.result && !bout.annulled}
 	>
 		<form
+			dir="ltr"
 			data-correcting={bout.result && edit ? '' : undefined}
 			oninput={(event) => input(bout, event.currentTarget)}
 			onfocusout={(event) => leave(bout, event)}
@@ -396,7 +397,7 @@
 	}
 	ol {
 		margin: 0;
-		padding-left: 1.8em;
+		padding-inline-start: 1.8em;
 	}
 	li {
 		break-inside: avoid;
@@ -474,7 +475,7 @@
 
 	ol label:first-child {
 		justify-content: flex-end;
-		text-align: right;
+		text-align: end;
 	}
 
 	.team-sheet-row {

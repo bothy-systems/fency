@@ -39,9 +39,11 @@ export const languages = {
 	nb: 'Norsk',
 	bg: 'Български',
 	fi: 'Suomi',
-	tr: 'Türkçe'
+	tr: 'Türkçe',
+	ar: 'العربية'
 };
 export type Locale = keyof typeof languages;
+export const directionOf = (locale: Locale) => (locale === 'ar' ? 'rtl' : 'ltr');
 export type ExtraLocale = Exclude<Locale, 'en'>;
 const isLocale = (value: string): value is Locale => Object.hasOwn(languages, value);
 export const localeOf = (value: string): Locale => {

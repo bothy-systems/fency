@@ -151,7 +151,7 @@
 		padding: var(--space-3);
 		min-width: 0;
 		background: var(--surface);
-		border-left: 1px solid var(--rule);
+		border-inline-start: 1px solid var(--rule);
 	}
 
 	.art {
@@ -169,7 +169,7 @@
 		}
 
 		.stage {
-			border-left: none;
+			border-inline-start: none;
 			border-top: 1px solid var(--rule);
 		}
 	}

@@ -221,7 +221,7 @@
 			{ctrl.score[0]} – {ctrl.score[1]}
 			{sides[1].name}
 		</p>
-		<div class="piste">
+		<div dir="ltr" class="piste">
 			{#each sides as side, index (side.id)}
 				<div class="fencer">
 					<h2>{side.name}</h2>
@@ -390,7 +390,7 @@
 		margin-bottom: var(--space-2);
 		padding: var(--space-2);
 		font: inherit;
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 		background: var(--card);
 		border: var(--border) solid var(--ink);
