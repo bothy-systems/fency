@@ -26,7 +26,9 @@ export const organizerLoaders: Record<ExtraLocale, () => Promise<Catalogue>> = {
 	bg: async () => (await import('./messages/bg.json')).default,
 	fi: async () => (await import('./messages/fi.json')).default,
 	tr: async () => (await import('./messages/tr.json')).default,
-	ar: async () => (await import('./messages/ar.json')).default
+	ar: async () => (await import('./messages/ar.json')).default,
+	ko: async () => (await import('./messages/ko.json')).default,
+	ro: async () => (await import('./messages/ro.json')).default
 };
 
 const { loadLocale, provideI18n } = defineI18n(en, organizerLoaders);
