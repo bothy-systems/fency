@@ -181,7 +181,7 @@
 												? t('team_end_overtime')
 												: t('team_end_pblack')}
 							</span>
-							{#if legNum === 9 && (rec.endedBy === 'overtime_priority' || rec.endedBy === 'overtime_hit' || rec.cumulative[0] === rec.cumulative[1])}
+							{#if legNum === 9 && rec.endedBy !== 'p_black' && (rec.endedBy === 'overtime_priority' || rec.endedBy === 'overtime_hit' || rec.cumulative[0] === rec.cumulative[1])}
 								<div class="ot-pick no-print" role="group" aria-label={t('team_ot_winner')}>
 									<span>{t('team_ot_winner')}</span>
 									{#each [0, 1] as const as winSide (winSide)}

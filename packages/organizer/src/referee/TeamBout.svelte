@@ -101,18 +101,13 @@
 				<span>{ctrl.clock.running ? t('halt_0fd998') : t('allez_a1e624')}</span>
 			</button>
 			<div class="clock-tools">
-				<button
-					type="button"
-					class="button quiet"
-					disabled={!ctrl.taps.length}
-					onclick={ctrl.undoTap}
-				>
+				<button type="button" class="button quiet" disabled={!ctrl.canUndo} onclick={ctrl.undoTap}>
 					{t('undo_a8283a')}
 				</button>
 				<button
 					type="button"
 					class="button quiet"
-					disabled={ctrl.overtime || (ctrl.score[0] === 44 && ctrl.score[1] === 44)}
+					disabled={!ctrl.canPCard}
 					onclick={ctrl.applyPCard}
 				>
 					{ctrl.pCardsSoFar === 0 ? t('team_pcard_red') : t('team_pcard_black')}
@@ -141,7 +136,7 @@
 				<button
 					type="button"
 					class="score-pad"
-					disabled={ctrl.atTarget && !(ctrl.currentLeg === 9 && ctrl.score[0] === ctrl.score[1])}
+					disabled={!ctrl.canScore}
 					onclick={() => ctrl.recordTap({ side })}
 				>
 					<span class="pad-top">
@@ -158,7 +153,7 @@
 			<button
 				type="button"
 				class="button quiet double-btn"
-				disabled={ctrl.atTarget}
+				disabled={!ctrl.canDouble}
 				onclick={() => ctrl.recordTap({ both: true })}
 			>
 				{t('team_double_hit')}

@@ -1,5 +1,5 @@
-// End-to-end FIE Team Competition Conformance Suite (o.42-o.47, o.89-o.90, o.97-o.103, t.41, t.124).
-// Verifies FIE team pair-draw seeding (o.89), 24-team World Cup (places 1-16 fenced off),
+// End-to-end FIE Team Competition Conformance Suite (o.99, t.41, t.124).
+// Verifies FIE team pair-draw preset, 24-team World Cup (places 1-16 fenced off),
 // 8-team Olympic Games bracket, 9-leg 45-hit relays with reserve swaps/priority/P-cards,
 // neutral-nationality referee draw, advance timetable, DT audit report, and CompetitionParEquipes XML.
 import assert from 'node:assert/strict';
@@ -152,7 +152,7 @@ function registerTeams(log: Log, event: string, teamCount: number, rankedCount: 
 	return { teamIds, rosterByTeam };
 }
 
-test('FIE o.44 / o.89 team seeding: top 4 strictly fixed, ranked pairs 5-6..15-16 drawn by lot, unranked shuffled last', () => {
+test('Team seeding preset: top 4 strictly fixed, ranked pairs 5-6..15-16 drawn by lot, unranked shuffled last', () => {
 	const entries = Array.from({ length: 24 }, (_, i) => ({
 		id: `t${String(i + 1).padStart(2, '0')}`,
 		rank: i < 16 ? i + 1 : null,
@@ -163,7 +163,7 @@ test('FIE o.44 / o.89 team seeding: top 4 strictly fixed, ranked pairs 5-6..15-1
 
 	assert.equal(seeds.length, 24);
 	assert.equal(new Set(seeds).size, 24);
-	// Top 4 ranked teams are fixed strictly in ranking order (o.44.1 / o.89.1).
+	// Top 4 ranked teams are fixed strictly in ranking order.
 	assert.deepEqual(seeds.slice(0, 4), ['t01', 't02', 't03', 't04']);
 
 	// Consecutive ranked pairs 5-6, 7-8, ..., 15-16 stay within their 2-slot bands.
@@ -199,7 +199,7 @@ test('FIE o.44 / o.89 team seeding: top 4 strictly fixed, ranked pairs 5-6..15-1
 	assert.equal(odd.lots.length, 3); // [5,6], [7,8], [10,12]
 });
 
-test('FIE Senior Team World Cup (24 teams): o.89 seeding, T32 -> all places 1-16 fenced off, 9-leg relays, reserve swap, priority, P-black, neutral refs, timetable, and CompetitionParEquipes XML', () => {
+test('FIE Senior Team World Cup (24 teams): pair seeding, T32 -> all places 1-16 fenced off, 9-leg relays, reserve swap, priority, P-black, neutral refs, timetable, and CompetitionParEquipes XML', () => {
 	const log = new Log('dt-team-wc');
 	const event = 'fie-team-wc-2026';
 	log.write(...put('rounds', event, [{ kind: 'de', hits: 45, third: true, placement: 16 }]));
@@ -207,7 +207,7 @@ test('FIE Senior Team World Cup (24 teams): o.89 seeding, T32 -> all places 1-16
 	const { teamIds, rosterByTeam } = registerTeams(log, event, 24, 16);
 	const initialList = teamIds.map((id, idx) => ({ id, rank: idx < 16 ? idx + 1 : null }));
 	const drawn = drawFieTeamSeeds(initialList, mulberry32(42));
-	// Apply o.89 drawn ranks before drawing the T32 bracket.
+	// Apply the preset’s drawn ranks before drawing the T32 bracket.
 	for (const teamId of teamIds) {
 		const idx = Number(teamId.slice(5)) - 1;
 		const nation = at(NATIONS, idx);

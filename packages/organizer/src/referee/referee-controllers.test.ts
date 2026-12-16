@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { put, type Card } from '@fency/rules/competition';
+import { get, put, type Card } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { createSignal, createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
 import { createBoutController } from './bout-scorer.svelte.ts';
@@ -264,8 +264,10 @@ describe('referee controllers', () => {
 			ctrl.applyPCard();
 			expect(ctrl.score).toEqual([3, 1]);
 			expect(ctrl.pCardsSoFar).toBe(1);
+			ctrl.applyPCard();
+			expect(onresult).not.toHaveBeenCalled();
 			ctrl.commitLeg('time');
-
+			expect(get(log.read(), 'leg', eventId, matchId, 1)?.pRedAt).toEqual([2, 0]);
 			expect(ctrl.currentLeg).toBe(2);
 			expect(ctrl.target).toBe(10);
 			expect(ctrl.baseScore).toEqual([3, 1]);
@@ -319,8 +321,95 @@ describe('referee controllers', () => {
 		}
 	});
 
+	it('t.38 cancels a double at 4–4 and still accepts a priority winner', () => {
+		const { organizer } = createStubOrganizer();
+		const onresult = vi.fn();
+		let now = 1000;
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'a', name: 'A' },
+					{ id: 'b', name: 'B' }
+				],
+				target: () => 5,
+				seeds: () => [1, 2],
+				kept: () => null,
+				cards: () => [],
+				storage: 'pool-double',
+				t: organizer.i18n.t,
+				onresult,
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn(),
+				now: () => (now += 500)
+			})
+		);
+		try {
+			for (let i = 0; i < 5; i++) ctrl.tap({ both: true });
+			expect(ctrl.canDouble).toBe(false);
+			expect(ctrl.score).toEqual([4, 4]);
+			expect(ctrl.ending).toBe(false);
+			ctrl.end();
+			ctrl.send(1);
+			expect(onresult).toHaveBeenCalledWith([4, 4], 1);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('t.41.5 permits tied intermediate targets and just one decisive overtime hit', () => {
+		const log = new Log('ref', []);
+		const state = createSignal(log.read());
+		const onresult = vi.fn();
+		let now = 1000;
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createTeamBoutController({
+				eventId: () => 'e',
+				matchId: () => 'm',
+				sides: () => [
+					{ id: 'a', name: 'A' },
+					{ id: 'b', name: 'B' }
+				],
+				log: () => state.value,
+				onwrites: (writes) => {
+					for (const [k, v] of writes) log.write(k, v);
+					state.value = log.read();
+				},
+				onresult,
+				reserveShortLabel: () => '',
+				subInvalidLabel: () => '',
+				now: () => (now += 500)
+			})
+		);
+		try {
+			for (let leg = 1; leg <= 8; leg++) {
+				for (let i = 0; i < 5; i++) ctrl.recordTap({ both: true });
+				expect(ctrl.score).toEqual([leg * 5, leg * 5]);
+				expect(ctrl.canPCard).toBe(false);
+				ctrl.commitLeg('target');
+			}
+			for (let i = 0; i < 5; i++) ctrl.recordTap({ both: true });
+			expect(ctrl.score).toEqual([44, 44]);
+			ctrl.undoTap();
+			ctrl.startOvertime();
+			expect(ctrl.clock.remainingMs).toBe(60_000);
+			ctrl.undoTap();
+			ctrl.applyPCard();
+			ctrl.recordTap({ both: true });
+			expect(ctrl.score).toEqual([43, 43]);
+			ctrl.recordTap({ side: 1 });
+			ctrl.recordTap({ side: 0 });
+			expect(ctrl.score).toEqual([43, 44]);
+			ctrl.commitLeg('overtime_hit');
+			expect(onresult).toHaveBeenCalledWith([43, 44], 1);
+		} finally {
+			cleanup();
+		}
+	});
+
 	it('handles individual bout scoring, FIE t.124 non-combativity, undo, and localStorage cleanup', () => {
 		let clockNow = 5_000;
+		const seeds = createSignal<[number, number] | null>([1, 8]);
 		const { organizer } = createStubOrganizer();
 		const cardsSignal = createSignal<(Card & { id: string })[]>([]);
 		const onresult = vi.fn();
@@ -333,7 +422,7 @@ describe('referee controllers', () => {
 					{ id: 'f2', name: 'Bob' }
 				],
 				target: () => 5,
-				seeds: () => [1, 8],
+				seeds: () => seeds.value,
 				kept: () => null,
 				cards: () => cardsSignal.value,
 				storage: 'bout-test',
@@ -351,6 +440,17 @@ describe('referee controllers', () => {
 		);
 
 		try {
+			// t.37.1. Time spent considering a card must not consume fencing time.
+			ctrl.clock.allez();
+			ctrl.carding = 0;
+			expect(ctrl.clock.running).toBe(false);
+			ctrl.carding = null;
+			ctrl.clock.allez();
+			ctrl.stalling = true;
+			expect(ctrl.clock.running).toBe(false);
+			ctrl.stalling = false;
+			expect(ctrl.clock.running).toBe(false);
+
 			// First non-combativity call awards P-red to both and halts a running clock.
 			ctrl.clock.allez();
 			expect(ctrl.clock.running).toBe(true);
@@ -360,17 +460,28 @@ describe('referee controllers', () => {
 			expect(ctrl.clock.running).toBe(false);
 			expect(ctrl.score).toEqual([1, 1]);
 
-			// A lead overrides seeding, even when the original higher seed is behind.
+			// A missing initial order prevents a tie-break but does not prevent using a lead.
+			seeds.value = null;
+			expect(ctrl.stalled.to).toEqual([]);
 			ctrl.tap({ hit: 1 });
 			expect(ctrl.stalled.to).toEqual([0]);
 			ctrl.undo();
 
+			seeds.value = [1, 8];
 			// Level at 1-1: lower seed (seed 8, index 1) gets P-black.
 			expect(ctrl.stalled.colour).toBe('p-black');
 			expect(ctrl.stalled.to).toEqual([1]);
 			ctrl.give(ctrl.stalled.to, 'p-black');
 			expect(ctrl.lost).toBe(1);
 			expect(ctrl.ending).toBe(true);
+
+			// A corrected score must not put the P-black loser ahead or exceed the target.
+			ctrl.typed[1] = '6';
+			ctrl.send(0);
+			expect(onresult).not.toHaveBeenCalled();
+			ctrl.typed[1] = '2';
+			ctrl.send(0);
+			expect(onresult).not.toHaveBeenCalled();
 
 			// Undoing removes the P-black card.
 			ctrl.undo();

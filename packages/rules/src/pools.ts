@@ -29,10 +29,18 @@ export function splits(fencers: number): number[][] {
 	return options;
 }
 
-/** The FIE's own split: sevens, or sevens and sixes (o.67.1). Null when the field doesn't allow it. */
+/**
+ * FIE Organisation Rules (August 2026), o.67.1, p.23. For a fixed entry count we
+ * use the fewest pools that fit. The DT handles roll-call absences and the host
+ * federation's optional World Cup or Grand Prix additions (o.67.2) separately.
+ */
 export function fieSizes(fencers: number): number[] | null {
+	if (!Number.isSafeInteger(fencers) || fencers < 6) return null;
 	const pools = Math.ceil(fencers / 7);
-	return splits(fencers).find((sizes) => sizes.length === pools && sure(sizes.at(-1)) >= 6) ?? null;
+	// FIE o.67.1: start with six per pool, then give each remaining entrant a seventh slot.
+	const sevens = fencers - 6 * pools;
+	if (sevens < 0) return null;
+	return Array.from({ length: pools }, (_, i) => (i < sevens ? 7 : 6));
 }
 
 /** The pool each seed goes to with nobody kept apart: across, then back (o.68.1). */
@@ -64,6 +72,14 @@ export function compose(
 	criteria: string[] = ['club'],
 	options?: { banded?: boolean }
 ) {
+	// A stale layout must neither drop entrants in banded pools nor leave the seed-row
+	// loop looking for a slot that cannot exist.
+	if (
+		sizes.some((size) => !Number.isSafeInteger(size) || size <= 0) ||
+		sizes.reduce((sum, size) => sum + size, 0) !== fencers.length
+	) {
+		throw new RangeError('Pool sizes must provide one place per entrant.');
+	}
 	if (options?.banded) {
 		const pools: string[][] = [];
 		let cursor = 0;
@@ -82,6 +98,8 @@ export function compose(
 	const queue = [...fencers];
 	for (const slot of slots) {
 		const open = pools.filter((pool, index) => pool.length < at(sizes, index));
+		// FIE o.68.2 addresses nationality. Club and division separation, the bounded
+		// look-ahead and the repair swaps below are Fency policies.
 		// Which criteria this fencer would break here: one of theirs already in this pool, when
 		// another pool with room has fewer.
 		const breaks = (fencer: Fencer) =>

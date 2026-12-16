@@ -25,11 +25,13 @@ export const normaliseWords = (text: string) =>
 export function indexStandings<T extends Standing>(standings: T[]) {
 	const byName = Map.groupBy(standings, (line) => normaliseWords(line.name));
 	return (name: string, club: string): { match: T | null; ambiguous: boolean; named: number } => {
-		const named = byName.get(normaliseWords(name)) ?? [];
+		const key = normaliseWords(name);
+		const named = key ? (byName.get(key) ?? []) : [];
 		if (!named.length) return { match: null, ambiguous: false, named: 0 };
+		const clubKey = normaliseWords(club);
 		const lines =
 			named.length > 1
-				? named.filter((line) => normaliseWords(line.club) === normaliseWords(club))
+				? named.filter((line) => clubKey && normaliseWords(line.club) === clubKey)
 				: named;
 		if (lines.length === 1 && lines[0]) {
 			return { match: lines[0], ambiguous: false, named: named.length };
@@ -56,9 +58,17 @@ export function fillRanking(entered: Fencer[], standings: Standing[], place: Pla
 	const missing: string[] = [];
 	let found = 0;
 	let replaced = 0;
-	for (const fencer of entered) {
-		const { match, ambiguous, named } = find(`${fencer.given} ${fencer.family}`, fencer.club);
-		if (ambiguous) unsure.push(fencer.name);
+	// Check both directions. Even a unique ranking line can match several entrants.
+	const matches = entered.map((fencer) => ({
+		fencer,
+		...find(`${fencer.given} ${fencer.family}`, fencer.club)
+	}));
+	const claims = Map.groupBy(matches, (row) => row.match);
+	for (const { fencer, match, ambiguous, named } of matches) {
+		if (ambiguous || (match && (claims.get(match)?.length ?? 0) > 1)) {
+			unsure.push(fencer.name);
+			continue;
+		}
 		if (!named) missing.push(fencer.name);
 		const rank = match ? match.rank : named || !clear ? undefined : null;
 		if (match) found++;

@@ -683,6 +683,7 @@ export type FormatPresetId =
 	| 'youth_10'
 	| 'fie_cut'
 	| 'fie_world_cup'
+	| 'fie_grand_prix'
 	| 'two_pools'
 	| 'repechage_32'
 	| 'bf_format_5'
@@ -715,7 +716,7 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 		id: 'fie_cut',
 		rounds: [
 			{ kind: 'pools', hits: 5 },
-			// Nov 2026 FIE Congress: fixed 25% pool elimination (75% advance).
+			// Preset target only. Ordinary ties at the cut advance together (o.73.3).
 			{ kind: 'cut', keep: 75, percent: true },
 			{ kind: 'de', hits: 15, third: false }
 		]
@@ -723,10 +724,20 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 	{
 		id: 'fie_world_cup',
 		rounds: [
-			// FIE Senior World Cup / Grand Prix / Worlds (o.85-o.87): top 16 FIE exempt from pools &
-			// prelim DE, 25% cut after pools, top 16 from pools bypass prelim DE into Main T64.
+			// FIE o.86.1 allows a 20–30% World Cup cut. Default to 25%.
 			{ kind: 'pools', hits: 5 },
 			{ kind: 'cut', keep: 75, percent: true },
+			{ kind: 'de', hits: 15, third: false, to: 32, bypass: 16 },
+			{ kind: 'de', hits: 15, third: false, exempt: 16, fieBands: true }
+		]
+	},
+	{
+		id: 'fie_grand_prix',
+		rounds: [
+			// FIE o.86.1 requires a 30% Grand Prix cut. The o.86.2–3 bypass and
+			// preliminary table and o.87.2 exempt seeds follow the World Cup format.
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'cut', keep: 70, percent: true },
 			{ kind: 'de', hits: 15, third: false, to: 32, bypass: 16 },
 			{ kind: 'de', hits: 15, third: false, exempt: 16, fieBands: true }
 		]
@@ -1056,29 +1067,23 @@ export type StageHandoff = {
 };
 
 /**
- * Draws exempt fencers by lot within FIE seeding bands (o.87): 1-2, 3-4, 5-8, 9-16, 17-32...
- * Empty string entries (`""`) represent absent exempt fencers (o.87.1) and remain within their
- * band so their T64 opponent receives a walkover without promoting lower seeds into the top 16.
+ * Mixed formula A (o.87.2–3): draw adjacent pairs in ranking order.
+ * An absent entrant occupies a slot in their pair. Never promote the next seed.
+ * Only applies to new draws. Stored tableaux retain their recorded order.
  */
 export function drawFieBands(slots: string[], random: () => number = Math.random): string[] {
-	const out: string[] = [];
-	const bounds: [number, number][] = [
-		[0, 2],
-		[2, 4]
-	];
-	for (let start = 4; start < slots.length; start *= 2) bounds.push([start, start * 2]);
-	for (const [start, end] of bounds) {
-		if (start >= slots.length) break;
-		const band = slots.slice(start, Math.min(end, slots.length));
-		const tagged = band.map((id, index) => ({ id, lot: random(), index }));
-		tagged.sort((a, b) => a.lot - b.lot || a.index - b.index);
-		out.push(...tagged.map((item) => item.id));
+	const drawn = [...slots];
+	for (let i = 0; i + 1 < slots.length; i += 2) {
+		if (random() > random()) {
+			drawn[i] = at(slots, i + 1);
+			drawn[i + 1] = at(slots, i);
+		}
 	}
-	return out;
+	return drawn;
 }
 
 /**
- * Draws team DE seeds by lot in pairs from seed 5 onward (FIE o.100.2): seeds 1-4 stay fixed,
+ * Draws team DE seeds by lot in pairs from seed 5 onward (o.102.1, ranked teams): seeds 1-4 stay fixed,
  * then 5-6, 7-8, 9-10, ... are each ordered by lot.
  */
 export function drawFieTeamPairs(slots: string[], random: () => number = Math.random): string[] {
@@ -1259,6 +1264,8 @@ function drawnRound(
 	const wheelchair = !!(draw.wheelchair ?? spec.wheelchair);
 	const made = placed.map((ids, index) => {
 		const splitPistes = wheelchair && ids.length >= 4;
+		// FIE o.69–70 cover the standard bout order and same-nation adjustments.
+		// Club grouping and the two-piste option are separate event settings.
 		const { order, bouts, pistes, rule } = sheet(
 			ids.map((id) => {
 				const fencer = sure(byId.get(id));
@@ -1292,7 +1299,7 @@ function drawnRound(
 				right: a,
 				left: b,
 				result: result ?? null,
-				// With either fencer out the bout counts for nobody. Its score is kept, in case
+				// Exclusion annuls results (o.74.3). We also annul withdrawals (o.74.2). Keep scores in case
 				// they're put back.
 				annulled: !!(a.out || b.out)
 			};
@@ -1319,6 +1326,7 @@ function drawnRound(
 	});
 	const scored = made.flatMap((pool) => pool.scored);
 	// Ranked on contiguous earlier pool rounds, unless set to stand alone or following a DE stage.
+	// FIE o.73 supplies the ranking criteria. The format determines which rounds contribute.
 	const counted = spec.alone || before?.from !== 'pools' ? scored : [...before.counted, ...scored];
 	// Banded pools (Progressive Poules / Shark-Minnow) rank Band 1 strictly above Band 2, etc.
 	const ranking = spec.banded
@@ -1986,7 +1994,7 @@ function drawnDeStage(
 	for (const id of exemptIds) {
 		if (seeding.seeds.includes(id)) byId.set(id, sure(entered.get(id)));
 	}
-	// Empty strings (`""`) represent absent exempt slots (FIE o.87.1) kept to preserve seed numbers.
+	// Empty strings (`""`) represent absent exempt slots (FIE o.87.3) kept to preserve seed numbers.
 	const baseSeeds = seeding.seeds.filter((id) => id === '' || byId.has(id));
 	const seeds = baseSeeds.slice();
 	// Apply logged bout-committee tableau swaps in order before play() / playRepechage().
@@ -2043,8 +2051,10 @@ function drawnDeStage(
 		return found && found.fencers[0] === a && found.fencers[1] === b ? found : null;
 	};
 
-	// Pre-lot ranking for FIE o.82.3 (exempt fencers placed by initial FIE rank, not band-draw slot)
-	// and FIE o.82.4 (fencers tied on pool indices who lose in the same DE round share a place).
+	// FIE o.82.4.a: preserve pool rankings within each elimination group. In formula A
+	// the exempt, bypass and preliminary qualifiers form distinct bands (o.87.2–5).
+	// Without pools, o.82.4.b calls for the ranking before lots. Legacy draws store
+	// only the drawn order. Do not infer a historical ranking from editable entries.
 	const initialPlace = new Map<string, number>();
 	if (before) {
 		const exemptOffset = exemptIds.length + 1;
@@ -2127,15 +2137,14 @@ function drawnDeStage(
 		};
 	};
 
-	const shaped = current.mainTables.map((bouts, tableIndex) => {
+	const shaped = current.mainTables.map((bouts) => {
 		const size = bouts.length * 2;
 		const name = TABLES[size] ?? `Table of ${size}`;
 		return {
 			size,
 			name,
 			bouts: bouts.map((bout, index) => {
-				// In the first table an empty side is a bye; later, a fencer not yet known.
-				const bye = bout.fencers.includes(null) && (tableIndex === 0 || bout.winner !== null);
+				const bye = !!bout.bye;
 				const made = shape(bout.key, name, index + 1, bout.fencers, bye);
 				// A bye's winner is known with no score.
 				if (bye && bout.winner) made.winner = bout.winner === bout.fencers[0] ? 'top' : 'bottom';
@@ -2195,7 +2204,8 @@ function drawnDeStage(
 		...shapedFinal.flatMap((table) => table.bouts),
 		...shapedPlacements.flatMap((table) => table.bouts)
 	];
-	// Excluded in the tableau: no place at all (o.79.2). A fencer who withdrew keeps theirs.
+	// o.79.1–2: withdrawal keeps a place, exclusion removes it. Moving others up
+	// under t.149.2 requires points eligibility, which this model does not record.
 	const gone = new Map<string, Out>();
 	for (const bout of all) {
 		if (bout.out && bout.winner) {
@@ -2310,7 +2320,11 @@ function drawnDeStage(
 					before.ranking,
 					[
 						...bypassIds,
-						...activeSeeds.filter((id) => !joiningExempt.has(id) && !upstreamBypassed.has(id))
+						// Compare qualification with the original draw. A recorded swap changes
+						// positions deliberately, while a removed qualifier must invalidate the draw.
+						...seeding.seeds.filter(
+							(id) => id && !joiningExempt.has(id) && !upstreamBypassed.has(id)
+						)
 					],
 					before.cut,
 					before.lateIds
@@ -2448,6 +2462,7 @@ export type BarrageBout = {
 };
 
 export type BarrageState = {
+	exemption?: boolean;
 	draw: string;
 	place: number;
 	spots: number;
@@ -2464,16 +2479,34 @@ function poolBarrage(
 	state: State,
 	event: string,
 	drawn: DrawnPools,
-	cut: Extract<Round, { kind: 'cut' }> | null
+	cut: Extract<Round, { kind: 'cut' }> | null,
+	exemption = false,
+	alreadyDrawn = false
 ): BarrageState | null {
-	if (!cut?.barrage || cut.keep === null || drawn.bouts === 0 || drawn.fenced !== drawn.bouts) {
+	if (
+		(!exemption && (!cut?.barrage || cut.keep === null)) ||
+		drawn.bouts === 0 ||
+		drawn.fenced !== drawn.bouts
+	)
 		return null;
-	}
-	const keep = cutKeep(cut, drawn.ranking.length);
+	// o.86.2 separates the final exemption, not the ordinary o.73.3 cut.
+	// Unlike the o.85.4 lot this uses the ranking after pools.
+	const keep = exemption ? 16 : cutKeep(cut, drawn.ranking.length);
 	const need = barrageNeeded(drawn.ranking, keep);
 	if (!need) return null;
-
-	const barrageDraw = `barrage-${drawn.draw}`;
+	const barrageDraw = exemption ? `exemption-${drawn.draw}` : `barrage-${drawn.draw}`;
+	// Older draws did not record an exemption fence-off. Never reopen those events.
+	if (exemption && alreadyDrawn) {
+		const prefix = `event/${event}/bout/${barrageDraw}/`;
+		let recorded = false;
+		for (const key of state.keys()) {
+			if (key.startsWith(prefix)) {
+				recorded = true;
+				break;
+			}
+		}
+		if (!recorded) return null;
+	}
 	const tiedFencers = need.tied.map((line) => line.fencer);
 	const byId = new Map(tiedFencers.map((f) => [f.id, f]));
 	const bouts: BarrageBout[] = [];
@@ -2516,13 +2549,18 @@ function poolBarrage(
 		const below = drawn.ranking.filter((line) => line.place > need.place);
 		const spliced = miniRank.map((entry, idx) => ({
 			...sure(originalById.get(entry.id)),
-			place: idx < need.spots ? need.place : need.place + need.spots
+			place: exemption
+				? need.place + entry.place - 1
+				: idx < need.spots
+					? need.place
+					: need.place + need.spots
 		}));
 		resolvedRanking = [...need.above, ...spliced, ...below];
 	}
 
 	return {
 		draw: barrageDraw,
+		...(exemption ? { exemption: true } : {}),
 		place: need.place,
 		spots: need.spots,
 		fencers: tiedFencers,
@@ -2567,13 +2605,23 @@ function poolHandoff(
 	barrage: BarrageState | null
 ): StageHandoff {
 	const poolsComplete = drawn.bouts > 0 && drawn.fenced === drawn.bouts;
+	// o.73.3 is decided on the original pool indices. A tie can span both the
+	// o.86.2 exemption and the ordinary cut. Reordering that group for the
+	// exemption must not shrink the field when seeding or checking a saved draw.
+	const effectiveCut =
+		barrage?.exemption && cut?.keep != null
+			? {
+					kind: 'cut' as const,
+					keep: promoted(drawn.ranking, cutKeep(cut, drawn.ranking.length)).length
+				}
+			: cut;
 	return {
 		draw: drawn.draw,
 		from: 'pools',
 		complete: poolsComplete && (!barrage || barrage.complete),
 		remaining: drawn.bouts - drawn.fenced + (barrage ? barrage.remaining : 0),
 		ranking: barrage?.complete ? barrage.resolvedRanking : drawn.ranking,
-		cut,
+		cut: effectiveCut,
 		counted: drawn.counted,
 		exempt: drawn.exempt,
 		lateIds: drawn.late.map((added) => added.fencer.id),
@@ -2630,7 +2678,29 @@ export function stages(state: State, event: string): EventStage[] {
 				stageNumber === 1 || upstream
 					? drawnRound(state, event, poolOrdinal, round, upstream)
 					: null;
-			const barrage = drawn ? poolBarrage(state, event, drawn, cut) : null;
+			const prelim = list[index + (cut ? 2 : 1)];
+			const main = list[index + (cut ? 3 : 2)];
+			const exemption =
+				drawn &&
+				round.hits === 5 &&
+				!cut?.barrage &&
+				prelim?.kind === 'de' &&
+				prelim.to === 32 &&
+				prelim.bypass === 16 &&
+				main?.kind === 'de' &&
+				main.exempt === 16 &&
+				main.fieBands &&
+				promoted(drawn.ranking, cutKeep(cut, drawn.ranking.length)).length > 16;
+			const barrage = drawn
+				? poolBarrage(
+						state,
+						event,
+						drawn,
+						cut,
+						!!exemption,
+						!!exemption && get(state, 'tableau', event, deOrdinal + 1)?.pools === drawn.draw
+					)
+				: null;
 			out.push({
 				kind: 'pools',
 				stage: stageNumber,
@@ -2712,6 +2782,7 @@ export function stageSeeds(
 		stage.kind === 'de' && stage.spec.to && stage.spec.bypass && before.from === 'pools'
 			? Math.min(stage.spec.bypass, rawThrough.length)
 			: 0;
+	// A completed o.86.2 barrage has already separated the exemption boundary in poolHandoff.
 	const bypassed = bypassCount ? rawThrough.slice(0, bypassCount) : [];
 	const through = bypassCount ? rawThrough.slice(bypassCount) : rawThrough;
 	const upstreamBypassed = before.bypassed.map((line) => line.id);
@@ -2947,12 +3018,12 @@ export function stageCandidates(stage: EventStage): {
 	if (stage.kind === 'pools') {
 		const drawn = stage.drawn;
 		if (!drawn || (!drawn.fenced && !drawn.out.length)) return null;
-		const keep = stage.cut ? cutKeep(stage.cut, drawn.ranking.length) : drawn.ranking.length;
-		const through = keep < drawn.ranking.length ? promoted(drawn.ranking, keep).length : keep;
+		const { cut, ranking, complete } = poolHandoff(drawn, stage.cut, stage.barrage);
+		const through = promoted(ranking, cutKeep(cut, ranking.length)).length;
 		return {
 			draw: drawn.draw,
-			complete: drawn.fenced === drawn.bouts,
-			candidates: drawn.ranking.map((line, index) => ({
+			complete,
+			candidates: ranking.map((line, index) => ({
 				fencer: line.fencer,
 				place: line.place,
 				group: index < through ? 'advanced' : 'eliminated'

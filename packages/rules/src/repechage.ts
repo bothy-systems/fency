@@ -1,4 +1,5 @@
-// Direct elimination with repêchage (FIE art. 552 to 555C, BF Formats 2/3/5).
+// Historical FIE arts. 552–555C (USFA Rules 1995, printed pp. 50–56, Fig. V-5).
+// British Fencing Formats 2/3/5 use variants. These are not current FIE Organisation rules.
 // One unified engine: "DE with repêchage from N to M" (N in 16, 32, 64; M = 8 for a final of 8,
 // or M = 32 when N = 64 stops at 32 for British Fencing Format 2 / Format 5).
 import { at, sure } from './sure.ts';
@@ -51,8 +52,8 @@ const pairKey = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 /**
  * Place `freshLosers` (seeds 1..half) and `survivors` (seeds half+1..size) into a standard
  * bracket of `size`, avoiding repeat bouts against `fencedPairs` by swapping a repêchage survivor
- * with the nearest seed in the same group (preferring the opposite half, per FIE 554b worked
- * example in repechage.md).
+ * with the nearest seed in the same group. Fig. V-5 shows opposite halves, though the
+ * text of 554b describes quarters. Follow the example for Tables E and G (554b, 554d).
  */
 function seedMergeRound(
 	size: number,
@@ -187,23 +188,18 @@ export function playRepechage(
 	let currentSettled: boolean[];
 	if (bracketSize > effectiveFrom) {
 		const prelim = play(seeds, results, effectiveFrom);
+		// These eliminations precede repêchage. Preserve the incoming ranking
+		// and wait for every bout in the block, just as in an ordinary DE.
+		for (const [id, place] of places(seeds, results, effectiveFrom, rankOf)) placed.set(id, place);
 		for (const round of prelim) {
 			mainTables.push(round);
-			const size = round.length * 2;
-			const fenced = round.filter((bout) => bout.fencers.every(Boolean));
-			const losers = fenced.flatMap((bout) => {
-				recordPair(bout.fencers[0], bout.fencers[1], bout.winner);
-				return bout.winner ? [sure(bout.fencers.find((id) => id !== bout.winner))] : [];
-			});
-			if (losers.length === fenced.length) {
-				assignBlock(losers, size / 2 + 1);
-			}
+			for (const bout of round) recordPair(bout.fencers[0], bout.fencers[1], bout.winner);
 		}
 		const lastPrelim = at(prelim, prelim.length - 1);
 		currentEntrants = lastPrelim.map((bout) => bout.winner);
-		currentSettled = lastPrelim.map((bout) => bout.winner !== null);
+		currentSettled = lastPrelim.map((bout) => !!bout.bye || bout.winner !== null);
 	} else {
-		currentEntrants = bracket(effectiveFrom).map((seed) => seeds[seed - 1] ?? null);
+		currentEntrants = bracket(effectiveFrom).map((seed) => seeds[seed - 1] || null);
 		currentSettled = currentEntrants.map(() => true);
 	}
 
@@ -231,7 +227,7 @@ export function playRepechage(
 			const winner = bye ? (a ?? b) : a && b && (result === a || result === b) ? result : null;
 			const loser = !bye && winner ? (winner === a ? b : a) : null;
 			recordPair(a, b, winner);
-			round.push({ key, fencers: [a, b], winner });
+			round.push({ key, fencers: [a, b], winner, ...(bye ? { bye } : {}) });
 			nextEntrants.push(winner);
 			nextSettled.push(bye || winner !== null);
 			losers.push(loser);
@@ -309,7 +305,7 @@ export function playRepechage(
 		return { winners, done, complete };
 	};
 
-	// R1: losers of Main round 0 paired in main-table order (FIE Table D).
+	// R1: losers of Main round 0 paired in main-table order (historical art. 554a, Table D).
 	repRoundNum++;
 	const r1Source = at(mainRoundLosers, 0);
 	const r1Size = effectiveFrom / 2;
@@ -372,7 +368,7 @@ export function playRepechage(
 		}
 		nextWorstPlace = mergeBandTop - 1;
 
-		// Internal round if another main round still follows (e.g. Table F in 32->8).
+		// Internal round if another main round still follows (e.g. Table F in 32->8, art. 554c).
 		if (m < mainRoundsCount - 1) {
 			repRoundNum++;
 			const intSize = mergeSize / 2;
@@ -462,7 +458,7 @@ export function playRepechage(
 			const result = results[key];
 			const winner = bye ? (a ?? b) : a && b && (result === a || result === b) ? result : null;
 			const loser = !bye && winner ? (winner === a ? b : a) : null;
-			round.push({ key, fencers: [a, b], winner });
+			round.push({ key, fencers: [a, b], winner, ...(bye ? { bye } : {}) });
 			nextE.push(winner);
 			nextS.push(bye || winner !== null);
 			if (loser) losers.push(loser);

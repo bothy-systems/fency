@@ -29,6 +29,8 @@
 	let pickedFencer = $state('');
 	let pickedColour = $state<Card['colour']>('yellow');
 
+	// FIE Technical t.124.3.e keeps P-red and P-black separate from ordinary
+	// sanctions (t.162–163). Preserve historical P-yellow records for display only.
 	const colours = $derived(
 		(Object.entries(COLOURS) as [Card['colour'], string][]).filter(
 			([colour]) => colour !== 'p-yellow' && (pCards || !colour.startsWith('p-'))

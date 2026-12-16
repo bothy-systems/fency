@@ -153,11 +153,16 @@
 			cumulative: [c0, c1],
 			endedBy: override?.endedBy ?? existing?.endedBy ?? defaultEnd,
 			...(existing?.priority !== undefined ? { priority: existing.priority } : {}),
+			...(existing?.pRedAt ? { pRedAt: existing.pRedAt } : {}),
 			...(existing?.pCard ? { pCard: existing.pCard } : {}),
 			...(existing?.penaltyOverTarget ? { penaltyOverTarget: true } : {}),
 			...override
 		};
 		if (record.endedBy === 'p_black') record.pCard = 'p-black';
+		else if (record.pCard === 'p-black') {
+			if (record.pRedAt) record.pCard = 'p-red';
+			else delete record.pCard;
+		}
 		void onwrites([put('leg', event, matchId, legNum, record)]);
 	}
 

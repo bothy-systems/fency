@@ -1,4 +1,6 @@
 <script lang="ts">
+	// FIE Technical t.149–150 and t.159 distinguish disciplinary exclusion from a
+	// P-black loss (t.124.3.b). Only an ordinary black card prompts exclusion here.
 	// The cards given in the event: the list, a black card that hasn't yet excluded its fencer, and
 	// a form to note one a referee didn't send. The page keeps the log.
 	import { useI18n } from '../i18n/index.ts';

@@ -3,6 +3,7 @@
 // Sport:80 CSV/TSV with a Team column, quick "Team: Fencer 1, Fencer 2, ..." paste,
 // plain one-team-per-line lists, and building teams grouped by club/nation from another event.
 import { compareRank, type Fencer } from './competition.ts';
+import { federationSnapshot, fencerKey } from './events.ts';
 import { parseFieTeamEntries } from './fie-xml.ts';
 import type { MemberDetails, TeamDetails } from './kept.ts';
 import type { Team, TeamMember } from './team.ts';
@@ -21,10 +22,8 @@ export type TeamImportResult = {
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
-const memberKey = (m: { family: string; given: string; licence: string }) =>
-	m.licence.trim()
-		? `lic:${m.licence.trim().toLowerCase()}`
-		: `name:${norm(m.family)}|${norm(m.given)}`;
+const memberKey = (m: { family: string; given: string; licence: string; nation: string }) =>
+	m.licence.trim() ? `lic:${fencerKey(m)}` : `name:${norm(m.family)}|${norm(m.given)}`;
 
 function splitCsvRow(line: string, sep: string): string[] {
 	const out: string[] = [];
@@ -362,6 +361,8 @@ export function parseQuickRosterNames(
 
 /**
  * Groups entered fencers from an individual event into teams by club or nation, sorted by ranking.
+ * This builds local squads. FIE o.41.3, o.42.5, o.57, o.59 and o.60 impose national entry limits
+ * for specific competitions. Veteran Worlds also require age-band checks (o.119.2).
  * Clubs/nations with enough fencers for multiple full teams (e.g. 6+ fencers -> 2 teams of 3–4)
  * are split into `Club 1`, `Club 2`, etc. in ranking order.
  */
@@ -417,6 +418,8 @@ export function buildTeamsFromFencers(
 					club: f.club,
 					nation: cleanNation(f.nation),
 					licence: f.licence,
+					...federationSnapshot(f, f.federationKeys),
+					...(f.gender && { gender: f.gender }),
 					...(f.dob ? { dob: f.dob } : {}),
 					rank: f.rank
 				}))

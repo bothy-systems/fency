@@ -240,9 +240,9 @@ export type Round =
 	 * a later round; omitted (or 1) runs down to the final.
 	 * `bypass`: on an incomplete DE (`to`), the top so many from the preceding pool ranking skip
 	 * this preliminary DE and join the next stage ahead of the prelim qualifiers (FIE o.85-o.86).
-	 * `fieBands`: draw exempt fencers by lot in FIE bands (1-2, 3-4, 5-8, 9-16) and keep an empty
-	 * walkover slot for any absent exempt fencer (FIE o.87), or on team DE without exemptions
-	 * randomise pairs from seed 5 onward (FIE o.100).
+	 * `fieBands`: draw exempt fencers by lot in adjacent pairs (o.87.2) and keep an empty
+	 * walkover slot for any absent exempt fencer (o.87.3), or on team DE without exemptions
+	 * randomise pairs from seed 5 onward (o.102.1).
 	 * `placement`: fence off every place starting from this round (4 = 3rd place, 8, 16, or 32).
 	 * `repechage`: start double-elimination repêchage from this table size (16, 32, or 64).
 	 * `videoFrom`: table size at or below which video refereeing applies (e.g. 64, 32, 16, 8).
@@ -295,7 +295,7 @@ const oneRound: Reader<Round> = (value) => {
 };
 
 /**
- * The P-cards are for non-combativity (t.124, including pools per the Nov 2026 FIE Congress):
+ * Non-combativity (t.124). Fency also stores P-cards in pools. Check event applicability:
  * a P-red to both after a minute with no hit (a hit against each), and after a second minute a
  * P-black, which loses that bout only (the fencer continues in a pool, without o.74 annulment).
  * The P-yellow that came first until 2026 is kept only so that an old card still has its name.
@@ -447,7 +447,9 @@ const relayLegReader = shape(
 	},
 	{
 		priority: side,
+		// Last sanction, plus the score immediately before any regulation P-red in this leg.
 		pCard: either('p-red', 'p-black'),
+		pRedAt: pair(count),
 		penaltyOverTarget: flag
 	}
 );
@@ -600,7 +602,7 @@ const KINDS = {
 	out: { key: (draw: string, fencer: string) => `out/${draw}/${fencer}`, read: out },
 	/**
 	 * A direct elimination draw. `exempt` are those of the seeds who skipped earlier rounds: they
-	 * come first, in ranking order (or FIE band order when `fieBands` is set). `to` stops the
+	 * come first, in ranking order (or recorded lot order when `fieBands` is set). `to` stops the
 	 * bracket at that many qualifiers (power of 2 >= 2). `bypass` are the top pool qualifiers who
 	 * skip this incomplete preliminary DE to join the next stage ahead of the prelim winners.
 	 * `held` delays publishing the tableau on public live pages until the bout committee releases it.

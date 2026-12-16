@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Runs the fency.events FIE Conformance Test Suites and emits a clean Markdown conformance report
-// mapped article-by-article to FIE Organisation Rules, Technical Rules, FIE XML v20180201, and
-// Cyrano EFP1/EFP1.1 for the FIE SEMI Commission and Rules Commission delegate.
+// Internal regression evidence. See docs/fie for source editions and unresolved interpretations.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -19,21 +17,29 @@ function runTap(cwd, files) {
 		encoding: 'utf8'
 	});
 	const ms = Math.round(performance.now() - t0);
-	const passed = (out.match(/^ok \d+/gm) ?? []).length;
-	const failed = (out.match(/^not ok \d+/gm) ?? []).length;
+	const passed = Number(/^# pass (\d+)$/m.exec(out)?.[1]);
+	const failed = Number(/^# fail (\d+)$/m.exec(out)?.[1]);
+	if (!passed || !Number.isInteger(failed))
+		throw new Error('Missing TAP summary for ' + files.join(', '));
 	return { passed, failed, ms };
 }
 
 const suites = [
 	{
-		area: 'Core FIE Rules (Pools, Bout Orders, Ranking, DE, Repechage, Placements)',
+		area: 'Pools, ranking, DE and placements (also historical repêchage)',
 		articles: 'o.67-o.82, t.38',
 		cwd: rulesDir,
-		files: ['src/rules.test.ts', 'src/competition.test.ts']
+		files: [
+			'src/rules.test.ts',
+			'src/competition.test.ts',
+			'src/competition-audit.test.ts',
+			'src/pools-audit.test.ts',
+			'src/de-audit.test.ts'
+		]
 	},
 	{
-		area: 'FIE Individual Competition Simulations & Rules Commission Trap Gauntlet (incl. 100 random runs)',
-		articles: 'o.35-o.41, o.67-o.87, t.35, t.124 (Nov 2026 Congress)',
+		area: 'Individual competition simulations and edge cases',
+		articles: 'o.67–74, o.76–82, t.124 and local presets',
 		cwd: rulesDir,
 		files: ['src/fie-conformance.test.ts']
 	},
@@ -56,12 +62,13 @@ const suites = [
 		files: ['src/fie-corpus.test.ts']
 	},
 	{
-		area: 'FIE Team Competitions (o.89 Pair-Draw, 24-Team WC Places 1-16, 8-Team Olympics, 9-Leg Relays)',
-		articles: 'o.42-o.47, o.89-o.90, o.97-o.103, t.41, t.124, CompetitionParEquipes XML',
+		area: 'FIE Team Competitions (Pair-Draw Preset, 24-Team WC Places 1-16, 8-Team Olympics, 9-Leg Relays)',
+		articles: 'o.99, o.102.1, t.41, t.124, CompetitionParEquipes XML',
 		cwd: rulesDir,
 		files: [
 			'src/fie-team-conformance.test.ts',
 			'src/team-invariants.test.ts',
+			'src/team-audit.test.ts',
 			'src/team-import.test.ts'
 		]
 	},
@@ -73,25 +80,25 @@ const suites = [
 	},
 	{
 		area: 'Advance Piste & Scheduled Bout Times (Pools + T128/T64 + XML Heure/Date)',
-		articles: 'SEMI Advance Timetable, o.80, t.44, FIE XML v20180201',
+		articles: 'o.33–35, o.71.2, o.80.3, schedule policy, FIE XML v20180201',
 		cwd: rulesDir,
-		files: ['src/schedule.test.ts', 'src/export.test.ts']
+		files: ['src/schedule.test.ts', 'src/format-audit.test.ts', 'src/export.test.ts']
 	},
 	{
 		area: 'Neutral-Nationality DE Referee Draw (T256/T128/T64) & FIE XML <Arbitres>',
-		articles: 'SEMI DE Referee Draw, t.35, o.80, FIE XML v20180201',
+		articles: 't.48–52, referee conflict policy, FIE XML v20180201',
 		cwd: rulesDir,
 		files: ['src/referee-draw.test.ts', 'src/pods.test.ts']
 	},
 	{
 		area: 'Scale & Offline Multi-Laptop Stability (350-fencer World Cup + 3-laptop/16-phone CRDT)',
-		articles: 'SEMI Stability Criterion',
+		articles: 'Offline consistency',
 		cwd: rulesDir,
 		files: ['src/fie-scale.test.ts']
 	},
 	{
 		area: 'Cyrano Scoring Machine Interoperability (EFP1 & EFP1.1, 24-piste Individual + 8-piste Team Type=E, cards & P-cards)',
-		articles: 'Cyrano EFP1 / EFP1.1, SEMI P-Card Mandate, t.124',
+		articles: 'Cyrano EFP1 / EFP1.1, t.124',
 		cwd: cyranoDir,
 		files: [
 			'src/protocol.test.ts',
@@ -112,7 +119,7 @@ const goldenEvents = readdirSync(goldenDir)
 	.toSorted()
 	.map((file) => {
 		const data = JSON.parse(readFileSync(join(goldenDir, file), 'utf8'));
-		return `- **${data.meta.name}** (${data.meta.category} ${data.meta.gender} ${data.meta.weapon}, ${data.meta.starts}): ${data.results.length} fencers, ${data.bouts.length} bouts verified against official FIE classification.`;
+		return `- **${data.meta.name}** (${data.meta.category} ${data.meta.gender} ${data.meta.weapon}, ${data.meta.starts}): ${data.results.length} fencers, ${data.bouts.length} bouts in the fixture.`;
 	});
 
 const report = [
@@ -121,19 +128,19 @@ const report = [
 	`- **Generated:** ${new Date().toISOString().slice(0, 10)}`,
 	`- **Result:** ${totalFail === 0 ? 'PASS' : 'FAIL'} (${totalPass} passed, ${totalFail} failed in ${(totalMs / 1000).toFixed(2)}s)`,
 	'- **Software:** `fency.events` (bothy.systems, Cambridge, UK)',
-	'- **Coverage:** Individual + Team FIE Competitions, FIE XML v20180201, Cyrano EFP1 / EFP1.1, Nov 2026 Congress Rules',
+	'- **Coverage:** Individual + Team FIE Competitions, FIE XML v20180201, Cyrano EFP1 / EFP1.1',
 	'',
 	'## Suite Verification Summary',
 	'',
-	'| Verification Area | FIE Rules / Specs Covered | Passed | Failed | Time |',
+	'| Verification Area | Related articles or policy | Passed | Failed | Time |',
 	'| --- | --- | ---: | ---: | ---: |',
 	...results.map((r) => `| ${r.area} | ${r.articles} | ${r.passed} | ${r.failed} | ${r.ms}ms |`),
 	'',
-	'## Official FIE Competitions Replayed (100% Classification Match)',
+	'## Historical replay fixtures',
 	'',
 	...goldenEvents,
 	'',
-	'Plus **1,957 deduplicated completed FIE & multi-federation tournaments (725,483 real bouts)** across official FIE World Cups, Grand Prix, World Championships, Junior/Cadet Worlds, Satellites, Zonal Championships, UK BRC/BYC, EFC, FFE, and AskFRED verified with 100% exact classification match in `replay.test.ts` and `fie-corpus.test.ts`.',
+	'Replay checks include tie groups and selected classifications. Passing these tests does not certify compliance with an edition of the FIE rules. See packages/rules/docs/fie for source dates and gaps.',
 	''
 ].join('\n');
 

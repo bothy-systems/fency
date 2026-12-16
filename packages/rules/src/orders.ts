@@ -1,7 +1,7 @@
-// The order a pool's bouts are fenced in, for pools of 3 to 12, and where clubmates sit on the
-// sheet so they meet first (FIE o.69, o.70). Pools of 6 and 7 follow the current FIE tables,
+// The order a pool's bouts are fenced in, for pools of 3 to 16, and where clubmates sit on the
+// sheet so they meet first (FIE o.69, o.70). Pools of 6 and 7 follow FIE o.69 (August 2026),
 // 4, 5, 8, 9 and 10 follow the pre-1999 FIE / USA Fencing tables, and 3, 11 and 12 follow
-// BellePoule's tables.
+// BellePoule's tables. Sizes 13 to 16 use a generated order.
 
 import { at, sure } from './sure.ts';
 
@@ -248,8 +248,10 @@ function solveTeammateOrder(standard: Bout[], isMate: (a: number, b: number) => 
 }
 
 /**
- * A pool's sheet. Fencers come in the order drawn by lot (o.68.3), each with their team (a club,
- * at our events), and team-mates are moved so that they fence each other first (o.70).
+ * The caller supplies sheet order (lots under FIE o.68.3). The team key represents
+ * nationality under o.70.1 or club for local separation. The o.69 and o.70.3–4
+ * schedules are in the August 2026 Organisation Rules, pp.24–25. The order alone
+ * cannot guarantee the three minutes of rest under o.71.2.
  * With `{ pistes: 2 }`, pools of 4 or more use the wheelchair two-piste bout order so one fencer
  * stays clamped on the same side of each frame between consecutive bouts.
  */
@@ -300,8 +302,8 @@ export function sheet(
 			]);
 			return { order: placeOn(seated), bouts, pistes, rule: 'standard' };
 		}
-		// In pools of 4 and 6, the opening three bouts on each piste form a complete triangle,
-		// so three clubmates (and a second club of 2 or 3 in a pool of 6) fence each other first.
+		// With six, the opening three bouts on each piste form a triangle. With four,
+		// only the first piste forms the club triangle. The other runs in parallel.
 		if (size === 4 && sizes[0] === 3) {
 			return { order: placeOn([[[1, 2, 4], at(teams, 0)]]), bouts, pistes, rule: 'standard' };
 		}
@@ -325,11 +327,14 @@ export function sheet(
 	// The biggest team first, then the next, as the FIE's special orders number them.
 	const together = ids([...teams.flat(), ...others]);
 	if (size === 6 && sizes[0] === 3) return { order: together, bouts: three6, rule: 'team' };
+	// o.70.3.c illustrates four plus two distinct nationalities. We also apply
+	// that order when the other two are compatriots, as they meet first too.
 	if (size === 6 && sizes[0] === 4) return { order: together, bouts: four6, rule: 'team' };
 	if (size === 7 && sizes[0] === 3 && sizes[1] !== 3)
 		return { order: together, bouts: three7, rule: 'team' };
 
-	// Pairs sit on the numbers that open the usual order, as far as it opens with separate bouts.
+	// FIE o.70.3.a (six) and o.70.4.a (seven) keep the o.69 order and seat pairs
+	// in disjoint opening bouts. Extend the same strategy to other pool sizes.
 	const opening: Bout[] = [];
 	for (const bout of standard) {
 		if (opening.flat().some((number) => bout.includes(number))) break;

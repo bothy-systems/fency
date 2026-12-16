@@ -437,3 +437,18 @@ describe('FIE CompetitionParEquipes team XML replay suite (UK & FIE formats)', (
 		assert.equal(report.assautsChecked, 54);
 	});
 });
+
+it('advances the remaining finalist when a withdrawal or exclusion overrides a partial lead', () => {
+	for (const status of ['A', 'E']) {
+		const xml = `<CompetitionIndividuelle Arme="E"><Tireurs>
+<Tireur ID="1" Nom="One" RangFinal="1"/>
+<Tireur ID="2" Nom="Two" Statut="${status}" ${status === 'E' ? '' : 'RangFinal="2"'}/>
+</Tireurs><Phases><PhaseDeTableaux>
+<Tireur REF="1" RangInitial="1"/><Tireur REF="2" RangInitial="2"/>
+<SuiteDeTableaux Lettre="A"><Tableau Taille="2"><Match ID="1">
+<Tireur REF="1" Score="3"/><Tireur REF="2" Score="9" Statut="${status}"/>
+</Match></Tableau></SuiteDeTableaux></PhaseDeTableaux></Phases></CompetitionIndividuelle>`;
+		const report = replayFieXml(xml);
+		assert.equal(report.ok, true, JSON.stringify(report.mismatches));
+	}
+});

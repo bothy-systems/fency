@@ -1,7 +1,7 @@
 // Advance piste and start-time scheduling for pools and direct elimination brackets (T256 -> Final),
 // plus competition-wide timetable projection derived directly from existing `where` entries.
 // Pure functions over State, DrawnPools and DrawnTableau: deterministic, conflict-free across
-// pistes, and enforcing the FIE minimum rest interval (o.80 / t.44) between consecutive rounds.
+// pistes, with a configurable gap between direct elimination rounds.
 import {
 	stages,
 	tableauBouts,
@@ -32,10 +32,7 @@ export function formatClock(totalMinutes: number): string {
 	return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
-/**
- * Default DE bout / team match duration in minutes by weapon and format (matching standard FIE /
- * UK / US scheduling practice: 25 min foil/epee, 20 min sabre; 75/60 team relays).
- */
+/** Wall-clock planning estimates include changeovers, not just fencing time. */
 export function defaultBoutMinutes(weapon?: string, format?: EventFormat | null): number {
 	const isSabre = weapon === 'sabre';
 	if (format === 'bucs_3w' || format === 'winton_6w') return 90;
@@ -64,6 +61,17 @@ export function defaultPoolWaveMinutes(
 	return weapon === 'sabre' ? Math.max(45, base - 15) : base;
 }
 
+// A general-purpose calendar must represent overnight slots correctly. For FIE
+// events the organiser must also check o.33.1 (midnight and daily participation).
+function scheduledStart(minutes: number, date?: string) {
+	const time = formatClock(minutes);
+	if (!date) return { time };
+	const day = Date.parse(date);
+	if (minutes < 1440 || !Number.isFinite(day)) return { time, date };
+	const next = new Date(day + Math.floor(minutes / 1440) * 86400000);
+	return { time, date: next.toISOString().slice(0, 10) };
+}
+
 export type PoolScheduleOptions = {
 	/** First wave start time ("HH:MM"), e.g. "09:00". */
 	startTime: string;
@@ -78,6 +86,7 @@ export type PoolScheduleOptions = {
 /**
  * Assigns pistes and wave start times to every pool in advance, preserving any existing referees.
  * Two-piste wheelchair pools receive two distinct pistes in the same wave.
+ * This reserves a wave only. Check o.71.2 rest between pool bouts on the piste.
  */
 export function schedulePools(
 	drawn: DrawnPools,
@@ -85,13 +94,14 @@ export function schedulePools(
 	options: PoolScheduleOptions
 ): WhereWrite[] {
 	const startMin = parseClock(options.startTime);
-	const allPistes = pistes.map((p) => p.trim()).filter(Boolean);
+	const allPistes = [...new Set(pistes.map((p) => p.trim()).filter(Boolean))];
 	if (startMin === null || !allPistes.length || !drawn.pools.length) return [];
 
 	const waveMinutes = Math.max(15, Math.round(options.waveMinutes ?? 90));
 	const date = options.date?.trim() || undefined;
 	const hasTwoPiste = drawn.pools.some((p) => Boolean(p.second));
 	const minPistes = hasTwoPiste ? 2 : 1;
+	if (allPistes.length < minPistes) return [];
 	const flights = options.flights && options.flights >= 1 ? Math.floor(options.flights) : undefined;
 	const pistesPerFlight = flights
 		? Math.max(minPistes, Math.ceil(drawn.pools.length / flights) * (hasTwoPiste ? 2 : 1))
@@ -113,29 +123,29 @@ export function schedulePools(
 	for (const pool of drawn.pools) {
 		const p1 = takeEarliest();
 		if (p1 < 0) break;
-		if (pool.second && usable.length >= 2) {
+		if (pool.second) {
 			const p2 = takeEarliest(p1);
 			const waveStart = Math.max(at(freeAt, p1), at(freeAt, p2));
-			const time = formatClock(waveStart);
+			const start = scheduledStart(waveStart, date);
 			freeAt[p1] = waveStart + waveMinutes;
 			freeAt[p2] = waveStart + waveMinutes;
 			writes.push(
 				{
 					place: pool.place,
-					where: { ...pool.where, piste: at(usable, p1), time, ...(date && { date }) }
+					where: { ...pool.where, piste: at(usable, p1), ...start }
 				},
 				{
 					place: pool.second.place,
-					where: { ...pool.second.where, piste: at(usable, p2), time, ...(date && { date }) }
+					where: { ...pool.second.where, piste: at(usable, p2), ...start }
 				}
 			);
 		} else {
 			const waveStart = at(freeAt, p1);
-			const time = formatClock(waveStart);
+			const start = scheduledStart(waveStart, date);
 			freeAt[p1] = waveStart + waveMinutes;
 			writes.push({
 				place: pool.place,
-				where: { ...pool.where, piste: at(usable, p1), time, ...(date && { date }) }
+				where: { ...pool.where, piste: at(usable, p1), ...start }
 			});
 		}
 	}
@@ -175,6 +185,8 @@ export function scheduleTableau(
 	if (startMin === null || !usable.length) return [];
 
 	const boutMinutes = Math.max(5, Math.round(options.boutMinutes ?? 20));
+	// FIE Organisation Rules (August 2026), o.80.3. Allow ten minutes from the later
+	// feeder finish by default. Local formats can explicitly override the interval.
 	const restMinutes = Math.max(0, Math.round(options.restMinutes ?? 10));
 	const through = options.through ?? 2;
 	const date = options.date?.trim() || undefined;
@@ -213,12 +225,13 @@ export function scheduleTableau(
 		const next: Where = {
 			...existing,
 			piste: chosen,
-			time: formatClock(chosenStart),
-			...(date && { date })
+			...scheduledStart(chosenStart, date)
 		};
 		writes.push({ place, where: next });
 	};
 
+	// FIE o.80.1–2. Visit bouts in tableau order. This planner does not reserve
+	// dedicated quarter or eighth sections on parallel pistes.
 	for (const round of table.tables) {
 		if (round.size < through) continue;
 		for (const bout of round.bouts) {

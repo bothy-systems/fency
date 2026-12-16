@@ -147,7 +147,9 @@
 					</label>
 				{/each}
 			</div>
-			{#if ctrl.lost !== undefined}
+			{#if ctrl.problem}
+				<p class="error" role="alert">{ctrl.problem}</p>
+			{:else if ctrl.lost !== undefined}
 				{@const winner = ctrl.lost === 0 ? 1 : 0}
 				<p>
 					{t('value1_has_a_bcd8a0', {
@@ -158,8 +160,6 @@
 				<button type="button" class="button" onclick={() => ctrl.send(winner)}>
 					{t('send_it_value1_feb80d', { value1: sides[winner].name })}
 				</button>
-			{:else if ctrl.problem}
-				<p class="error" role="alert">{ctrl.problem}</p>
 			{:else if ctrl.final[0] === ctrl.final[1]}
 				<p>{t('level_at_value1_c77a29', { value1: ctrl.final[0] })}</p>
 				<p class="tools">
@@ -260,11 +260,13 @@
 				>{t('undo_a8283a')}</button
 			>
 			{#if epee}
-				<button class="button quiet" onclick={() => ctrl.tap({ both: true })}
-					>{t('both_hit_eea3a3')}</button
+				<button
+					class="button quiet"
+					disabled={!ctrl.canDouble}
+					onclick={() => ctrl.tap({ both: true })}>{t('both_hit_eea3a3')}</button
 				>
 			{/if}
-			{#if seeds}
+			{#if ctrl.stalled.says}
 				<button class="button quiet" onclick={() => (ctrl.stalling = true)}
 					>{t('no_fight_8b66e2')}</button
 				>

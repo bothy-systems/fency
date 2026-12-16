@@ -169,7 +169,9 @@ const ARMS = { foil: 'F', epee: 'E', sabre: 'S' };
 const SEXES = { men: 'M', women: 'F', mixed: 'X' };
 // The categories the FIE has a letter for (6.1.1); any other goes as the organiser wrote it.
 const CATEGORIES: Record<string, string> = { Senior: 'S', Junior: 'J', Cadet: 'C', Veteran: 'V' };
-// Why a fencer left, in the FIE's letters (6.2.2): A abandoned, E excluded, F did not start.
+// FIE XML §6.2.2 encodes the departure reason. Organisation o.74 and o.79 distinguish
+// unplaced pool departures from a DE withdrawal, where the fencer keeps a place.
+// Technical t.124.3.b treats P-black as a loss, so it must never become an E here.
 const status = (out: string, started: boolean) => (out === 'excluded' ? 'E' : started ? 'A' : 'F');
 
 type Phase = { kind: 'pools'; drawn: Pools } | { kind: 'de'; table: Tableau };
@@ -190,6 +192,20 @@ const phaseParticipants = (phase: Phase): (Fencer & { seed: number })[] =>
 		? withinPool(phase.drawn)
 		: phase.table.seeds.map(({ seed, fencer }) => Object.assign({}, fencer, { seed }));
 
+/** FIE o.85–87: top pool qualifiers can bypass the preliminary tableau. Conversely,
+ * exempt entrants joining the next phase never qualified through these pools. */
+export function poolQualifiers(drawn: Pools, next: Phase | undefined) {
+	const through = new Set<string>();
+	if (next) {
+		const ranked = new Set(drawn.ranking.map((line) => line.id));
+		for (const { id } of phaseParticipants(next)) if (ranked.has(id)) through.add(id);
+		if (next.kind === 'de') {
+			for (const { id } of next.table.bypassed) if (ranked.has(id)) through.add(id);
+		}
+	}
+	return through;
+}
+
 function collectIndividualData(
 	rounds: Pools[],
 	table: Tableau | null,
@@ -200,7 +216,14 @@ function collectIndividualData(
 		? allStages.flatMap((stage): Phase[] =>
 				stage.kind === 'pools'
 					? stage.drawn
-						? [{ kind: 'pools', drawn: stage.drawn }]
+						? [
+								{
+									kind: 'pools',
+									drawn: stage.barrage?.complete
+										? { ...stage.drawn, ranking: stage.barrage.resolvedRanking }
+										: stage.drawn
+								}
+							]
 						: []
 					: stage.table
 						? [{ kind: 'de', table: stage.table }]
@@ -299,7 +322,7 @@ export function fieXml(
 
 	const poolRound = (drawn: Pools, index: number) => {
 		const next = phases[index + 1];
-		const through = new Set(next ? participantsOf(next).map((fencer) => fencer.id) : []);
+		const through = poolQualifiers(drawn, next);
 		return element(
 			'TourDePoules',
 			{
@@ -680,7 +703,7 @@ export type TeamXmlPool = {
 		bouts: number;
 		scored: number;
 		received: number;
-		place: number;
+		place?: number;
 	}[];
 	matches: TeamXmlMatch[];
 };
@@ -1206,7 +1229,7 @@ export function askFredFrd(
 		const next = phases[index + 1];
 		if (phase.kind === 'pools') {
 			const drawn = phase.drawn;
-			const through = new Set(next ? phaseParticipants(next).map((f) => f.id) : []);
+			const through = poolQualifiers(drawn, next);
 			const seeding = element(
 				'RoundSeeding',
 				{},
@@ -1842,7 +1865,7 @@ export function usfaResultsXml(
 			if (phase.kind === 'pools') {
 				const drawn = phase.drawn;
 				const next = phases[phaseIndex + 1];
-				const numPromoted = next ? phaseParticipants(next).length : drawn.ranking.length;
+				const numPromoted = next ? poolQualifiers(drawn, next).size : drawn.ranking.length;
 				const poolNodes = drawn.pools.map((pool, poolIndex) => {
 					const active = pool.fencers.filter((fencer) => !fencer.out);
 					const positionOf = new Map(active.map((fencer, idx) => [fencer.id, idx + 1]));
@@ -2020,7 +2043,7 @@ export function poolLayoutReport(
 	const lines: string[] = [
 		`Pool Layout Report: ${details.competitionName} / ${details.eventTitle}${roundLabel}`,
 		`Pools: ${drawn.pools.length} (sizes: ${drawn.pools.map((p) => p.fencers.length).join(', ')})`,
-		`Separation: ${drawn.byNation ? 'Nation (FIE o.68.2), then club' : 'Club (FIE o.68.2)'}`,
+		`Separation: ${drawn.byNation ? 'Nation (FIE o.68.2), then club' : 'Club'}`,
 		`Entrants in draw: ${drawn.pools.reduce((sum, p) => sum + p.fencers.length, 0)}${drawn.exempt.length ? ` (+${drawn.exempt.length} exempt)` : ''}`,
 		'',
 		'Serpentine separation moves:'
@@ -2113,7 +2136,12 @@ const describeStageFormula = (stage: EventStage): string => {
 	if (stage.spec.to && stage.spec.to > 1) parts.push(`incomplete DE to ${stage.spec.to}`);
 	if (stage.spec.bypass) parts.push(`top ${stage.spec.bypass} from pools bypass`);
 	if (stage.spec.exempt) parts.push(`top ${stage.spec.exempt} exempt joining`);
-	if (stage.spec.fieBands) parts.push('FIE band draw (1-2, 3-4, 5-8, 9-16)');
+	if (stage.spec.fieBands)
+		parts.push(
+			stage.spec.exempt
+				? 'Exempt seeds drawn in pairs (o.87.2)'
+				: 'Team pairs from seed 5 (o.102.1)'
+		);
 	if (stage.spec.repechage) parts.push(`repechage from T${stage.spec.repechage}`);
 	if (stage.spec.placement) parts.push(`placement matches from T${stage.spec.placement}`);
 	else if (stage.spec.third) parts.push('3rd-place bout');
@@ -2156,7 +2184,7 @@ export function dtAuditReport(options: DtAuditOptions): string {
 				`  Round ${stage.ordinal}: ${drawn.pools.length} pools (${drawn.pools.map((p) => p.fencers.length).join(', ')}), separation by ${drawn.byNation ? 'nation then club' : 'club'}, ${drawn.moves.length} serpentine moves, ${drawn.byHand.length} manual moves, ${drawn.clashes.length} clashes.`
 			);
 			const byPlace = new Map<number, string[]>();
-			for (const line of drawn.ranking) {
+			for (const line of stage.barrage?.complete ? stage.barrage.resolvedRanking : drawn.ranking) {
 				const list = byPlace.get(line.place) ?? [];
 				list.push(`${line.fencer.name} (${line.fencer.nation || line.fencer.club || '-'})`);
 				byPlace.set(line.place, list);
@@ -2198,6 +2226,8 @@ export function dtAuditReport(options: DtAuditOptions): string {
 		}
 	}
 
+	// This is a summary. Technical t.163 also requires the offence group on the
+	// scoresheet. A register alone does not discharge black-card reporting (t.169.2).
 	lines.push('', '4. Cards & Sanctions Register (Jury of Appeal / FIE Report)');
 	if (!cardList.length) {
 		lines.push('  No cards recorded.');

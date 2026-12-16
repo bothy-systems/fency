@@ -64,6 +64,10 @@
 			name: t('format_preset_fie_world_cup'),
 			flow: t('format_preset_fie_world_cup_flow')
 		},
+		fie_grand_prix: {
+			name: t('format_preset_fie_grand_prix'),
+			flow: t('format_preset_fie_grand_prix_flow')
+		},
 		two_pools: {
 			name: t('format_preset_two_pools'),
 			flow: t('format_preset_two_pools_flow')

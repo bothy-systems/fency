@@ -1,5 +1,5 @@
 // Wave 4 domain tests: Progressive Poules / Shark-Minnow banded pools, pools 13-16 & o.70
-// constraint solver, FIE o.100 team pair randomisation, international 4/6/8/9-leg relays, and
+// constraint solver, Team pair randomisation, international 4/6/8/9-leg relays, and
 // per-match team pool pistes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -164,7 +164,7 @@ test('pools 13-16 have complete conflict-free Berger orders and o.70 solver sche
 	}
 });
 
-test('FIE o.100 team pair randomisation keeps top 4 fixed and draws pairs 5-6, 7-8 by lot', () => {
+test('Team pair randomisation keeps top 4 fixed and draws pairs 5-6, 7-8 by lot', () => {
 	const ids = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9'];
 	const swapped = drawFieTeamPairs(ids, () => 0.9);
 	assert.deepEqual(swapped, ['t1', 't2', 't3', 't4', 't6', 't5', 't8', 't7', 't9']);

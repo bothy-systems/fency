@@ -28,7 +28,7 @@ type Placed = { where: Where } & (
 
 /**
  * Each place with no referee, the referee here with the least to do, avoiding compatriots (FIE
- * t.35) and clubmates where another referee is free, counting what each still has on `places`.
+ * t.50–52) and clubmates where another referee is free, counting what each still has on `places`.
  */
 export function referees(places: Placed[], working: Referee[], wanting: Place[]) {
 	const load = new Map(working.map((referee) => [referee, 0]));

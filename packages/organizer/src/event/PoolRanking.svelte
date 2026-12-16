@@ -47,7 +47,8 @@
 	} = $props();
 
 	const ranking = $derived(barrage?.complete ? barrage.resolvedRanking : drawn.ranking);
-	const cut = $derived(cutLine(list, round, ranking));
+	// An exemption barrage changes the order, never the ordinary qualifying cut.
+	const cut = $derived(cutLine(list, round, barrage?.exemption ? drawn.ranking : ranking));
 </script>
 
 {#if barrage && onbarrage}

@@ -6,6 +6,7 @@ import {
 	pools,
 	score,
 	seedTableau,
+	stages,
 	standings,
 	tableau,
 	tableScore
@@ -320,6 +321,7 @@ test('poolLayoutReport produces an untruncated plain-language DT record of moves
 		{ competitionName: 'British Open', eventTitle: 'Senior Foil', round: 1 },
 		drawn
 	);
+	assert.match(report, /^Separation: Club$/m);
 	assert.match(report, /Pool Layout Report: British Open \/ Senior Foil/);
 	assert.match(report, /Pools: 2 \(sizes: 3, 4\)/);
 	assert.match(report, /Late additions:\n {2}- Gus LATE added to Pool 2/);
@@ -952,4 +954,66 @@ test('USA files agree on membership, starters and awards, and preserve unknown r
 		usfaResultsXml([{ ...details, rounds: [], table: null, results: unresolved }]).xml
 	])
 		assert.doesNotMatch(file, /A25|A2025|E26|E2026/);
+});
+
+test('pool exports count qualifiers who bypass preliminary DE and omit entrants exempt from pools', () => {
+	const ids = ['a', 'b', 'c', 'd', 'e'];
+	const details = {
+		competition: { name: 'Winter Open', venue: 'West', starts: '2027-01-16' },
+		event: { id: event, weapon: 'epee', gender: 'women', category: 'Senior' } as const
+	};
+	for (const prelim of [true, false]) {
+		const desk = new Log('desk');
+		for (const [i, id] of [...ids, 'x'].entries()) {
+			desk.write(keys.fencer(event, id), {
+				given: 'Ada',
+				family: id,
+				club: 'West',
+				nation: 'USA',
+				licence: String(100000000 + i),
+				rank: i + 1
+			});
+			desk.write(keys.present(event, id), true);
+		}
+		desk.write(keys.rounds(event), [
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'cut', keep: 3 },
+			...(prelim ? [{ kind: 'de', hits: 15, third: false, to: 2, bypass: 1 }] : []),
+			{ kind: 'de', hits: 15, third: false, exempt: 1 }
+		]);
+		desk.write(keys.pools(event), { id: 'pool', order: ids, sizes: [5], exempt: ['x'] });
+		for (const [i, winner] of ids.entries()) {
+			for (const loser of ids.slice(i + 1))
+				desk.write(...score(event, 'pool', winner, loser, [5, 1], 'right'));
+		}
+		if (prelim)
+			desk.write(keys.tableau(event), {
+				id: 'prelim',
+				pools: 'pool',
+				seeds: ['b', 'c'],
+				to: 2,
+				bypass: ['a'],
+				exempt: ['x']
+			});
+		desk.write(keys.tableau(event, prelim ? 2 : 1), {
+			id: 'main',
+			pools: prelim ? 'prelim' : 'pool',
+			seeds: ['x', 'a', 'b', 'c']
+		});
+		const state = desk.read();
+		const rounds = [pools(state, event)!];
+		const table = tableau(state, event, prelim ? 2 : 1)!;
+		const results = standings(state, event)!;
+		const allStages = stages(state, event);
+		const xml = fieXml(details, rounds, table, results, allStages);
+		const poolXml = xml.split('</TourDePoules>')[0]!;
+		assert.match(poolXml, /NbQualifiesParIndice="3"/);
+		assert.match(poolXml, /RangInitial="1" RangFinal="1" Statut="Q"/);
+		assert.match(poolXml, /RangInitial="4" RangFinal="4" Statut="N"/);
+		const frd = askFredFrd(details, rounds, table, results, allStages);
+		assert.match(frd, /Seed="1" Status="P"/);
+		assert.match(frd, /Seed="4" Status="N"/);
+		const usfa = usfaResultsXml([{ ...details, rounds, table, results, allStages }]);
+		assert.match(usfa.xml, /NumPromoted="3"/);
+	}
 });

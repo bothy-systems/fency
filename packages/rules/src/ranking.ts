@@ -6,7 +6,7 @@ export type Bout = {
 	left: string;
 	right: string;
 	score: [number, number];
-	/** Named even when the scores differ: at 4-4 on time, priority decides (t.38). */
+	/** Under t.38 a tie after the extra minute stays level on the sheet. Priority supplies the winner. */
 	winner: 'left' | 'right';
 };
 
@@ -32,7 +32,8 @@ export function checkScore(
 		return 'A score is a whole number of hits.';
 	if (won > target) return `This bout is to ${target} hits.`;
 	if (lost > won) return 'The winner has fewer hits than the loser.';
-	// Level is how a bout ends when time runs out, never at its target: the last hit ends it.
+	// FIE Technical Rules (August 2026), t.38.1.b and t.38.2.b–c, p.14:
+	// a priority win retains the tied score. A double at 4–4 cannot make it 5–5.
 	if (lost === won && won === target) return `A bout to ${target} hits can’t end ${won}–${lost}.`;
 	return null;
 }
@@ -94,11 +95,13 @@ export function resolveBoxes(
 
 /**
  * The ranking after the pools: victories over bouts fenced, then hits scored less hits received,
- * then hits scored (o.73). Fencers level on all three share a place, in the order given, so pass
- * them in the order lots were drawn.
+ * then hits scored (o.73.1–2.e, pp.25–26). Keep full ties together for the o.73.3
+ * qualification cut. The caller draws lots for seeding under o.73.2.f.
  *
  * Those `out` (did not start, withdrew, excluded) have no line, and their bouts count for nobody
- * (o.74). Bouts from several rounds of pools add up.
+ * (o.74.1–3). Annulment for exclusion is explicit in o.74.3. For a withdrawal
+ * during the pool we interpret scratching under o.74.2 the same way.
+ * Bouts from several rounds of pools add up.
  */
 export function rank(fencers: string[], bouts: Bout[], out: string[] = []): Line[] {
 	const lines = new Map<string, Line>();
@@ -119,8 +122,8 @@ export function rank(fencers: string[], bouts: Bout[], out: string[] = []): Line
 			if ((bout.winner === 'left') === (side === 0)) line.victories++;
 		});
 	}
-	// Whole numbers throughout: 2 of 3 and 4 of 6 are level, which division would get wrong. A
-	// fencer yet to fence counts as none won of one, below anyone who has won a bout.
+	// Compare V/M exactly by cross multiplication. For a provisional ranking,
+	// represent a fencer yet to fence as none won of one.
 	const compare = (a: Line, b: Line) =>
 		b.victories * (a.bouts || 1) - a.victories * (b.bouts || 1) ||
 		b.indicator - a.indicator ||
@@ -135,11 +138,14 @@ export function rank(fencers: string[], bouts: Bout[], out: string[] = []): Line
 
 /** Who goes through when `count` should: fencers level at the cut all do (o.73.3). */
 export function promoted<Placed extends { place: number }>(ranking: Placed[], count: number) {
+	if (count <= 0) return [];
 	const last = ranking[count - 1];
 	return last ? ranking.filter((line) => line.place <= last.place) : ranking;
 }
 
 /**
+ * Ordinary FIE qualification uses o.73.3 above. A fixed exemption boundary
+ * (o.86.2) or an explicitly configured fence-off is a separate decision.
  * When an exact-number cut (`count`) splits a tied place group, returns that tied group and how
  * many qualifying spots remain for them to fence off in a barrage; otherwise returns null.
  */

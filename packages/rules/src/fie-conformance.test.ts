@@ -166,7 +166,7 @@ function assertCleanRanking(
 // TIER 1: End-to-End Simulations of Every Official FIE Individual Competition
 // ---------------------------------------------------------------------------
 
-test('[FIE o.85-o.87] Senior World Cup / Grand Prix / Worlds: 210 fencers, 16 exempt, 25% cut, 16 pool bypass, Prelim T128->32, Main T64, 24-piste schedule, neutral ref draw & XML round-trip', () => {
+test('[FIE o.85-o.87] Senior World Cup: 210 fencers, 16 exempt, 25% cut, 16 pool bypass, Prelim T128->32, Main T64, 24-piste schedule, neutral ref draw & XML round-trip', () => {
 	const rng = mulberry32(20261205);
 	const event = 'senior-wc';
 	const desk = new Log('desk');
@@ -262,7 +262,7 @@ test('[FIE o.85-o.87] Senior World Cup / Grand Prix / Worlds: 210 fencers, 16 ex
 	// Stage 3: Main T64 (16 exempt band-drawn + 16 pool-bypassed + 32 prelim winners = 64).
 	const s3 = stageSeeds(stages(desk.read(), event)[2]!, present, exemptNow, rng);
 	assert.equal(s3.order.length, 64);
-	// Verify exempt stayed inside their exact FIE o.87 bands!
+	// Check exempt pairs under o.87.2.
 	assert.deepEqual(s3.order.slice(0, 2).toSorted(), exemptNow.slice(0, 2).toSorted());
 	assert.deepEqual(s3.order.slice(2, 4).toSorted(), exemptNow.slice(2, 4).toSorted());
 	assert.deepEqual(s3.order.slice(4, 8).toSorted(), exemptNow.slice(4, 8).toSorted());
@@ -507,7 +507,7 @@ test('[FIE o.38 / Zonal / Satellite / Olympic / Veteran / Wheelchair] All specia
 // TIER 2: Rules Commission Trap & Edge-Case Gauntlet + Property-Based Runs
 // ---------------------------------------------------------------------------
 
-test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut ties, 4/6==2/3 integer V/M, same-nation pool orders, o.74 annulment vs Nov 2026 pool P-Black, DE exclusion vs withdrawal', () => {
+test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut ties, 4/6==2/3 integer V/M, same-nation pool orders, o.74 annulment vs pool P-black in Fency, DE exclusion vs withdrawal', () => {
 	// Trap 1: Exact integer V/M equality across 6-fencer and 7-fencer pools (4/6 === 2/3, NO float drift).
 	const mixedRank = rank(
 		['p7_a', 'p6_b'],
@@ -551,7 +551,7 @@ test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut tie
 	);
 	assert.equal(orders[7]!.length, 21);
 
-	// Trap 3: Pool black-card exclusion (o.74 annulment) vs Nov 2026 pool P-Black (loss only, continues!).
+	// Trap 3: Pool black-card exclusion (o.74 annulment) vs pool P-black in Fency (loss only, continues!).
 	const event = 'traps';
 	const desk = new Log('desk');
 	['a', 'b', 'c', 'd', 'e', 'f'].forEach((id, i) => {
@@ -569,7 +569,7 @@ test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut tie
 		{ kind: 'de', hits: 15, third: false }
 	]);
 	desk.write(keys.pools(event, 1), { id: 'p1', sizes: [6], order: ['a', 'b', 'c', 'd', 'e', 'f'] });
-	// Score a vs b: 'b' receives a Nov 2026 pool P-Black at 2-2 -> 'a' wins 2-2, 'b' CONTINUES the pool!
+	// Score a vs b: 'b' receives a pool P-black in Fency at 2-2 -> 'a' wins 2-2, 'b' CONTINUES the pool!
 	desk.write(...score(event, 'p1', 'a', 'b', [2, 2], 'right'));
 	desk.write(
 		...put('card', event, 'c-pblack', {
@@ -587,7 +587,7 @@ test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut tie
 
 	const p1 = pools(desk.read(), event, 1)!;
 	const lineB = p1.ranking.find((l) => l.id === 'b')!;
-	assert.ok(lineB, 'P-Black fencer stays ranked in the pool (Nov 2026 rule)');
+	assert.ok(lineB, 'P-Black fencer stays ranked in the pool');
 	assert.equal(lineB.bouts, 2);
 	assert.equal(lineB.victories, 1);
 	assert.equal(

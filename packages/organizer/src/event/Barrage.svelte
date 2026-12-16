@@ -1,13 +1,13 @@
 <script lang="ts">
-	// Cut-line barrage fence-off panel: scores the mini round-robin among fencers tied at an
-	// exact-cut threshold, with priority winner picker on tied scores and live mini standings.
+	// FIE o.86.2 (August 2026, p.28) settles a preliminary tableau exemption.
+	// Unlike a local exact cut, this never eliminates the other tied fencers.
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { BarrageBout, BarrageState } from '@fency/rules/competition';
 
 	let {
 		barrage,
-		target = 5,
+		target: poolTarget = 5,
 		onscore
 	}: {
 		barrage: BarrageState;
@@ -20,6 +20,7 @@
 		) => unknown;
 	} = $props();
 
+	const target = $derived(barrage.exemption ? 5 : poolTarget);
 	let drafts = $state<Record<string, [string, string]>>({});
 
 	function draftFor(bout: BarrageBout): [string, string] {
@@ -42,20 +43,19 @@
 		drafts = { ...drafts, [bout.key]: next };
 		const r = parseHit(next[0]);
 		const l = parseHit(next[1]);
-		if (r === null && l === null) {
+		// An incomplete edit or a tie awaiting priority must revoke the old winner.
+		if (r === null || l === null || r === l) {
 			if (bout.result) void onscore(barrage.draw, bout, null);
 			return;
 		}
-		if (r !== null && l !== null && r !== l) {
-			void onscore(barrage.draw, bout, [r, l], r > l ? 'right' : 'left');
-		}
+		void onscore(barrage.draw, bout, [r, l], r > l ? 'right' : 'left');
 	}
 
 	function pickPriority(bout: BarrageBout, winner: 'right' | 'left') {
 		const cur = draftFor(bout);
 		const r = parseHit(cur[0]);
 		const l = parseHit(cur[1]);
-		if (r === null || l === null) return;
+		if (r === null || l === null || r !== l || r >= target) return;
 		void onscore(barrage.draw, bout, [r, l], winner);
 	}
 </script>
@@ -65,18 +65,22 @@
 	id="barrage-{barrage.draw}"
 	aria-labelledby="barrage-heading-{barrage.draw}"
 >
-	<h3 id="barrage-heading-{barrage.draw}">{t('barrage_heading')}</h3>
+	<h3 id="barrage-heading-{barrage.draw}">
+		{barrage.exemption ? t('barrage_bye_heading') : t('barrage_heading')}
+	</h3>
 	<p class="hint">
-		{barrage.spots === 1
-			? t('barrage_intro_one', {
-					value1: barrage.fencers.length,
-					value2: barrage.place
-				})
-			: t('barrage_intro', {
-					value1: barrage.fencers.length,
-					value2: barrage.place,
-					value3: barrage.spots
-				})}
+		{barrage.exemption
+			? t('barrage_bye_intro', { value1: barrage.spots })
+			: barrage.spots === 1
+				? t('barrage_intro_one', {
+						value1: barrage.fencers.length,
+						value2: barrage.place
+					})
+				: t('barrage_intro', {
+						value1: barrage.fencers.length,
+						value2: barrage.place,
+						value3: barrage.spots
+					})}
 	</p>
 	<div class="bouts">
 		{#each barrage.bouts as bout (bout.key)}
@@ -105,7 +109,9 @@
 					oninput={(e) => onInput(bout, 1, e.currentTarget.value)}
 				/>
 				<span class="name" class:won={bout.result?.winner === 'left'}>{bout.left.name}</span>
-				{#if tied}
+				{#if tied && r === target}
+					<span class="error" role="alert">{t('barrage_invalid_tie', { value1: target })}</span>
+				{:else if tied}
 					<span
 						class="priority"
 						tabindex="-1"
@@ -140,7 +146,7 @@
 				<tr>
 					<th scope="col" class="n">{t('place_e9463d')}</th>
 					<th scope="col">{t('name_dcd1d5')}</th>
-					<th scope="col" class="n">{t('vm_ccceec')}</th>
+					<th scope="col" class="n">{barrage.exemption ? t('v_de5a6f') : t('vm_ccceec')}</th>
 					<th scope="col" class="n">{t('ind_d7cf43')}</th>
 					<th scope="col" class="n">{t('hs_6e314c')}</th>
 				</tr>
@@ -150,7 +156,9 @@
 					<tr>
 						<td class="n">{line.place}</td>
 						<th scope="row">{line.fencer.name}</th>
-						<td class="n">{line.victories}/{line.bouts}</td>
+						<td class="n"
+							>{line.victories}{#if !barrage.exemption}/{line.bouts}{/if}</td
+						>
 						<td class="n">{line.indicator > 0 ? '+' : ''}{line.indicator}</td>
 						<td class="n">{line.scored}</td>
 					</tr>
@@ -159,9 +167,20 @@
 		</table>
 	</div>
 	{#if barrage.complete}
-		<p class="hint status" role="status">{t('barrage_resolved')}</p>
+		<p class="hint status" role="status">
+			{barrage.exemption
+				? t('barrage_bye_resolved', {
+						value1: barrage.ranking
+							.slice(0, barrage.spots)
+							.map((line) => line.fencer.name)
+							.join(', ')
+					})
+				: t('barrage_resolved')}
+		</p>
 	{:else if barrage.stillTied}
-		<p class="error status" role="alert">{t('barrage_still_tied')}</p>
+		<p class="error status" role="alert">
+			{barrage.exemption ? t('barrage_bye_tied') : t('barrage_still_tied')}
+		</p>
 	{/if}
 </section>
 

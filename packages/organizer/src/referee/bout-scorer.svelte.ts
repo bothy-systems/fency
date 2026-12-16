@@ -10,6 +10,7 @@ export type BoutFencer = { id: string; name: string };
 export type BoutCardColour = Card['colour'];
 export type BoutTap = { hit: 0 | 1 } | { both: true } | { cards: string[] };
 
+/** FIE Technical Rules (August 2026), t.38.2, t.39.1 and t.42. One regulation period. */
 export const BOUT_PERIOD_MS = 180_000;
 
 export type BoutTranslate = ReturnType<typeof useI18n>['t'];
@@ -93,11 +94,18 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	const score = $derived<[number, number]>([scoreFor(0), scoreFor(1)]);
 
+	// FIE t.38.1.b (pool épée at 4–4). A double cannot end a bout tied at its target.
+	const canDouble = $derived(
+		score.every((hits) => hits < options.target()) &&
+			!score.every((hits) => hits === options.target() - 1)
+	);
+
 	const excluded = $derived(([0, 1] as const).find((side) => held(side, 'black')));
 	const lost = $derived(([0, 1] as const).find((side) => held(side, 'p-black')));
 
-	// Non-combativity, a minute with no hit (t.124). First both get a P-red, a hit against each.
-	// At equal scores DE uses initial seeding. Pool bouts retain their entry ranking rule.
+	// FIE t.124.1 and t.124.3.a,d (August 2026, pp. 40–41). The referee judges
+	// the minute, including resets for off-target and annulled hits. This edition
+	// covers individual DE. Pool ranking and shorter targets are separate policies.
 	const stalled = $derived.by(() => {
 		const target = options.target();
 		const sides = options.sides();
@@ -121,12 +129,16 @@ export function createBoutController(options: BoutControllerOptions) {
 		const level = score[0] === score[1];
 		const ranked = rank0 !== null && rank1 !== null && rank0 !== rank1;
 		const by: [number, number] | null = ranked ? [rank0, rank1] : seeds;
-		if (!by) return { says: '', to: [] as (0 | 1)[] };
+		// FIE t.124.1.b only needs the initial order to break a tie.
+		if (level && (!by || by[0] === by[1])) return { says: '', to: [] as (0 | 1)[] };
 		const behind = level ? (pBlackSide(by) === 0 ? 1 : 0) : score[0] < score[1] ? 0 : 1;
-		const against = options.t('value1_against_value2_46ddcc', {
-			value1: by[behind],
-			value2: by[behind === 0 ? 1 : 0]
-		});
+		const against =
+			by && level
+				? options.t('value1_against_value2_46ddcc', {
+						value1: by[behind],
+						value2: by[behind === 0 ? 1 : 0]
+					})
+				: '';
 		const why = !level
 			? options.t('is_behind_c96b7d')
 			: ranked
@@ -160,6 +172,7 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	let tapped = { what: '', at: 0 };
 	function tap(made: BoutTap) {
+		if ('both' in made && !canDouble) return;
 		const current = { what: JSON.stringify(made), at: now() };
 		const bounced = current.what === tapped.what && current.at - tapped.at < 300;
 		tapped = current;
@@ -171,6 +184,7 @@ export function createBoutController(options: BoutControllerOptions) {
 	}
 
 	function undo() {
+		tapped = { what: '', at: 0 };
 		const last = taps.pop();
 		if (last && 'cards' in last) last.cards.forEach(options.onback);
 	}
@@ -193,12 +207,18 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	const final = $derived<[number, number]>([Number(typed[0]), Number(typed[1])]);
 	const problem = $derived(
-		typed.some((hits) => hits === '')
+		typed.some((hits) => hits === '' || hits == null)
 			? options.t('type_both_scores_8d5186')
-			: checkScore(final, final[0] >= final[1] ? 'left' : 'right', options.target())
+			: checkScore(
+					final,
+					(lost === undefined ? final[0] >= final[1] : lost === 1) ? 'left' : 'right',
+					options.target()
+				)
 	);
 
+	// t.38.2.b–c and t.40.3–4. A priority result preserves the actual tied score.
 	function send(winner: 0 | 1) {
+		if (problem || lost === winner || final[winner] < final[winner === 0 ? 1 : 0]) return;
 		cleared = true;
 		options.onresult(final, winner);
 		try {
@@ -230,6 +250,9 @@ export function createBoutController(options: BoutControllerOptions) {
 		get score() {
 			return score;
 		},
+		get canDouble() {
+			return canDouble;
+		},
 		get excluded() {
 			return excluded;
 		},
@@ -243,12 +266,15 @@ export function createBoutController(options: BoutControllerOptions) {
 			return stalling;
 		},
 		set stalling(v: boolean) {
+			// t.37.1 and t.124. The halt precedes the referee's choice of sanction.
+			if (v) clock.halt();
 			stalling = v;
 		},
 		get carding() {
 			return carding;
 		},
 		set carding(v: 0 | 1 | null) {
+			if (v !== null) clock.halt();
 			carding = v;
 		},
 		get ending() {

@@ -156,7 +156,7 @@ test('drawTableReferees draws neutral-nationality referees across T256, T128, an
 				const ref = referees.find((r) => r.id === bout.where.official);
 				assert.ok(ref, `missing referee on ${bout.key}`);
 				assert.notEqual(ref.id, 'ref-sabre-only', 'sabre-only ref must not be assigned to epee');
-				// Strict nationality neutrality (FIE t.35 / o.80) for every known fencer.
+				// This fixture has enough officials to avoid every nationality conflict.
 				if (bout.top) assert.notEqual(ref.nation, bout.top.fencer.nation);
 				if (bout.bottom) assert.notEqual(ref.nation, bout.bottom.fencer.nation);
 				// In QF/SF/Final (size <= 8), Category A referees are preferred when free.

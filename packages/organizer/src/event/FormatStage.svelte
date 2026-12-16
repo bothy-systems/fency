@@ -105,7 +105,7 @@
 					checked={!!stage.fieBands}
 					onchange={(checked) => onAlter({ fieBands: checked.currentTarget.checked || undefined })}
 				/>
-				{t(team ? 'de_fie_team_pairs_label' : 'de_fie_bands_label')}
+				{t(team && !stage.exempt ? 'de_fie_team_pairs_label' : 'de_fie_bands_label')}
 			</label>
 		{/if}
 		{#if stage.kind === 'de' && (!stage.to || !!stage.videoFrom || !!stage.callRoomFrom)}

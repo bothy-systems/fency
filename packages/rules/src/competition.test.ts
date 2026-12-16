@@ -2335,7 +2335,7 @@ test('FIE-seeded events separate pools by nation ahead of club (o.68.2) and fenc
 	assert.equal(pools(desk2.read(), event, 1)!.byNation, false);
 });
 
-test('FIE Nov 2026 presets: fie_cut eliminates 25% and drawFieBands shuffles within 1-2, 3-4, 5-8, 9-16 bands', () => {
+test('Fency presets: fie_cut eliminates 25% and drawFieBands draws adjacent pairs (o.87.2)', () => {
 	const cutPreset = FORMAT_PRESETS.find((p) => p.id === 'fie_cut')!;
 	assert.deepEqual(cutPreset.rounds[1], { kind: 'cut', keep: 75, percent: true });
 
@@ -2357,6 +2357,8 @@ test('FIE Nov 2026 presets: fie_cut eliminates 25% and drawFieBands shuffles wit
 		'e16',
 		'e9'
 	]);
+	for (let i = 0; i < ids.length; i += 2)
+		assert.deepEqual(banded.slice(i, i + 2), ids.slice(i, i + 2).toReversed());
 	assert.deepEqual(banded.slice(0, 2), ['e2', 'e1']);
 	assert.deepEqual(banded.slice(2, 4), ['e4', 'e3']);
 });
@@ -2387,7 +2389,7 @@ test('FIE Senior World Cup (o.85-o.87): top 16 exempt + top 16 pool bypass + pre
 			club: `Club ${index % 20}`,
 			rank: index + 1
 		});
-		// Everyone checks in EXCEPT exempt seed 3 (f003), testing o.87.1 empty-slot walkover!
+		// Everyone checks in EXCEPT exempt seed 3 (f003), testing o.87.3 empty-slot walkover!
 		if (id !== 'f003') desk.write(keys.present(event, id), true);
 	});
 	const wcPreset = FORMAT_PRESETS.find((p) => p.id === 'fie_world_cup')!;
@@ -2471,7 +2473,7 @@ test('FIE Senior World Cup (o.85-o.87): top 16 exempt + top 16 pool bypass + pre
 	current = stages(desk.read(), event);
 	const s3 = stageSeeds(current[2]!, present, exemptNow, () => 0);
 	assert.equal(s3.order.length, 64);
-	assert.equal(s3.order[2], ''); // Seed 3 (f003) absent -> empty slot preserved under o.87.1!
+	assert.equal(s3.order[2], ''); // Seed 3 (f003) absent -> empty slot preserved under o.87.3!
 	assert.deepEqual(s3.order.slice(16, 32), s2.bypassed);
 	assert.equal(s3.order.slice(32, 64).length, 32);
 	assert.deepEqual(s3.absentExempt, ['f003']);

@@ -23,10 +23,16 @@ const same = (a: Person, b: Person) =>
 const shared = (a: Where, b: Where) =>
 	crew(a).filter((person) => crew(b).some((other) => same(person, other)));
 function intersects(where: Where, minutes: number, other: Where, duration: number) {
-	if (where.date && other.date && where.date !== other.date) return false;
 	const start = parseClock(where.time ?? '');
 	const then = parseClock(other.time ?? '');
-	return start !== null && then !== null && then < start + minutes && start < then + duration;
+	if (start === null || then === null) return false;
+	const delta = then - start;
+	const overlaps = (gap: number) => gap < minutes && gap > -duration;
+	const offset = (Date.parse(other.date ?? '') - Date.parse(where.date ?? '')) / 60000;
+	// Without both dates we cannot rule out an adjacent-day booking either.
+	return Number.isFinite(offset)
+		? overlaps(delta + offset)
+		: overlaps(delta) || overlaps(delta + 1440) || overlaps(delta - 1440);
 }
 function reservation(row: TimetableEntry): Reservation | undefined {
 	if (!row.assignment || row.done) return;
@@ -76,14 +82,18 @@ export function timetableIssues(rows: TimetableEntry[]) {
 		.flatMap((row) => {
 			const slot = reservation(row);
 			const start = parseClock(row.time);
-			return slot && start !== null ? [{ ...slot, row, start }] : [];
+			if (!slot || start === null) return [];
+			// Sweep by clock so undated reservations still participate. At midnight
+			// also include the tail of the previous evening, then check actual dates.
+			const entry = { ...slot, where: { ...slot.where, time: row.time }, row, start };
+			return start + slot.minutes > 1440 ? [entry, { ...entry, start: start - 1440 }] : [entry];
 		})
 		.toSorted((a, b) => a.start - b.start);
 	let active: typeof slots = [];
 	for (const a of slots) {
 		active = active.filter((b) => b.start + b.minutes > a.start);
 		for (const b of active) {
-			if (a.row.date && b.row.date && a.row.date !== b.row.date) continue;
+			if (a.row === b.row || !intersects(a.where, a.minutes, b.where, b.minutes)) continue;
 			const piste = !!a.row.piste && key(a.row.piste) === key(b.row.piste);
 			const officials = shared(a.where, b.where);
 			if (!piste && !officials.length) continue;

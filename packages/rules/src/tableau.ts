@@ -1,11 +1,13 @@
 // Direct elimination: the table, its byes, who meets whom as results come in, and final places
-// (FIE o.76 to o.82).
+// FIE Organisation Rules, August 2026, o.76–82 (see ../docs/fie/README.md).
 
 import { at, sure } from './sure.ts';
 
 /**
  * The seeds of a table, top to bottom: 1 meets the last, and 1 and 2 can only meet in the final
- * (o.76). Bouts are called in this order (o.80), so the order matters as well as the pairings.
+ * (o.76, Annex A Fig. 7a, p. 43). Do not separate compatriots. Keep top-to-bottom order
+ * in each quarter or eighth for parallel calls (o.80.1–2). The team T16 in Annex B
+ * (Fig. 7b, p. 44) follows the same pattern.
  */
 export function bracket(size: number): number[] {
 	let seeds = [1, 2];
@@ -19,7 +21,9 @@ export function bracket(size: number): number[] {
 export type TableBout = {
 	/** The table and the bout's number in it, from the top: `16/3`. */
 	key: string;
-	/** Null is a bye in the first table, and afterwards a fencer not yet known. */
+	/** A settled bye can have no winner if both seed slots were vacant. */
+	bye?: boolean;
+	/** A null side is vacant or waiting on a feeder. */
 	fencers: [string | null, string | null];
 	winner: string | null;
 };
@@ -28,7 +32,9 @@ export type TableBout = {
  * The tables, from the first down to `stopAt` remaining fencers (1 = final/champion, or a power of
  * two such as 16 or 64 for an incomplete DE), as far as the results decide them. `seeds` are the
  * qualifiers in seeded order; byes go to the top seeds. A result is the winner's id, by bout key.
- * One for a bout whose fencers have since changed (an earlier score was corrected) no longer counts.
+ * Record the winner separately because a decision by priority leaves the actual tied
+ * score intact (Technical t.40.3–4). Callers must verify both opponents after corrections. A winner ID alone cannot detect a
+ * changed opponent.
  */
 export function play(
 	seeds: string[],
@@ -41,15 +47,19 @@ export function play(
 
 	let fencers: (string | null)[] = bracket(size).map((seed) => seeds[seed - 1] || null);
 	const tables: TableBout[][] = [];
-	for (let first = true; size > stopAt; size /= 2, first = false) {
+	for (; size > stopAt; size /= 2) {
+		const prior = tables.at(-1);
 		const table: TableBout[] = [];
 		for (let index = 0; index < size / 2; index++) {
 			const key = `${size}/${index + 1}`;
 			const [a, b] = [at(fencers, index * 2), at(fencers, index * 2 + 1)];
-			const bye = first && (!a || !b);
+			// FIE o.87.3: an absent exempt seed keeps its slot. If the opposing
+			// slot is also vacant, carry that absence forward, never a pending result.
+			const ready = (side: number) => !prior || prior[side]?.bye || prior[side]?.winner;
+			const bye = (!a || !b) && !!ready(index * 2) && !!ready(index * 2 + 1);
 			const result = results[key];
 			const winner = bye ? (a ?? b) : a && b && (result === a || result === b) ? result : null;
-			table.push({ key, fencers: [a, b], winner });
+			table.push({ key, fencers: [a, b], winner, ...(bye ? { bye } : {}) });
 		}
 		tables.push(table);
 		fencers = table.map((bout) => bout.winner);
@@ -59,7 +69,9 @@ export function play(
 
 /**
  * Places decided so far (o.82): the winner, the loser of the final, the two losers of the
- * semi-finals third equal, then each table's losers in seeded order. A table's losers are placed
+ * semi-finals third equal without a play-off (o.82.2–3). Other losers use the ranking that
+ * formed the table after pools (o.82.4.a). Without pools, pass the initial ranking
+ * before lots as rankOf (o.82.4.b). A table's losers are placed
  * once the whole table has been fenced. In an incomplete DE (`stopAt > 1`), only eliminated
  * fencers receive places from this bracket; survivors advance to the next stage.
  */
@@ -81,18 +93,21 @@ export function places(
 		const losers = fenced.flatMap((bout) =>
 			bout.winner ? [sure(bout.fencers.find((id) => id !== bout.winner))] : []
 		);
-		if ((size > 4 || stopAt > 1) && losers.length < fenced.length) continue;
+		// A pending result elsewhere in the tableau can still
+		// change the order of this entire block. Shared bronze is already certain.
+		if ((size > 4 || stopAt > 1) && table.some((bout) => !bout.winner && !bout.bye)) continue;
 		const seeded = losers.toSorted((a, b) => {
 			const ra = rankOf?.get(a);
 			const rb = rankOf?.get(b);
 			if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
 			return seeds.indexOf(a) - seeds.indexOf(b);
 		});
-		const blockTop = size / 2 + 1;
+		const blockTop = table.filter((bout) => !bout.bye || bout.winner).length + 1;
 		let groupPlace = blockTop;
 		seeded.forEach((id, index) => {
 			if (size === 4 && stopAt === 1) {
-				placed.set(id, 3);
+				// A fully vacant half leaves no opposing finalist.
+				placed.set(id, blockTop);
 				return;
 			}
 			if (index > 0) {
@@ -110,7 +125,9 @@ export function places(
 }
 
 /**
- * Who advances out of a DE bracket stopping at `stopAt`, ordered by incoming seed (FIE o.87).
+ * Who advances out of a DE bracket stopping at `stopAt`, ordered by incoming seed.
+ * Formula A stops the preliminary DE at 32 (o.86.3). Those qualifiers enter the
+ * main table in pool-index order (o.87.5). Formula B runs to the final (o.93.1).
  */
 export function qualifiers(
 	seeds: string[],
@@ -123,7 +140,10 @@ export function qualifiers(
 	const winners = last
 		.flatMap((bout) => (bout.winner ? [bout.winner] : []))
 		.toSorted((a, b) => seeds.indexOf(a) - seeds.indexOf(b));
-	return { winners, finished: last.length > 0 && last.every((bout) => bout.winner !== null) };
+	return {
+		winners,
+		finished: last.length > 0 && last.every((bout) => bout.bye || bout.winner !== null)
+	};
 }
 
 /** Rounds from which placement matches (fencing off every place) can start. */
@@ -160,6 +180,8 @@ export function placementRoundName(from: number, to: number, size: number) {
 }
 
 /**
+ * Individual formulas A and B omit the bronze play-off (o.88, o.94). Senior and junior
+ * World Championship teams fence through 16th place (o.98.3, Annex B).
  * Recursive all-places-fenced placement brackets for a completed-to-final DE (`startSize` in
  * 4, 8, 16, 32). Each main round of size `S <= startSize` (S >= 4) sends its losers into a
  * placement tree for places `S/2 + 1 .. S`, where winners play for the upper half and losers
@@ -177,7 +199,15 @@ export function playPlacements(
 	const placed = new Map<string, number>();
 	const replaced = new Set<string>();
 
-	const build = (from: number, to: number, entrants: (string | null)[], settled: boolean[]) => {
+	// Keep logged bout keys tied to the original bracket. Vacant branches do
+	// not occupy a place in the classification.
+	const build = (
+		from: number,
+		to: number,
+		entrants: (string | null)[],
+		settled: boolean[],
+		firstPlace: number
+	) => {
 		const size = to - from + 1;
 		const bouts: (TableBout & { bye: boolean })[] = [];
 		const winners: (string | null)[] = [];
@@ -210,21 +240,27 @@ export function playPlacements(
 				from,
 				to,
 				size,
-				name: placementRoundName(from, to, size),
+				name: placementRoundName(firstPlace, firstPlace + size - 1, size),
 				bouts: bouts.filter((bout) => !bout.bye || bout.fencers.some(Boolean))
 			});
 		}
 
 		if (size === 2) {
 			if (done[0]) {
-				if (winners[0]) placed.set(winners[0], from);
-				if (losers[0]) placed.set(losers[0], to);
+				if (winners[0]) placed.set(winners[0], firstPlace);
+				if (losers[0]) placed.set(losers[0], firstPlace + 1);
 			}
 			return;
 		}
 		const mid = from + size / 2 - 1;
-		build(from, mid, winners, done);
-		build(mid + 1, to, losers, done);
+		build(from, mid, winners, done, firstPlace);
+		build(
+			mid + 1,
+			to,
+			losers,
+			done,
+			firstPlace + winners.filter((winner, i) => winner || !done[i]).length
+		);
 	};
 
 	// Process from highest places (3rd-4th) down to lowest (17th-32nd) so display order is intuitive.
@@ -254,10 +290,16 @@ export function playPlacements(
 				}
 			} else {
 				losers.push(null);
-				settled.push(false);
+				settled.push(!!bout.bye);
 			}
 		}
-		build(size / 2 + 1, size, losers, settled);
+		build(
+			size / 2 + 1,
+			size,
+			losers,
+			settled,
+			round.filter((bout) => !bout.bye || bout.winner).length + 1
+		);
 	}
 
 	return { tables, placed, replaced };

@@ -15,6 +15,7 @@ import { createCountdownClock } from './clock.svelte.ts';
 export type TeamTap = { side: 0 | 1 } | { both: true } | { pRed: true };
 
 export const TEAM_LEGS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+/** FIE Technical Rules (August 2026), t.41.1–5. One relay and the deciding minute. */
 export const TEAM_LEG_MS = 180_000;
 export const TEAM_OT_MS = 60_000;
 
@@ -87,25 +88,45 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	let taps = $state<TeamTap[]>([]);
 	let prioritySide = $state<0 | 1>(0);
 	let overtime = $state(false);
+	let regulationTaps = $state(0);
 	let subAlert = $state('');
 
 	const clock = createCountdownClock({ periodMs: TEAM_LEG_MS });
 
-	const score = $derived<[number, number]>([
-		baseScore[0] +
-			taps.filter((item) => 'both' in item || 'pRed' in item || ('side' in item && item.side === 0))
-				.length,
-		baseScore[1] +
-			taps.filter((item) => 'both' in item || 'pRed' in item || ('side' in item && item.side === 1))
-				.length
-	]);
-
-	const hadPRedInLeg = $derived(taps.some((item) => 'pRed' in item));
+	function scoreAfter(sequence: TeamTap[]): [number, number] {
+		const [a, b] = baseScore;
+		const result: [number, number] = [a, b];
+		for (const tap of sequence) {
+			if ('side' in tap) result[tap.side]++;
+			else {
+				result[0]++;
+				result[1]++;
+			}
+		}
+		return result;
+	}
+	const score = $derived(scoreAfter(taps));
+	const redIndex = $derived(taps.findIndex((item) => 'pRed' in item));
+	const hadPRedInLeg = $derived(redIndex >= 0);
 	const pCardsSoFar = $derived(evaluation.pCards + (hadPRedInLeg ? 1 : 0));
 	const atTarget = $derived(Math.max(score[0], score[1]) >= target);
 
+	// FIE t.41.2–5. Doubles can end intermediate legs level, but cannot give
+	// both teams the match or change the score during the deciding minute.
+	const matchPoint = $derived(currentLeg === 9 && score.every((hits) => hits === target - 1));
+	const canScore = $derived(!atTarget && (!overtime || score[0] === score[1]));
+	const canDouble = $derived(canScore && !matchPoint && !overtime);
+	const canUndo = $derived(taps.length > (overtime ? regulationTaps : 0));
+	// FIE t.124.3.a and f apply to the match, not intermediate relay targets.
+	const canPCard = $derived(!atTarget && !matchPoint && !overtime);
 	let lastTap = { kind: '', at: 0 };
 	function recordTap(made: TeamTap) {
+		if (
+			!canScore ||
+			('both' in made && !canDouble) ||
+			('pRed' in made && (!canPCard || pCardsSoFar > 0))
+		)
+			return;
 		const current = { kind: JSON.stringify(made), at: now() };
 		if (current.kind === lastTap.kind && current.at - lastTap.at < 300) return;
 		lastTap = current;
@@ -115,7 +136,9 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	}
 
 	function undoTap() {
-		if (taps.length) taps = taps.slice(0, -1);
+		if (!canUndo) return;
+		lastTap = { kind: '', at: 0 };
+		taps = taps.slice(0, -1);
 	}
 
 	function commitLeg(endedBy: RelayLegRecord['endedBy']) {
@@ -123,10 +146,14 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		pendingSub = null;
 		const finalScore: [number, number] = [score[0], score[1]];
 		const leg = currentLeg;
+		// t.124.3.c,e. A P-red does not end the relay. Its score context must
+		// survive a later P-black or a deciding minute in this same relay.
 		const rec: RelayLegRecord = {
 			cumulative: finalScore,
 			endedBy,
-			...(hadPRedInLeg ? { pCard: 'p-red' as const } : {}),
+			...(hadPRedInLeg
+				? { pCard: 'p-red' as const, pRedAt: scoreAfter(taps.slice(0, redIndex)) }
+				: {}),
 			...(endedBy === 'p_black' ? { pCard: 'p-black' as const } : {}),
 			...(endedBy === 'overtime_hit' || endedBy === 'overtime_priority'
 				? { priority: prioritySide }
@@ -150,6 +177,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 
 		if (finished) {
 			let winner: 0 | 1;
+			// t.124.2.b.i–ii. Initial team order is relevant only at equal scores.
 			if (endedBy === 'p_black') {
 				winner =
 					finalScore[0] === finalScore[1]
@@ -167,7 +195,10 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	}
 
 	function applyPCard() {
-		if (score[0] === 44 && score[1] === 44) return;
+		if (!canPCard) return;
+		// A thumb bounce on the P-red button must not immediately end the match.
+		const last = taps.at(-1);
+		if (last && 'pRed' in last && now() - lastTap.at < 300) return;
 		if (pCardsSoFar === 0) {
 			recordTap({ pRed: true });
 		} else {
@@ -176,6 +207,8 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	}
 
 	function startOvertime() {
+		if (overtime || currentLeg !== 9 || score[0] !== score[1] || atTarget) return;
+		regulationTaps = taps.length;
 		prioritySide = random() < 0.5 ? 0 : 1;
 		overtime = true;
 		clock.reset(TEAM_OT_MS);
@@ -267,6 +300,18 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		},
 		get pCardsSoFar() {
 			return pCardsSoFar;
+		},
+		get canScore() {
+			return canScore;
+		},
+		get canDouble() {
+			return canDouble;
+		},
+		get canUndo() {
+			return canUndo;
+		},
+		get canPCard() {
+			return canPCard;
 		},
 		get atTarget() {
 			return atTarget;

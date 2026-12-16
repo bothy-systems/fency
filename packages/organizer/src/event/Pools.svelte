@@ -135,6 +135,7 @@
 	const tabId = $derived(poolTab(round));
 	const upcoming = $derived(stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding));
 	let assignPistes = $state(false);
+	// FIE o.68.3 requires sheet lots for official events. Local events can retain seed order.
 	let shuffleSheet = $state(false);
 	const namesFor = (ids: string[]) =>
 		entered

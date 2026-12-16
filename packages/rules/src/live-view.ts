@@ -37,6 +37,7 @@ export type LiveEventRating = {
 };
 
 export type LiveBarrage = {
+	exemption: boolean;
 	place: number;
 	spots: number;
 	complete: boolean;
@@ -161,6 +162,7 @@ export function liveBarrageView(
 ): LiveBarrage | null {
 	if (!barrage) return null;
 	return {
+		exemption: Boolean(barrage.exemption),
 		place: barrage.place,
 		spots: barrage.spots,
 		complete: barrage.complete,

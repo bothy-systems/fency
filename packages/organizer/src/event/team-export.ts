@@ -1,5 +1,6 @@
 // Builds FIE <CompetitionParEquipes> XML (version 3.3) from a live team event's CRDT log,
-// including team rosters (<Tireur>), pool rounds, DE/placement suites, and 9-leg <Assaut> scores.
+// FIE o.5–6 distinguish the team match from its component relays. Keep their
+// cumulative scores inside the match. Local formats can use fewer than nine legs.
 import {
 	score,
 	stages,
@@ -28,6 +29,7 @@ import {
 	dtAuditReport,
 	fieTeamXml,
 	fieXml,
+	poolQualifiers,
 	usfaResultsXml,
 	type ExportReferee,
 	type TeamXmlLeg,
@@ -117,8 +119,7 @@ function extractLegs(state: State, eventId: string, matchId: string): TeamXmlLeg
 function buildTeamExportData(
 	state: State,
 	details: ExportDetails,
-	poolStages: PoolStage[],
-	deStages: DeStage[],
+	eventStages: EventStage[],
 	results: ReturnType<typeof standings>,
 	seeds: Map<string, number>
 ): { equipes: TeamXmlTeam[]; phases: TeamXmlPhase[] } {
@@ -152,59 +153,92 @@ function buildTeamExportData(
 
 	const phases: TeamXmlPhase[] = [];
 
-	for (const stage of poolStages) {
-		if (!stage.drawn) continue;
-		const drawn = stage.drawn;
-		const rankings = drawn.ranking.map((line, index) => ({
-			id: line.fencer.id,
-			initialRank: seeds.get(line.fencer.id) ?? index + 1,
-			finalRank: line.place,
-			status: 'Q'
-		}));
-		phases.push({
-			kind: 'pools',
-			id: `P${stage.ordinal}`,
-			qualifiers: drawn.ranking.map((line) => line.fencer.id),
-			rankings,
-			pools: drawn.pools.map((pool, poolIndex) => ({
-				id: poolIndex + 1,
-				piste: pool.where.piste,
-				referee: pool.where.referee,
-				teams: pool.fencers.map((fencer, seat) => {
-					const line = pool.lines.find((one) => one.id === fencer.id);
-					return {
-						id: fencer.id,
-						seat: seat + 1,
-						victories: line?.victories ?? 0,
-						bouts: line?.bouts ?? 0,
-						scored: line?.scored ?? 0,
-						received: line?.received ?? 0,
-						place: line?.place ?? seat + 1
-					};
-				}),
-				matches: pool.bouts.map((bout, matchIndex): TeamXmlMatch => {
-					const legs = extractLegs(state, eventId, bout.key);
-					return {
-						number: matchIndex + 1,
-						piste: bout.where?.piste || pool.where.piste,
-						referee: bout.where?.referee || pool.where.referee,
-						teams: [bout.right.id, bout.left.id],
-						hits: bout.result ? [bout.result.hits[0], bout.result.hits[1]] : null,
-						winner: bout.result ? (bout.result.winner === 'right' ? 0 : 1) : null,
-						...(bout.annulled ? { annulled: true } : {}),
-						...(legs ? { legs } : {})
-					};
-				})
-			}))
-		});
-	}
-
-	for (const stage of deStages) {
+	// Only drawn stages get a phase. A later withdrawal must not change the
+	// qualification status the team earned in an earlier round (FIE XML 6.2.2).
+	type DrawnStage =
+		| { kind: 'pools'; drawn: DrawnPools; ordinal: number }
+		| { kind: 'de'; table: DrawnTableau; ordinal: number };
+	const drawnStages = eventStages.flatMap((stage): DrawnStage[] => {
+		const { ordinal } = stage;
+		if (stage.kind === 'pools')
+			return stage.drawn ? [{ kind: 'pools', ordinal, drawn: stage.drawn }] : [];
+		return stage.table ? [{ kind: 'de', ordinal, table: stage.table }] : [];
+	});
+	const byId = new Map(equipes.map((team) => [team.id, team]));
+	for (const [index, stage] of drawnStages.entries()) {
+		const next = drawnStages[index + 1];
+		const departures = new Map<string, 'A' | 'E' | 'F'>();
+		function record(id: string, status: 'A' | 'E' | 'F') {
+			departures.set(id, status);
+			const team = byId.get(id);
+			if (team) team.status = status;
+		}
+		const status = (id: string, through: Set<string>) =>
+			departures.get(id) ?? (next ? (through.has(id) ? 'Q' : 'N') : undefined);
+		if (stage.kind === 'pools') {
+			const drawn = stage.drawn;
+			const through = poolQualifiers(drawn, next);
+			const ranks = new Map(drawn.ranking.map((line) => [line.id, line.place]));
+			const entrants = drawn.pools
+				.flatMap((pool) => pool.fencers)
+				.toSorted((a, b) => a.seed - b.seed);
+			const started = new Map(drawn.out.map((row) => [row.fencer.id, row.started]));
+			const rankings = entrants.map(({ id, seed, out }) => {
+				if (out) record(id, out === 'excluded' ? 'E' : started.get(id) ? 'A' : 'F');
+				return { id, initialRank: seed, finalRank: ranks.get(id), status: status(id, through) };
+			});
+			phases.push({
+				kind: 'pools',
+				id: `P${stage.ordinal}`,
+				qualifiers: [...through],
+				rankings,
+				pools: drawn.pools.map((pool, poolIndex) => ({
+					id: poolIndex + 1,
+					piste: pool.where.piste,
+					referee: pool.where.referee,
+					teams: pool.fencers.map((fencer, seat) => {
+						const line = pool.lines.find((one) => one.id === fencer.id);
+						return {
+							id: fencer.id,
+							seat: seat + 1,
+							victories: line?.victories ?? 0,
+							bouts: line?.bouts ?? 0,
+							scored: line?.scored ?? 0,
+							received: line?.received ?? 0,
+							place: line?.place
+						};
+					}),
+					matches: pool.bouts.map((bout, matchIndex): TeamXmlMatch => {
+						const legs = extractLegs(state, eventId, bout.key);
+						return {
+							number: matchIndex + 1,
+							piste: bout.where?.piste || pool.where.piste,
+							referee: bout.where?.referee || pool.where.referee,
+							teams: [bout.right.id, bout.left.id],
+							hits: bout.result ? [bout.result.hits[0], bout.result.hits[1]] : null,
+							winner: bout.result ? (bout.result.winner === 'right' ? 0 : 1) : null,
+							...(bout.annulled ? { annulled: true } : {}),
+							...(legs ? { legs } : {})
+						};
+					})
+				}))
+			});
+			continue;
+		}
 		const table = stage.table;
-		if (!table) continue;
+		const active = new Set(table.seeds.map(({ fencer }) => fencer.id));
+		for (const { fencer } of table.unplaced) if (active.has(fencer.id)) record(fencer.id, 'E');
+		for (const { fencer, note } of table.places)
+			if (note && active.has(fencer.id)) record(fencer.id, 'A');
+		const through = new Set(
+			next?.kind === 'pools'
+				? next.drawn.pools.flatMap((pool) => pool.fencers.map((f) => f.id))
+				: next?.table.seeds.map(({ fencer }) => fencer.id)
+		);
 		const rankings = table.seeds.map((seeded) => ({
 			id: seeded.fencer.id,
 			initialRank: seeded.seed,
+			status: status(seeded.fencer.id, through),
 			...(placeByTeam.has(seeded.fencer.id) ? { finalRank: placeByTeam.get(seeded.fencer.id) } : {})
 		}));
 
@@ -279,16 +313,10 @@ export function buildTeamXml(
 	poolStages: PoolStage[],
 	deStages: DeStage[],
 	results: ReturnType<typeof standings>,
-	seeds: Map<string, number>
+	seeds: Map<string, number>,
+	eventStages: EventStage[] = [...poolStages, ...deStages].toSorted((a, b) => a.stage - b.stage)
 ): string {
-	const { equipes, phases } = buildTeamExportData(
-		state,
-		details,
-		poolStages,
-		deStages,
-		results,
-		seeds
-	);
+	const { equipes, phases } = buildTeamExportData(state, details, eventStages, results, seeds);
 	return fieTeamXml(details, equipes, phases);
 }
 
@@ -298,16 +326,10 @@ export function buildTeamFrd(
 	poolStages: PoolStage[],
 	deStages: DeStage[],
 	results: ReturnType<typeof standings>,
-	seeds: Map<string, number>
+	seeds: Map<string, number>,
+	eventStages: EventStage[] = [...poolStages, ...deStages].toSorted((a, b) => a.stage - b.stage)
 ): string {
-	const { equipes, phases } = buildTeamExportData(
-		state,
-		details,
-		poolStages,
-		deStages,
-		results,
-		seeds
-	);
+	const { equipes, phases } = buildTeamExportData(state, details, eventStages, results, seeds);
 	return askFredTeamFrd(details, equipes, phases);
 }
 
@@ -326,7 +348,7 @@ export function buildEventXml(
 	entrySeeds: Map<string, number>
 ): string {
 	return isTeam
-		? buildTeamXml(log, data, poolStages, deStages, results, entrySeeds)
+		? buildTeamXml(log, data, poolStages, deStages, results, entrySeeds, eventStages)
 		: fieXml(
 				data,
 				poolStages.flatMap((s) => s.drawn ?? []),
@@ -351,7 +373,7 @@ export function buildEventFrd(
 	entrySeeds: Map<string, number>
 ): string {
 	return isTeam
-		? buildTeamFrd(log, data, poolStages, deStages, results, entrySeeds)
+		? buildTeamFrd(log, data, poolStages, deStages, results, entrySeeds, eventStages)
 		: askFredFrd(
 				data,
 				poolStages.flatMap((s) => s.drawn ?? []),

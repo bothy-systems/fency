@@ -607,6 +607,8 @@ export function poolDrawWrites(opts: {
 		opts.byNation,
 		!!opts.stage.spec.banded
 	);
+	// Draw o.68.3 sheet positions within each assigned pool, separately from o.68.1
+	// seeding. Persist the lot so every desk applies the same o.70 adjustments.
 	const made = opts.shuffle
 		? {
 				...arranged,

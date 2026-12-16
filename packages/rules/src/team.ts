@@ -2,7 +2,7 @@
 // Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
 // Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
 import { compareRank, written } from './competition.ts';
-import type { Weapon } from './events.ts';
+import { fencerKey, type Weapon } from './events.ts';
 import {
 	get,
 	keyOf,
@@ -61,7 +61,7 @@ export type RosterPolicy =
 
 export type Substitution = NonNullable<MatchMeta['sub0']>;
 
-/** Canonical FIE o.99.3 nine-leg relay order: `[slotOn123Side, slotOn456Side]`. */
+/** Canonical FIE o.99.2–3 nine-leg relay order: `[slotOn123Side, slotOn456Side]`. */
 export const RELAY_ORDER: readonly [1 | 2 | 3, 4 | 5 | 6][] = [
 	[3, 6], // Leg 1 -> target 5
 	[1, 5], // Leg 2 -> target 10
@@ -82,7 +82,7 @@ export const RELAY_ORDER_4: readonly [1 | 2 | 3, 4 | 5 | 6][] = [
 	[2, 4] // Leg 4 -> target 20
 ] as const;
 
-/** Six-leg 30-touch relay order (e.g. shortened / veteran / mixed-gender formats). */
+/** Shortened six-leg relay. Veteran Worlds use nine legs under FIE o.119.2. */
 export const RELAY_ORDER_6: readonly [1 | 2 | 3, 4 | 5 | 6][] = RELAY_ORDER.slice(0, 6);
 
 /** Eight-leg 40-touch relay order (IWAS / para 40-touch relay). */
@@ -116,6 +116,7 @@ export type RelaySpec = {
 	slotGenders?: readonly ('men' | 'women')[];
 };
 
+/** FIE t.41.1–4 sets the cumulative targets, leg duration and penalty exception. */
 export const FIE_RELAY_SPEC: RelaySpec = {
 	kind: 'relay',
 	legs: 9,
@@ -388,8 +389,8 @@ export function teamClubs(
 
 /**
  * Computes deterministic team ranks from the sum of each team's top 3 members' individual rankings
- * (FIE o.97.2 / BF club team seeding). Unranked members receive penalty `maxRank + 1`; teams with
- * fewer than 3 ranked/present members still rank deterministically below full ranked squads.
+ * for club events. Missing primary rankings receive penalty `maxRank + 1`. For FIE team
+ * ranking and the World Cup draw, see drawFieTeamSeeds.
  */
 export function seedTeamsByMembers(
 	teamList: readonly Pick<Team, 'id' | 'name' | 'rank'>[],
@@ -451,48 +452,54 @@ const normName = (value: string) =>
 		.normalize('NFD')
 		.replaceAll(/\p{M}/gu, '')
 		.toLowerCase()
-		.replaceAll(/[^a-z0-9]+/g, ' ')
+		.replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim();
 
 /**
- * Seeds teams from finishing places in an individual event at the same tournament:
- * matches each team's members by ID, licence, or normalized name, sums the best 3 places
- * (penalizing missing/unplaced slots as `fieldSize + 1`), and breaks ties by best single place.
+ * Seeds teams from individual results. For zonals (FIE o.42.4, o.102.2) this fallback
+ * applies only to teams without an official ranking. The tie-break below is local policy.
+ * Match members by ID, licence, or normalized name. Sum the best three places
+ * (placing missing members after the last result), and break ties by best single place.
  */
 export function seedTeamsFromIndividualPlaces(
 	teamList: readonly Team[],
 	membersByTeam: ReadonlyMap<string, readonly TeamMember[]>,
 	individualPlaces: readonly {
 		place: number;
-		fencer: { id: string; name: string; licence?: string };
+		fencer: { id: string; name: string; licence?: string; nation?: string };
 	}[]
 ): Map<string, number> {
-	const fieldSize = individualPlaces.length;
-	const penalty = fieldSize + 1;
-	const byId = new Map<string, number>();
-	const byLicence = new Map<string, number>();
-	const byName = new Map<string, number>();
+	type Result = (typeof individualPlaces)[number];
+	let penalty = individualPlaces.length + 1;
+	const byId = new Map<string, Result>();
+	const byLicence = new Map<string, Result | null>();
+	const byName = new Map<string, Result | null>();
 	for (const row of individualPlaces) {
-		byId.set(row.fencer.id, row.place);
-		const lic = row.fencer.licence?.trim().toLowerCase();
-		if (lic && !byLicence.has(lic)) byLicence.set(lic, row.place);
+		// A partial classification can have gaps in its places.
+		penalty = Math.max(penalty, row.place + 1);
+		byId.set(row.fencer.id, row);
+		const lic = fencerKey(row.fencer);
+		if (lic) byLicence.set(lic, byLicence.has(lic) ? null : row);
 		const key = normName(row.fencer.name);
-		if (key && !byName.has(key)) byName.set(key, row.place);
+		if (key) byName.set(key, byName.has(key) ? null : row);
 	}
 
 	const scored = teamList.map((team) => {
-		const places = (membersByTeam.get(team.id) ?? [])
-			.map((m) => {
-				const lic = m.licence.trim().toLowerCase();
-				return (
-					byId.get(m.id) ??
-					(lic ? byLicence.get(lic) : undefined) ??
-					byName.get(normName(m.name)) ??
-					null
-				);
-			})
-			.filter((p): p is number => p !== null)
-			.toSorted((a, b) => a - b);
+		// Namesakes, conflicting credentials and duplicate entries cannot donate a result.
+		const matched = new Set<Result>();
+		for (const member of membersByTeam.get(team.id) ?? []) {
+			const lic = fencerKey(member);
+			const nameMatch = byName.get(normName(member.name));
+			const result =
+				byId.get(member.id) ??
+				(lic && byLicence.has(lic)
+					? byLicence.get(lic)
+					: lic && nameMatch?.fencer.licence?.trim()
+						? null
+						: nameMatch);
+			if (result) matched.add(result);
+		}
+		const places = [...matched].map((row) => row.place).toSorted((a, b) => a - b);
 		const top3 = places.slice(0, 3);
 		const sum = top3.reduce((acc, p) => acc + p, 0) + Math.max(0, 3 - top3.length) * penalty;
 		return {
@@ -544,7 +551,9 @@ const shuffleBand = (ids: string[], random: () => number): string[] => {
 };
 
 /**
- * FIE team seeding draw (o.44 / o.89):
+ * FIE World Cup team seeding draw (o.102.1, o.109.1.c). World Championships
+ * instead keep all ranked teams in order (o.98.2). At zonals, see o.42.4 and o.102.2
+ * for the different treatment of unranked teams.
  * - Top 4 ranked teams take slots 1..4 strictly in FIE ranking order.
  * - Ranked teams from 5th onwards are drawn by lot in consecutive pairs (5-6, 7-8, 9-10, ...).
  * - Unranked teams (`rank === null`) are drawn by lot together for the remaining slots.
@@ -564,7 +573,7 @@ export function drawFieTeamSeeds(
 	const seeds: string[] = [];
 	const lots: FieTeamSeedLot[] = [];
 
-	// Top 4 ranked teams are placed strictly in ranking order (o.44.1 / o.89.1).
+	// Top 4 ranked teams are placed strictly in ranking order (o.102.1).
 	const top4 = ranked.slice(0, 4);
 	for (const team of top4) seeds.push(team.id);
 
@@ -601,7 +610,7 @@ export function drawFieTeamSeeds(
 /**
  * Validates one team's lineup for a weapon match (Invariant I7):
  * pairwise-distinct starters (2 for 4-leg relays, 3 otherwise), optional distinct reserve,
- * roster membership, and optional mixed-gender slot constraints (`slotGenders`).
+ * roster membership (FIE o.97 for the standard relay), and optional mixed-gender slot constraints (`slotGenders`).
  */
 export function checkLineup(
 	lineup: TeamLineup,
@@ -663,15 +672,18 @@ export function checkTournamentRoster(
 		if (lineup.reserve) used.add(lineup.reserve);
 	}
 	if (policy.kind === 'fie_locked') {
-		if (used.size > policy.maxRoster) {
+		// FIE o.97 applies to each match, even when the tournament roster has four names.
+		for (const lineup of lineups) errors.push(...checkLineup(lineup));
+		const rosterSize = Math.max(used.size, lockedRosterIds?.size ?? 0);
+		if (rosterSize > policy.maxRoster) {
 			errors.push(
-				`FIE team roster cannot exceed ${policy.maxRoster} fencers (found ${used.size}).`
+				`FIE team roster cannot exceed ${policy.maxRoster} fencers (found ${rosterSize}).`
 			);
 		}
 		if (lockedRosterIds) {
 			for (const id of used) {
 				if (!lockedRosterIds.has(id)) {
-					errors.push(`Fencer ${id} was not on the locked tournament team sheet (FIE o.99.4).`);
+					errors.push(`Fencer ${id} was not on the locked tournament team sheet.`);
 				}
 			}
 		}
@@ -700,7 +712,7 @@ function orderForSpec(legsOrSpec: RelayLegsCount | RelaySpec): readonly [1 | 2 |
 	return RELAY_ORDER;
 }
 
-/** Returns `[slotForSide0, slotForSide1]` for leg `leg` given which side holds `1-2-3`. */
+/** FIE o.99.4 assigns the sides by lot. Captains choose the fencers in those slots. */
 export function legSlots(
 	slots123: TeamSide,
 	leg: LegNumber,
@@ -748,8 +760,9 @@ export function checkSubstitution(
 
 /**
  * Resolves the active fencers for a given leg `1..legsCount` (Invariants I6 & I8).
- * Once a reserve replaces `replacedIndex` from `fromLeg`, the reserve fences every subsequent leg
- * scheduled for `replacedIndex`, and the replaced starter never returns.
+ * Once a reserve replaces `replacedIndex` from `fromLeg`, the reserve fills that slot. The log stores one
+ * substitution per side. It cannot encode a tactical return under o.99.5 or the point
+ * within a leg when a medical replacement took over under o.99.6.
  */
 export function legFencers(
 	meta: Pick<MatchMeta, 'slots123' | 'sub0' | 'sub1'>,
@@ -816,9 +829,14 @@ export function checkRelayLeg(
 		);
 	}
 
-	// I2: Cumulative score capped at step * leg (except explicit red-card penalty touch over target).
+	// FIE t.41.1: only a penalty accompanying the final hit can take a leg over its target.
 	const maxScore = Math.max(a, b);
-	const allowedCap = record.penaltyOverTarget && spec.allowPenaltyOverTarget ? target + 1 : target;
+	const allowedCap =
+		record.penaltyOverTarget && spec.allowPenaltyOverTarget && record.endedBy === 'target'
+			? target + 1
+			: target;
+	if (Math.min(a, b) > target)
+		errors.push(`Leg ${legNumber}: both teams cannot exceed the leg target.`);
 	if (maxScore > allowedCap) {
 		errors.push(`Leg ${legNumber}: score ${a}–${b} exceeds leg target ${target} (I2).`);
 	}
@@ -826,25 +844,43 @@ export function checkRelayLeg(
 		errors.push(`Leg ${legNumber}: score ${a}–${b} exceeds match target ${finalTarget} (I2).`);
 	}
 
-	// I11: 2026-27 P-card rules (t.124): P-red then P-black; forbidden at 44-44 and overtime.
+	// t.124.3: the score at the sanction matters. A regulation P-red can precede
+	// a P-black in the same leg or an extra minute later in the relay.
+	const red = record.pRedAt;
+	if (red) {
+		const [x, y] = red;
+		const ceiling = record.endedBy === 'overtime_hit' ? Math.min(a, b) : target;
+		if (
+			!record.pCard ||
+			x < pa ||
+			y < pb ||
+			x >= a ||
+			y >= b ||
+			Math.max(x, y) >= ceiling ||
+			(record.pCard === 'p-black' && Math.max(x, y) + 1 >= target)
+		)
+			errors.push(`Leg ${legNumber}: invalid score before P-red.`);
+	}
+	// Older records have only the final sanction and score.
 	if (record.pCard) {
 		if (spec.pCardRule === 'none') {
 			errors.push(`Leg ${legNumber}: P-cards are disabled for this match format.`);
 		}
-		if (a === finalTarget - 1 && b === finalTarget - 1) {
+		const [atA, atB] = record.pCard === 'p-red' && red ? red : record.cumulative;
+		if (atA === finalTarget - 1 && atB === finalTarget - 1) {
 			errors.push(
 				`Leg ${legNumber}: P-cards cannot be awarded at ${finalTarget - 1}–${finalTarget - 1} (FIE t.124.3.a).`
 			);
 		}
-		if (record.endedBy === 'overtime_hit' || record.endedBy === 'overtime_priority') {
+		if (!red && (record.endedBy === 'overtime_hit' || record.endedBy === 'overtime_priority')) {
 			errors.push(`Leg ${legNumber}: P-cards do not apply during overtime (FIE t.124.3.f).`);
 		}
-		if (record.pCard === 'p-black' && prevPCards < 1) {
+		if (record.pCard === 'p-black' && !red && prevPCards < 1) {
 			errors.push(
 				`Leg ${legNumber}: P-black requires a prior P-red card in the match (FIE t.124, 2026-27).`
 			);
 		}
-		if (record.pCard === 'p-red' && prevPCards >= 1) {
+		if ((record.pCard === 'p-red' || red) && prevPCards >= 1) {
 			errors.push(
 				`Leg ${legNumber}: second non-combativity sanction must be P-black, not P-red (FIE t.124, 2026-27).`
 			);
@@ -852,7 +888,12 @@ export function checkRelayLeg(
 	}
 
 	// Ending semantics (I3 & I4).
+	if (record.pCard === 'p-black' && record.endedBy !== 'p_black') {
+		errors.push(`Leg ${legNumber}: a P-black must end the match.`);
+	}
 	if (record.endedBy === 'p_black') {
+		if (maxScore >= target)
+			errors.push(`Leg ${legNumber}: P-black cannot be awarded after reaching the leg target.`);
 		if (record.pCard !== 'p-black') {
 			errors.push(`Leg ${legNumber}: endedBy 'p_black' requires pCard === 'p-black'.`);
 		}
@@ -871,7 +912,7 @@ export function checkRelayLeg(
 				);
 			}
 		} else if (record.endedBy === 'time') {
-			if (maxScore >= target && !record.penaltyOverTarget) {
+			if (maxScore >= target) {
 				errors.push(
 					`Leg ${legNumber}: endedBy 'time' cannot have a score already at target ${target}.`
 				);
@@ -894,14 +935,17 @@ export function checkRelayLeg(
 					`Leg ${legNumber}: tied final leg at time must go to priority overtime (t.41.5).`
 				);
 			}
-			if (maxScore >= finalTarget && !record.penaltyOverTarget) {
+			if (maxScore >= finalTarget) {
 				errors.push(
 					`Leg ${legNumber}: endedBy 'time' should be 'target' when reaching ${finalTarget}.`
 				);
 			}
 		} else if (record.endedBy === 'overtime_hit') {
-			if (a === b) {
-				errors.push(`Leg ${legNumber}: overtime decisive hit cannot leave scores tied.`);
+			// FIE t.41.5: the last pair starts extra time level and fences to one decisive hit.
+			if (Math.abs(a - b) !== 1 || maxScore > finalTarget) {
+				errors.push(
+					`Leg ${legNumber}: overtime must break a tie by one hit within the match target.`
+				);
 			}
 			if (record.priority === undefined) {
 				errors.push(`Leg ${legNumber}: overtime requires a drawn priority side (t.41.5).`);
@@ -1007,10 +1051,15 @@ export function evaluateRelay(
 	let prevCumulative: [number, number] = [0, 0];
 	let pCards = 0;
 	let pBlackEnded = false;
+	let forfeited = false;
 
 	for (const key of recordedKeys) {
 		if (key > spec.legs) {
 			errors.push(`Leg ${key} exceeds format leg count ${spec.legs}.`);
+			continue;
+		}
+		if (forfeited) {
+			errors.push(`Leg ${key} recorded after a forfeit.`);
 			continue;
 		}
 		if (pBlackEnded) {
@@ -1022,6 +1071,11 @@ export function evaluateRelay(
 			errors.push(`Missing leg ${expectedNext} before leg ${key} (I5).`);
 		}
 		const record = sure(legsMap.get(key));
+		if (record.endedBy === 'forfeit') {
+			// The losing side may be ahead. Never infer a forfeit from the score.
+			forfeited = true;
+			if (!meta.terminated) errors.push(`Leg ${key}: a forfeit requires the losing side.`);
+		}
 		const legErrors = checkRelayLeg(key, record, prevCumulative, spec, pCards);
 		errors.push(...legErrors);
 
@@ -1038,7 +1092,7 @@ export function evaluateRelay(
 			...resolved
 		});
 
-		if (record.pCard === 'p-red') pCards += 1;
+		if (record.pCard === 'p-red' || record.pRedAt) pCards += 1;
 		if (record.pCard === 'p-black') {
 			pCards += 1;
 			pBlackEnded = true;
@@ -1046,7 +1100,7 @@ export function evaluateRelay(
 		prevCumulative = record.cumulative;
 	}
 
-	// Early match-level termination (walkover, medical incomplete, withdrawal, Group 4 exclusion).
+	// FIE o.99.7 distinguishes loss by an incomplete team from exclusion without a placing.
 	if (meta.terminated) {
 		const winner: TeamSide = meta.terminated.loser === 0 ? 1 : 0;
 		return {
@@ -1091,7 +1145,7 @@ export function evaluateRelay(
 		};
 	}
 
-	// P-black terminates immediately on any leg (I11, I12).
+	// FIE t.124.2.b resolves a tied P-black on the initial seed, otherwise on the score.
 	if (last.endedBy === 'p_black') {
 		const [a, b] = last.cumulative;
 		const winner: TeamSide = a !== b ? (a > b ? 0 : 1) : meta.pBlackAdvantage;
@@ -1101,7 +1155,7 @@ export function evaluateRelay(
 			score: last.cumulative,
 			winner,
 			decidedBy: 'p_black',
-			loserKeepsPlacement: true, // t.124.3.b: P-black loser keeps ranking & placement matches!
+			loserKeepsPlacement: true, // FIE t.124.3.b treats this as a ranked loss.
 			pCards,
 			errors: [],
 			warnings

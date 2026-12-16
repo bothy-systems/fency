@@ -1,5 +1,5 @@
 // FIE neutral-nationality referee draw for pools and DE tables (T256, T128, T64 -> Final),
-// competition-wide referee usage report, and FIE XML <Arbitres> parser (FIE t.35, o.80, XML v20180201).
+// competition-wide referee usage report, and FIE XML <Arbitres> parser (XML v20180201).
 import {
 	clubKey,
 	nationKey,
@@ -131,23 +131,24 @@ function categoryTier(category: string | undefined): number {
 	return 3;
 }
 
-/** Checks whether `ref` shares nationality (primary FIE rule t.35) or club with either fencer. */
+/** Checks whether `ref` shares nationality or club with either fencer. */
 export function refereeConflict(
 	ref: FieReferee,
 	bout: DrawnBout
 ): { fencerName: string; kind: 'nation' | 'club' } | null {
 	const rNation = ref.nation ? nationKey(ref.nation) : '';
 	const rClub = ref.club ? clubKey(ref.club) : '';
+	let clubConflict: string | undefined;
 	for (const side of [bout.top, bout.bottom]) {
 		if (!side) continue;
 		if (rNation && side.fencer.nation && nationKey(side.fencer.nation) === rNation) {
 			return { fencerName: side.fencer.name, kind: 'nation' };
 		}
 		if (rClub && side.fencer.club && clubKey(side.fencer.club) === rClub) {
-			return { fencerName: side.fencer.name, kind: 'club' };
+			clubConflict ??= side.fencer.name;
 		}
 	}
-	return null;
+	return clubConflict === undefined ? null : { fencerName: clubConflict, kind: 'club' };
 }
 
 export type RefereeRole = 'P' | 'V' | 'A';
@@ -190,13 +191,17 @@ export type RefereeDrawEntry = {
 };
 
 /**
- * Performs an FIE neutral-nationality random referee draw across incomplete or complete DE
+ * Proposes a random referee draw across incomplete or complete DE
  * tables (T256, T128, T64, ... Final, plus 3rd-place bout if present), supporting Principal (`P`),
  * Video (`V`), and Assistant (`A`, up to 2 per bout) slots for full 4-referee crews.
  *
- * Enforces:
+ * FIE Technical Rules (August 2026), t.50.3–7 and t.51. This per-bout proposal
+ * cannot replace delegate shortlists, quarter-wide review or the recorded draw.
+ * Recheck eligibility when either fencer or a previously unknown nationality resolves.
+ *
+ * Selection policy:
  * - Pairwise-distinct officials across Principal, Video, and Assistants on every bout.
- * - Strict nationality neutrality (`t.35` / `o.80`) and club neutrality against both fencers.
+ * - Prefer nationality neutrality, then club neutrality. Report unavoidable conflicts.
  * - Weapon qualification filtering when referees declare weapons.
  * - Zero overlapping scheduled time slots (`where.time`) across all roles when scheduled.
  * - Balanced bout workload with unbiased random selection (`random()`) among tied candidates.
@@ -223,6 +228,7 @@ export function drawTableReferees(
 	const random = options.random ?? Math.random;
 
 	const pool = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
+	const nations = new Map(referees.map((ref) => [ref.id, nationKey(ref.nation ?? '')]));
 	const unfilled: string[] = [];
 
 	const load = new Map<string, number>(pool.map((r) => [r.id, 0]));
@@ -250,8 +256,8 @@ export function drawTableReferees(
 
 	// Seed busy intervals & loads from already-assigned officials we are keeping intact.
 	const allRounds = [
-		...table.tables.filter((r) => r.size >= through).map((r) => ({ size: r.size, bouts: r.bouts })),
-		...(table.third && through <= 4 ? [{ size: 4, bouts: [table.third] }] : [])
+		...table.tables.map((r) => ({ size: r.size, bouts: r.bouts })),
+		...(table.third ? [{ size: 4, bouts: [table.third] }] : [])
 	].map((round) =>
 		options.assigned
 			? {
@@ -268,11 +274,12 @@ export function drawTableReferees(
 		for (const bout of round.bouts) {
 			if (bout.bye || bout.winner) continue;
 			const startMin = scheduledMinute(bout.where, options.defaultDate);
-			const keepPrincipal = role !== 'P' || onlyUnassigned || round.size > fromRound;
+			const outsideDraw = round.size < through || round.size > fromRound;
+			const keepPrincipal = role !== 'P' || onlyUnassigned || outsideDraw;
 			const principal = officialId(bout.where, pool);
 			if (keepPrincipal && principal) book(principal, startMin);
 			for (const a of bout.where.assistants ?? []) {
-				const keepAssistant = a.role !== role || onlyUnassigned || round.size > fromRound;
+				const keepAssistant = a.role !== role || onlyUnassigned || outsideDraw;
 				const id = officialId(a, pool);
 				if (keepAssistant && id) book(id, startMin);
 			}
@@ -285,14 +292,33 @@ export function drawTableReferees(
 		isFinals: boolean,
 		exclude: Set<string>
 	): FieReferee | null => {
+		// FIE t.48.5 and t.49. Judges and video referees cannot share a known
+		// nationality with a fencer, the principal or each other across roles.
+		// Check retained appointments too, including when replacing the principal.
+		const barred = new Set<string>();
+		if (role !== 'P') {
+			for (const side of [bout.top, bout.bottom]) barred.add(nationKey(side?.fencer.nation ?? ''));
+			barred.add(nations.get(officialId(bout.where, referees) ?? '') ?? '');
+		}
+		for (const member of bout.where.assistants ?? []) {
+			if (member.role !== role) barred.add(nations.get(officialId(member, referees) ?? '') ?? '');
+		}
+		barred.delete('');
 		const timeFree = pool.filter(
 			(ref) =>
 				!exclude.has(ref.id) &&
+				!barred.has(nations.get(ref.id) ?? '') &&
 				!overlaps(ref.id, startMin) &&
 				(options.available?.(ref, bout.where, boutMinutes) ?? true)
 		);
-		const neutral = timeFree.filter((ref) => !refereeConflict(ref, bout));
-		const candidates = neutral.length ? neutral : timeFree;
+		const neutral: FieReferee[] = [];
+		const clubOnly: FieReferee[] = [];
+		for (const ref of timeFree) {
+			const conflict = refereeConflict(ref, bout);
+			if (!conflict) neutral.push(ref);
+			else if (conflict.kind === 'club') clubOnly.push(ref);
+		}
+		const candidates = neutral.length ? neutral : clubOnly.length ? clubOnly : timeFree;
 		if (!candidates.length) return null;
 		const tagged = candidates.map((ref) => ({
 			ref,
@@ -305,7 +331,7 @@ export function drawTableReferees(
 	};
 
 	for (const round of allRounds) {
-		if (round.size > fromRound) continue;
+		if (round.size < through || round.size > fromRound) continue;
 		const isFinals = preferCategoryInFinals && round.size <= 8;
 		for (const bout of round.bouts) {
 			if (bout.bye || bout.winner) continue;
@@ -473,7 +499,7 @@ function poolConflictDetails(ref: FieReferee, fencers: PoolSlot['fencers']) {
 /**
  * Wave-aware, multi-trial conflict-minimised referee draw for pool rounds (single-piste and
  * two-piste wheelchair pools). Runs `trials` randomised passes (default 10) and keeps the
- * assignment minimizing compatriot (`t.35`), clubmate, wave-overlap, and workload penalties.
+ * assignment minimizing compatriot, clubmate, wave-overlap, and workload penalties.
  */
 export function drawPoolReferees(
 	drawn: DrawnPools,
@@ -556,10 +582,12 @@ export function drawPoolReferees(
 				.map((ref) => {
 					const { nationMatches, clubMatches, firstMatch } = poolConflictDetails(ref, slot.fencers);
 					const refLoad = load.get(ref.id) ?? 0;
-					const cost = nationMatches * 100 + clubMatches * 50 + refLoad * 10;
+					const cost = clubMatches * 50 + refLoad * 10;
 					return { ref, nationMatches, clubMatches, firstMatch, cost, lot: random() };
 				});
-			scored.sort((a, b) => a.cost - b.cost || a.lot - b.lot);
+			// FIE t.50.2. Prefer an available non-compatriot before balancing workload.
+			// Club separation is an additional local preference.
+			scored.sort((a, b) => a.nationMatches - b.nationMatches || a.cost - b.cost || a.lot - b.lot);
 			if (!scored.length) continue;
 			const chosen = at(scored, 0);
 			penalty += chosen.nationMatches * 100 + chosen.clubMatches * 50;

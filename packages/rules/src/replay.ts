@@ -56,6 +56,9 @@ export type ReplayReport = {
 const EVENT_ID = 'replay-event';
 const pairKey = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
+const departure = (status: string) =>
+	status === 'E' ? 'excluded' : status === 'A' || status === 'F' ? 'withdrew' : undefined;
+
 function matchWinner(match: FieMatch): {
 	a: string;
 	b: string;
@@ -68,24 +71,18 @@ function matchWinner(match: FieMatch): {
 	if (!left || !right) return null;
 	const leftV = left.status === 'V';
 	const rightV = right.status === 'V';
-	let winner: 0 | 1 | null = null;
-	if (leftV !== rightV) {
-		winner = leftV ? 0 : 1;
-	} else if (left.hits !== null && right.hits !== null && left.hits !== right.hits) {
+	// A/E/F are terminal statuses in FIE XML (§6.2.2). A partial score can
+	// still favour the fencer who left. Never advance them on hits alone.
+	const leftOut = departure(left.status);
+	const rightOut = departure(right.status);
+	if (leftOut && rightOut) return null;
+	let winner: 0 | 1;
+	if (leftOut || rightOut) winner = leftOut ? 1 : 0;
+	else if (leftV !== rightV) winner = leftV ? 0 : 1;
+	else if (left.hits !== null && right.hits !== null && left.hits !== right.hits) {
 		winner = left.hits > right.hits ? 0 : 1;
-	} else if (left.status === 'A' || left.status === 'E' || left.status === 'F') {
-		winner = 1;
-	} else if (right.status === 'A' || right.status === 'E' || right.status === 'F') {
-		winner = 0;
-	}
-	if (winner === null) return null;
-	const loser = winner === 0 ? right : left;
-	const loserOut =
-		loser.status === 'E'
-			? 'excluded'
-			: loser.status === 'A' || loser.status === 'F'
-				? 'withdrew'
-				: undefined;
+	} else return null;
+	const loserOut = leftOut ?? rightOut;
 	const hits: [number, number] | null =
 		left.hits !== null && right.hits !== null ? [left.hits, right.hits] : null;
 	return { a: left.ref, b: right.ref, hits, winner, loserOut };
@@ -266,7 +263,7 @@ function runReplayOnce(comp: FieCompetition, aloneSecondRound: boolean): ReplayR
 				given: tireur.given,
 				family: tireur.family,
 				club: tireur.club,
-				nation: tireur.nation || 'GBR',
+				nation: tireur.nation,
 				licence: tireur.licence,
 				dob: tireur.dob,
 				rank: tireur.initialRank
