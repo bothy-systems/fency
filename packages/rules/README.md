@@ -1,5 +1,7 @@
 # packages/fency/rules
 
+[FIE rulebooks and article guide](docs/fie/README.md) links the official editions to the code and tests.
+
 The rules of a fencing competition, as plain functions: entries and scores in; pools, bout orders, rankings, tableaux and places out. No screens, no database, no clock and no dice: where the rules draw lots, the caller draws them and passes the order in, so the same inputs always give the same competition.
 
 | File             | What                                                                                                                  | Rules                  |
