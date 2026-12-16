@@ -488,3 +488,11 @@ export function fullDate(raw: string) {
 	const parsed = new Date(value);
 	if (Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(value)) return value;
 }
+
+/** Calendar arithmetic on ISO days. No time zone or wall clock enters the decision. */
+export function seasonStartYear(iso: string, starts: string) {
+	return Number(iso.slice(0, 4)) - Number(iso.slice(5) < starts);
+}
+export const FIE_SEASON_START = '08-01';
+/** FIE results label a season by its ending year. */
+export const fieSeasonOf = (iso: string) => seasonStartYear(iso, FIE_SEASON_START) + 1;

@@ -1,7 +1,7 @@
 // A fencer's record at a glance, from their results: the numbers above their table on
 // fency.events, and where each place put them in its field, over time, for its chart.
 
-import { slug } from './events.ts';
+import { fieSeasonOf, slug } from './events.ts';
 
 type Result = {
 	starts: string;
@@ -99,9 +99,6 @@ export function headToHead(bouts: Bout[]) {
 	};
 }
 
-/** A season, as the FIE counts them: 2027 runs from August 2026. */
-const seasonOf = (on: string) => Number(on.slice(0, 4)) + (on.slice(5, 7) >= '08' ? 1 : 0);
-
 /**
  * How a fencer fences, from all their bouts: in pools and in tables, each its record and the
  * touches for and against in an average bout, and bouts settled by one touch, won and lost. In
@@ -127,7 +124,7 @@ export function styleOf(bouts: (Bout & { starts: string })[]) {
 	});
 	return {
 		...split(bouts),
-		seasons: [...Map.groupBy(bouts, (b) => seasonOf(b.starts))]
+		seasons: [...Map.groupBy(bouts, (b) => fieSeasonOf(b.starts))]
 			.toSorted(([a], [b]) => b - a)
 			.map(([season, some]) => ({ season, bouts: some.length, ...split(some) }))
 	};

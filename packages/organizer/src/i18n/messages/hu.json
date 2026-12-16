@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Kitöltés innen",
+	"entry_check_season": "Ellenőrizze a korhatár dátumát erre az idényre.",
 	"checks_older": "{date} napján legalább {age} éves",
 	"checks_dirty": "Nem mentett módosítások",
 	"checks_stale": "Az ellenőrzések máshol módosultak. Az aktuális beállításokhoz vesse el a piszkozatot.",

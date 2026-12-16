@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Wypełnij według",
+	"entry_check_season": "Sprawdź datę graniczną na ten sezon.",
 	"checks_older": "Co najmniej {age} lat w dniu {date}",
 	"checks_dirty": "Niezapisane zmiany",
 	"checks_stale": "Kontrole zmieniono w innym miejscu. Odrzuć wersję roboczą, aby zobaczyć bieżące ustawienia.",

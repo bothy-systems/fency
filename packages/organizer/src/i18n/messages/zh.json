@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "填入默认设置",
+	"entry_check_season": "请核对此赛季的年龄截止日期。",
 	"checks_older": "截至{date}已满{age}岁",
 	"checks_dirty": "未保存的更改",
 	"checks_stale": "其他设备已更改检查设置。放弃草稿以查看当前设置。",

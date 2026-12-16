@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Completează din",
+	"entry_check_season": "Verifică data de referință pentru acest sezon.",
 	"checks_older": "Cel puțin {age} ani la {date}",
 	"checks_dirty": "Modificări nesalvate",
 	"checks_stale": "Verificările s-au schimbat în altă parte. Renunță la schiță pentru a vedea setările actuale.",

@@ -26,6 +26,7 @@
 //
 // One key per fencer and per bout, so two laptops entering different fencers, or scoring
 // different bouts, never clash. A bout's score belongs to its draw: draw again and it starts clean.
+import { internationalIndividual } from './entry-defaults.ts';
 import { federationSnapshot, licenceOf, membershipMatch } from './events.ts';
 import {
 	barrageNeeded,
@@ -779,7 +780,7 @@ const seniorRules = (competitionClass: string): Regulations => ({
 	reportDays: 10,
 	medicalMinutes: 5,
 	// o.29, o.61.6 and o.62. Hosts and pool completion are reviewed exceptions.
-	entryChecks: { minAge: 13, issuer: 'FIE', authorization: true, perNation: 12 },
+	entryChecks: { ...internationalIndividual },
 	exclusionPolicy: 'points'
 });
 

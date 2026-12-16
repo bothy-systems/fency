@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { entryDefaults } from '@fency/rules/entry-defaults';
+	import { TEAM_FORMAT_PRESETS } from '@fency/rules/team';
 	import { ConfirmChange } from '@fency/design/ui';
 	import { canonicalJson } from '@fency/rules/backup';
 	// The event's format pipeline: quick presets at top, then a connected top-to-bottom list of
@@ -7,6 +9,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import {
+		FORMAT_PRESETS,
 		MAX_STAGES,
 		POOL_ROUNDS,
 		canMoveRound,
@@ -21,6 +24,8 @@
 	import FormatStage from './FormatStage.svelte';
 
 	let {
+		start,
+		category,
 		event,
 		list,
 		regulations,
@@ -29,6 +34,8 @@
 		country = '',
 		reshape
 	}: {
+		start: string;
+		category: string;
 		event: string;
 		list: Round[];
 		regulations: Regulations;
@@ -38,6 +45,12 @@
 		reshape: (next: Round[], policy?: Regulations) => unknown;
 	} = $props();
 
+	const defaults = $derived(
+		entryDefaults(
+			{ ...regulations, team, category, country, start },
+			team ? TEAM_FORMAT_PRESETS : FORMAT_PRESETS
+		)
+	);
 	let editor = $state<ReturnType<typeof EntryPolicy>>();
 	let confirmation: ReturnType<typeof ConfirmChange>;
 	export function editingChecks() {
@@ -118,6 +131,7 @@
 {#key JSON.stringify(regulations.entryChecks)}<EntryPolicy
 		{event}
 		bind:this={editor}
+		{defaults}
 		policy={regulations.entryChecks}
 		locked={anyDrawn}
 		save={(entryChecks) => reshape(list, { ...regulations, entryChecks })}

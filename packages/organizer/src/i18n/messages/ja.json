@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "設定を反映",
+	"entry_check_season": "今シーズンの基準日を確認してください。",
 	"checks_older": "{date}時点で{age}歳以上",
 	"checks_dirty": "未保存の変更",
 	"checks_stale": "別の端末で確認設定が変更されました。下書きを破棄すると現在の設定が表示されます。",

@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Ayarları al",
+	"entry_check_season": "Bu sezonun yaş sınırı tarihini kontrol edin.",
 	"checks_older": "{date} tarihinde {age} yaşında veya daha büyük",
 	"checks_dirty": "Kaydedilmemiş değişiklikler",
 	"checks_stale": "Kontroller başka yerde değişti. Güncel ayarları görmek için taslağı silin.",

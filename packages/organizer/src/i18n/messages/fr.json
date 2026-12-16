@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Préremplir avec",
+	"entry_check_season": "Vérifiez la date de référence pour cette saison.",
 	"checks_older": "{age} ans ou plus au {date}",
 	"checks_dirty": "Modifications non enregistrées",
 	"checks_stale": "Les contrôles ont changé ailleurs. Abandonnez le brouillon pour voir les réglages actuels.",

@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Täytä mallista",
+	"entry_check_season": "Tarkista tämän kauden ikärajan määräpäivä.",
 	"checks_older": "Vähintään {age} vuotta {date}",
 	"checks_dirty": "Tallentamattomia muutoksia",
 	"checks_stale": "Tarkistukset ovat muuttuneet muualla. Hylkää luonnos nähdäksesi nykyiset asetukset.",

@@ -380,6 +380,8 @@
 		<section aria-labelledby="format" class:away={ctrl.away('format')}>
 			{#key ctrl.eventId}<Format
 					bind:this={formatPanel}
+					start={data.competition.starts}
+					category={data.event.category}
 					event={ctrl.eventId}
 					regulations={ctrl.regulations}
 					list={ctrl.list}

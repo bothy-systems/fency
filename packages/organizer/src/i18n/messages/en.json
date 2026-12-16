@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Fill in from",
+	"entry_check_season": "Check the cutoff date for this season.",
 	"checks_older": "Age {age} or older on {date}",
 	"checks_dirty": "Unsaved changes",
 	"checks_stale": "Entry checks changed elsewhere. Discard this draft to see the current settings.",

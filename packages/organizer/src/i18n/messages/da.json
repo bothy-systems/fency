@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Udfyld fra",
+	"entry_check_season": "Tjek skæringsdatoen for denne sæson.",
 	"checks_older": "{age} år eller ældre den {date}",
 	"checks_dirty": "Ikke-gemte ændringer",
 	"checks_stale": "Kontrollerne er ændret andetsteds. Kassér kladden for at se de aktuelle indstillinger.",

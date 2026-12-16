@@ -5,22 +5,25 @@
 </script>
 
 <script lang="ts">
+	import { entrySuggestions, type EntryDefault } from '@fency/rules/entry-defaults';
 	import { useOrganizer } from '../organizer.ts';
 	import { canonicalJson } from '@fency/rules/backup';
 	import { useI18n } from '../i18n/index.ts';
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	let {
+		defaults,
 		event,
 		policy,
 		locked,
 		save
 	}: {
+		defaults: EntryDefault[];
 		event: string;
 		policy?: EntryChecks;
 		locked: boolean;
 		save: (checks: EntryChecks | undefined) => unknown;
 	} = $props();
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	const organizer = useOrganizer();
 	const saved = untrack(() => channel(organizer, event));
 	const source = untrack(() => canonicalJson(policy ?? {}));
@@ -40,6 +43,45 @@
 		return checks;
 	}
 	const next = $derived(normalized(draft));
+	const date = (iso: string) =>
+		new Date(iso + 'T00:00:00Z').toLocaleDateString(locale, {
+			dateStyle: 'medium',
+			timeZone: 'UTC'
+		});
+	function title({ name, checks, season }: EntryDefault) {
+		const action = checks.under
+			? t('under_age', { age: checks.under })
+			: checks.cutoff
+				? t('entry_cutoff')
+				: checks.issuer
+					? t('entry_issuer')
+					: checks.authorization
+						? t('entry_authority')
+						: undefined;
+		return [name, action, season?.includes('/') && season].filter(Boolean).join(' · ');
+	}
+	function description({ name, checks }: EntryDefault) {
+		return [
+			checks.minAge && t('entry_min') + ' ' + checks.minAge,
+			checks.cutoff && date(checks.cutoff),
+			checks.issuer && name !== checks.issuer && checks.issuer,
+			checks.guardianUnder && t('entry_guardian') + ' ' + checks.guardianUnder,
+			checks.hostLimit && t('entry_host_limit') + ' ' + checks.host + ' ' + checks.hostLimit,
+			checks.issuer && checks.authorization && t('entry_authority'),
+			checks.perNation && t('entry_limit') + ' ' + checks.perNation
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
+	async function fill(option: EntryDefault, trigger: HTMLButtonElement) {
+		const group = trigger.parentElement;
+		const panel = trigger.closest('details');
+		const keyboard = document.activeElement === trigger && trigger.matches(':focus-visible');
+		draft = { ...draft, ...option.checks };
+		await tick();
+		if (keyboard) (group?.querySelector('button') ?? panel?.querySelector('input'))?.focus();
+	}
+	const { suggestions, checkSeason } = $derived(entrySuggestions(defaults, next, policy));
 	const dirty = $derived(canonicalJson(next) !== source);
 	const stale = $derived(dirty && draftSource !== source);
 	$effect(() => {
@@ -70,10 +112,25 @@
 		>{t('entry_checks')}{dirty
 			? ' · ' + t('checks_dirty')
 			: policy
-				? ' · ' + t('offer_saved')
+				? ' · ' + (checkSeason ? t('entry_check_season') : t('offer_saved'))
 				: ''}</summary
 	>
-	{#if open}<p class="hint">{t('entry_setup_help')}</p>
+	{#if open}
+		{#if !locked && !stale && suggestions.length}
+			<div class="defaults">
+				<strong>{t('entry_defaults')}</strong>
+				<div class="choices">
+					{#each suggestions as option (canonicalJson(option))}
+						<button type="button" class="link-button" onclick={(e) => fill(option, e.currentTarget)}
+							><span>{title(option)}</span>{#if description(option)}<small
+									>{description(option)}</small
+								>{/if}</button
+						>
+					{/each}
+				</div>
+			</div>
+		{/if}
+		<p class="hint">{t('entry_setup_help')}</p>
 
 		{#if stale}<p role="alert">{t('checks_stale')}</p>{/if}
 		<form onsubmit={submit}>
@@ -168,6 +225,35 @@
 </details>
 
 <style>
+	.defaults {
+		margin-block: var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.choices {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+		gap: var(--space-2);
+		margin-top: var(--space-1);
+		align-items: start;
+	}
+	.choices button {
+		display: block;
+		text-align: start;
+		white-space: normal;
+		text-decoration: none;
+		justify-self: start;
+	}
+	.choices span {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.choices small {
+		display: block;
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
+		font-weight: 400;
+		margin-top: 0.25rem;
+	}
 	.checks {
 		margin-block: 1.25rem;
 	}

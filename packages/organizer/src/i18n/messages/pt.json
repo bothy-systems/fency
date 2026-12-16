@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Preencher com",
+	"entry_check_season": "Verifique a data de referência desta época.",
 	"checks_older": "{age} anos ou mais em {date}",
 	"checks_dirty": "Alterações por guardar",
 	"checks_stale": "As verificações mudaram noutro dispositivo. Descarte o rascunho para ver as definições atuais.",

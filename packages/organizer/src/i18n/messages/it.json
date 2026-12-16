@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Compila da",
+	"entry_check_season": "Verifica la data di riferimento per questa stagione.",
 	"checks_older": "Almeno {age} anni al {date}",
 	"checks_dirty": "Modifiche non salvate",
 	"checks_stale": "I controlli sono cambiati altrove. Scarta la bozza per vedere le impostazioni attuali.",

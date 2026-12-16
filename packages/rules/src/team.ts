@@ -1,3 +1,4 @@
+import { internationalTeamEntry } from './entry-defaults.ts';
 // Team fencing rules engine: FIE 45-touch relays (o.97–o.102, t.41, t.124), Best-of-9 / Winton
 // Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
 // Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
@@ -291,7 +292,7 @@ function internationalTeam(competitionClass: string, fixed: number, band: number
 		competitionClass,
 		edition: '2026-08',
 		reportDays: 10,
-		entryChecks: { minAge: 13, issuer: 'FIE', authorization: true, perNation: 1 },
+		entryChecks: { ...internationalTeamEntry },
 		tacticalReturn: true,
 		teamDraw: { fixed, band }
 	};

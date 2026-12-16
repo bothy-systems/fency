@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Invullen vanuit",
+	"entry_check_season": "Controleer de peildatum voor dit seizoen.",
 	"checks_older": "{age} jaar of ouder op {date}",
 	"checks_dirty": "Niet-opgeslagen wijzigingen",
 	"checks_stale": "De controles zijn elders gewijzigd. Verwerp het concept om de huidige instellingen te zien.",

@@ -1,4 +1,6 @@
 {
+	"entry_defaults": "Rellenar con",
+	"entry_check_season": "Comprueba la fecha de corte de esta temporada.",
 	"checks_older": "{age} años o más el {date}",
 	"checks_dirty": "Cambios sin guardar",
 	"checks_stale": "Las comprobaciones cambiaron en otro dispositivo. Descarta el borrador para ver la configuración actual.",
