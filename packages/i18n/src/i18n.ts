@@ -38,7 +38,8 @@ export const languages = {
 	da: 'Dansk',
 	nb: 'Norsk',
 	bg: 'Български',
-	fi: 'Suomi'
+	fi: 'Suomi',
+	tr: 'Türkçe'
 };
 export type Locale = keyof typeof languages;
 export type ExtraLocale = Exclude<Locale, 'en'>;

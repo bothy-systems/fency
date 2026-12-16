@@ -16,7 +16,8 @@ export const locales = [
 	'da',
 	'nb',
 	'bg',
-	'fi'
+	'fi',
+	'tr'
 ] as const;
 export type Locale = (typeof locales)[number];
 const localePrefix = new RegExp(`^/(?:${locales.join('|')})(?=/|[?#]|$)`);
