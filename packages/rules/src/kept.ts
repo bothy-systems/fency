@@ -416,7 +416,7 @@ const substitutionReader = shape(
 		side,
 		replacedIndex: starterIndex,
 		fromLeg: legIndex,
-		reason: either('tactical', 'medical')
+		reason: either('tactical', 'medical', 'unspecified')
 	},
 	{ returnLeg: legIndex }
 );
@@ -430,7 +430,7 @@ const terminationReader = shape(
 );
 
 const matchMetaReader = shape(
-	{ slots123: side, pBlackAdvantage: side },
+	{ slots123: side, pBlackAdvantage: orNull(side) },
 	{
 		sub0: substitutionReader,
 		sub1: substitutionReader,
@@ -583,7 +583,10 @@ const drawBasis = shape(
 		byNation: flag,
 		rankingSources: list(text),
 		field: list(
-			shape({ id: text, present: flag, place: orNull(count), ranks: list(orNull(count)) }, {})
+			shape(
+				{ id: text, present: flag, place: orNull(count), ranks: list(orNull(count)) },
+				{ sheetGroup: text }
+			)
 		),
 		sourceOrder: list(text)
 	},
@@ -675,7 +678,7 @@ const KINDS = {
 	/** Arrived after the draw, and added to a pool. */
 	late: {
 		key: (draw: string, fencer: string) => `late/${draw}/${fencer}`,
-		read: shape({ pool: count }, {})
+		read: shape({ pool: count }, { sheetGroup: text })
 	},
 	out: { key: (draw: string, fencer: string) => `out/${draw}/${fencer}`, read: out },
 	/**

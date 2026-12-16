@@ -391,7 +391,7 @@ export function explain(state: State, event: string, key: string) {
 				says: says(
 					kind,
 					(set) =>
-						`1-2-3: side ${set.slots123 + 1}, P-black advantage: side ${set.pBlackAdvantage + 1}`,
+						`1-2-3: side ${set.slots123 + 1}, P-black advantage: ${set.pBlackAdvantage === null ? 'unassigned' : 'side ' + (set.pBlackAdvantage + 1)}`,
 					'cleared'
 				)
 			};
@@ -619,7 +619,9 @@ export function runnable(list: Round[]): Round[] {
 	for (const round of list) {
 		const last = kept.at(-1);
 		if (round.kind === 'cut') {
-			if (last?.kind === 'pools') kept.push(round);
+			// Older editors kept a hidden exact-cut barrage after selecting All.
+			if (last?.kind === 'pools')
+				kept.push(round.keep === null && round.barrage ? { ...round, barrage: undefined } : round);
 			continue;
 		}
 		if (stageCount >= MAX_STAGES) continue;
@@ -802,6 +804,9 @@ export function drawBasis(
 	poolOrdinal?: number
 ): DrawBasis {
 	const regulations = eventRegulations(state, event, poolOrdinal);
+	const byNation = separatesNations(regulations, rankingSources);
+	const poolDraw =
+		poolOrdinal !== undefined || (!before && plan(state, event)[0]?.kind === 'pools');
 	const config = get(state, 'seeding', event);
 	const preLot = before
 		? new Map([...before.ranking, ...before.bypassed].map((line) => [line.id, line.place]))
@@ -815,12 +820,13 @@ export function drawBasis(
 		category,
 		rankingSources: [...rankingSources],
 		sourceOrder: [...sourceOrder],
-		byNation: separatesNations(regulations, rankingSources),
+		byNation,
 		...config,
 		field: field.map((f) => ({
 			id: f.id,
 			present: f.present,
 			place: preLot.get(f.id) ?? null,
+			...(poolDraw && { sheetGroup: sheetGroup(f, byNation) }),
 			ranks: PLACES.map((key) => f[key] ?? null)
 		}))
 	};
@@ -1202,6 +1208,10 @@ export const clubKey = (name: string) => name.trim().toLowerCase().replaceAll(/\
 /** A nation code as two spellings of it compare: "gbr " is "GBR". */
 export const nationKey = (nation: string) => nation.trim().toUpperCase();
 
+/** o.70 sheet grouping at admission. An empty group is a recorded decision too. */
+export const sheetGroup = (fencer: Pick<Fencer, 'nation' | 'club'>, byNation: boolean) =>
+	(byNation && nationKey(fencer.nation)) || clubKey(fencer.club);
+
 /** Whether an event separates pools by nation ahead of club (FIE o.68.2): FIE-seeded events. */
 export const separateByNation = (state: State, event: string) =>
 	separatesNations(eventRegulations(state, event), get(state, 'rankings', event) ?? []);
@@ -1301,13 +1311,21 @@ export type StageHandoff = {
 	lateIds?: string[];
 	/** Top pool qualifiers who bypassed an incomplete preliminary DE to join the next stage (o.86). */
 	bypassed: (Placed & { fencer: Fencer })[];
-	/** Fencers eliminated in earlier stages, best-first, for final standings. */
-	eliminated: { fencer: Fencer; note: string }[];
+	/** Earlier elimination slots, best-first. Retain tied ranks and vacant DE slots for t.149.2. */
+	eliminated: { fencer: Fencer; note: string; tied?: boolean; vacant?: boolean }[];
 	/** Fencers with no final place (excluded / DNS / DNF) from earlier stages. */
 	unplaced: { fencer: Fencer; note: string }[];
 	/** Pool-level withdrawal details from earlier pool stages (for FIE XML & pool tables). */
 	poolOut: PoolOut[];
 };
+
+function eliminationPlaces(slots: StageHandoff['eliminated'], ahead: number) {
+	let place = ahead + 1;
+	return slots.map(({ fencer, note, tied }, index) => {
+		if (!tied) place = ahead + index + 1;
+		return { place, fencer, note };
+	});
+}
 
 /**
  * Mixed formula A (o.87.2–3): draw adjacent pairs in ranking order.
@@ -1440,6 +1458,7 @@ function drawnRound(
 	if (seeded.length !== draw.sizes.reduce((sum, size) => sum + size, 0)) return null;
 	const byId = new Map(seeded.map((fencer) => [fencer.id, fencer]));
 	const byNation = draw.basis?.byNation ?? separateByNation(state, event);
+	const groups = new Map(draw.basis?.field.map((row) => [row.id, row.sheetGroup]));
 	// The pools as they were made. A change to how pools are composed mustn't move anyone in an
 	// event already drawn, so they're kept with the draw, and only an older draw is composed here.
 	const composed = draw.made ?? arrange(seeded, draw.sizes, !!before, byNation, !!spec.banded);
@@ -1453,6 +1472,7 @@ function drawnRound(
 		const pool = added && !byId.has(fencer.id) && base[added.pool];
 		if (!pool || pool.length >= 16) return [];
 		const arrived = Object.assign({}, fencer, { seed: seeded.length + 1 });
+		groups.set(fencer.id, added.sheetGroup);
 		pool.push(fencer.id);
 		seeded.push(arrived);
 		byId.set(fencer.id, arrived);
@@ -1519,11 +1539,8 @@ function drawnRound(
 		// Club grouping and the two-piste option are separate event settings.
 		const { order, bouts, pistes, rule } = sheet(
 			ids.map((id) => {
-				const fencer = sure(byId.get(id));
-				return {
-					id,
-					team: (byNation && nationKey(fencer.nation)) || clubKey(fencer.club) || null
-				};
+				const group = groups.get(id) ?? sheetGroup(sure(byId.get(id)), byNation);
+				return { id, team: group || null };
 			}),
 			splitPistes ? { pistes: 2 } : undefined
 		);
@@ -1628,7 +1645,7 @@ function drawnRound(
 				}))
 		)
 	};
-	const eliminatedBefore: { fencer: Fencer; note: string }[] = before
+	const eliminatedBefore: StageHandoff['eliminated'] = before
 		? [
 				...before.ranking
 					.filter((line) => !byId.has(line.id))
@@ -1655,7 +1672,7 @@ function drawnRound(
 					(id) => entered.has(id) && !byId.has(id)
 				),
 		// Those earlier stages cut or eliminated, best first: they keep the places below everyone here.
-		cut: eliminatedBefore.map((row) => row.fencer),
+		cut: eliminatedBefore.filter((row) => !row.vacant).map((row) => row.fencer),
 		eliminated: eliminatedBefore,
 		unplaced: unplacedAll,
 		// The stage before changed after this one was drawn from it.
@@ -2388,6 +2405,8 @@ function drawnDeStage(
 			top: side(pair[0]),
 			bottom: side(pair[1]),
 			bye,
+			// A result belongs to this pairing only. A walkover has no fencing time.
+			...(kept?.hits && { scoredAt: state.get(keys.de(event, seeding.id, key))?.[0]?.at }),
 			hits: kept?.hits ?? null,
 			winner: kept ? (kept.winner === 0 ? ('top' as const) : ('bottom' as const)) : null,
 			// The loser left without fencing it: they withdrew, or were excluded.
@@ -2509,29 +2528,21 @@ function drawnDeStage(
 	// Those cut after the upstream stage (excluding fencers bypassing this prelim DE), then those
 	// eliminated in even earlier stages (o.82.5).
 	const cutFromBefore = before
-		? before.ranking
-				.filter((line) => !seedOf.has(line.id) && !bypassedSet.has(line.id))
-				.map((line) => ({
-					fencer: line.fencer,
-					note: '',
-					upstreamPlace: line.place as number | undefined
-				}))
+		? before.ranking.filter((line) => !seedOf.has(line.id) && !bypassedSet.has(line.id))
 		: [];
-	const priorEliminated = (before?.eliminated ?? []).map((row) => ({
-		...row,
-		upstreamPlace: undefined as number | undefined
-	}));
-	const upstreamEliminated = [...cutFromBefore, ...priorEliminated];
-	let cutGroupPlace = activeSeeds.length + 1;
-	const cutPlaced = upstreamEliminated.map((row, index) => {
-		if (index > 0) {
-			const prev = at(upstreamEliminated, index - 1);
-			if (row.upstreamPlace === undefined || row.upstreamPlace !== prev.upstreamPlace) {
-				cutGroupPlace = activeSeeds.length + index + 1;
-			}
-		}
-		return { place: cutGroupPlace, fencer: row.fencer, note: row.note };
-	});
+	const upstreamEliminated: StageHandoff['eliminated'] = [
+		...cutFromBefore.map((line, index) => ({
+			fencer: line.fencer,
+			note: '',
+			tied: line.place === cutFromBefore[index - 1]?.place
+		})),
+		...(before?.eliminated ?? [])
+	];
+	// Exempt entrants and bypasses can change the size of the field above these slots.
+	const cutPlaced = eliminationPlaces(upstreamEliminated, activeSeeds.length);
+	const priorVacancies = new Set(
+		upstreamEliminated.filter((row) => row.vacant).map((row) => row.fencer.id)
+	);
 	// And last, with no place: those excluded here, and those unplaced in earlier stages.
 	const excludedHere = activeSeeds
 		.filter((id) => gone.get(id) === 'excluded')
@@ -2540,7 +2551,7 @@ function drawnDeStage(
 		decided && stopAt === 1
 			? classification(
 					[...rankedRows, ...cutPlaced],
-					new Set(excludedHere.map((row) => row.fencer.id)),
+					new Set([...priorVacancies, ...excludedHere.map((row) => row.fencer.id)]),
 					initialRank ?? seedOf,
 					policy?.exclusionPolicy === 'points',
 					get(state, 'classification', event, seeding.id)
@@ -2548,7 +2559,7 @@ function drawnDeStage(
 			: null;
 	const unplaced = [
 		...(corrected?.vacancies.map(({ fencer }) => ({ fencer, note: 'Excluded' })) ?? excludedHere),
-		...(before?.unplaced ?? [])
+		...(before?.unplaced ?? []).filter((row) => !corrected || !priorVacancies.has(row.fencer.id))
 	];
 	const beforePlace = new Map(before?.ranking.map((line) => [line.id, line.place]));
 
@@ -2624,11 +2635,22 @@ function drawnDeStage(
 		remaining: all.filter((bout) => !bout.bye && !bout.winner).length,
 		finished: decided,
 		review: corrected?.review,
-		places: corrected?.places ?? [...advancingRows, ...placedRows, ...(decided ? cutPlaced : [])],
+		places: corrected?.places ?? [
+			...advancingRows,
+			...placedRows,
+			...(decided ? cutPlaced.filter((row) => !priorVacancies.has(row.fencer.id)) : [])
+		],
 		unplaced: decided ? unplaced : unplaced.filter((row) => seedOf.has(row.fencer.id)),
 		eliminatedAll: [
-			...placedRows.map(({ fencer, note }) => ({ fencer, note })),
-			...upstreamEliminated
+			...rankedRows.map(({ fencer, note, place }, index) => ({
+				fencer,
+				note,
+				tied: place === rankedRows[index - 1]?.place,
+				vacant: gone.get(fencer.id) === 'excluded'
+			})),
+			// Keep the recorded order of the pool cut beyond its immediate tableau.
+			...cutFromBefore.map(({ fencer }) => ({ fencer, note: '' })),
+			...(before?.eliminated ?? [])
 		],
 		unplacedAll: unplaced
 	};
@@ -2761,7 +2783,7 @@ function poolBarrage(
 	drawn: DrawnPools,
 	cut: Extract<Round, { kind: 'cut' }> | null,
 	bypassPlaces = 0,
-	alreadyDrawn = false
+	legacyTableau = false
 ): BarrageState | null {
 	const exemption = bypassPlaces > 0;
 	if (
@@ -2777,7 +2799,7 @@ function poolBarrage(
 	if (!need) return null;
 	const barrageDraw = exemption ? `exemption-${drawn.draw}` : `barrage-${drawn.draw}`;
 	// Older draws did not record an exemption fence-off. Never reopen those events.
-	if (exemption && alreadyDrawn) {
+	if (exemption && legacyTableau) {
 		const prefix = `event/${event}/bout/${barrageDraw}/`;
 		let recorded = false;
 		for (const key of state.keys()) {
@@ -3004,6 +3026,9 @@ export function stages(state: State, event: string): EventStage[] {
 				promoted(drawn.ranking, cutKeep(cut, drawn.ranking.length)).length > bypass
 					? bypass
 					: 0;
+			// A corrected score may create a new tie after a modern tableau was drawn.
+			const legacyTableau =
+				exemption && !savedPools?.basis ? get(state, 'tableau', event, deOrdinal + 1) : undefined;
 			const barrage = drawn
 				? poolBarrage(
 						state,
@@ -3011,7 +3036,7 @@ export function stages(state: State, event: string): EventStage[] {
 						drawn,
 						cut,
 						exemption,
-						!!exemption && get(state, 'tableau', event, deOrdinal + 1)?.pools === drawn.draw
+						legacyTableau?.pools === drawn.draw && !legacyTableau.basis
 					)
 				: null;
 			out.push({
@@ -3061,22 +3086,30 @@ export function stageSeeds(
 	config?: SeedingConfig
 ) {
 	if (stage.stage === 1) {
-		const baseOrder = seed(
-			present.filter((fencer) => !exemptNow.includes(fencer.id)),
-			random,
-			sourceOrder,
-			config
-		);
+		const field = present.filter((fencer) => !exemptNow.includes(fencer.id));
+		const policy = stage.kind === 'de' && !stage.spec.exempt ? stage.teamDraw : undefined;
+		// FIE team draws depend only on official ranks. Give every unranked team
+		// its own lot, independent of secondary rankings and derived-event order.
+		const teamRanks = policy
+			? new Map(
+					field.map(({ id, rank: position }) => [
+						id,
+						position && Number.isInteger(position) && position > 0 ? position : null
+					])
+				)
+			: null;
+		const baseOrder = teamRanks
+			? seed(
+					Array.from(teamRanks, ([id, position]) => ({ id, rank: position })),
+					random
+				)
+			: seed(field, random, sourceOrder, config);
 		let order = baseOrder;
 		if (stage.kind === 'de' && !stage.spec.exempt) {
-			const policy = stage.teamDraw;
-			if (policy) {
-				const ranks = new Map(present.map((f) => [f.id, f.rank ?? 0]));
+			if (policy && teamRanks) {
 				const fallback = new Map(policy.fallback?.map((row) => [row.id, row.place]));
-				const ranked = baseOrder
-					.filter((id) => (ranks.get(id) ?? 0) > 0)
-					.toSorted((a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0));
-				const tail = baseOrder.filter((id) => !(ranks.get(id) ?? 0));
+				const ranked = baseOrder.filter((id) => teamRanks.get(id) !== null);
+				const tail = baseOrder.filter((id) => teamRanks.get(id) === null);
 				// The base draw has already drawn equal unranked entries by lot.
 				// Stable sorting preserves that lot for an unresolved fallback tie.
 				const place = (id: string) => fallback.get(id) ?? Number.MAX_SAFE_INTEGER;
@@ -3235,10 +3268,9 @@ export function standings(state: State, event: string) {
 		note: ''
 	}));
 	// Those cut or eliminated in earlier stages place below everyone in the last, once it's fenced.
-	const cut = drawn.eliminated.map((row, index) => ({
-		place: ranked.length + index + 1,
-		...row
-	}));
+	const cut = eliminationPlaces(drawn.eliminated, ranked.length).filter(
+		(_, index) => !drawn.eliminated[index]?.vacant
+	);
 	return {
 		final,
 		places: [...ranked, ...(final ? cut : [])],
@@ -3251,8 +3283,12 @@ export function standings(state: State, event: string) {
  * once the first stage is drawn, its exact drawn order (exempt first, then stage seeds, then late
  * arrivals); before then, source-stage order (for derived events) and rankings.
  */
-export function initialSeeds(state: State, event: string): Map<string, number> {
-	const first = stages(state, event)[0];
+export function initialSeeds(
+	state: State,
+	event: string,
+	drawn = stages(state, event)
+): Map<string, number> {
+	const first = drawn[0];
 	if (first?.kind === 'pools' && first.drawn) {
 		const draw = get(state, 'pools', event, 1);
 		const order = [

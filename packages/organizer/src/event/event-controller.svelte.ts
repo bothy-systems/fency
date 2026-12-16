@@ -14,6 +14,7 @@ import {
 	drawBasis,
 	type Regulations,
 	score,
+	sheetGroup,
 	sourceStatus,
 	stages,
 	standings,
@@ -662,7 +663,16 @@ export function createEventController(
 			return write([put('where', eventId, place, official(where))]);
 		},
 		setLate(draws: string, fencer: string, pool: number | null) {
-			return write([put('late', eventId, draws, fencer, pool === null ? null : { pool })]);
+			if (pool === null) return write([put('late', eventId, draws, fencer, null)]);
+			const drawn = poolStages.find((stage) => stage.drawn?.draw === draws)?.drawn;
+			const entrant = entered.find((row) => row.id === fencer);
+			if (!drawn || !entrant) return;
+			return write([
+				put('late', eventId, draws, fencer, {
+					pool,
+					sheetGroup: sheetGroup(entrant, drawn.byNation)
+				})
+			]);
 		},
 		unmove(draws: string, fencer: string) {
 			return write([put('move', eventId, draws, fencer, null)]);
@@ -674,7 +684,8 @@ export function createEventController(
 			return write([put('tableau', eventId, ordinal, null)]);
 		},
 		branchDeBout(stage: DeStage, bout: Parameters<typeof branchWrites>[2]) {
-			if (stage.table) void write(branchWrites(eventId, stage.table, bout, official));
+			if (stage.table)
+				void write(branchWrites(eventId, stage.table, bout, official, data.referees));
 		},
 		scoreDeBout(
 			stage: DeStage,

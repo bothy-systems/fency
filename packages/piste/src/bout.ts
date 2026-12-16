@@ -6,6 +6,7 @@ import {
 	put,
 	score,
 	stages,
+	initialSeeds,
 	tableauBouts,
 	tableScore
 } from '@fency/rules/competition';
@@ -19,6 +20,7 @@ import {
 } from '@fency/rules/kept';
 import {
 	legFencers,
+	relayMetaForMatch,
 	legSlots,
 	relayMatchFromState,
 	relaySpecForMatch,
@@ -51,7 +53,7 @@ export type TeamBoutInfo = {
 	priorHits: [number, number];
 	rightTeam: string;
 	leftTeam: string;
-	pBlackAdvantage: 'right' | 'left';
+	pBlackAdvantage: 'right' | 'left' | null;
 	/** Unused nominated reserve fencer for each side (for mid-match reserve substitutions). */
 	rightReserve?: Fencer;
 	leftReserve?: Fencer;
@@ -82,6 +84,10 @@ export type Bout = {
 	winner: 'right' | 'left' | null;
 	/** True once this leg/bout is complete (needed for tied intermediate relay legs like 5-5). */
 	finished?: boolean;
+	/** Frozen on the individual pool draw. Older draws and DE keep the default. */
+	poolPCards?: boolean;
+	/** Replayed machine penalties must not restore a card overturned by the jury. */
+	overturned?: MachineCard[];
 	/** The cards a machine recorded when it ended this bout: shown again when it's put back up. */
 	cards?: MachineCard[];
 	/** Present for FIE team relay legs (`type === 'E'`). */
@@ -233,6 +239,7 @@ type TeamMatchContext = {
 	refId?: string;
 	refNat?: string;
 	stageHits: number;
+	seeds?: ReadonlyMap<string, number>;
 	rightTeam: Fencer;
 	leftTeam: Fencer;
 	matchWinner: 'right' | 'left' | null;
@@ -241,10 +248,13 @@ type TeamMatchContext = {
 
 function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 	const spec = relaySpecForMatch(ctx.state, ctx.eventId, ctx.matchId, ctx.stageHits);
-	const meta: MatchMeta = get(ctx.state, 'matchMeta', ctx.eventId, ctx.matchId) ?? {
-		slots123: 0,
-		pBlackAdvantage: 0
-	};
+	const meta = relayMetaForMatch(
+		ctx.state,
+		ctx.eventId,
+		ctx.matchId,
+		[ctx.rightTeam, ctx.leftTeam],
+		ctx.seeds
+	);
 	const lineup0: TeamLineup | null =
 		get(ctx.state, 'lineup', ctx.eventId, ctx.matchId, 0) ??
 		teamDefaultLineup(ctx.state, ctx.eventId, ctx.rightTeam.id);
@@ -258,7 +268,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 	const leftRoster = new Map(
 		teamMembers(ctx.state, ctx.eventId, ctx.leftTeam.id).map((m) => [m.id, m])
 	);
-	const evaluated = relayMatchFromState(ctx.state, ctx.eventId, ctx.matchId, spec);
+	const evaluated = relayMatchFromState(ctx.state, ctx.eventId, ctx.matchId, spec, meta);
 	const recorded = new Map(evaluated.legs.map((l) => [l.leg, l]));
 	const doneMatch = ctx.matchWinner !== null || evaluated.status === 'complete';
 	const upTo = doneMatch
@@ -285,6 +295,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 				? memberFencer(leftRoster, lineup1.reserve, ctx.leftTeam)
 				: undefined;
 
+		// The apparatus reports a reserve, without confirming a tactical or medical reason.
 		const buildReserveWrite = (side: 'right' | 'left'): [string, unknown][] => {
 			if (side === 'right' && !meta.sub0 && lineup0?.reserve) {
 				const nextMeta: MatchMeta = {
@@ -293,7 +304,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 						side: 0,
 						replacedIndex: SLOT_TO_STARTER[slots[0]],
 						fromLeg: leg,
-						reason: 'tactical'
+						reason: 'unspecified'
 					}
 				};
 				return [put('matchMeta', ctx.eventId, ctx.matchId, nextMeta)];
@@ -305,7 +316,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 						side: 1,
 						replacedIndex: SLOT_TO_STARTER[slots[1]],
 						fromLeg: leg,
-						reason: 'tactical'
+						reason: 'unspecified'
 					}
 				};
 				return [put('matchMeta', ctx.eventId, ctx.matchId, nextMeta)];
@@ -349,7 +360,8 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 				priorHits,
 				rightTeam: ctx.rightTeam.name,
 				leftTeam: ctx.leftTeam.name,
-				pBlackAdvantage: meta.pBlackAdvantage === 0 ? 'right' : 'left',
+				pBlackAdvantage:
+					meta.pBlackAdvantage === null ? null : meta.pBlackAdvantage === 0 ? 'right' : 'left',
 				rightReserve,
 				leftReserve,
 				recordReserve: buildReserveWrite
@@ -365,7 +377,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 							side: 0,
 							replacedIndex: SLOT_TO_STARTER[slots[0]],
 							fromLeg: leg,
-							reason: 'tactical'
+							reason: 'unspecified'
 						}
 					};
 					metaDirty = true;
@@ -377,7 +389,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 							side: 1,
 							replacedIndex: SLOT_TO_STARTER[slots[1]],
 							fromLeg: leg,
-							reason: 'tactical'
+							reason: 'unspecified'
 						}
 					};
 					metaDirty = true;
@@ -432,21 +444,59 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 	return out;
 }
 
-const cardWrites = (
+const cardSummary = ({ fencer, colour }: MachineCard) => ({ fencer, colour });
+const sameCard = (a: MachineCard, b: MachineCard) => a.fencer === b.fencer && a.colour === b.colour;
+
+// Apparatus report totals, not card IDs. Match occurrences even if a change on
+// one side has shifted the other side's indices. Never rewrite a jury decision.
+function machineCards(
+	given: ReturnType<typeof cardsGiven>,
 	eventId: string,
 	key: string,
 	at: string,
 	by: string,
-	cards: MachineCard[] = []
-): [string, unknown][] =>
-	cards.map((card, index) =>
-		put('card', eventId, `machine-${key}-${index}-${card.colour}`, {
-			fencer: card.fencer,
-			colour: card.colour,
-			at,
-			by: by.includes('@') ? 'Scoring machine' : by || 'Scoring machine'
-		})
+	boutId: string
+) {
+	const prefix = `machine-${key}-`;
+	const history = given.filter((card) => card.id.startsWith(prefix));
+	const active = history.filter(
+		(card) => card.appeal !== 'overturned' && (!card.boutId || card.boutId === boutId)
 	);
+	const overturned = history.filter(
+		(card) => card.appeal === 'overturned' && (!card.boutId || card.boutId === boutId)
+	);
+	return {
+		cards: active.map(cardSummary),
+		overturned: overturned.map(cardSummary),
+		writes(cards: MachineCard[] = []): [string, unknown][] {
+			const remaining = [...active];
+			const used = new Set(history.map((card) => card.id));
+			const writes: [string, unknown][] = [];
+			for (const [index, card] of cards.entries()) {
+				const match = remaining.findIndex((prior) => sameCard(prior, card));
+				if (match >= 0) {
+					remaining.splice(match, 1);
+					continue;
+				}
+				if (overturned.some((prior) => sameCard(prior, card))) continue;
+				let slot = index;
+				while (used.has(`${prefix}${slot}-${card.colour}`)) slot++;
+				const id = `${prefix}${slot}-${card.colour}`;
+				used.add(id);
+				writes.push(
+					put('card', eventId, id, {
+						fencer: card.fencer,
+						colour: card.colour,
+						at,
+						boutId,
+						by: by.includes('@') ? 'Scoring machine' : by || 'Scoring machine'
+					})
+				);
+			}
+			return writes;
+		}
+	};
+}
 
 /**
  * Every bout on this piste, in the order it's fenced: each stage in order (pools and tableaux).
@@ -463,11 +513,9 @@ export function onPiste(
 		const team = isTeamEvent({ participants: event.participants, format: event.format });
 		const bouts: Bout[] = [];
 		const given = cardsGiven(state, event.id);
-		const cardsOf = (key: string): MachineCard[] =>
-			given
-				.filter((card) => card.id.startsWith(`machine-${key}-`))
-				.map(({ fencer, colour }) => ({ fencer, colour }));
-		for (const stage of stages(state, event.id)) {
+		const drawnStages = stages(state, event.id);
+		const seeds = team ? initialSeeds(state, event.id, drawnStages) : undefined;
+		for (const stage of drawnStages) {
 			if (stage.kind === 'pools') {
 				const drawn = stage.drawn;
 				for (const [index, pool] of (drawn?.pools ?? []).entries()) {
@@ -512,6 +560,7 @@ export function onPiste(
 										referee: slot.where.referee,
 										...refMeta,
 										stageHits: stage.spec.hits,
+										seeds,
 										rightTeam: bout.right,
 										leftTeam: bout.left,
 										matchWinner: bout.result?.winner ?? null,
@@ -522,6 +571,14 @@ export function onPiste(
 							}
 							const atLabel = `Pool ${index + 1}, bout ${order + 1}`;
 							const key = `p-${drawn.draw}-${index + 1}-${order + 1}`;
+							const ledger = machineCards(
+								given,
+								event.id,
+								key,
+								atLabel,
+								slot.where.referee,
+								bout.key
+							);
 							bouts.push({
 								compe: shortId(event.id),
 								phase: String(stage.stage),
@@ -535,10 +592,12 @@ export function onPiste(
 								left: bout.left,
 								hits: bout.result?.hits ?? null,
 								winner: bout.result?.winner ?? null,
-								cards: cardsOf(key),
+								poolPCards: bout.poolPCards,
+								cards: ledger.cards,
+								overturned: ledger.overturned,
 								record: (hits, winner, out, extra) => [
 									...(winner ? syncPool(hits, winner, out) : []),
-									...cardWrites(event.id, key, atLabel, slot.where.referee, extra?.cards)
+									...ledger.writes(extra?.cards)
 								]
 							});
 						}
@@ -591,6 +650,7 @@ export function onPiste(
 							referee: bout.where.referee,
 							...refMeta,
 							stageHits: stage.spec.hits,
+							seeds,
 							rightTeam: top.fencer,
 							leftTeam: bottom.fencer,
 							matchWinner: bout.winner && (bout.winner === 'top' ? 'right' : 'left'),
@@ -601,6 +661,14 @@ export function onPiste(
 				}
 				const atLabel = `${bout.name}, bout ${bout.number}`;
 				const key = `de-${table.id}-${bout.key.replaceAll('/', '-')}`;
+				const ledger = machineCards(
+					given,
+					event.id,
+					key,
+					atLabel,
+					bout.where.referee,
+					JSON.stringify([table.id, bout.key, top.fencer.id, bottom.fencer.id])
+				);
 				bouts.push({
 					compe: shortId(event.id),
 					phase: String(stage.stage),
@@ -614,10 +682,11 @@ export function onPiste(
 					left: bottom.fencer,
 					hits: bout.hits,
 					winner: bout.winner && (bout.winner === 'top' ? 'right' : 'left'),
-					cards: cardsOf(key),
+					cards: ledger.cards,
+					overturned: ledger.overturned,
 					record: (hits, winner, out, extra) => [
 						...(winner ? syncDe(hits, winner, out) : []),
-						...cardWrites(event.id, key, atLabel, bout.where.referee, extra?.cards)
+						...ledger.writes(extra?.cards)
 					]
 				});
 			}
@@ -664,6 +733,13 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 	const cards: MachineCard[] = [];
 	collectSideCards(right, bout.right.id, cards);
 	collectSideCards(left, bout.left.id, cards);
+	// Reject the entire result for official review (NAK on both protocols).
+	// Dropping just the card could still accept its penalty hit or P-black winner.
+	if (bout.poolPCards === false && (right.pCard || left.pCard)) return null;
+	for (const reversed of bout.overturned ?? []) {
+		const matches = (card: MachineCard) => sameCard(card, reversed);
+		if (cards.filter(matches).length > (bout.cards ?? []).filter(matches).length) return null;
+	}
 	const withCards = cards.length ? { cards } : {};
 
 	const [rightOut, leftOut] = [outOf(right), outOf(left)];
@@ -695,8 +771,8 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 		if (maxHits > bout.target + (hasRed ? 1 : 0)) return null;
 
 		if (pCard === 'p-black') {
-			const winner: 'right' | 'left' =
-				hits[0] !== hits[1] ? (hits[0] > hits[1] ? 'right' : 'left') : pBlackAdvantage;
+			const winner = hits[0] !== hits[1] ? (hits[0] > hits[1] ? 'right' : 'left') : pBlackAdvantage;
+			if (!winner) return null;
 			return { hits, winner, priority: ahead, pCard, reserveRight, reserveLeft };
 		}
 

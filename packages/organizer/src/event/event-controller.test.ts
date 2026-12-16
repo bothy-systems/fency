@@ -1,5 +1,6 @@
 import type { ChangeLine } from '@fency/design/ui';
-import { put, tableau, keys, score } from '@fency/rules/competition';
+import { scheduleTableau } from '@fency/rules/schedule';
+import { put, tableau, keys, score, tableScore } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -515,4 +516,63 @@ it('accounts for retained semi-final times when checking rest before both medal 
 			10
 		)
 	).toHaveLength(0);
+});
+
+it('respects recorded finishes on rescheduling both medal bouts, including a midnight rollover', () => {
+	const log = new Log('desk');
+	const seeds = ['a', 'b', 'c', 'd'];
+	for (const id of seeds) {
+		log.write(
+			...put('fencer', 'e1', id, {
+				given: id,
+				family: 'Test',
+				rank: null,
+				club: '',
+				nation: '',
+				licence: ''
+			})
+		);
+		log.write(...put('present', 'e1', id, true));
+	}
+	log.write(keys.rounds('e1'), [{ kind: 'de', hits: 15, third: true, minimumRest: 10 }]);
+	log.write(keys.tableau('e1'), { id: 't1', pools: '', seeds, third: true });
+	const semis = tableau(log.read(), 'e1')!.tables[0]!.bouts;
+	for (const b of semis) {
+		log.write(...put('where', 'e1', b.place, row('s', '10:00').where));
+		log.write(
+			...tableScore('e1', 't1', b.key, [b.top!.fencer.id, b.bottom!.fencer.id], [15, 8], 'top'),
+			new Date('2026-06-12T10:20:00').toISOString()
+		);
+	}
+	const schedule = (startTime: string) => {
+		const table = tableau(log.read(), 'e1')!;
+		const date = '2026-06-12';
+		const changes = scheduleTableau(table, ['1', '2'], { date, startTime, restMinutes: 0 });
+		expect(changes).toHaveLength(2);
+		expect(restIssues(table, changes, 20, 0, date)).toEqual([]);
+		expect(
+			restIssues(
+				table,
+				changes.map((w) => row(w.place, startTime)),
+				20,
+				0,
+				date
+			)
+		).toHaveLength(2);
+		return changes.map((w) => [w.where.date, w.where.time]);
+	};
+	expect(schedule('10:21')).toEqual(Array(2).fill(['2026-06-12', '10:30']));
+	const late = semis[1]!;
+	log.write(
+		...tableScore(
+			'e1',
+			't1',
+			late.key,
+			[late.top!.fencer.id, late.bottom!.fencer.id],
+			[15, 9],
+			'top'
+		),
+		new Date('2026-06-12T23:57:01').toISOString()
+	);
+	expect(schedule('23:58')).toEqual(Array(2).fill(['2026-06-13', '00:08']));
 });

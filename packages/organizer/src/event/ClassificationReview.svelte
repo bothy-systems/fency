@@ -31,10 +31,11 @@
 		review.rows.some((row) => row.place > first && projected.has(row.fencer.id))
 	);
 	async function submit() {
-		if (busy || projection.review.pending) return;
+		const { pending, decision: applied } = projection.review;
+		if (busy || pending || !applied) return;
 		busy = true;
 		try {
-			await save(decision);
+			await save(applied);
 		} finally {
 			busy = false;
 		}

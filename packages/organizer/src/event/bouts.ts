@@ -27,7 +27,7 @@ import {
 	type SourceSlice,
 	type Where
 } from '@fency/rules/competition';
-import { assignBranch } from '@fency/rules/pods';
+import { assignBranch, type WorkingReferee } from '@fency/rules/pods';
 import type { SparringBout } from '@fency/rules/sparring';
 import { at as elementAt, sure } from '@fency/rules/sure';
 import type { Place } from './give.ts';
@@ -553,9 +553,10 @@ export const branchWrites = (
 	event: string,
 	table: DrawnTableau,
 	bout: { key: string; where: Where },
-	resolve: (where: Where) => Where
+	resolve: (where: Where) => Where,
+	roster: WorkingReferee[] = []
 ): [string, unknown][] =>
-	assignBranch(table, bout.key, resolve(bout.where)).map((w) =>
+	assignBranch(table, bout.key, resolve(bout.where), roster).map((w) =>
 		put('where', event, w.place, w.where)
 	);
 

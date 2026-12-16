@@ -179,6 +179,35 @@ function onPiste(where: Where, piste: string, referee?: string, official?: strin
 	return next;
 }
 
+type Appointment = Pick<Where, 'official' | 'referee'>;
+
+const refereeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+
+function refereeDirectory(refs: WorkingReferee[]) {
+	const ids = new Map(refs.map((r) => [r.id, r]));
+	const labels = new Map(refs.map((r) => [refereeName(r.label), r]));
+	const resolve = (person: Appointment) =>
+		(person.official ? ids.get(person.official) : undefined) ??
+		(person.referee.trim() ? labels.get(refereeName(person.referee)) : undefined);
+	function conflicts(where: Where, principal: Appointment) {
+		const ref = resolve(principal);
+		const nation = ref?.nation?.trim().toUpperCase();
+		return where.assistants?.some((assistant) => {
+			const other = resolve(assistant);
+			const id = principal.official || ref?.id;
+			const otherId = assistant.official || other?.id;
+			const same =
+				id && otherId
+					? id === otherId
+					: !!principal.referee.trim() &&
+						refereeName(principal.referee) === refereeName(assistant.referee);
+			return same || (!!nation && nation === other?.nation?.trim().toUpperCase());
+		});
+	}
+	const idOf = (person: Appointment) => person.official || resolve(person)?.id;
+	return { resolve, conflicts, idOf };
+}
+
 const sameWhere = (a: Where, b: Where) =>
 	a.piste === b.piste &&
 	a.referee === b.referee &&
@@ -193,10 +222,12 @@ const sameWhere = (a: Where, b: Where) =>
 export function assignPods(
 	table: DrawnTableau,
 	through: number,
-	assignments: PodAssignment[]
+	assignments: PodAssignment[],
+	roster: WorkingReferee[] = []
 ): WhereWrite[] {
 	const option = podOptions(table).find((one) => one.through === through);
 	if (!option) return [];
+	const crew = refereeDirectory(roster);
 	const writes: WhereWrite[] = [];
 	option.pods.forEach((pod, index) => {
 		const target = assignments[index];
@@ -204,7 +235,9 @@ export function assignPods(
 		if (!piste) return;
 		for (const bout of pod.bouts) {
 			const next =
-				table.quarterNeutral && (!bout.top || !bout.bottom)
+				(table.quarterNeutral && (!bout.top || !bout.bottom)) ||
+				(target?.referee &&
+					crew.conflicts(bout.where, { referee: target.referee, official: target.official }))
 					? onPiste(bout.where, piste)
 					: onPiste(bout.where, piste, target?.referee, target?.official);
 			if (!sameWhere(bout.where, next)) writes.push({ place: bout.place, where: next });
@@ -217,7 +250,13 @@ export function assignPods(
  * Stamps `where` (piste, and referee if provided) onto `targetKey` and every unfinished, non-bye
  * feeder bout in its branch. Completed bouts and byes are never modified.
  */
-export function assignBranch(table: DrawnTableau, targetKey: string, where: Where): WhereWrite[] {
+export function assignBranch(
+	table: DrawnTableau,
+	targetKey: string,
+	where: Where,
+	roster: WorkingReferee[] = []
+): WhereWrite[] {
+	const crew = refereeDirectory(roster);
 	const piste = where.piste.trim();
 	const keys = new Set(branchKeys(table, targetKey));
 	const writes: WhereWrite[] = [];
@@ -225,7 +264,7 @@ export function assignBranch(table: DrawnTableau, targetKey: string, where: Wher
 		for (const bout of round.bouts) {
 			if (!keys.has(bout.key) || bout.bye || bout.winner) continue;
 			const next =
-				table.quarterNeutral && (!bout.top || !bout.bottom)
+				(table.quarterNeutral && (!bout.top || !bout.bottom)) || crew.conflicts(bout.where, where)
 					? onPiste(bout.where, piste)
 					: onPiste(bout.where, piste, where.referee.trim() || undefined, where.official);
 			if (!sameWhere(bout.where, next)) writes.push({ place: bout.place, where: next });
@@ -346,6 +385,15 @@ const teamClubMap = (state: State, event?: string): Map<string, Set<string>> => 
 	return out;
 };
 
+/** Medal rounds follow the repêchage in a separate bracket. Bronze uses the T4 threshold. */
+export function crewRounds(table: DrawnTableau) {
+	return [
+		...table.tables,
+		...table.final,
+		...(table.third ? [{ size: 4, bouts: [table.third] }] : [])
+	];
+}
+
 /**
  * Technical t.50.3,5. Group the current round in bracket order, including byes.
  * Both semi-finals and the final share the field of four. An unresolved feeder
@@ -357,12 +405,12 @@ export function principalFields(table: DrawnTableau) {
 		{ pending: boolean; nations: Map<string, NonNullable<DrawnBout['top']>['fencer']> }
 	>();
 	if (!table.quarterNeutral) return fields;
-	const semis = table.tables.find((r) => r.size === 4);
-	for (const round of table.tables) {
+	const semis = (table.final.length ? table.final : table.tables).find((r) => r.size === 4);
+	for (const round of crewRounds(table)) {
 		const width = Math.max(1, round.size <= 4 ? round.bouts.length : round.size / 8);
 		for (let i = 0; i < round.bouts.length; i += width) {
 			const group = round.bouts.slice(i, i + width);
-			const participants = round.size === 2 && semis ? semis.bouts : group;
+			const participants = round.size <= 4 && semis ? semis.bouts : group;
 			const nations = new Map<string, NonNullable<DrawnBout['top']>['fencer']>();
 			let pending = false;
 			for (const bout of participants) {
@@ -426,6 +474,16 @@ function refereeActivity(
 	const activeCount = new Map<string, number>(workingRefs.map((r) => [r.id, 0]));
 	const openLoad = new Map<string, number>(workingRefs.map((r) => [r.id, 0]));
 
+	const directory = refereeDirectory(workingRefs);
+	function countCrew(where: Where, active: boolean) {
+		for (const member of [where, ...(where.assistants ?? [])]) {
+			const id = directory.idOf(member);
+			if (!id) continue;
+			inc(openLoad, id);
+			if (active) inc(activeCount, id);
+		}
+	}
+
 	for (const ev of eventsIn(state)) {
 		for (const stage of stages(state, ev)) {
 			if (stage.kind === 'pools') {
@@ -433,37 +491,22 @@ function refereeActivity(
 					const open1 = pool.bouts.some(
 						(bout) => (!pool.second || bout.piste === 1) && !bout.annulled && !bout.result
 					);
-					if (open1 && pool.where.official) {
-						inc(activeCount, pool.where.official);
-						inc(openLoad, pool.where.official);
-					}
+					if (open1) countCrew(pool.where, true);
 					if (pool.second) {
 						const open2 = pool.bouts.some(
 							(bout) => bout.piste === 2 && !bout.annulled && !bout.result
 						);
-						if (open2 && pool.second.where.official) {
-							inc(activeCount, pool.second.where.official);
-							inc(openLoad, pool.second.where.official);
-						}
+						if (open2) countCrew(pool.second.where, true);
 					}
 				}
 			} else if (stage.table) {
 				const seenPiste = new Set<string>();
 				for (const bout of tableauBouts(stage.table)) {
 					if (bout.bye || bout.winner) continue;
-					const off = bout.where.official ?? '';
-					if (off) inc(openLoad, off);
-					if (!bout.top || !bout.bottom) continue;
-					const p = bout.where.piste.trim();
-					if (p) {
-						const key = pisteKey(p);
-						if (!seenPiste.has(key)) {
-							seenPiste.add(key);
-							if (off) inc(activeCount, off);
-						}
-					} else if (off) {
-						inc(activeCount, off);
-					}
+					const key = pisteKey(bout.where.piste);
+					const active = !!bout.top && !!bout.bottom && (!key || !seenPiste.has(key));
+					if (active && key) seenPiste.add(key);
+					countCrew(bout.where, active);
 				}
 			}
 		}
@@ -473,8 +516,8 @@ function refereeActivity(
 }
 
 /** Set of referee official IDs currently active on an open pool or ready DE bout in any event. */
-export function liveBusyReferees(state: State): Set<string> {
-	const { activeCount } = refereeActivity(state, []);
+export function liveBusyReferees(state: State, refs: WorkingReferee[] = []): Set<string> {
+	const { activeCount } = refereeActivity(state, refs);
 	return new Set([...activeCount].filter(([, count]) => count > 0).map(([id]) => id));
 }
 
@@ -487,8 +530,10 @@ export function fillPodReferees(
 	state: State,
 	pods: Pod[],
 	workingRefs: WorkingReferee[],
-	table?: DrawnTableau
+	table?: DrawnTableau,
+	roster: WorkingReferee[] = workingRefs
 ): string[] {
+	const crew = refereeDirectory(roster);
 	const fields = table ? principalFields(table) : undefined;
 	if (!workingRefs.length) return pods.map(() => '');
 	const { activeCount, openLoad } = refereeActivity(state, workingRefs);
@@ -501,7 +546,9 @@ export function fillPodReferees(
 				!used.has(r.id) &&
 				pod.bouts.every((b) => {
 					const field = fields?.get(b.place);
-					if (!field || !b.top || !b.bottom) return true;
+					if (field && (!b.top || !b.bottom)) return true;
+					if (crew.conflicts(b.where, { official: r.id, referee: r.label })) return false;
+					if (!field) return true;
 					const nation = r.nation?.trim().toUpperCase();
 					return !!nation && !field.pending && !field.nations.has(nation);
 				})
@@ -589,11 +636,7 @@ export function autopilotStep(input: {
 	const eligibleRefs = allowedRefIds
 		? workingRefs.filter((r) => allowedRefIds.has(r.id))
 		: workingRefs;
-	const refById = new Map(workingRefs.map((r) => [r.id, r]));
-	const refByLabel = new Map(workingRefs.map((r) => [r.label.trim().toLowerCase(), r]));
-	const resolveRef = (where: Where): WorkingReferee | undefined =>
-		(where.official ? refById.get(where.official) : undefined) ??
-		(where.referee.trim() ? refByLabel.get(where.referee.trim().toLowerCase()) : undefined);
+	const crew = refereeDirectory(workingRefs);
 
 	// Determine which rounds are eligible (main bracket rounds with size >= stopThrough, plus
 	// repêchage/placement rounds when stopThrough <= 2 / all rounds enabled).
@@ -658,18 +701,7 @@ export function autopilotStep(input: {
 	const suitable = (ref: WorkingReferee, bout: DrawnBout) => {
 		const field = fields.get(bout.place);
 		if (field && (field.pending || !ref.nation?.trim())) return false;
-		if (
-			bout.where.assistants?.some((a) => {
-				const other = resolveRef({ ...bout.where, official: a.official, referee: a.referee });
-				return (
-					other &&
-					(other.id === ref.id ||
-						(ref.nation?.trim() &&
-							ref.nation.trim().toUpperCase() === other.nation?.trim().toUpperCase()))
-				);
-			})
-		)
-			return false;
+		if (crew.conflicts(bout.where, { official: ref.id, referee: ref.label })) return false;
 		return !fieldConflict(ref, bout);
 	};
 	const pickFreeRef = (piste: string, bout: DrawnBout, excludeId = ''): WorkingReferee | null => {
@@ -721,14 +753,25 @@ export function autopilotStep(input: {
 
 		const queue = [...unassigned, ...stealable];
 		for (const piste of idlePistes) {
-			const bout = queue.find((candidate) => !touched.has(candidate.key));
+			const bout = queue.find((candidate) => {
+				if (touched.has(candidate.key)) return false;
+				// A queued bout becomes active when it moves to a free piste.
+				if (!candidate.where.piste.trim()) return true;
+				return !candidate.where.assistants?.some((a) => isBusy(crew.idOf(a) ?? ''));
+			});
 			if (!bout) break;
 			touched.add(bout.key);
+			if (bout.where.piste.trim()) {
+				for (const assistant of bout.where.assistants ?? []) {
+					const id = crew.idOf(assistant);
+					if (id) inc(activeCount, id);
+				}
+			}
 
 			let referee = bout.where.referee;
 			let official = bout.where.official;
 			if (autoRef && eligibleRefs.length) {
-				const currentRef = resolveRef(bout.where);
+				const currentRef = crew.resolve(bout.where);
 				const conflict = currentRef ? fieldConflict(currentRef, bout) : null;
 				if (!referee) {
 					const picked = pickFreeRef(piste, bout);
@@ -775,7 +818,7 @@ export function autopilotStep(input: {
 			const activeBout = list.find((b) => !touched.has(b.key) && !restingBoutKeys.has(b.key));
 			if (!activeBout) continue;
 			const piste = activeBout.where.piste.trim();
-			const currentRef = resolveRef(activeBout.where);
+			const currentRef = crew.resolve(activeBout.where);
 			if (!activeBout.where.referee.trim()) {
 				const picked = pickFreeRef(piste, activeBout);
 				if (picked) {

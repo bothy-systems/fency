@@ -125,6 +125,9 @@
 			</p>
 		{/if}
 
+		{#if ctrl.needsAdvantage}
+			<p class="error" role="alert">{t('team_pblack_advantage')} · {t('ux_review')}</p>
+		{/if}
 		{#if ctrl.subAlert}
 			<p class="error" role="alert">{ctrl.subAlert}</p>
 		{/if}
@@ -197,19 +200,21 @@
 			<div class="sub-tray">
 				{#each [0, 1] as const as side (side)}
 					{#if ctrl.maySub(side)}
+						{@const returning = side === 0 ? ctrl.meta.sub0 : ctrl.meta.sub1}
 						<button
 							type="button"
 							class="sub-link"
-							class:confirming={(side === 0 ? ctrl.meta.sub0 : ctrl.meta.sub1)
-								? ctrl.pendingSub === side
-									? t('team_return_confirm')
-									: t('team_return')
-								: ctrl.pendingSub === side}
+							class:confirming={ctrl.pendingSub === side}
 							onclick={() => ctrl.doSub(side)}
 						>
-							{ctrl.pendingSub === side
-								? t('team_sub_confirm_named', { value1: ctrl.reserveNames[side] })
-								: t('team_sub_reserve_named', { value1: ctrl.reserveNames[side] })}
+							{#if returning}
+								{t(ctrl.pendingSub === side ? 'team_return_confirm' : 'team_return')} · {sides[side]
+									.name}
+							{:else}
+								{ctrl.pendingSub === side
+									? t('team_sub_confirm_named', { value1: ctrl.reserveNames[side] })
+									: t('team_sub_reserve_named', { value1: ctrl.reserveNames[side] })}
+							{/if}
 						</button>
 					{/if}
 				{/each}

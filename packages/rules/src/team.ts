@@ -1,7 +1,14 @@
 // Team fencing rules engine: FIE 45-touch relays (o.97–o.102, t.41, t.124), Best-of-9 / Winton
 // Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
 // Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
-import { compareRank, written, eventRegulations } from './competition.ts';
+import {
+	compareRank,
+	written,
+	eventRegulations,
+	initialSeeds,
+	stages,
+	tableauBouts
+} from './competition.ts';
 import { fencerKey, type Weapon } from './events.ts';
 import {
 	get,
@@ -771,7 +778,7 @@ export function legSlots(
 
 const LEG_NUMBERS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SLOT_INDEX: Record<RelaySlot, StarterIndex> = { 1: 0, 2: 1, 3: 2, 4: 0, 5: 1, 6: 2 };
-const slotToStarterIndex = (slot: RelaySlot): StarterIndex => SLOT_INDEX[slot];
+export const slotToStarterIndex = (slot: RelaySlot): StarterIndex => SLOT_INDEX[slot];
 
 /**
  * Validates a substitution against a team's lineup and current match state (Invariants I8 & I10).
@@ -781,7 +788,8 @@ export function checkSubstitution(
 	sub: Substitution,
 	lineup: TeamLineup | null,
 	completedLegsBeforeSub: number,
-	maxLegs: RelayLegsCount = 9
+	legsOrSpec: RelayLegsCount | RelaySpec = 9,
+	slots123: TeamSide = 0
 ): { errors: string[]; warnings: string[] } {
 	const errors: string[] = [];
 	const warnings: string[] = [];
@@ -792,6 +800,18 @@ export function checkSubstitution(
 	if (!lineup.reserve) {
 		errors.push('Cannot substitute: team has no nominated reserve (FIE o.99.5).');
 	}
+	const maxLegs = typeof legsOrSpec === 'number' ? legsOrSpec : legsOrSpec.legs;
+	if (
+		sub.reason === 'tactical' &&
+		!starterHasFenced(
+			slots123,
+			sub.side,
+			sub.replacedIndex,
+			Math.min(completedLegsBeforeSub, sub.fromLeg - 1, maxLegs),
+			legsOrSpec
+		)
+	)
+		errors.push('A tactical replacement requires an earlier bout by the starter (o.99.5).');
 	if (sub.fromLeg < 1 || sub.fromLeg > maxLegs) {
 		errors.push(`Substitution leg ${sub.fromLeg} is out of range 1..${maxLegs}.`);
 	}
@@ -809,6 +829,19 @@ export function checkSubstitution(
 	return { errors, warnings };
 }
 
+/** Only completed turns in the same slot count for a tactical replacement. */
+export function starterHasFenced(
+	slots123: TeamSide,
+	side: TeamSide,
+	index: StarterIndex,
+	completed: number,
+	spec: RelayLegsCount | RelaySpec
+) {
+	return LEG_NUMBERS.slice(0, Math.max(0, completed)).some(
+		(n) => slotToStarterIndex(legSlots(slots123, n, spec)[side]) === index
+	);
+}
+
 /** o.99.5 permits one more appearance in the same slot, after the reserve. */
 export function canReturn(sub: Substitution, slots123: TeamSide, leg: LegNumber, spec: RelaySpec) {
 	if (
@@ -822,7 +855,11 @@ export function canReturn(sub: Substitution, slots123: TeamSide, leg: LegNumber,
 	const turns = LEG_NUMBERS.slice(0, spec.legs).filter(
 		(n) => slotToStarterIndex(legSlots(slots123, n, spec)[sub.side]) === sub.replacedIndex
 	);
-	return turns.at(-1) === leg && turns.some((n) => n >= sub.fromLeg && n < leg);
+	return (
+		turns.at(-1) === leg &&
+		turns.some((n) => n < sub.fromLeg) &&
+		turns.some((n) => n >= sub.fromLeg && n < leg)
+	);
 }
 
 /**
@@ -855,7 +892,7 @@ export function legFencers(
 			sub.side === s &&
 			sub.replacedIndex === idx &&
 			leg >= sub.fromLeg &&
-			(sub.returnLeg === undefined || sub.reason === 'medical' || leg < sub.returnLeg) &&
+			(sub.returnLeg === undefined || sub.reason !== 'tactical' || leg < sub.returnLeg) &&
 			lineup.reserve
 		) {
 			members[s] = lineup.reserve;
@@ -1112,7 +1149,7 @@ export function evaluateRelay(
 				errors.push('The starter can only return for their final turn after the reserve fenced.');
 		}
 		const completedBefore = [...legsMap.keys()].filter((k) => k < sub.fromLeg).length;
-		const res = checkSubstitution(sub, lineups[s], completedBefore, spec.legs);
+		const res = checkSubstitution(sub, lineups[s], completedBefore, spec, meta.slots123);
 		errors.push(...res.errors);
 		warnings.push(...res.warnings);
 	}
@@ -1172,6 +1209,14 @@ export function evaluateRelay(
 		prevCumulative = record.cumulative;
 	}
 
+	const finalRecord = evaluatedLegs.at(-1);
+	if (
+		finalRecord?.endedBy === 'p_black' &&
+		finalRecord.cumulative[0] === finalRecord.cumulative[1] &&
+		meta.pBlackAdvantage === null
+	)
+		errors.push('Assign the P-black advantage before deciding a tied match (t.124.2.b).');
+
 	// FIE o.99.7 distinguishes loss by an incomplete team from exclusion without a placing.
 	if (meta.terminated) {
 		const winner: TeamSide = meta.terminated.loser === 0 ? 1 : 0;
@@ -1220,7 +1265,7 @@ export function evaluateRelay(
 	// FIE t.124.2.b resolves a tied P-black on the initial seed, otherwise on the score.
 	if (last.endedBy === 'p_black') {
 		const [a, b] = last.cumulative;
-		const winner: TeamSide = a !== b ? (a > b ? 0 : 1) : meta.pBlackAdvantage;
+		const winner = a !== b ? (a > b ? 0 : 1) : meta.pBlackAdvantage;
 		return {
 			status: 'complete',
 			legs: evaluatedLegs,
@@ -1306,17 +1351,49 @@ export function quickFillRelayLegs(
 	return map;
 }
 
+/** Resolve t.124.2.b before writing any match metadata, including a reserve change. */
+export function relayMetaForMatch(
+	state: State,
+	event: string,
+	matchId: string,
+	pair?: readonly [{ id: string }, { id: string }],
+	seeds?: ReadonlyMap<string, number>
+): MatchMeta {
+	const saved = get(state, 'matchMeta', event, matchId);
+	if (saved && saved.pBlackAdvantage !== null) return saved;
+	const drawn = pair ? undefined : stages(state, event);
+	for (const stage of drawn ?? []) {
+		if (stage.kind === 'pools') {
+			const bout = stage.drawn?.pools.flatMap((pool) => pool.bouts).find((b) => b.key === matchId);
+			if (bout) pair = [bout.right, bout.left];
+		} else if (stage.table && matchId.startsWith(stage.table.id + '/')) {
+			const table = stage.table;
+			const bout = tableauBouts(table).find((b) => table.id + '/' + b.key === matchId);
+			if (bout?.top && bout.bottom) pair = [bout.top.fencer, bout.bottom.fencer];
+		}
+		if (pair) break;
+	}
+	const order = seeds ?? initialSeeds(state, event, drawn);
+	const a = pair && order.get(pair[0].id);
+	const b = pair && order.get(pair[1].id);
+	return {
+		slots123: 0,
+		...saved,
+		pBlackAdvantage: a === undefined || b === undefined || a === b ? null : a < b ? 0 : 1
+	};
+}
+
 /** Reads and evaluates a relay match directly from the CRDT log `State`. */
 export function relayMatchFromState(
 	state: State,
 	event: string,
 	matchId: string,
-	spec: RelaySpec = relaySpecForMatch(state, event, matchId)
-): EvaluatedRelay {
-	const meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
+	spec: RelaySpec = relaySpecForMatch(state, event, matchId),
+	meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
 		slots123: 0,
-		pBlackAdvantage: 0
-	};
+		pBlackAdvantage: null
+	}
+): EvaluatedRelay {
 	const lineups: [TeamLineup | null, TeamLineup | null] = [
 		get(state, 'lineup', event, matchId, 0) ?? null,
 		get(state, 'lineup', event, matchId, 1) ?? null
@@ -1325,6 +1402,8 @@ export function relayMatchFromState(
 	for (const leg of LEG_NUMBERS.slice(0, spec.legs)) {
 		const rec = get(state, 'leg', event, matchId, leg);
 		if (rec) legs.set(leg, rec);
+		if (rec?.endedBy === 'p_black' && meta.pBlackAdvantage === null)
+			meta = relayMetaForMatch(state, event, matchId);
 	}
 	return evaluateRelay(meta, lineups, legs, spec);
 }
@@ -1410,7 +1489,7 @@ export function bestOfNineFromState(
 ): EvaluatedBestOfNine {
 	const meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
 		slots123: 0,
-		pBlackAdvantage: 0
+		pBlackAdvantage: null
 	};
 	const lineups: [TeamLineup | null, TeamLineup | null] = [
 		get(state, 'lineup', event, matchId, 0) ?? null,

@@ -135,7 +135,10 @@
 					placeholder={t('all_5ef5ef')}
 					disabled={locked}
 					value={round.keep ?? ''}
-					onchange={(typed) => onAlter({ keep: number(typed.currentTarget.value) })}
+					onchange={(typed) => {
+						const keep = number(typed.currentTarget.value);
+						onAlter({ keep, ...(keep === null && { barrage: undefined }) });
+					}}
 				/>
 			</label>
 			<select

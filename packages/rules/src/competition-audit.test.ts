@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { liveBarrageView } from './live-view.ts';
+import { liveBarrageView, liveWinner } from './live-view.ts';
 import { boutsFor } from './bouts-for.ts';
 import {
 	FORMAT_PRESETS,
@@ -30,7 +30,7 @@ import {
 	stageCandidates,
 	stageSeeds
 } from './competition.ts';
-import { fieXml } from './export.ts';
+import { dtAuditReport, fieXml } from './export.ts';
 import { Log } from './log.ts';
 import { fillRanking } from './second.ts';
 
@@ -554,4 +554,132 @@ test('t.124: the pool option follows the draw even if the current format differs
 	desk.write(keys.pools(event), { ...get(state, 'pools', event, 1), basis });
 	desk.write(...formatWrite(event, list, LOCAL_RULES));
 	assert.equal(enabled(), false);
+});
+
+test('a preliminary DE exclusion leaves a vacancy until the final points review', () => {
+	const desk = new Log('desk');
+	const ids = [...'abcdefgh'];
+	for (const [index, id] of ids.entries()) {
+		desk.write(keys.fencer(event, id), {
+			given: id,
+			family: 'Test',
+			nation: '',
+			club: '',
+			rank: index + 1
+		});
+		desk.write(keys.present(event, id), true);
+	}
+	desk.write(
+		...formatWrite(
+			event,
+			[
+				{ kind: 'de', third: false, hits: 15, to: 4 },
+				{ kind: 'de', third: false, hits: 15 }
+			],
+			{ ...LOCAL_RULES, exclusionPolicy: 'points' }
+		)
+	);
+	const basis = drawBasis(desk.read(), event, 'Senior', fencers(desk.read(), event), [], []);
+	desk.write(keys.tableau(event, 1), { id: 'pre', seeds: ids, pools: '', basis, to: 4 });
+	for (const bout of tableau(desk.read(), event, 1)!.ready) {
+		const pair: [string, string] = [bout.top!.fencer.id, bout.bottom!.fencer.id];
+		const top = pair[0] < pair[1];
+		const out = pair.includes('e') ? 'excluded' : undefined;
+		desk.write(
+			...tableScore(
+				event,
+				'pre',
+				bout.key,
+				pair,
+				out ? null : top ? [15, 1] : [1, 15],
+				top ? 'top' : 'bottom',
+				out
+			)
+		);
+	}
+	desk.write(keys.tableau(event, 2), {
+		id: 'final',
+		seeds: ids.slice(0, 4),
+		pools: 'pre',
+		basis
+	});
+	for (let i = 0; i < 3; i++) {
+		const bout = tableau(desk.read(), event, 2)!.ready[0]!;
+		const pair: [string, string] = [bout.top!.fencer.id, bout.bottom!.fencer.id];
+		desk.write(...tableScore(event, 'final', bout.key, pair, [15, 1], 'top'));
+	}
+	const review = tableau(desk.read(), event, 2)!.review!;
+	assert.deepEqual(review.removed, ['e']);
+	assert.ok(review.pending);
+	const results = () => standings(desk.read(), event)!;
+	const tail = () =>
+		results()
+			.places.slice(-3)
+			.map((row) => row.place);
+	assert.equal(results().final, false);
+	assert.deepEqual(tail(), [6, 7, 8]);
+	for (const points of [[], ['f', 'g', 'h']]) {
+		desk.write(
+			...put('classification', event, 'final', { basis: review.basis, excluded: [], points })
+		);
+		assert.equal(results().final, true);
+		assert.deepEqual(
+			results().unplaced.map((row) => row.fencer.id),
+			['e']
+		);
+		assert.deepEqual(tail(), points.length ? [5, 6, 7] : [6, 7, 8]);
+	}
+});
+
+const identify = (fencer: { id: string }) => fencer.id;
+
+test('live winner follows the reviewed first place, including a vacancy', () => {
+	const desk = draw();
+	const table = finish(desk);
+	const stored = { name: 'Original winner', nation: 'GBR' };
+	assert.deepEqual(liveWinner(null, stored, identify), stored);
+	const winner = () => liveWinner(standings(desk.read(), event), stored, identify);
+	assert.equal(winner()?.name, 'a');
+	const ruling = { basis: table.review!.basis, excluded: ['a'], points: [] };
+	desk.write(...put('classification', event, table.id, ruling));
+	assert.equal(standings(desk.read(), event)?.places[0]?.place, 2);
+	assert.equal(winner(), undefined);
+	desk.write(...put('classification', event, table.id, { ...ruling, points: ['b'] }));
+	assert.equal(winner()?.name, 'b');
+});
+
+test('a revised points award removes the unused bronze ruling from the official audit', () => {
+	const desk = draw();
+	for (const id of 'abcd')
+		desk.write(keys.fencer(event, id), {
+			given: id,
+			family: 'Test',
+			nation: '',
+			club: '',
+			rank: 1
+		});
+	desk.write(
+		...formatWrite(event, [{ kind: 'de', third: false, hits: 15 }], {
+			...LOCAL_RULES,
+			eliminationOrder: 'preLot',
+			exclusionPolicy: 'points'
+		})
+	);
+	const basis = drawBasis(desk.read(), event, 'Senior', fencers(desk.read(), event), [], []);
+	desk.write(keys.tableau(event), { id: 'de', seeds: [...'abcd'], pools: '', basis });
+	const table = finish(desk);
+	const decision = { basis: table.review!.basis, excluded: ['b'], points: ['c', 'd'], bronze: 'd' };
+	const report = () =>
+		dtAuditReport({
+			competitionName: 'Open',
+			eventTitle: 'Senior',
+			stages: stages(desk.read(), event),
+			results: standings(desk.read(), event)!
+		});
+	desk.write(...put('classification', event, table.id, decision));
+	assert.match(report(), /Higher ranked third: D TEST/);
+	desk.write(...put('classification', event, table.id, { ...decision, points: ['c'] }));
+	assert.equal(tableau(desk.read(), event)!.review!.decision?.bronze, undefined);
+	assert.match(report(), /2\. C TEST/);
+	assert.doesNotMatch(report(), /Higher ranked third/);
 });

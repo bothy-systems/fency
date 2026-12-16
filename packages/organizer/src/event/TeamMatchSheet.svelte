@@ -18,6 +18,7 @@
 	import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
 	import {
 		relaySpecForMatch,
+		relayMetaForMatch,
 		canReturn,
 		checkLineup,
 		checkSubstitution,
@@ -63,9 +64,7 @@
 	]);
 	let shareTeamId = $state<string | null>(null);
 
-	const meta = $derived<MatchMeta>(
-		get(log, 'matchMeta', event, matchId) ?? { slots123: 0, pBlackAdvantage: 0 }
-	);
+	const meta = $derived<MatchMeta>(relayMetaForMatch(log, event, matchId, pair));
 	const rawLineup0 = $derived<TeamLineup | null>(get(log, 'lineup', event, matchId, 0) ?? null);
 	const rawLineup1 = $derived<TeamLineup | null>(get(log, 'lineup', event, matchId, 1) ?? null);
 	const lineup0 = $derived<TeamLineup>(
@@ -80,7 +79,7 @@
 	const minStarters = $derived(spec.legs === 4 ? (2 as const) : (3 as const));
 	const firstSlots = $derived(minStarters === 2 ? '1–2' : '1–2–3');
 	const secondSlots = $derived(minStarters === 2 ? '4–5' : '4–5–6');
-	const evaluation = $derived(relayMatchFromState(log, event, matchId, spec));
+	const evaluation = $derived(relayMatchFromState(log, event, matchId, spec, meta));
 	const hasLegs = $derived(
 		Array.from({ length: spec.legs }, (_, i) => get(log, 'leg', event, matchId, i + 1)).some(
 			Boolean
@@ -188,7 +187,7 @@
 		const sub: Substitution = existing
 			? { ...existing, returnLeg: legNum }
 			: { side, replacedIndex, fromLeg: legNum, reason: medical ? 'medical' : 'tactical' };
-		const check = checkSubstitution(sub, currentLineup, completedBefore, spec.legs);
+		const check = checkSubstitution(sub, currentLineup, completedBefore, spec, meta.slots123);
 		if (check.errors.length) {
 			subMessage = check.errors[0] ?? t('team_sub_invalid');
 			return;
@@ -369,6 +368,7 @@
 					onchange={(e) =>
 						saveMeta({ ...meta, pBlackAdvantage: e.currentTarget.value === '1' ? 1 : 0 })}
 				>
+					{#if meta.pBlackAdvantage === null}<option value="null" disabled>–</option>{/if}
 					<option value="0">{pair[0].name}</option>
 					<option value="1">{pair[1].name}</option>
 				</select>
@@ -399,6 +399,7 @@
 		{/if}
 		<TeamRelayTable
 			{spec}
+			{medical}
 			{meta}
 			{pair}
 			rawLineups={[rawLineup0, rawLineup1]}

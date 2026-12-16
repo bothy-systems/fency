@@ -121,7 +121,7 @@
 						const evalRelay = relayMatchFromState(log, event.id, matchId);
 						const meta = get(log, 'matchMeta', event.id, matchId) ?? {
 							slots123: 0,
-							pBlackAdvantage: 0
+							pBlackAdvantage: null
 						};
 						const explicit = get(log, 'lineup', event.id, matchId, side);
 						const resolved = explicit
@@ -153,7 +153,7 @@
 					const evalRelay = relayMatchFromState(log, event.id, matchId);
 					const meta = get(log, 'matchMeta', event.id, matchId) ?? {
 						slots123: 0,
-						pBlackAdvantage: 0
+						pBlackAdvantage: null
 					};
 					const explicit = get(log, 'lineup', event.id, matchId, side);
 					const resolved = explicit

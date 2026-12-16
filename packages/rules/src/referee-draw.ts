@@ -12,7 +12,7 @@ import {
 } from './competition.ts';
 import { isTeamEvent, type EventFormat, type EventParticipants } from './events.ts';
 import type { State } from './kept.ts';
-import { principalFields } from './pods.ts';
+import { crewRounds, principalFields } from './pods.ts';
 import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
 import { defaultBoutMinutes, defaultPoolWaveMinutes, parseClock } from './schedule.ts';
 import { at } from './sure.ts';
@@ -163,10 +163,7 @@ export function crewReview(table: DrawnTableau, refs: WorkingReferee[], videoFro
 	const notices: { place: string; role: RefereeRole; slot: number; name: string; bout: string }[] =
 		[];
 	const byId = new Map(refs.map((r) => [r.id, r]));
-	for (const round of [
-		...table.tables,
-		...(table.third ? [{ size: 4, bouts: [table.third] }] : [])
-	]) {
+	for (const round of crewRounds(table)) {
 		for (const bout of round.bouts) {
 			if (!bout.top || !bout.bottom || bout.winner || bout.bye) continue;
 			const field = fields.get(bout.place);
@@ -324,10 +321,7 @@ export function drawTableReferees(
 	};
 
 	// Seed busy intervals & loads from already-assigned officials we are keeping intact.
-	const allRounds = [
-		...table.tables.map((r) => ({ size: r.size, bouts: r.bouts })),
-		...(table.third ? [{ size: 4, bouts: [table.third] }] : [])
-	].map((round) =>
+	const allRounds = crewRounds(table).map((round) =>
 		options.assigned
 			? {
 					...round,

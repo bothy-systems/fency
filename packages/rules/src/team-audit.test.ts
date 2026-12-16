@@ -296,7 +296,7 @@ test('o.102.2: the last place plus one for missing results can yield a genuine z
 });
 test('o.99.5–6: the starter gets one final appearance only after a tactical change', () => {
 	const spec = { ...FIE_RELAY_SPEC, tacticalReturn: true };
-	const sub: Substitution = { side: 0, fromLeg: 1, replacedIndex: 2, reason: 'tactical' };
+	const sub: Substitution = { side: 0, fromLeg: 5, replacedIndex: 2, reason: 'tactical' };
 	assert.equal(canReturn(sub, 0, 5, spec), false);
 	assert.equal(canReturn(sub, 0, 9, spec), true);
 	assert.equal(canReturn(sub, 0, 9, FIE_RELAY_SPEC), false);
@@ -313,8 +313,22 @@ test('o.99.5–6: the starter gets one final appearance only after a tactical ch
 	};
 	assert.equal(legFencers(meta, [lineup, null], 5, spec).members[0], 'r');
 	assert.equal(legFencers(meta, [lineup, null], 9, spec).members[0], 'c');
-	assert.equal(evaluateRelay(meta, [lineup, null], new Map(), spec).errors.length, 0);
-	assert.equal(evaluateRelay(meta, [lineup, null], new Map()).status, 'invalid');
+	const legs = quickFillRelayLegs([45, 32], 0);
+	assert.equal(evaluateRelay(meta, [lineup, null], legs, spec).status, 'complete');
+	assert.equal(evaluateRelay(meta, [lineup, null], legs).status, 'invalid');
+	const early = { ...meta.sub0, fromLeg: 1 as const };
+	assert.equal(canReturn(early, 0, 9, spec), false);
+	assert.equal(
+		evaluateRelay({ ...meta, sub0: early }, [lineup, null], legs, spec).status,
+		'invalid'
+	);
+	assert.equal(evaluateRelay(meta, [lineup, null], new Map(), spec).status, 'invalid');
+	const medical = { ...sub, fromLeg: 1 as const, reason: 'medical' as const };
+	assert.equal(
+		evaluateRelay({ ...meta, sub0: medical }, [lineup, null], legs, spec).status,
+		'complete'
+	);
+	assert.equal(canReturn({ ...sub, reason: 'unspecified' }, 0, 9, spec), false);
 });
 test('the same event resolves a four-leg pool and an eight-leg tableau from their draw keys', () => {
 	const log = new Log('desk');
@@ -339,4 +353,75 @@ test('the same event resolves a four-leg pool and an eight-leg tableau from thei
 	for (const leg of [1, 2, 3, 4] as const)
 		log.write(...put('leg', e, id, leg, { cumulative: [leg * 5, leg], endedBy: 'target' }));
 	assert.equal(relayMatchFromState(log.read(), e, id).status, 'complete');
+});
+
+test('t.124.2.b resolves the better seed without a side draw and requires a decision without seeds', () => {
+	const log = new Log('desk');
+	const event = 'teams';
+	for (const id of ['1', '2', '3', '4']) {
+		log.write(...put('team', event, id, { name: id, nation: '', club: '', rank: Number(id) }));
+		log.write(keys.present(event, id), true);
+	}
+	log.write(
+		...formatWrite(event, [{ kind: 'de', hits: 45, third: true, placement: 16 }], {
+			...LOCAL_RULES,
+			teamDraw: { fixed: 0, band: 1 },
+			tacticalReturn: true
+		})
+	);
+	log.write(keys.tableau(event), {
+		id: 'table',
+		pools: '',
+		seeds: ['1', '2', '3', '4'],
+		third: true,
+		placement: 16
+	});
+	const match = 'table/4/2';
+	const stage = stages(log.read(), event)[0];
+	assert.ok(stage?.kind === 'de' && stage.table);
+	const bout = stage.table.ready.find((b) => b.key === '4/2');
+	assert.deepEqual([bout?.top?.fencer.id, bout?.bottom?.fencer.id], ['3', '2']);
+	for (const id of [match, 'unknown']) {
+		log.write(
+			...put('leg', event, id, 1, {
+				cumulative: [1, 1],
+				endedBy: 'p_black',
+				pCard: 'p-black',
+				pRedAt: [0, 0]
+			})
+		);
+	}
+	assert.equal(relayMatchFromState(log.read(), event, match).winner, 1);
+	assert.equal(relayMatchFromState(log.read(), event, 'unknown').winner, null);
+	log.write(...put('matchMeta', event, match, { slots123: 1, pBlackAdvantage: 0 }));
+	assert.equal(relayMatchFromState(log.read(), event, match).winner, 0);
+});
+
+test('o.98 unranked lots ignore secondary ranks and source order and retain malformed ranks', () => {
+	const log = new Log('desk');
+	const event = 'teams';
+	for (const [id, rank, second] of [
+		['a', null, 1],
+		['b', null, 2],
+		['c', -1, 3],
+		['d', 1, 4]
+	] as const) {
+		log.write(...put('team', event, id, { name: id, nation: '', club: '', rank, second }));
+		log.write(keys.present(event, id), true);
+	}
+	log.write(
+		...formatWrite(event, [{ kind: 'de', hits: 45, third: true }], {
+			...LOCAL_RULES,
+			teamDraw: { fixed: 0, band: 1 }
+		})
+	);
+	const stage = stages(log.read(), event)[0];
+	assert.ok(stage);
+	function order(lots: number[]) {
+		assert.ok(stage);
+		return stageSeeds(stage, fencers(log.read(), event), [], () => lots.shift() ?? 0, ['a', 'b'])
+			.order;
+	}
+	assert.deepEqual(order([0, 0.8, 0.9]), ['d', 'a', 'b', 'c']);
+	assert.deepEqual(order([0.9, 0.8, 0]), ['d', 'c', 'b', 'a']);
 });

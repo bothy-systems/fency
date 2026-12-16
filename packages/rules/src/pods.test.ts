@@ -524,3 +524,90 @@ test('moving a piste keeps video, judges and call room check-in on the original 
 		});
 	}
 });
+
+const crewRefs = [
+	{ id: 'us', label: 'Ref US', nation: 'USA', club: '' },
+	{ id: 'us2', label: 'Second US', nation: 'USA', club: '' },
+	{ id: 'de', label: 'Ref DE', nation: 'GER', club: '' }
+];
+
+test('bulk assignments protect retained crew by ID, name and nationality even outside the selection', () => {
+	const { event, log, readTable } = setupTableau(8);
+	const place = readTable().ready[0]!.place;
+	for (const video of [{ official: 'us', referee: 'Prior name' }, { referee: ' ref  US ' }]) {
+		log.write(
+			...put('where', event, place, {
+				piste: '1',
+				referee: '',
+				assistants: [{ role: 'V', ...video }]
+			})
+		);
+		const table = { ...readTable(), quarterNeutral: true };
+		const opt = podOptions(table)[0]!;
+		assert.equal(fillPodReferees(log.read(), opt.pods, crewRefs, table)[0], 'de');
+		assert.equal(fillPodReferees(log.read(), opt.pods, [crewRefs[1]!], table, crewRefs)[0], '');
+		for (const ref of crewRefs.slice(0, 2)) {
+			const target = { piste: '2', referee: ref.label, official: ref.id };
+			for (const writes of [
+				assignPods(table, opt.through, [target], crewRefs),
+				assignBranch(table, '4/1', target, crewRefs)
+			]) {
+				const moved = writes.find((w) => w.place === place)!.where;
+				assert.equal(moved.piste, '2');
+				assert.equal(moved.referee, '');
+				assert.equal(moved.assistants?.[0]?.referee, video.referee);
+			}
+		}
+	}
+});
+
+test('live dispatch reserves video and name-only judges on a different piste', () => {
+	const { event, log, readTable } = setupTableau(8);
+	const place = readTable().ready[0]!.place;
+	log.write(
+		...put('where', event, place, {
+			piste: '1',
+			referee: '',
+			assistants: [
+				{ role: 'V', official: 'us', referee: 'Ref US' },
+				{ role: 'A', referee: ' second   US ' }
+			]
+		})
+	);
+	assert.deepEqual(liveBusyReferees(log.read(), crewRefs), new Set(['us', 'us2']));
+	const step = autopilotStep({
+		state: log.read(),
+		event,
+		table: readTable(),
+		venuePistes: ['1', '2'],
+		config: { active: true, pistes: ['1', '2'] },
+		workingRefs: crewRefs
+	});
+	assert.equal(step.writes.find((w) => w.where.piste === '2')?.where.official, 'de');
+});
+
+test('moving a queued bout reserves its assistant before dispatching the next bout', () => {
+	const { event, log, readTable } = setupTableau(8);
+	for (const [i, b] of readTable().ready.entries()) {
+		log.write(
+			...put('where', event, b.place, {
+				piste: '1',
+				referee: '',
+				...(i === 1 && { assistants: [{ role: 'A', referee: 'Ref US' }] })
+			})
+		);
+	}
+	const step = autopilotStep({
+		state: log.read(),
+		event,
+		table: readTable(),
+		venuePistes: ['1', '2', '3'],
+		config: { active: true, pistes: ['1', '2', '3'] },
+		workingRefs: [crewRefs[0]!]
+	});
+	assert.equal(
+		step.writes.find((w) => w.where.piste === '2')?.where.assistants?.[0]?.referee,
+		'Ref US'
+	);
+	assert.ok(!step.writes.some((w) => w.where.official === 'us'));
+});

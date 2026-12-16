@@ -6,6 +6,8 @@
 	import {
 		type RelaySpec,
 		canReturn,
+		slotToStarterIndex,
+		starterHasFenced,
 		legSlots,
 		legFencers,
 		type EvaluatedRelayLeg,
@@ -17,6 +19,7 @@
 
 	let {
 		spec,
+		medical,
 		meta,
 		pair,
 		rawLineups,
@@ -27,6 +30,7 @@
 		onsub
 	}: {
 		spec: RelaySpec;
+		medical: boolean;
 		meta: MatchMeta;
 		pair: [{ id: string; name: string }, { id: string; name: string }];
 		rawLineups: [TeamLineup | null, TeamLineup | null];
@@ -42,6 +46,14 @@
 		onsub: (side: 0 | 1, legNum: LegNumber, replacedIndex: StarterIndex) => void;
 	} = $props();
 
+	function canSub(side: 0 | 1, leg: LegNumber, index: StarterIndex) {
+		const existing = side === 0 ? meta.sub0 : meta.sub1;
+		if (existing) return leg === legMap.size + 1 && canReturn(existing, meta.slots123, leg, spec);
+		return (
+			medical || starterHasFenced(meta.slots123, side, index, Math.min(leg - 1, legMap.size), spec)
+		);
+	}
+
 	const labelForMember = (memberId: string | null, fallbackSlot: number): string =>
 		memberId ? (memberName.get(memberId) ?? memberId) : `#${fallbackSlot}`;
 
@@ -52,8 +64,6 @@
 		}
 		return [0, 0];
 	};
-
-	const starterIndexForSlot = (slot: number): StarterIndex => ((slot - 1) % 3) as StarterIndex;
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide tables horizontally.) -->
@@ -96,13 +106,13 @@
 								{labelForMember(active.members[0], active.slots[0])}
 								{#if active.isReserve[0]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
 							</span>
-							{#if !complete && !rec && rawLineups[0]?.reserve && (!meta.sub0 || canReturn(meta.sub0, meta.slots123, legNum, spec))}
+							{#if !complete && !rec && rawLineups[0]?.reserve && canSub(0, legNum, slotToStarterIndex(active.slots[0]))}
 								<button
 									type="button"
 									class="sub-btn"
 									aria-label="{t(meta.sub0 ? 'team_return' : 'team_sub_button')}: {pair[0]
 										.name}, {t('team_col_leg')} {legNum}"
-									onclick={() => onsub(0, legNum, starterIndexForSlot(active.slots[0]))}
+									onclick={() => onsub(0, legNum, slotToStarterIndex(active.slots[0]))}
 								>
 									{t(meta.sub0 ? 'team_return' : 'team_sub_button')}
 								</button>
@@ -145,13 +155,13 @@
 								{labelForMember(active.members[1], active.slots[1])}
 								{#if active.isReserve[1]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
 							</span>
-							{#if !complete && !rec && rawLineups[1]?.reserve && (!meta.sub1 || canReturn(meta.sub1, meta.slots123, legNum, spec))}
+							{#if !complete && !rec && rawLineups[1]?.reserve && canSub(1, legNum, slotToStarterIndex(active.slots[1]))}
 								<button
 									type="button"
 									class="sub-btn"
 									aria-label="{t(meta.sub1 ? 'team_return' : 'team_sub_button')}: {pair[1]
 										.name}, {t('team_col_leg')} {legNum}"
-									onclick={() => onsub(1, legNum, starterIndexForSlot(active.slots[1]))}
+									onclick={() => onsub(1, legNum, slotToStarterIndex(active.slots[1]))}
 								>
 									{t(meta.sub1 ? 'team_return' : 'team_sub_button')}
 								</button>

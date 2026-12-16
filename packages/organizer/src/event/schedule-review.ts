@@ -5,6 +5,8 @@ import type { Where, DrawnTableau } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
 import {
 	buildTimetable,
+	earliestAfterFeeder,
+	formatClock,
 	parseClock,
 	type TimetableEntry,
 	type TimetableEvent
@@ -212,16 +214,19 @@ export function restIssues(
 			if (start === null) continue;
 			const number = bout === table.third ? 1 : bout.number;
 			for (const feeder of prior.bouts.slice((number - 1) * 2, number * 2)) {
-				if (feeder.bye || feeder.winner || (!pending.has(feeder.place) && !pending.has(bout.place)))
-					continue;
+				if (!pending.has(feeder.place) && !pending.has(bout.place)) continue;
 				const previous = pending.get(feeder.place) ?? feeder.where;
-				const time = parseClock(previous.time ?? '');
-				if (time === null) continue;
-				const from = previous.date || defaultDate,
-					to = next.date || defaultDate;
-				const offset = from && to ? (Date.parse(to) - Date.parse(from)) / 60000 : 0;
-				if (start + offset < time + minutes + rest)
-					issues.add(feeder.name + ' ' + previous.time + ' → ' + bout.name + ' ' + next.time);
+				const deadline = earliestAfterFeeder(
+					feeder,
+					{ ...previous, date: previous.date || defaultDate },
+					minutes,
+					Math.max(rest, table.minimumRest ?? 0),
+					next.date || defaultDate
+				);
+				if (deadline !== null && start < deadline)
+					issues.add(
+						feeder.name + ' → ' + bout.name + ' ' + next.time + ' < ' + formatClock(deadline)
+					);
 			}
 		}
 	}

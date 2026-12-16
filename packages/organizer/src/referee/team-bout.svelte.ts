@@ -2,13 +2,15 @@ import { get, put } from '@fency/rules/competition';
 import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
 import {
 	relaySpecForMatch,
+	relayMetaForMatch,
+	starterHasFenced,
 	canReturn,
 	checkSubstitution,
 	legFencers,
 	relayMatchFromState,
 	teamMembers,
 	type LegNumber,
-	type StarterIndex,
+	slotToStarterIndex,
 	type Substitution
 } from '@fency/rules/team';
 import { createCountdownClock } from './clock.svelte.ts';
@@ -43,10 +45,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	const random = options.random ?? Math.random;
 
 	const meta = $derived<MatchMeta>(
-		get(options.log(), 'matchMeta', options.eventId(), options.matchId()) ?? {
-			slots123: 0,
-			pBlackAdvantage: 0
-		}
+		relayMetaForMatch(options.log(), options.eventId(), options.matchId(), options.sides())
 	);
 	const lineup0 = $derived<TeamLineup | null>(
 		get(options.log(), 'lineup', options.eventId(), options.matchId(), 0) ?? null
@@ -56,7 +55,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	);
 	const spec = $derived(relaySpecForMatch(options.log(), options.eventId(), options.matchId()));
 	const evaluation = $derived(
-		relayMatchFromState(options.log(), options.eventId(), options.matchId(), spec)
+		relayMatchFromState(options.log(), options.eventId(), options.matchId(), spec, meta)
 	);
 
 	const members0 = $derived(teamMembers(options.log(), options.eventId(), options.sides()[0].id));
@@ -122,7 +121,10 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	const canDouble = $derived(canScore && !matchPoint && !overtime);
 	const canUndo = $derived(taps.length > (overtime ? regulationTaps : 0));
 	// FIE t.124.3.a and f apply to the match, not intermediate relay targets.
-	const canPCard = $derived(!atTarget && !matchPoint && !overtime);
+	const needsAdvantage = $derived(
+		pCardsSoFar > 0 && score[0] === score[1] && meta.pBlackAdvantage === null
+	);
+	const canPCard = $derived(!atTarget && !matchPoint && !overtime && !needsAdvantage);
 	let lastTap = { kind: '', at: 0 };
 	function recordTap(made: TeamTap) {
 		if (
@@ -146,6 +148,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	}
 
 	function commitLeg(endedBy: RelayLegRecord['endedBy']) {
+		if (endedBy === 'p_black' && !canPCard) return;
 		clock.halt();
 		pendingSub = null;
 		const finalScore: [number, number] = [score[0], score[1]];
@@ -180,7 +183,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		void options.onwrites(writes);
 
 		if (finished) {
-			let winner: 0 | 1;
+			let winner: 0 | 1 | null;
 			// t.124.2.b.i–ii. Initial team order is relevant only at equal scores.
 			if (endedBy === 'p_black') {
 				winner =
@@ -194,7 +197,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 			} else {
 				winner = finalScore[0] > finalScore[1] ? 0 : 1;
 			}
-			options.onresult(finalScore, winner);
+			if (winner !== null) options.onresult(finalScore, winner);
 		}
 	}
 
@@ -218,14 +221,21 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		clock.reset(TEAM_OT_MS);
 	}
 
+	const activeIndex = (side: 0 | 1) => slotToStarterIndex(active.slots[side]);
 	function maySub(side: 0 | 1) {
 		const existing = side === 0 ? meta.sub0 : meta.sub1;
 		const lineup = side === 0 ? lineup0 : lineup1;
 		return (
 			!!lineup?.reserve &&
 			!taps.length &&
+			!overtime &&
 			!clock.running &&
-			(!existing || canReturn(existing, meta.slots123, currentLeg, spec))
+			clock.remainingMs === TEAM_LEG_MS &&
+			evaluation.status !== 'complete' &&
+			evaluation.status !== 'invalid' &&
+			(existing
+				? canReturn(existing, meta.slots123, currentLeg, spec)
+				: starterHasFenced(meta.slots123, side, activeIndex(side), completedLegs, spec))
 		);
 	}
 	function doSub(side: 0 | 1) {
@@ -237,8 +247,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		pendingSub = null;
 		subAlert = '';
 		const currentLineup = side === 0 ? lineup0 : lineup1;
-		const starterIndices: readonly StarterIndex[] = [0, 1, 2];
-		const replacedIndex = starterIndices[(active.slots[side] - 1) % 3] ?? 0;
+		const replacedIndex = activeIndex(side);
 		const existing = side === 0 ? meta.sub0 : meta.sub1;
 		const sub: Substitution = existing
 			? { ...existing, returnLeg: currentLeg }
@@ -248,7 +257,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 					fromLeg: currentLeg,
 					reason: 'tactical'
 				};
-		const check = checkSubstitution(sub, currentLineup, completedLegs, spec.legs);
+		const check = checkSubstitution(sub, currentLineup, completedLegs, spec, meta.slots123);
 		if (check.errors.length) {
 			subAlert = check.errors[0] ?? options.subInvalidLabel();
 			return;
@@ -331,6 +340,9 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		},
 		get canUndo() {
 			return canUndo;
+		},
+		get needsAdvantage() {
+			return needsAdvantage;
 		},
 		get canPCard() {
 			return canPCard;

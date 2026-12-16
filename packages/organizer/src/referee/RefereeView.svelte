@@ -8,7 +8,7 @@
 	import type { Snippet } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, title, t } = useI18n();
-	import { printed, put } from '@fency/rules/competition';
+	import { get, keys, printed, put } from '@fency/rules/competition';
 	import { isTeamEvent } from '@fency/rules/events';
 	import { localDay } from '../event/event-helpers.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
@@ -236,7 +236,19 @@
 								...(colour === 'black' ? { issued: localDay() } : {})
 							})
 						])}
-					onback={(id) => session.write([put('card', open.event.id, id, null)])}
+					onback={(id) => {
+						const event = open.event.id;
+						const card = get(session.log, 'card', event, id);
+						if (
+							!card ||
+							card.appeal ||
+							card.reported ||
+							session.log.get(keys.card(event, id))?.length !== 1
+						)
+							return;
+						if (card.boutId ? card.boutId !== open.boutId : card.at !== open.at) return;
+						return session.write([put('card', event, id, null)]);
+					}}
 					onclose={() => show(null)}
 				/>
 			{/if}

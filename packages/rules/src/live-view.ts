@@ -15,6 +15,19 @@ import { pistesGiven } from './pistes.ts';
 import { parseClock, type TimetableEntry } from './schedule.ts';
 import { evaluateUsfaStandings, evaluateUsfaEvent, normalizeClassification } from './usfa.ts';
 
+/** A live classification supersedes stored results, including when first place is vacant. */
+export function liveWinner(
+	results: ReturnType<typeof standings>,
+	stored: { name: string; nation: string } | undefined,
+	nameOfFencer: (fencer: Fencer) => string
+) {
+	if (!results) return stored;
+	const first = results.final && results.places.find((row) => row.place === 1)?.fencer;
+	return first
+		? { name: nameOfFencer(first), nation: first.hidden ? '' : first.nation }
+		: undefined;
+}
+
 export type LiveMachinePiste = {
 	piste: string;
 	source: string;

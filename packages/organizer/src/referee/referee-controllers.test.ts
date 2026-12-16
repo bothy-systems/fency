@@ -331,6 +331,11 @@ describe('referee controllers', () => {
 					reserve: 'a4',
 					locked: false
 				}),
+				put('lineup', eventId, 'm2', 1, {
+					starters: ['b1', 'b2', 'b3'],
+					reserve: 'b4',
+					locked: false
+				}),
 				put('matchMeta', eventId, 'm2', { slots123: 0, pBlackAdvantage: 0 })
 			]);
 			const subRoot = inRoot(() =>
@@ -352,10 +357,24 @@ describe('referee controllers', () => {
 			const subCtrl = subRoot.value;
 
 			subCtrl.doSub(0);
+			expect(subCtrl.pendingSub).toBeNull();
+			for (let leg = 1; leg <= 3; leg++) subCtrl.commitLeg('time');
+			subCtrl.doSub(0);
 			expect(subCtrl.pendingSub).toBe(0);
 			subCtrl.doSub(0);
 			expect(subCtrl.pendingSub).toBeNull();
-			expect(subCtrl.meta.sub0?.fromLeg).toBe(1);
+			expect(subCtrl.meta.sub0?.fromLeg).toBe(4);
+			expect(subCtrl.maySub(0)).toBe(false);
+			for (let leg = 4; leg < 9; leg++) subCtrl.commitLeg('time');
+			expect(subCtrl.maySub(1)).toBe(true);
+			vi.useFakeTimers();
+			subCtrl.clock.allez();
+			vi.advanceTimersByTime(1000);
+			subCtrl.clock.halt();
+			expect(subCtrl.maySub(1)).toBe(false);
+			subCtrl.startOvertime();
+			expect(subCtrl.overtime).toBe(true);
+			expect(subCtrl.maySub(1)).toBe(false);
 		} finally {
 			cleanupSub?.();
 			cleanup();

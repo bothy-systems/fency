@@ -149,7 +149,13 @@
 					</label>
 				{/each}
 			</div>
-			{#if ctrl.problem}
+			{#if ctrl.stale}
+				<p class="error" role="alert">{t('review_changed')}</p>
+				{#if !kept}
+					<p>{sides[0].name} {ctrl.score[0]}–{ctrl.score[1]} {sides[1].name}</p>
+				{/if}
+				<button type="button" class="button" onclick={ctrl.review}>{t('ux_review')}</button>
+			{:else if ctrl.problem}
 				<p class="error" role="alert">{ctrl.problem}</p>
 			{:else if ctrl.lost !== undefined}
 				{@const winner = ctrl.lost === 0 ? 1 : 0}

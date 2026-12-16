@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keys, pools, put, standings, tableau } from './competition.ts';
+import { keys, pools, put, standings, tableau, tableScore } from './competition.ts';
 import { fieXml, refereeUsageCsv } from './export.ts';
 import { Log } from './log.ts';
 import {
@@ -386,4 +386,85 @@ test('t.50 and o.80 stage settings restrict the whole quarter and preserve the r
 		times.find((w) => w.place === table.tables[1]!.bouts[0]!.place)?.where.time,
 		'10:25'
 	);
+});
+
+function medalTable(repechage?: 16) {
+	const desk = new Log('desk');
+	const ids = Array.from({ length: repechage ?? 8 }, (_, i) => 'id' + i);
+	for (const [i, id] of ids.entries()) {
+		desk.write(keys.fencer(event, id), {
+			given: 'F',
+			family: id,
+			nation: i === 0 ? 'USA' : 'ITA',
+			club: '',
+			rank: i + 1
+		});
+		desk.write(keys.present(event, id), true);
+	}
+	const spec = { third: true, ...(repechage && { repechage }) };
+	desk.write(keys.rounds(event), [
+		{ kind: 'de', hits: 15, ...spec, quarterNeutral: true, judgesFrom: 4 }
+	]);
+	desk.write(keys.tableau(event, 1), { id: 'medals', pools: '', seeds: ids, ...spec });
+	const read = () => tableau(desk.read(), event)!;
+	const advance = () => {
+		const table = read();
+		for (const b of table.ready) {
+			desk.write(
+				...tableScore(
+					event,
+					table.id,
+					b.key,
+					[b.top!.fencer.id, b.bottom!.fencer.id],
+					[15, 9],
+					'top'
+				)
+			);
+		}
+		return read();
+	};
+	return { read, advance };
+}
+
+test('bronze waits for the semi-finals and uses the full field of four', () => {
+	const { read, advance } = medalTable();
+	const refs = [{ id: 'us', label: 'Ref US', nation: 'USA', club: '' }];
+	const bronze = read().third!.place;
+	assert.ok(!drawTableReferees(read(), refs).writes.some((w) => w.place === bronze));
+	assert.ok(!drawTableReferees(advance(), refs).writes.some((w) => w.place === bronze));
+	const table = advance();
+	assert.equal(table.third!.top!.fencer.nation, 'ITA');
+	assert.equal(table.third!.bottom!.fencer.nation, 'ITA');
+	assert.ok(drawTableReferees(table, refs).unfilled.includes(bronze));
+	assert.ok(crewReview(table, refs).some((n) => n.place === bronze && n.role === 'P'));
+	assert.ok(
+		drawTableReferees(table, [{ ...refs[0]!, nation: 'GER' }]).writes.some(
+			(w) => w.place === bronze
+		)
+	);
+});
+
+test('repêchage medal rounds draw and review judges and share semi-final neutrality', () => {
+	const { advance } = medalTable(16);
+	advance();
+	advance();
+	advance();
+	const table = advance();
+	assert.deepEqual(
+		table.ready.map((b) => b.key),
+		['f/4/1', 'f/4/2']
+	);
+	const refs = ['GER', 'GER'].map((nation, i) => ({
+		id: 'r' + i,
+		label: 'Ref ' + i,
+		nation,
+		club: ''
+	}));
+	assert.equal(crewReview(table, refs).filter((n) => n.role === 'A').length, 4);
+	const draw = drawTableReferees(table, refs, { role: 'A', fromRound: 4 });
+	assert.equal(draw.writes.length, 2);
+	assert.ok(draw.writes.every((w) => w.where.assistants?.length === 2));
+	assert.equal(drawTableReferees(table, [], { role: 'A', fromRound: 4 }).unfilled.length, 2);
+	const us = [{ ...refs[0]!, nation: 'USA' }];
+	assert.equal(drawTableReferees(table, us).unfilled.length, 2);
 });

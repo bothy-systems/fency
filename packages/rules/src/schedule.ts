@@ -11,7 +11,7 @@ import {
 } from './competition.ts';
 import { isTeamEvent, isTeamFormat, type EventFormat, type EventParticipants } from './events.ts';
 import type { State } from './kept.ts';
-import type { WhereWrite } from './pods.ts';
+import type { DrawnBout, WhereWrite } from './pods.ts';
 import { at, sure } from './sure.ts';
 
 /** Parses a 24-hour clock string ("09:30") into minutes from midnight, or null if invalid. */
@@ -152,6 +152,39 @@ export function schedulePools(
 	return writes;
 }
 
+/** Earliest next start in local minutes relative to the proposed day (o.80.3).
+ * Use the same score log clock as live dispatch, rounded up to a whole minute.
+ * Older scores without a timestamp use the scheduled slot. Byes and walkovers
+ * do not start a rest interval. Undated plans use a single local clock.
+ */
+export function earliestAfterFeeder(
+	feeder: DrawnBout,
+	where: Where,
+	duration: number,
+	rest: number,
+	day?: string
+): number | null {
+	if (feeder.bye || (feeder.winner && !feeder.hits)) return null;
+	const offset = (date?: string) => {
+		if (!day || !date) return 0;
+		const delta = (Date.parse(date) - Date.parse(day)) / 60000;
+		return Number.isFinite(delta) ? delta : 0;
+	};
+	if (feeder.winner && feeder.scoredAt) {
+		const ms = Date.parse(feeder.scoredAt);
+		if (Number.isFinite(ms)) {
+			const end = new Date((Math.ceil(ms / 60000) + rest) * 60000);
+			const date = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+			const clock = end.getHours() * 60 + end.getMinutes();
+			if (day) return offset(new Date(date).toISOString().slice(0, 10)) + clock;
+			const scored = new Date(ms);
+			return scored.getHours() * 60 + scored.getMinutes() + Math.ceil((ms % 60000) / 60000) + rest;
+		}
+	}
+	const start = parseClock(where.time ?? '');
+	return start === null ? null : offset(where.date) + start + duration + rest;
+}
+
 export type TableauScheduleOptions = {
 	/** Start time ("HH:MM") of the opening DE round, e.g. "11:30". */
 	startTime: string;
@@ -192,7 +225,7 @@ export function scheduleTableau(
 	const date = options.date?.trim() || undefined;
 
 	const freeAt = new Map<string, number>(usable.map((p) => [p, startMin]));
-	const boutEnd = new Map<string, number>();
+	const readyAt = new Map<string, number>();
 	const boutPiste = new Map<string, string>();
 	const writes: WhereWrite[] = [];
 
@@ -200,8 +233,7 @@ export function scheduleTableau(
 		let earliest = startMin;
 		const preferredPistes = new Set<string>();
 		for (const fk of feederKeys) {
-			const end = boutEnd.get(fk);
-			if (end !== undefined) earliest = Math.max(earliest, end + restMinutes);
+			earliest = Math.max(earliest, readyAt.get(fk) ?? startMin);
 			const fp = boutPiste.get(fk);
 			if (fp) preferredPistes.add(fp);
 		}
@@ -220,7 +252,7 @@ export function scheduleTableau(
 		}
 		const end = chosenStart + boutMinutes;
 		freeAt.set(chosen, end);
-		boutEnd.set(key, end);
+		readyAt.set(key, end + restMinutes);
 		boutPiste.set(key, chosen);
 		const next: Where = {
 			...existing,
@@ -235,7 +267,12 @@ export function scheduleTableau(
 	for (const round of table.tables) {
 		if (round.size < through) continue;
 		for (const bout of round.bouts) {
-			if (bout.bye || bout.winner) continue;
+			if (bout.bye) continue;
+			if (bout.winner) {
+				const ready = earliestAfterFeeder(bout, bout.where, boutMinutes, restMinutes, date);
+				if (ready !== null) readyAt.set(bout.key, ready);
+				continue;
+			}
 			const feeders =
 				round.size < (table.tables[0]?.size ?? 0)
 					? [`${round.size * 2}/${bout.number * 2 - 1}`, `${round.size * 2}/${bout.number * 2}`]

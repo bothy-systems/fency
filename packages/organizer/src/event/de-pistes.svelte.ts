@@ -181,7 +181,13 @@ export function createDePistesController(options: DePistesControllerOptions) {
 	function fillRefsFromPool() {
 		const opt = selectedOption;
 		if (!opt || !selectedRefs.length) return;
-		const picked = fillPodReferees(options.log(), opt.pods, selectedRefs, options.table());
+		const picked = fillPodReferees(
+			options.log(),
+			opt.pods,
+			selectedRefs,
+			options.table(),
+			options.workingRefs()
+		);
 		const next = { ...podOverrides };
 		opt.pods.forEach((pod, index) => {
 			const key = `${opt.through}:${pod.index}`;
@@ -202,7 +208,7 @@ export function createDePistesController(options: DePistesControllerOptions) {
 				...(row.official ? { referee: ref?.label ?? '', official: ref?.id ?? '' } : {})
 			};
 		});
-		return assignPods(options.table(), opt.through, assignments).map((w) =>
+		return assignPods(options.table(), opt.through, assignments, workingRefs).map((w) =>
 			put('where', eventId, w.place, w.where)
 		);
 	}

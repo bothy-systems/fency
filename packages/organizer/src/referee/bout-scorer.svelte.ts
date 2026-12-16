@@ -164,8 +164,25 @@ export function createBoutController(options: BoutControllerOptions) {
 		sent ? [String(sent.hits[0]), String(sent.hits[1])] : ['', '']
 	);
 
+	// The confirmation is editable. If a penalty changes while it is open,
+	// require a fresh review before dispatching even a manually corrected result.
+	const basis = $derived(`${score[0]},${score[1]},${lost},${excluded}`);
+	let confirmed = $state(untrack(() => basis));
+	let original = $state<[number, number] | null>(null);
+	const stale = $derived(ending && confirmed !== basis);
+	function review() {
+		if (!stale) return;
+		for (const side of [0, 1] as const) {
+			if (original && typed[side] === String(original[side])) typed[side] = String(score[side]);
+		}
+		if (original) original = [...score];
+		confirmed = basis;
+	}
+
 	function end() {
 		clock.halt();
+		confirmed = basis;
+		original = [...score];
 		typed = [String(score[0]), String(score[1])];
 		ending = true;
 	}
@@ -186,7 +203,14 @@ export function createBoutController(options: BoutControllerOptions) {
 	function undo() {
 		tapped = { what: '', at: 0 };
 		const last = taps.pop();
-		if (last && 'cards' in last) last.cards.forEach(options.onback);
+		if (last && 'cards' in last) {
+			// A restored tap can outlive the active card. Consume just this tap,
+			// never the preceding hit or a card with a recorded decision.
+			for (const id of last.cards) {
+				const card = options.cards().find((one) => one.id === id);
+				if (card && !card.appeal && !card.reported) options.onback(id);
+			}
+		}
 	}
 
 	/** Gives a card to one fencer, or the same to both: one tap to undo. */
@@ -218,7 +242,15 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	// t.38.2.b–c and t.40.3–4. A priority result preserves the actual tied score.
 	function send(winner: 0 | 1) {
-		if (problem || lost === winner || final[winner] < final[winner === 0 ? 1 : 0]) return;
+		if (
+			!ending ||
+			stale ||
+			excluded !== undefined ||
+			problem ||
+			lost === winner ||
+			final[winner] < final[winner === 0 ? 1 : 0]
+		)
+			return;
 		cleared = true;
 		options.onresult(final, winner);
 		try {
@@ -289,6 +321,10 @@ export function createBoutController(options: BoutControllerOptions) {
 		get final() {
 			return final;
 		},
+		get stale() {
+			return stale;
+		},
+		review,
 		get problem() {
 			return problem;
 		},

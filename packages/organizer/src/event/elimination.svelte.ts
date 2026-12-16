@@ -78,8 +78,7 @@ export function createEliminationController(options: EliminationControllerOption
 		if (!table || bout.bye || bout.winner || !bout.top || !bout.bottom) return null;
 		if (options.isTeam()) {
 			const saved = get(options.log(), 'matchMeta', options.event(), `${table.id}/${bout.key}`);
-			// The team sheet can override the draw. Wait until sides are assigned.
-			return saved?.pBlackAdvantage ?? null;
+			if (saved?.pBlackAdvantage != null) return saved.pBlackAdvantage;
 		}
 		return pBlackSide(initialPair(options.entrySeeds(), bout.top.fencer.id, bout.bottom.fencer.id));
 	}
@@ -96,10 +95,9 @@ export function createEliminationController(options: EliminationControllerOption
 			if (get(log, 'leg', eventId, matchId, 1)) continue;
 			const existing = get(log, 'matchMeta', eventId, matchId);
 			const coin: 0 | 1 = random() < 0.5 ? 0 : 1;
-			const pBlackAdvantage: 0 | 1 =
+			const pBlackAdvantage =
 				existing?.pBlackAdvantage ??
-				pBlackSide(initialPair(options.entrySeeds(), bout.top.fencer.id, bout.bottom.fencer.id)) ??
-				0;
+				pBlackSide(initialPair(options.entrySeeds(), bout.top.fencer.id, bout.bottom.fencer.id));
 			writes.push(
 				put('matchMeta', eventId, matchId, {
 					...existing,

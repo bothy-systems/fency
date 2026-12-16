@@ -88,7 +88,7 @@ function teamDisplayFromLog(
 	const spec = relaySpecForMatch(state, eventId, matchId, stageHits);
 	const meta: MatchMeta = get(state, 'matchMeta', eventId, matchId) ?? {
 		slots123: 0,
-		pBlackAdvantage: 0
+		pBlackAdvantage: null
 	};
 	const lineups: [TeamLineup | null, TeamLineup | null] = [
 		get(state, 'lineup', eventId, matchId, 0) ?? teamDefaultLineup(state, eventId, rightTeam.id),

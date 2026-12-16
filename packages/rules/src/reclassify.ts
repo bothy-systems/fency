@@ -21,7 +21,7 @@ export function classification<T extends Row>(
 		saved?.basis === basis && [...saved.excluded, ...saved.points].every((id) => byId.has(id));
 	const excluded = new Set(removed);
 	if (applicable) for (const id of saved.excluded) excluded.add(id);
-	const recipients = new Set(applicable ? saved.points : []);
+	const recipients = new Set(applicable ? saved.points.filter((id) => !excluded.has(id)) : []);
 	const vacancies = rows.filter((row) => excluded.has(row.fencer.id));
 	const kept = rows.filter((row) => !excluded.has(row.fencer.id));
 	const thirds = kept.filter((row) => row.place === 3);
@@ -79,7 +79,15 @@ export function classification<T extends Row>(
 			rows,
 			order,
 			removed: [...removed],
-			decision: applicable ? saved : undefined,
+			// Older drafts may retain a choice after a change in eligibility.
+			decision: applicable
+				? {
+						basis,
+						excluded: saved.excluded,
+						points: [...recipients],
+						...(unresolved && split && !conflict && { bronze: split })
+					}
+				: undefined,
 			conflict,
 			pending: pending || conflict,
 			unresolved,
