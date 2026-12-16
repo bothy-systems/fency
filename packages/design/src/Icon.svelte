@@ -7,6 +7,7 @@
 		| 'compare'
 		| 'rankings'
 		| 'award'
+		| 'scanBarcode'
 		| 'search'
 		| 'close'
 		| 'locate'
@@ -43,6 +44,7 @@
 	import Award from '@lucide/svelte/icons/award';
 	import Building2 from '@lucide/svelte/icons/building-2';
 	import Calendar from '@lucide/svelte/icons/calendar';
+	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import CirclePlay from '@lucide/svelte/icons/circle-play';
@@ -72,6 +74,7 @@
 		compare: ArrowLeftRight,
 		rankings: TrendingUp,
 		award: Award,
+		scanBarcode: ScanBarcode,
 		search: Search,
 		close: X,
 		locate: LocateFixed,

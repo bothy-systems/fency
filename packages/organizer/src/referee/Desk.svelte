@@ -97,9 +97,10 @@
 </script>
 
 <div class="desk">
-	<ScanCheckIn {log} {events} {aliases} {set} />
-	<div class="field find no-print">
-		<label for="find">{t('desk_find')}</label>
+	<div class="find no-print">
+		<div class="find-label">
+			<label for="find">{t('desk_find')}</label><ScanCheckIn {log} {events} {aliases} {set} />
+		</div>
 		<input id="find" type="search" bind:value={find} autocomplete="off" />
 	</div>
 	{#each sheets as { event, entered, shown, drawnIn, allDrawn } (event.id)}
@@ -183,6 +184,22 @@
 </div>
 
 <style>
+	.find-label {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+		margin-bottom: var(--space-1);
+		font-weight: bold;
+	}
+	.find {
+		min-width: 0;
+	}
+	.find input {
+		width: 100%;
+	}
+
 	.desk {
 		display: grid;
 		gap: var(--space-3);

@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Pointage par scan",
+	"scan_checkin": "Scanner les cartes",
+	"scan_submit": "Pointer",
+	"scan_miss": "Aucun résultat. Vérifiez le numéro ou cherchez par nom.",
+	"scan_scope": "Un seul scan pointe le tireur dans toutes ses épreuves encore ouvertes au pointage.",
 	"scan_prompt": "Scannez une carte ou saisissez un nom ou un numéro",
 	"scan_already": "Déjà présent",
 	"scan_locked": "Pointage verrouillé",

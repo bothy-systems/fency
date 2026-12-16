@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ScanCheckIn from './ScanCheckIn.svelte';
 	import { ActionMenu, WeaponIcon } from '@fency/design/ui';
 	import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
 	import type { UsfaResultsOutput } from '@fency/rules/export';
@@ -122,15 +121,6 @@
 		{t('events_8d14f6')}
 		{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
 	</h2>
-	{#if ctrl.ready && events.some((event) => !event.uploaded)}
-		<ScanCheckIn
-			log={ctrl.log}
-			{events}
-			aliases={ctrl.data?.aliases}
-			set={(changes) => ctrl.session.write(changes)}
-			unsaved={ctrl.session.unsaved}
-		/>
-	{/if}
 	{#if hasFinishedUsfaEvents}
 		<button type="button" class="button quiet" onclick={() => exportTournamentUsfaResults()}>
 			{t('usfa_results_tournament_button')}

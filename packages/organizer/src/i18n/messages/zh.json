@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "扫码签到",
+	"scan_checkin": "扫描会员卡",
+	"scan_submit": "签到",
+	"scan_miss": "未找到匹配项。请核对号码或按姓名搜索。",
+	"scan_scope": "扫描一次即可为选手已报名且开放签到的所有项目签到。",
 	"scan_prompt": "请刷卡或输入姓名或号码",
 	"scan_already": "已签到",
 	"scan_locked": "签到已锁定",

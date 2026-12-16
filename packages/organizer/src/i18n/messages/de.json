@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Check-in per Scanner",
+	"scan_checkin": "Karten scannen",
+	"scan_submit": "Einchecken",
+	"scan_miss": "Kein Treffer. Nach Namen suchen oder die Nummer prüfen.",
+	"scan_scope": "Ein Scan gilt für alle gemeldeten Wettbewerbe mit offenem Check-in.",
 	"scan_prompt": "Karte scannen oder Namen oder Nummer eingeben",
 	"scan_already": "Bereits eingecheckt",
 	"scan_locked": "Check-in gesperrt",

@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Registro por escáner",
+	"scan_checkin": "Escanear carnés",
+	"scan_submit": "Confirmar asistencia",
+	"scan_miss": "Sin coincidencias. Comprueba el número o busca por nombre.",
+	"scan_scope": "Un escaneo confirma la asistencia a todas las pruebas del tirador con registro abierto.",
 	"scan_prompt": "Escanea una tarjeta o introduce un nombre o número",
 	"scan_already": "Presencia ya confirmada",
 	"scan_locked": "Registro bloqueado",

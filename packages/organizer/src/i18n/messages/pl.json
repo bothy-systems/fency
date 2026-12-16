@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Odprawa skanerem",
+	"scan_checkin": "Skanuj karty",
+	"scan_submit": "Potwierdź obecność",
+	"scan_miss": "Brak wyników. Sprawdź numer lub wyszukaj po nazwisku.",
+	"scan_scope": "Jeden skan potwierdza obecność we wszystkich konkurencjach zawodnika z otwartą odprawą.",
 	"scan_prompt": "Zeskanuj kartę lub wpisz nazwisko albo numer",
 	"scan_already": "Obecność już potwierdzona",
 	"scan_locked": "Odprawa zablokowana",

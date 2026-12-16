@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Log } from '@fency/rules/log';
 import { put } from '@fency/rules/competition';
-import { scanMatches, scanRoster } from './scan-check-in.ts';
+import { canScan, scanMatches, scanRoster } from './scan-check-in.ts';
 
 const event = { id: 'one', weapon: 'foil', gender: 'mixed', category: 'Senior' } as const;
 const ada = {
@@ -56,4 +56,16 @@ test('cached links reach manual entries and a team scan only marks the member', 
 	const roster = scanRoster(log.read(), [team], { USA001234567: ada.federationKeys });
 	expect(scanMatches(roster, '00987').groups[0]?.[0]?.key).toBe('event/one/memberPresent/team/a');
 	expect(scanRoster(log.read(), [{ ...team, uploaded: true }])).toHaveLength(0);
+});
+
+test('card scanning needs a usable number, and remains available for a repeat scan', () => {
+	const log = new Log('desk');
+	expect(canScan(log.read(), [event])).toBe(false);
+	log.write(...put('fencer', 'one', 'a', { ...ada, licence: '', federationKeys: undefined }));
+	expect(canScan(log.read(), [event])).toBe(false);
+	log.write(...put('fencer', 'one', 'a', ada));
+	expect(canScan(log.read(), [{ ...event, uploaded: true }])).toBe(false);
+	expect(canScan(log.read(), [event])).toBe(true);
+	log.write(...put('present', 'one', 'a', true));
+	expect(canScan(log.read(), [event])).toBe(true);
 });

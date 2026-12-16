@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Innsjekking med skanner",
+	"scan_checkin": "Skann kort",
+	"scan_submit": "Sjekk inn",
+	"scan_miss": "Ingen treff. Kontroller nummeret eller søk på navn.",
+	"scan_scope": "Én skanning sjekker inn fekteren i alle påmeldte klasser med åpen innsjekking.",
 	"scan_prompt": "Skann et kort eller skriv inn navn eller nummer",
 	"scan_already": "Allerede sjekket inn",
 	"scan_locked": "Innsjekking låst",

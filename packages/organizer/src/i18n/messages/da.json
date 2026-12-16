@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Indtjekning med scanner",
+	"scan_checkin": "Scan kort",
+	"scan_submit": "Tjek ind",
+	"scan_miss": "Ingen match. Søg på navn eller kontrollér nummeret.",
+	"scan_scope": "Ét scan tjekker fægteren ind i alle tilmeldte rækker med åben indtjekning.",
 	"scan_prompt": "Scan et kort eller indtast navn eller nummer",
 	"scan_already": "Allerede tjekket ind",
 	"scan_locked": "Indtjekning låst",

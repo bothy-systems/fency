@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Appello con scanner",
+	"scan_checkin": "Scansiona tessere",
+	"scan_submit": "Registra presenza",
+	"scan_miss": "Nessuna corrispondenza. Verifica il numero o cerca per nome.",
+	"scan_scope": "Una scansione registra la presenza in tutte le gare dello schermidore con appello aperto.",
 	"scan_prompt": "Scansiona una tessera o inserisci un nome o un numero",
 	"scan_already": "Presenza già confermata",
 	"scan_locked": "Appello bloccato",

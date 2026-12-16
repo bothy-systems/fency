@@ -26,6 +26,7 @@
 		// A selector list returns document order, which would always put the sidebar first.
 		const candidates = [
 			...(primary ? [primary] : []),
+			...document.querySelectorAll<HTMLElement>('main [data-scan-cards]'),
 			...document.querySelectorAll<HTMLElement>('main .browse-tabs a:not([aria-current="page"])'),
 			...document.querySelectorAll<HTMLElement>(
 				'#sidebar .nav-row[href],#sidebar .section-all[href],#sidebar .app-settings'

@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Bejelentkezés leolvasóval",
+	"scan_checkin": "Kártyaolvasás",
+	"scan_submit": "Jelenlét rögzítése",
+	"scan_miss": "Nincs találat. Ellenőrizze a számot, vagy keressen név szerint.",
+	"scan_scope": "Egy leolvasás a vívó minden nyitott versenyszámában rögzíti a jelenlétet.",
 	"scan_prompt": "Olvass be egy kártyát, vagy írj be egy nevet vagy számot",
 	"scan_already": "Már bejelentkezett",
 	"scan_locked": "Bejelentkezés zárolva",

@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Inchecken met scanner",
+	"scan_checkin": "Kaarten scannen",
+	"scan_submit": "Inchecken",
+	"scan_miss": "Geen resultaat. Controleer het nummer of zoek op naam.",
+	"scan_scope": "Eén scan checkt de schermer in voor alle ingeschreven onderdelen waar inchecken nog mogelijk is.",
 	"scan_prompt": "Scan een pas of voer een naam of nummer in",
 	"scan_already": "Al ingecheckt",
 	"scan_locked": "Inchecken geblokkeerd",

@@ -17,12 +17,8 @@ export type Arrival = {
 	locked: boolean;
 };
 
-export function scanRoster(
-	log: State,
-	events: RosterEvent[],
-	aliases: Record<string, string[]> = {}
-) {
-	const roster: Arrival[] = [];
+// The closed control only needs the first usable number. Defer alias expansion until opened.
+function* arrivals(log: State, events: RosterEvent[]) {
 	for (const event of events) {
 		if (event.uploaded) continue;
 		const entered = fencers(log, event.id);
@@ -43,20 +39,44 @@ export function scanRoster(
 				? put('memberPresent', event.id, team, person.id, true)
 				: put('present', event.id, person.id, true);
 			const primary = fencerKey(person);
-			const cached = federationSnapshot(person, aliases[primary]).federationKeys ?? [];
-			const linked = federationSnapshot(person, [...cached, ...(person.federationKeys ?? [])]);
-			roster.push({
-				event,
-				key,
-				team: team ? teams.get(team) : undefined,
-				name: person.name,
-				club: person.club,
-				primary,
-				numbers: licenceOf(primary, '') ? (linked.federationKeys ?? [primary]) : [],
-				present: person.present,
-				locked: drawn.has(team ?? person.id) || (log.get(key)?.length ?? 0) > 1
-			});
+			yield {
+				person,
+				row: {
+					event,
+					key,
+					team: team ? teams.get(team) : undefined,
+					name: person.name,
+					club: person.club,
+					primary,
+					present: person.present,
+					locked: drawn.has(team ?? person.id) || (log.get(key)?.length ?? 0) > 1
+				}
+			};
 		}
+	}
+}
+
+export function canScan(log: State, events: RosterEvent[]) {
+	for (const { row } of arrivals(log, events)) {
+		if (!row.locked && licenceOf(row.primary, '')) return true;
+	}
+	return false;
+}
+
+export function scanRoster(
+	log: State,
+	events: RosterEvent[],
+	aliases: Record<string, string[]> = {}
+) {
+	const roster: Arrival[] = [];
+	for (const { row, person } of arrivals(log, events)) {
+		const { primary } = row;
+		const cached = federationSnapshot(person, aliases[primary]).federationKeys ?? [];
+		const linked = federationSnapshot(person, [...cached, ...(person.federationKeys ?? [])]);
+		roster.push({
+			...row,
+			numbers: licenceOf(primary, '') ? (linked.federationKeys ?? [primary]) : []
+		});
 	}
 	// A manually entered second event may have only the primary ID. Reuse a
 	// verified snapshot from another entry even if the desk has no connection.

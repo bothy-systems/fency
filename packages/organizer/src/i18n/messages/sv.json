@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Incheckning med skanner",
+	"scan_checkin": "Skanna kort",
+	"scan_submit": "Checka in",
+	"scan_miss": "Ingen träff. Kontrollera numret eller sök på namn.",
+	"scan_scope": "En skanning checkar in fäktaren i alla anmälda klasser där incheckningen är öppen.",
 	"scan_prompt": "Skanna ett kort eller ange namn eller nummer",
 	"scan_already": "Redan incheckad",
 	"scan_locked": "Incheckning låst",

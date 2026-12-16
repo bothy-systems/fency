@@ -1,5 +1,8 @@
 {
-	"scan_checkin": "Presença por leitura",
+	"scan_checkin": "Ler cartões",
+	"scan_submit": "Confirmar presença",
+	"scan_miss": "Sem resultados. Verifique o número ou pesquise pelo nome.",
+	"scan_scope": "Uma leitura confirma a presença em todas as provas do atleta com a chamada aberta.",
 	"scan_prompt": "Leia o cartão ou introduza um nome ou número",
 	"scan_already": "Presença já confirmada",
 	"scan_locked": "Registo bloqueado",

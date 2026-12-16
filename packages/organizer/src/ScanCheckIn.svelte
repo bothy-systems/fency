@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { tick, onDestroy } from 'svelte';
-	import { Modal } from '@fency/design/ui';
+	import { Icon, InputAction, Modal } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
-	import { scanMatches, scanRoster, type Arrival } from './scan-check-in.ts';
+	import { canScan, scanMatches, scanRoster, type Arrival } from './scan-check-in.ts';
 
 	const { t, title } = useI18n();
 	let {
@@ -20,7 +20,7 @@
 	} = $props();
 	const inputId = $props.id();
 	let open = $state(false);
-	let lastName = $state('');
+	let related = $state(false);
 	let field = $state<HTMLInputElement>();
 	let result = $state('');
 	let detail = $state('');
@@ -28,6 +28,7 @@
 	let failure = $state(false);
 	let search = $state('');
 	let last = $state.raw<{ key: string; id: string; before: unknown }[]>([]);
+	const available = $derived(open || canScan(log, events));
 	const roster = $derived(open ? scanRoster(log, events, aliases) : []);
 	const choices = $derived(search ? scanMatches(roster, search).groups : []);
 	const canUndo = $derived(
@@ -62,6 +63,7 @@
 	});
 	async function show() {
 		open = true;
+		failure = false;
 		await tick();
 		field?.focus();
 	}
@@ -71,6 +73,7 @@
 		last = [];
 	}
 	function save(changes: [string, unknown][]) {
+		failure = false;
 		void Promise.resolve(set(changes)).catch(() => {
 			failure = true;
 		});
@@ -89,11 +92,12 @@
 			}));
 			save(added.map((row) => [row.key, true]));
 			// Both desk stores apply the batch to memory before waiting for the network.
-			lastName = first.name;
+			related = true;
 			last = prior.map((item) => ({ ...item, id: log.get(item.key)?.[0]?.id ?? '' }));
 			result = t('value1_is_here_5c4f35', { value1: first.name });
 			beep();
 		} else {
+			related = rows.some((row) => last.some((item) => item.key === row.key));
 			const at = log.get(first.key)?.[0]?.at;
 			const time =
 				at && first.present && Number.isFinite(Date.parse(at))
@@ -130,10 +134,18 @@
 	}
 </script>
 
-<button type="button" class="button quiet no-print" onclick={show}>{t('scan_checkin')}</button>
+{#if available}
+	<button
+		type="button"
+		data-scan-cards
+		class="link-button scanner no-print"
+		aria-haspopup="dialog"
+		onclick={show}><Icon name="scanBarcode" size={18} />{t('scan_checkin')}</button
+	>
+{/if}
 {#if open}
 	<Modal
-		title={t('scan_checkin')}
+		title={t('shell_checkin')}
 		maxWidth="36rem"
 		closeLabel={t('derive_close')}
 		onclose={close}
@@ -146,11 +158,12 @@
 			}}
 		>
 			<label for={inputId}>{t('scan_prompt')}</label>
-			<div class="input-action">
+			<InputAction>
 				<input
 					id={inputId}
 					bind:this={field}
 					placeholder={t('a_name_or_e3ac64')}
+					autocapitalize="off"
 					autocomplete="off"
 					spellcheck="false"
 					onkeydown={(e) => {
@@ -160,64 +173,109 @@
 						}
 					}}
 				/>
-				<button class="button" type="submit">{t('desk_find')}</button>
-			</div>
+				<button class="button" type="submit">{t('scan_submit')}</button>
+			</InputAction>
 		</form>
-		<div aria-live="polite" class="feedback">
+		<div class="feedback" aria-live="polite">
 			{#if failure || unsaved}<p class="error">{t('scan_failed')}</p>{/if}
 			{#if search}
-				<p>{choices.length ? t('scan_choose') : t('find_fencer_none')}</p>
+				<p class="message">{choices.length ? t('scan_choose') : t('scan_miss')}</p>
 				{#each choices as group (group[0]?.key)}
 					{@const person = group[0]}
 					{#if person}
 						<button type="button" class="choice" onclick={() => select(group)}>
 							<strong>{person.name}</strong>
-							{[person.club, person.primary].filter(Boolean).join(' · ')}
+							<span class="hint">{[person.club, person.primary].filter(Boolean).join(' · ')}</span>
 							<small>{summary(group)}</small>
 						</button>
 					{/if}
 				{/each}
-			{:else if result}
-				<strong class:success>{result}</strong>
-				<small>{detail}</small>
-			{/if}
-		</div>
-		<div class="undo">
-			{#if canUndo}
-				<button class="link-button" type="button" onclick={undo}
-					>{t('undo_value1_77c6d6', { value1: t('undo_check_in', { count: last.length }) })} · {lastName}</button
-				>
+			{:else if result && !(failure || unsaved)}
+				<div class="receipt">
+					<div>
+						<strong class:success
+							>{#if success}<Icon name="check" size={18} />{/if}{result}</strong
+						>
+						{#if detail}<small>{detail}</small>{/if}
+					</div>
+					{#if related && canUndo}
+						<button
+							type="button"
+							class="link-button undo"
+							onclick={undo}
+							aria-label={t('undo_value1_77c6d6', {
+								value1: t('undo_check_in', { count: last.length })
+							})}><Icon name="undo" size={16} />{t('undo_a8283a')}</button
+						>
+					{/if}
+				</div>
+			{:else if !failure && !unsaved && events.length > 1}
+				<p class="hint">{t('scan_scope')}</p>
 			{/if}
 		</div>
 	</Modal>
 {/if}
 
 <style>
+	.scanner,
+	.undo,
+	.success {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.scanner,
+	.undo {
+		font-size: var(--text-sm);
+		min-height: 2rem;
+	}
 	label {
 		display: block;
-		font-weight: bold;
 		margin-bottom: var(--space-2);
 	}
-	.undo {
-		min-height: 1.75rem;
-	}
 	.feedback {
-		margin-block: var(--space-4);
-		min-height: 4rem;
+		margin-top: var(--space-3);
+		min-height: 3.25rem;
 		overflow-wrap: anywhere;
+	}
+	.feedback p {
+		margin: 0;
+	}
+	.receipt {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--space-3);
+	}
+	.undo {
+		flex-shrink: 0;
 	}
 	.success {
 		color: var(--accent);
 	}
 	small {
 		display: block;
+		color: var(--ink-soft);
 		margin-top: var(--space-1);
 	}
 	.choice {
 		display: block;
 		width: 100%;
-		text-align: left;
-		border-top: 1px solid currentColor;
-		padding: var(--space-3) 0;
+		appearance: none;
+		background: transparent;
+		box-shadow: none;
+		border: 0;
+		text-align: start;
+		border-top: 1px solid var(--rule);
+		padding: var(--space-2);
+	}
+	.choice:hover:not(:focus-visible) {
+		background: var(--surface);
+	}
+	.choice strong {
+		margin-inline-end: var(--space-2);
+	}
+	.message {
+		padding-bottom: var(--space-2);
 	}
 </style>

@@ -27,6 +27,7 @@
 	import LocalServer from './LocalServer.svelte';
 	import { useOrganizer } from './organizer.ts';
 	import RegistrationsPanel from './RegistrationsPanel.svelte';
+	import ScanCheckIn from './ScanCheckIn.svelte';
 	import CompetitionEvents from './CompetitionEvents.svelte';
 	import Unreachable from './Unreachable.svelte';
 
@@ -156,6 +157,15 @@
 							<span class="pill">{t('not_published_c65200')}</span>
 						{/if}
 					</div>
+				{/if}
+				{#if ctrl.ready}
+					<ScanCheckIn
+						log={ctrl.log}
+						events={ctrl.data.events}
+						aliases={ctrl.data.aliases}
+						set={(changes) => ctrl.session.write(changes)}
+						unsaved={ctrl.session.unsaved}
+					/>
 				{/if}
 			</div>
 
@@ -405,6 +415,9 @@
 	.intro {
 		margin: 0;
 		color: var(--ink-soft);
+	}
+	.meta-bar :global([data-scan-cards]) {
+		margin-inline-start: auto;
 	}
 	.status-meta {
 		display: inline-flex;
