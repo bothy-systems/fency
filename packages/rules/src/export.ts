@@ -2240,6 +2240,15 @@ export function dtAuditReport(options: DtAuditOptions): string {
 				: card.fencer;
 			const by = printed(card.by) || 'Referee';
 			lines.push(`  - [${card.colour.toUpperCase()}] ${who} | ${card.at} | Referee: ${by}`);
+			if (card.offence)
+				lines.push(
+					card.offence.startsWith('119')
+						? `    Call: t.${card.offence}`
+						: `    Offence group: ${card.offence}`
+				);
+			if (card.issued) lines.push('    Issued: ' + printed(card.issued));
+			if (card.reported) lines.push('    Reported: ' + printed(card.reported));
+			if (card.appeal) lines.push('    Appeal (card): ' + card.appeal);
 		}
 	}
 

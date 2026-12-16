@@ -698,6 +698,15 @@ export type FormatPresetId =
 	| 'pools_only'
 	| 'de_only';
 
+/** t.119, t.165–169. A fresh guide for each independent format. */
+const standardGuide = (): NonNullable<Regulations['cardGuide']> => [
+	{ offence: '1', first: 'yellow', repeat: 'red', afterRed: ['2', '3'] },
+	{ offence: '2', first: 'red' },
+	{ offence: '3', first: 'red', repeat: 'black' },
+	{ offence: '4', first: 'black' },
+	{ offence: '119a', first: 'yellow' },
+	{ offence: '119b', first: 'red' }
+];
 /** A club may use international rankings without adopting the international format. */
 export const LOCAL_RULES: Readonly<Regulations> = Object.freeze({
 	version: '1',
@@ -707,6 +716,8 @@ export const LOCAL_RULES: Readonly<Regulations> = Object.freeze({
 	poolSeparation: 'ranking',
 	bypassTie: 'lot',
 	eliminationOrder: 'draw',
+	poolPCards: true,
+	cardGuide: standardGuide(),
 	exclusionPolicy: 'vacancy'
 });
 
@@ -720,6 +731,9 @@ const seniorRules = (competitionClass: string): Regulations => ({
 	poolSeparation: 'nation',
 	bypassTie: 'barrage',
 	eliminationOrder: 'preLot',
+	poolPCards: false,
+	cardGuide: standardGuide(),
+	reportDays: 10,
 	exclusionPolicy: 'points'
 });
 
@@ -959,6 +973,10 @@ export function matchingPreset(list: Round[], regulations?: Regulations): Format
 				regulations.competitionClass !== policy.competitionClass ||
 				regulations.poolSeparation !== policy.poolSeparation ||
 				regulations.bypassTie !== policy.bypassTie ||
+				(regulations.poolPCards ?? true) !== (policy.poolPCards ?? true) ||
+				JSON.stringify(regulations.cardGuide ?? standardGuide()) !==
+					JSON.stringify(policy.cardGuide ?? standardGuide()) ||
+				(regulations.reportDays ?? 0) !== (policy.reportDays ?? 0) ||
 				(regulations.eliminationOrder ?? 'draw') !== (policy.eliminationOrder ?? 'draw') ||
 				(regulations.exclusionPolicy ?? 'vacancy') !== (policy.exclusionPolicy ?? 'vacancy'))
 		)
@@ -1145,6 +1163,47 @@ export const separateByNation = (state: State, event: string) =>
 	separatesNations(eventRegulations(state, event), get(state, 'rankings', event) ?? []);
 
 export type Card = Kept<'card'>;
+
+/** Technical t.119 and t.165–169. Suggest a colour only for an explicitly
+ * identified offence. A red alone is not evidence of a prior Group 3 offence.
+ * Call numbers are supplied by the official, never inferred from a timer.
+ */
+export function suggestedCard(
+	history: readonly Card[],
+	fencer: string,
+	boutId: string,
+	offence: Card['offence'],
+	guide: Regulations['cardGuide'] = standardGuide()
+): 'yellow' | 'red' | 'black' | undefined {
+	if (!offence || !fencer || !boutId) return;
+	const prior = history.filter(
+		(c) =>
+			c.fencer === fencer &&
+			c.boutId === boutId &&
+			!c.colour.startsWith('p-') &&
+			c.appeal !== 'overturned'
+	);
+	const rule = guide.find((item) => item.offence === offence);
+	if (!rule) return;
+	const repeat = prior.some(
+		(c) =>
+			c.offence === offence ||
+			(c.colour === 'red' && c.offence && rule.afterRed?.includes(c.offence))
+	);
+	return repeat && rule.repeat ? rule.repeat : rule.first;
+}
+
+/** t.169.2. Calendar dates are local to the event. Don't substitute a sync
+ * timestamp or assume a deadline for an old card without an issue date.
+ */
+export function reportDue(card: Card, days: number | undefined) {
+	if (card.colour !== 'black' || !days || !card.issued || !/^\d{4}-\d{2}-\d{2}$/.test(card.issued))
+		return;
+	const date = new Date(card.issued + 'T00:00:00Z');
+	if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== card.issued) return;
+	date.setUTCDate(date.getUTCDate() + days);
+	if (Number.isFinite(date.getTime())) return date.toISOString().slice(0, 10);
+}
 
 /** The cards given in an event, in the order they were, each with its fencer's name. */
 export function cards(state: State, event: string) {
@@ -1432,6 +1491,9 @@ function drawnRound(
 			return {
 				key,
 				place: boutPlace,
+				// t.124.1 covers individual DE. A local pool extension must follow
+				// the frozen draw. Preserve already-issued cards and older draws.
+				poolPCards: draw.basis?.regulations?.poolPCards ?? true,
 				where: boutWhere ? { piste: '', referee: '', ...boutWhere } : null,
 				numbers: [right, left] as [number, number],
 				piste: (pistes ? at(pistes, boutIndex) : 1) as 1 | 2,

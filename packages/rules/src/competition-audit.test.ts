@@ -4,6 +4,11 @@ import { liveBarrageView } from './live-view.ts';
 import { boutsFor } from './bouts-for.ts';
 import {
 	FORMAT_PRESETS,
+	suggestedCard,
+	reportDue,
+	type Card,
+	cards,
+	pools,
 	classification,
 	standings,
 	tableScore,
@@ -474,4 +479,79 @@ test('a missing points award cannot create an accidental tie', () => {
 		result.places.map((row) => row.place),
 		[2, 3]
 	);
+});
+
+test('t.165–169: escalate only the same fencer and bout, independently of P-cards and appeals', () => {
+	const card: Card = {
+		at: 'Final',
+		by: 'DT',
+		fencer: 'a',
+		boutId: 'x',
+		offence: '3',
+		colour: 'red'
+	};
+	const ask = (prior: Card[], offence: Card['offence']) =>
+		suggestedCard(prior, card.fencer, 'x', offence);
+	assert.equal(ask([], '1'), 'yellow');
+	assert.equal(ask([{ ...card, offence: '1', colour: 'yellow' }], '1'), 'red');
+	assert.equal(ask([{ ...card, offence: '2' }], '1'), 'red');
+	assert.equal(ask([card], '1'), 'red');
+	assert.equal(ask([card], '2'), 'red');
+	assert.equal(ask([card], '3'), 'black');
+	assert.equal(ask([], '4'), 'black');
+	assert.equal(suggestedCard([card], 'a', 'x', '3', []), undefined);
+	assert.equal(
+		suggestedCard([card], 'a', 'x', '3', [{ offence: '3', first: 'yellow', repeat: 'red' }]),
+		'red'
+	);
+	assert.equal(ask([card], '119a'), 'yellow');
+	assert.equal(ask([], '119b'), 'red');
+	assert.equal(ask([], undefined), undefined);
+	const others: Card[] = [
+		{ ...card, offence: '2' },
+		{ ...card, boutId: 'y' },
+		{ ...card, fencer: 'b' },
+		{ ...card, colour: 'p-red' },
+		{ ...card, appeal: 'overturned' },
+		{ at: 'Final', by: 'DT', fencer: 'a', colour: 'red' }
+	];
+	assert.equal(ask(others, '3'), 'red');
+	assert.equal(ask(others.slice(1), '1'), 'yellow');
+});
+test('t.169.2: retain decisions in the log and calculate a deadline from an explicit issue date only', () => {
+	const desk = draw();
+	const card: Card = {
+		at: 'Final',
+		by: 'DT',
+		fencer: 'a',
+		boutId: 'd',
+		offence: '4',
+		colour: 'black',
+		issued: '2028-02-20',
+		reported: '2028-02-27',
+		appeal: 'upheld'
+	};
+	desk.write(...put('card', event, 'c1', card));
+	const [saved] = cards(desk.read(), event);
+	assert.ok(saved);
+	assert.equal(saved.appeal, 'upheld');
+	assert.equal(saved.offence, '4');
+	assert.equal(saved.reported, '2028-02-27');
+	assert.equal(reportDue(saved, 10), '2028-03-01');
+	assert.equal(reportDue({ ...card, issued: '2027-02-29' }, 10), undefined);
+	assert.equal(reportDue({ ...card, colour: 'p-black' }, 10), undefined);
+	assert.equal(reportDue(card, undefined), undefined);
+	assert.equal(reportDue({ at: '', by: '', fencer: 'a', colour: 'black' }, 10), undefined);
+});
+test('t.124: the pool option follows the draw even if the current format differs', () => {
+	const desk = draw();
+	const enabled = () => pools(desk.read(), event)?.pools[0]?.bouts[0]?.poolPCards;
+	assert.equal(enabled(), true);
+	const list = plan(desk.read(), event);
+	desk.write(...formatWrite(event, list, { ...LOCAL_RULES, poolPCards: false }));
+	const state = desk.read();
+	const basis = drawBasis(state, event, 'Open', fencers(state, event), [], []);
+	desk.write(keys.pools(event), { ...get(state, 'pools', event, 1), basis });
+	desk.write(...formatWrite(event, list, LOCAL_RULES));
+	assert.equal(enabled(), false);
 });

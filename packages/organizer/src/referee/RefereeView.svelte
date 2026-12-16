@@ -10,6 +10,7 @@
 	const { label: say, title, t } = useI18n();
 	import { printed, put } from '@fency/rules/competition';
 	import { isTeamEvent } from '@fency/rules/events';
+	import { localDay } from '../event/event-helpers.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
 	import Bout from './Bout.svelte';
 	import Desk from './Desk.svelte';
@@ -216,14 +217,24 @@
 					target={open.target}
 					epee={open.event.weapon === 'epee'}
 					seeds={open.seeds}
+					poolPCards={open.poolPCards}
 					poolRanks={open.poolRanks}
 					kept={open.kept}
-					cards={open.given.filter((one) => one.at === open.at)}
+					cards={open.given.filter((one) =>
+						one.boutId ? one.boutId === open.boutId : one.at === open.at
+					)}
 					storage="fency-bout-{open.id}"
 					onresult={(hits, winner) => send(open, hits, winner)}
 					oncard={(id, fencer, colour) =>
 						session.write([
-							put('card', open.event.id, id, { fencer, colour, at: open.at, by: me.label })
+							put('card', open.event.id, id, {
+								fencer,
+								colour,
+								at: open.at,
+								boutId: open.boutId,
+								by: me.label,
+								...(colour === 'black' ? { issued: localDay() } : {})
+							})
 						])}
 					onback={(id) => session.write([put('card', open.event.id, id, null)])}
 					onclose={() => show(null)}
@@ -254,7 +265,7 @@
 					<small class="stopped">
 						{t('value1_has_a_2ad96e', { value1: barred(bout)!.name })}
 					</small>
-					{#if bout.given.some((card) => card.colour === 'black' && card.at === bout.at)}
+					{#if bout.given.some((card) => card.colour === 'black' && (card.boutId ? card.boutId === bout.boutId : card.at === bout.at))}
 						<button class="link-button" onclick={() => show(bout.id)}>
 							{t('open_the_bout_77418f')}
 						</button>

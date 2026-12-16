@@ -30,6 +30,7 @@ export type Run = {
 	event: RefereeEvent;
 	id: string;
 	matchId: string;
+	boutId: string;
 	at: string;
 	title: string;
 	sides: [Fencer, Fencer];
@@ -37,6 +38,7 @@ export type Run = {
 	teamSides: [Fencer, Fencer];
 	target: number;
 	seeds: [number, number] | null;
+	poolPCards?: boolean;
 	poolRanks?: [number | null, number | null];
 	kept: { hits: [number, number]; winner: 0 | 1 } | null;
 	given: ReturnType<typeof cards>;
@@ -75,7 +77,7 @@ export function refereeViewData(
 		});
 		return {
 			event,
-			given: cards(log, event.id),
+			given: cards(log, event.id).filter((card) => card.appeal !== 'overturned'),
 			entrySeeds: allBouts.some(({ bout }) => theirs(bout.where))
 				? initialSeeds(log, event.id)
 				: new Map<string, number>(),
@@ -140,6 +142,7 @@ export function refereeViewData(
 										event,
 										id: `${place}|${bout.key}`,
 										matchId: bout.key,
+										boutId: bout.key,
 										at: text('value1_bout_value2_860ae7', { value1: name, value2: order + 1 }),
 										title: text('bout_value1_of_8bc2fc', {
 											value1: index + 1,
@@ -150,6 +153,7 @@ export function refereeViewData(
 										teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
 										target,
 										seeds: [bout.left.seed, bout.right.seed] as [number, number],
+										poolPCards: bout.poolPCards,
 										poolRanks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
 										kept:
 											bout.result &&
@@ -198,6 +202,12 @@ export function refereeViewData(
 							event,
 							id: `${bout.place}|${bout.key}`,
 							matchId: `${table.id}/${bout.key}`,
+							boutId: JSON.stringify([
+								table.id,
+								bout.key,
+								sure(bout.top).fencer.id,
+								sure(bout.bottom).fencer.id
+							]),
 							at,
 							title: text('value1_to_value2_65d3b6', { value1: at, value2: target }),
 							sides: [sure(bout.bottom).fencer, sure(bout.top).fencer] as [Fencer, Fencer],

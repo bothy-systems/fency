@@ -522,6 +522,15 @@ const leagueConfigReader = shape(
 	{}
 );
 
+const offence = either('1', '2', '3', '4', '119a', '119b');
+const disciplinaryColour = either('yellow', 'red', 'black');
+const cardGuide = list(
+	shape(
+		{ offence, first: disciplinaryColour },
+		{ repeat: disciplinaryColour, afterRed: list(offence) }
+	)
+);
+
 // Profiles describe provenance. Only the properties below determine behaviour.
 // Persist the resolved values, so a later edition cannot change a saved event.
 const regulationReader = shape(
@@ -533,7 +542,13 @@ const regulationReader = shape(
 		poolSeparation: either('club', 'nation', 'ranking'),
 		bypassTie: either('lot', 'barrage')
 	},
-	{ eliminationOrder: either('draw', 'preLot'), exclusionPolicy: either('vacancy', 'points') }
+	{
+		poolPCards: flag,
+		cardGuide,
+		reportDays: count,
+		eliminationOrder: either('draw', 'preLot'),
+		exclusionPolicy: either('vacancy', 'points')
+	}
 );
 export type Regulations = Read<typeof regulationReader>;
 
@@ -701,7 +716,13 @@ const KINDS = {
 				at: text,
 				by: text
 			},
-			{}
+			{
+				boutId: text,
+				offence,
+				issued: text,
+				reported: text,
+				appeal: either('pending', 'upheld', 'overturned')
+			}
 		)
 	},
 	/**

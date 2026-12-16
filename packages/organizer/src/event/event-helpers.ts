@@ -17,18 +17,23 @@ export function splitPoolSizes(count: number, round: number, chosen: Record<numb
 	return { options, sizes };
 }
 
+export function localDay(now = new Date()) {
+	return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 export function cardWrite(
 	event: string,
 	cardId: string,
 	fencer: string,
 	colour: Card['colour'],
 	location: string,
-	by: string
+	by: string,
+	details: Pick<Card, 'offence' | 'boutId' | 'issued'> = {}
 ): [string, unknown] {
 	return put('card', event, `${new Date().toISOString()}-${cardId}`, {
 		fencer,
 		colour,
 		at: location,
+		...details,
 		by
 	});
 }

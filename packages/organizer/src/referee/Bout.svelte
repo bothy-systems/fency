@@ -19,6 +19,7 @@
 		target,
 		epee,
 		seeds,
+		poolPCards = true,
 		poolRanks,
 		kept,
 		cards,
@@ -37,6 +38,7 @@
 		/** Initial competition seeds for DE, or the drawn seeds for a pool bout. */
 		seeds: [number, number] | null;
 		/** Pool bouts use distinct entry rankings ahead of drawn seeds. */
+		poolPCards?: boolean;
 		poolRanks?: [number | null, number | null];
 		/** The result already sent, when this is a correction. */
 		kept: { hits: [number, number]; winner: 0 | 1 } | null;
@@ -87,7 +89,7 @@
 				<button class="link-button" onclick={ctrl.undo}>{t('that_was_a_b925e7')}</button>
 			</p>
 		</div>
-	{:else if ctrl.stalling}
+	{:else if poolPCards && ctrl.stalling}
 		<div class="card">
 			<h2>{t('noncombativity_bcf01a')}</h2>
 			<p>{ctrl.stalled.says}</p>
@@ -266,7 +268,7 @@
 					onclick={() => ctrl.tap({ both: true })}>{t('both_hit_eea3a3')}</button
 				>
 			{/if}
-			{#if ctrl.stalled.says}
+			{#if poolPCards && ctrl.stalled.says}
 				<button class="button quiet" onclick={() => (ctrl.stalling = true)}
 					>{t('no_fight_8b66e2')}</button
 				>

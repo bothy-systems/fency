@@ -77,6 +77,8 @@ export const deBoutAt = (
 };
 
 export type BoutChoice = {
+	boutId?: string;
+	poolPCards?: boolean;
 	at: string;
 	label: string;
 	fencers: [string, string];
@@ -111,6 +113,8 @@ export function boutChoices(
 					return [
 						{
 							at,
+							boutId: bout.key,
+							poolPCards: bout.poolPCards,
 							label: `${at} · ${bout.right.name} v ${bout.left.name}`,
 							fencers: [bout.right.id, bout.left.id] as [string, string]
 						}
@@ -126,6 +130,8 @@ export function boutChoices(
 			return [
 				{
 					at,
+					boutId: JSON.stringify([table.id, bout.key, bout.top.fencer.id, bout.bottom.fencer.id]),
+					poolPCards: true,
 					label: `${at} · ${bout.top.fencer.name} v ${bout.bottom.fencer.name}`,
 					fencers: [bout.top.fencer.id, bout.bottom.fencer.id] as [string, string]
 				}

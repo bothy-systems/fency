@@ -185,6 +185,17 @@
 								/>{t('review_exclusion_points')}</label
 							>
 						{/if}
+						{#if !team && round.kind === 'pools' && poolsAt(at) === 1}
+							<label class="inline-check"
+								><input
+									type="checkbox"
+									disabled={anyDrawn}
+									checked={regulations.poolPCards ?? true}
+									onchange={(e) =>
+										reshape(list, { ...regulations, poolPCards: e.currentTarget.checked })}
+								/>{t('pool_p_cards')}</label
+							>
+						{/if}
 						{#if round.kind === 'pools' && poolsAt(at) === 1 && !round.banded}
 							<label
 								>{t('pool_separation')}

@@ -414,7 +414,7 @@
 					exemptNow={ctrl.exemptNow}
 					refused={ctrl.refused}
 					referees={ctrl.working.length}
-					cards={ctrl.given}
+					cards={ctrl.activeCards}
 					{unsigned}
 					split={ctrl.split}
 					discardedPoolScores={ctrl.discardedPoolScores}
@@ -487,7 +487,7 @@
 					eventDate={data.competition.starts}
 					heading={`${data.competition.name} · ${title(data.event)}`}
 					thrown={Boolean(ctrl.thrown(keys.tableau(ctrl.eventId, stage.ordinal)))}
-					cards={ctrl.given}
+					cards={ctrl.activeCards}
 					{unsigned}
 					make={(submitted) => {
 						submitted?.preventDefault();
@@ -517,6 +517,8 @@
 	{#if ctrl.present.length}
 		<section aria-labelledby="cards" class:away={ctrl.away('cards')}>
 			<Cards
+				regulations={ctrl.regulations}
+				follow={ctrl.followCard}
 				given={ctrl.given}
 				excluded={ctrl.summary.excluded}
 				present={ctrl.present}

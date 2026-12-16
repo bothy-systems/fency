@@ -54,7 +54,13 @@ import {
 } from './bouts.ts';
 import { stageProgression } from './readiness.ts';
 import { changePreview } from './change-preview.ts';
-import { cardWrite, missingFromFirstPool, splitPoolSizes, thrownValue } from './event-helpers.ts';
+import {
+	localDay,
+	cardWrite,
+	missingFromFirstPool,
+	splitPoolSizes,
+	thrownValue
+} from './event-helpers.ts';
 import type { EventData } from './Event.svelte';
 import { giveReferees, type Place } from './give.ts';
 import { namedTab, upToTab } from './tab.ts';
@@ -289,8 +295,34 @@ export function createEventController(
 		await write(sets);
 		correction = '';
 	}
-	const recordCard = (fencer: string, colour: Card['colour'], location = ''): Promise<void> =>
-		write([cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '')]);
+	const recordCard = (
+		fencer: string,
+		colour: Card['colour'],
+		location = '',
+		offence?: Card['offence']
+	): Promise<void> => {
+		const bout = activeBouts.find((b) => b.at === location && b.fencers.includes(fencer));
+		if (colour.startsWith('p-') && !(bout?.poolPCards ?? regulations.poolPCards ?? true))
+			return Promise.resolve();
+		const issued = localDay();
+		return write([
+			cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '', {
+				...(bout?.boutId
+					? { boutId: bout.boutId, ...(offence && !colour.startsWith('p-') ? { offence } : {}) }
+					: {}),
+				...(colour === 'black' ? { issued } : {})
+			})
+		]);
+	};
+	const followCard = async (id: string, details: Pick<Card, 'appeal' | 'issued' | 'reported'>) => {
+		const card = get(session.log, 'card', eventId, id);
+		if (!card) return;
+		const next = { ...card };
+		delete next.appeal;
+		delete next.issued;
+		delete next.reported;
+		await write([put('card', eventId, id, { ...next, ...details })]);
+	};
 	const removeCard = (card: string): Promise<void> => write([put('card', eventId, card, null)]);
 	const draw = (stage: PoolStage, shuffle = false, assign = false): void => {
 		if (progression.blocked(stage)) return;
@@ -496,6 +528,15 @@ export function createEventController(
 		get showing() {
 			return showing;
 		},
+		get activeCards() {
+			const locations = new Map(activeBouts.map((b) => [b.boutId, b.at]));
+			return given.flatMap((c) => {
+				if (c.appeal === 'overturned') return [];
+				if (!c.boutId) return [c];
+				const at = locations.get(c.boutId);
+				return at ? [{ ...c, at }] : [];
+			});
+		},
 		get activeBouts() {
 			return activeBouts;
 		},
@@ -535,6 +576,7 @@ export function createEventController(
 		classify,
 		exclude,
 		recordCard,
+		followCard,
 		removeCard,
 		draw,
 		make,

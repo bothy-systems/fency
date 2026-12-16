@@ -70,7 +70,7 @@
 		fencers={[bout.right, bout.left]}
 		cards={cards.filter((one) => one.at === at)}
 		{at}
-		pCards={true}
+		pCards={bout.poolPCards}
 		disabled={bout.annulled}
 		{oncard}
 		{onback}
