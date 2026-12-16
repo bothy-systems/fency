@@ -276,9 +276,9 @@ importers:
       '@fency/rules':
         specifier: workspace:*
         version: link:../rules
-      '@fontsource-variable/atkinson-hyperlegible-next':
-        specifier: 5.3.0
-        version: 5.3.0
+      '@fontsource-variable/golos-text':
+        specifier: 5.3.1
+        version: 5.3.1
       '@lucide/svelte':
         specifier: 1.86.0
         version: 1.86.0(svelte@5.60.0)
@@ -398,8 +398,8 @@ importers:
 
 packages:
 
-  '@fontsource-variable/atkinson-hyperlegible-next@5.3.0':
-    resolution: {integrity: sha512-UnLzNUy1RWoLDfydAatP4NaRm99X/WbQEph7q/PymJnCFIOOwKOx3pBmp5ys8trO0dM+CKGuJgeZP9fAR4mQpA==}
+  '@fontsource-variable/golos-text@5.3.1':
+    resolution: {integrity: sha512-ECpitUEGUqJyKxKO3J3ZAMLcJ4oQmhDBamWTQ4bXgjiuKDJ8+8QsX97CdvDa8SoTGYMAz6YxSRweCnoh8xfgrA==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1359,7 +1359,7 @@ packages:
 
 snapshots:
 
-  '@fontsource-variable/atkinson-hyperlegible-next@5.3.0': {}
+  '@fontsource-variable/golos-text@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

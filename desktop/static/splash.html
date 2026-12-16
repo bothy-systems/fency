@@ -7,6 +7,11 @@
 		<meta charset="utf-8" />
 		<title>fency.events</title>
 		<style>
+			@font-face {
+				font-family: 'Golos Text Variable';
+				font-weight: 400 900;
+				src: url('./golos-text-latin.woff2') format('woff2');
+			}
 			:root {
 				color-scheme: light dark;
 				--bg: #ffffff;
@@ -45,10 +50,10 @@
 				background: var(--bg);
 				color: var(--ink);
 				font:
-					700 1.75rem/1 'Atkinson Hyperlegible Next Variable',
+					660 1.75rem/1 'Golos Text Variable',
 					system-ui,
 					sans-serif;
-				letter-spacing: -0.025em;
+				letter-spacing: -0.035em;
 				cursor: default;
 				user-select: none;
 				-webkit-user-select: none;
@@ -60,7 +65,8 @@
 			}
 			.version {
 				font:
-					500 0.75rem/1 system-ui,
+					500 0.75rem/1 'Golos Text Variable',
+					system-ui,
 					sans-serif;
 				letter-spacing: 0.02em;
 				color: var(--soft);
@@ -87,7 +93,8 @@
 			}
 			.note {
 				font:
-					500 0.8125rem/1.2 system-ui,
+					500 0.8125rem/1.2 'Golos Text Variable',
+					system-ui,
 					sans-serif;
 				letter-spacing: 0;
 				color: var(--soft);
@@ -95,7 +102,8 @@
 			}
 			.skip {
 				font:
-					600 0.8125rem/1 system-ui,
+					600 0.8125rem/1 'Golos Text Variable',
+					system-ui,
 					sans-serif;
 				letter-spacing: 0;
 				color: var(--ink);
