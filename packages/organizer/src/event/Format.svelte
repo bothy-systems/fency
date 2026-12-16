@@ -11,6 +11,7 @@
 		insertRoundAt,
 		moveRound,
 		type EventStage,
+		type Regulations,
 		type Round
 	} from '@fency/rules/competition';
 	import FormatPresets from './FormatPresets.svelte';
@@ -18,16 +19,18 @@
 
 	let {
 		list,
+		regulations,
 		eventStages,
 		team = false,
 		country = '',
 		reshape
 	}: {
 		list: Round[];
+		regulations: Regulations;
 		eventStages: EventStage[];
 		team?: boolean;
 		country?: string;
-		reshape: (next: Round[]) => unknown;
+		reshape: (next: Round[], policy?: Regulations) => unknown;
 	} = $props();
 
 	const alter = (at: number, to: Partial<Round>) =>
@@ -84,7 +87,7 @@
 
 <h2 class="tab-heading" id="format">{t('format_2f3436')}</h2>
 
-<FormatPresets {list} {team} {country} disabled={anyDrawn} apply={reshape} />
+<FormatPresets {list} {regulations} {team} {country} disabled={anyDrawn} apply={reshape} />
 
 <div class="pipeline" role="region" aria-labelledby="format-stages-heading">
 	<h3 id="format-stages-heading" class="subhead">{t('format_stages_heading')}</h3>
@@ -131,6 +134,7 @@
 			{@const locked = settled(at)}
 			{@const name = nameOf(at)}
 			{@const next = list[at + 1]}
+			{@const previous = list[at - 1]}
 			{@const canRemove = !locked && (round.kind === 'cut' || eventStages.length > 1)}
 			{@const showInlineSlot = !!next && next.kind !== 'cut' && !settled(at + 1)}
 			{@const canCutHere = showInlineSlot && round.kind === 'pools'}
@@ -151,7 +155,43 @@
 					onAlter={(patch) => alter(at, patch)}
 					onMove={(dir) => reshape(moveRound(list, at, dir))}
 					onRemove={() => reshape(list.filter((_, index) => index !== at))}
-				/>
+				>
+					{#snippet policy()}
+						{#if round.kind === 'pools' && poolsAt(at) === 1 && !round.banded}
+							<label
+								>{t('pool_separation')}
+								<select
+									disabled={anyDrawn}
+									value={regulations.poolSeparation}
+									onchange={(e) => {
+										const value = e.currentTarget.value;
+										reshape(list, {
+											...regulations,
+											poolSeparation: value === 'club' || value === 'nation' ? value : 'ranking'
+										});
+									}}
+								>
+									<option value="ranking">{t('pool_separation_auto')}</option>
+									<option value="club">{t('club_72e81f')}</option>
+									<option value="nation">{t('nation_114113')}</option>
+								</select>
+							</label>
+						{/if}{#if !team && round.kind === 'de' && round.to && round.bypass && precedingPlayable(at)?.kind === 'pools' && !(previous?.kind === 'cut' && previous.barrage)}
+							<label class="inline-check"
+								><input
+									type="checkbox"
+									disabled={anyDrawn}
+									checked={regulations.bypassTie === 'barrage'}
+									onchange={(e) =>
+										reshape(list, {
+											...regulations,
+											bypassTie: e.currentTarget.checked ? 'barrage' : 'lot'
+										})}
+								/>{t('barrage_bye_heading')}</label
+							>
+						{/if}
+					{/snippet}
+				</FormatStage>
 
 				{#if next}
 					<div class="connector" class:tight={!showInlineSlot || (team && !canCutHere)}>
@@ -225,6 +265,19 @@
 {/if}
 
 <style>
+	label {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+	select {
+		width: auto;
+		max-width: 100%;
+		min-height: max(var(--target), 2.5rem);
+	}
+
 	.pipeline {
 		max-width: 56rem;
 		margin-block: var(--space-3);

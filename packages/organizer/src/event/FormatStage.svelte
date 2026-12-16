@@ -10,6 +10,7 @@
 	} from '@fency/rules/competition';
 
 	let {
+		policy,
 		round,
 		name,
 		team = false,
@@ -26,6 +27,7 @@
 		onMove,
 		onRemove
 	}: {
+		policy: import('svelte').Snippet;
 		round: Round;
 		name: string;
 		team?: boolean;
@@ -97,6 +99,7 @@
 				/>
 			</label>
 		{/if}
+		{@render policy()}
 		{#if stage.kind === 'de' && (team || stage.exempt)}
 			<label class="inline-check">
 				<input

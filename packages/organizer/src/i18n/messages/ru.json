@@ -1504,6 +1504,8 @@
 	"call_room_col_fencers": "Участники",
 	"call_room_video_badge": "Видео",
 	"call_room_ready": "Готово",
+	"pool_separation": "Разделять в группах по",
+	"pool_separation_auto": "Автоматически (источник рейтинга)",
 	"barrage_bye_heading": "Перебой за освобождение от предварительного тура",
 	"barrage_bye_intro": "Все проходят дальше. Бои до 5 уколов определят, кто пропустит предварительный тур. Прямых мест в основной таблице: {value1}.",
 	"barrage_bye_resolved": "Сразу в основную таблицу: {value1}.",

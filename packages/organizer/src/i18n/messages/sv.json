@@ -1457,6 +1457,8 @@
 	"call_room_col_fencers": "Fäktare",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Klar",
+	"pool_separation": "Separera i pouler efter",
+	"pool_separation_auto": "Automatiskt (rankningskälla)",
 	"barrage_bye_heading": "Särfäktning om friplats",
 	"barrage_bye_intro": "Alla går vidare. Fäkta till 5 stötar för att avgöra vilka som slipper förkvalet. Direktplatser i huvudtablån: {value1}.",
 	"barrage_bye_resolved": "Direkt till huvudtablån: {value1}.",

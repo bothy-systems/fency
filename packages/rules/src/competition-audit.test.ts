@@ -4,6 +4,16 @@ import { liveBarrageView } from './live-view.ts';
 import { boutsFor } from './bouts-for.ts';
 import {
 	FORMAT_PRESETS,
+	LOCAL_RULES,
+	put,
+	drawBasis,
+	eventRegulations,
+	formatWrite,
+	get,
+	matchingPreset,
+	plan,
+	separateByNation,
+	type Round,
 	fencers,
 	keys,
 	score,
@@ -197,4 +207,81 @@ test('o.73.3: a Grand Prix tie spanning places 16–20 survives both cuts and ex
 	assert.match(xml, /NbQualifiesParIndice="20"/);
 	assert.match(xml, /RangInitial="20" RangFinal="16" Statut="Q"/);
 	assert.match(xml, /RangInitial="16" RangFinal="20" Statut="Q"/);
+});
+
+test('one format supports different policies, independently of class, ranking source or preset', () => {
+	const { desk, pool } = exemptionPools('fie_grand_prix', 5);
+	const list = plan(desk.read(), event);
+	const gp = FORMAT_PRESETS.find((p) => p.id === 'fie_grand_prix')!;
+	assert.ok(gp.regulations);
+	desk.write(...formatWrite(event, list, gp.regulations));
+	assert.equal(
+		matchingPreset(plan(desk.read(), event), eventRegulations(desk.read(), event)),
+		gp.id
+	);
+	assert.equal(separateByNation(desk.read(), event), true);
+	assert.equal(pool().barrage?.spots, 1);
+	desk.write(...put('rankings', event, ['fie']));
+	desk.write(
+		...formatWrite(event, list, { ...gp.regulations, poolSeparation: 'club', bypassTie: 'lot' })
+	);
+	assert.deepEqual(plan(desk.read(), event), list);
+	assert.equal(separateByNation(desk.read(), event), false);
+	assert.equal(pool().barrage, null);
+	assert.equal(matchingPreset(list, eventRegulations(desk.read(), event)), null);
+	// A local preliminary round can use the same decision at an arbitrary boundary.
+	const custom: Round[] = [
+		{ kind: 'pools', hits: 5 },
+		{ kind: 'de', hits: 10, third: false, to: 8, bypass: 3 },
+		{ kind: 'de', hits: 10, third: false }
+	];
+	desk.write(...formatWrite(event, custom, { ...LOCAL_RULES, bypassTie: 'barrage' }));
+	assert.equal(pool().barrage?.spots, 3);
+	desk.write(...formatWrite(event, custom));
+	assert.equal(pool().barrage, null);
+});
+
+test('o.82.4.b: saved pre-lot places, attendance and policy survive log replay and later changes', () => {
+	const { desk } = exemptionPools('fie_world_cup', 5);
+	const field = fencers(desk.read(), event);
+	field[0]!.rank = 1;
+	field[1]!.rank = 1;
+	field[2]!.present = false;
+	const sources = ['fie'];
+	const rounds: Round[] = [{ kind: 'de', hits: 15, third: false }];
+	desk.write(...formatWrite(event, rounds));
+	const basis = drawBasis(desk.read(), event, 'Senior', field, sources, []);
+	const entry = desk.write(keys.tableau(event, 1), {
+		id: 't',
+		pools: '',
+		seeds: [field[1]!.id, field[0]!.id],
+		basis
+	});
+	sources[0] = 'local';
+	field[0]!.rank = 42;
+	const restored = new Log('second', [JSON.parse(JSON.stringify(entry))]);
+	const original = get(restored.read(), 'tableau', event, 1)!.basis!;
+	assert.deepEqual(
+		original.field.slice(0, 3).map((f) => f.place),
+		[1, 1, null]
+	);
+	assert.equal(original.field[2]?.present, false);
+	assert.equal(original.field[0]?.ranks[0], 1);
+	assert.deepEqual(original.rankingSources, ['fie']);
+	assert.equal(original.byNation, true);
+	assert.equal(original.category, 'Senior');
+	assert.equal(original.regulations.edition, '1');
+	assert.equal('dob' in original.field[0]!, false);
+});
+
+test('a frozen pool policy decides a bye after a conflicting live format edit', () => {
+	const { desk, pool } = exemptionPools('fie_world_cup', 5);
+	const before = desk.read();
+	const rules = eventRegulations(before, event);
+	assert.equal(rules.bypassTie, 'barrage');
+	const basis = drawBasis(before, event, 'Senior', fencers(before, event), [], []);
+	desk.write(keys.pools(event, 1), { ...get(before, 'pools', event, 1), basis });
+	desk.write(...formatWrite(event, plan(before, event)));
+	assert.equal(eventRegulations(desk.read(), event).bypassTie, 'lot');
+	assert.equal(pool().barrage?.spots, 1);
 });

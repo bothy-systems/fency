@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Fechter",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Bereit",
+	"pool_separation": "In den Runden trennen nach",
+	"pool_separation_auto": "Automatisch (Ranglistenquelle)",
 	"barrage_bye_heading": "Stichkampf um ein Freilos",
 	"barrage_bye_intro": "Alle sind qualifiziert. Der Stichkampf auf 5 Treffer entscheidet, wer die Vorrunde überspringt. Direkte Plätze im Haupttableau: {value1}.",
 	"barrage_bye_resolved": "Direkt im Haupttableau: {value1}.",

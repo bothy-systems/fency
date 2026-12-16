@@ -4,6 +4,8 @@ import { kindOf, readAs, type State } from '@fency/rules/kept';
 import type { useI18n } from '../i18n/index.ts';
 import {
 	arrange,
+	formatWrite,
+	type DrawBasis,
 	written,
 	deriveFromStage,
 	exemptCount,
@@ -364,7 +366,7 @@ export function derivedWrites(
 			put('fencer', childId, id, details),
 			put('present', childId, id, true)
 		]),
-		put('rounds', childId, [{ kind: 'de', hits: 15, third: false }]),
+		formatWrite(childId, [{ kind: 'de', hits: 15, third: false }]),
 		put('source', childId, {
 			event: parentEvent,
 			stage: stage.stage,
@@ -583,7 +585,7 @@ export function poolDrawWrites(opts: {
 	sourceOrder: string[];
 	seeding?: SeedingConfig;
 	split: (count: number, round: number) => { sizes: number[] | undefined };
-	byNation: boolean;
+	basis: DrawBasis;
 	wheelchair: boolean;
 	shuffle?: boolean;
 }): [string, unknown][] | null {
@@ -604,7 +606,7 @@ export function poolDrawWrites(opts: {
 		),
 		sizes,
 		!!opts.stage.before,
-		opts.byNation,
+		opts.basis.byNation,
 		!!opts.stage.spec.banded
 	);
 	// Draw o.68.3 sheet positions within each assigned pool, separately from o.68.1
@@ -626,6 +628,7 @@ export function poolDrawWrites(opts: {
 		: arranged;
 	const draw = put('pools', opts.event, opts.stage.ordinal, {
 		id: opts.drawId,
+		basis: opts.basis,
 		sizes,
 		order,
 		after: opts.stage.before?.draw,
@@ -651,6 +654,7 @@ export function poolDrawWrites(opts: {
 export function tableauMakeWrite(opts: {
 	event: string;
 	stage: DeStage;
+	basis: DrawBasis;
 	tableId: string;
 	present: Fencer[];
 	exemptNow: string[];
@@ -673,6 +677,7 @@ export function tableauMakeWrite(opts: {
 	const savedExempt = opts.stage.spec.exempt ? joining : exempt;
 	return put('tableau', opts.event, opts.stage.ordinal, {
 		id: opts.tableId,
+		basis: opts.basis,
 		pools: opts.stage.before?.draw ?? '',
 		seeds,
 		third: opts.stage.spec.third,

@@ -1504,6 +1504,8 @@
 	"call_room_col_fencers": "Zawodnicy",
 	"call_room_video_badge": "Wideo",
 	"call_room_ready": "Gotowe",
+	"pool_separation": "Rozdzielaj w grupach według",
+	"pool_separation_auto": "Automatycznie (źródło rankingu)",
 	"barrage_bye_heading": "Baraż o zwolnienie",
 	"barrage_bye_intro": "Wszyscy awansują. Walki do 5 trafień rozstrzygną, kto pominie rundę wstępną. Liczba bezpośrednich miejsc w turnieju głównym: {value1}.",
 	"barrage_bye_resolved": "Bezpośredni awans do turnieju głównego: {value1}.",

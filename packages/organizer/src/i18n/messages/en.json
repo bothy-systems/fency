@@ -1459,6 +1459,8 @@
 	"call_room_col_fencers": "Fencers",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Ready",
+	"pool_separation": "Separate pools by",
+	"pool_separation_auto": "Automatic (ranking source)",
 	"barrage_bye_heading": "Barrage for a bye",
 	"barrage_bye_intro": "All tied fencers advance. Fence to 5 hits to decide who skips the preliminary round. Direct places available: {value1}.",
 	"barrage_bye_resolved": "Straight to the main draw: {value1}.",

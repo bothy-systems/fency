@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Miekkailijat",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Valmis",
+	"pool_separation": "Erota erissä perusteella",
+	"pool_separation_auto": "Automaattinen (rankinglähde)",
 	"barrage_bye_heading": "Uusinta vapaapaikasta",
 	"barrage_bye_intro": "Kaikki jatkavat. Viiden osuman ottelut ratkaisevat, ketkä ohittavat karsintakierroksen. Suoria paikkoja pääkaavioon: {value1}.",
 	"barrage_bye_resolved": "Suoraan pääkaavioon: {value1}.",

@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Fektere",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Klar",
+	"pool_separation": "Skill i puljene etter",
+	"pool_separation_auto": "Automatisk (rankingkilde)",
 	"barrage_bye_heading": "Omfekting om friplass",
 	"barrage_bye_intro": "Alle går videre. Fekt til 5 treff for å avgjøre hvem som slipper innledende runde. Direkteplasser i hovedtablået: {value1}.",
 	"barrage_bye_resolved": "Direkte til hovedtablået: {value1}.",

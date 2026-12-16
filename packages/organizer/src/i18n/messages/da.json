@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Fægtere",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Klar",
+	"pool_separation": "Adskil i puljer efter",
+	"pool_separation_auto": "Automatisk (ranglistekilde)",
 	"barrage_bye_heading": "Omfægtning om friplads",
 	"barrage_bye_intro": "Alle går videre. Fægt til 5 træffere for at afgøre, hvem der springer den indledende runde over. Direkte pladser i hovedturneringen: {value1}.",
 	"barrage_bye_resolved": "Direkte til hovedturneringen: {value1}.",

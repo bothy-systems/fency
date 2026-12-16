@@ -53,6 +53,8 @@ import {
 	PLACES,
 	put,
 	readAs,
+	type Regulations,
+	type DrawBasis,
 	type Details,
 	type EntryGender,
 	type Place,
@@ -84,6 +86,8 @@ export {
 	readAs,
 	type AssistantReferee,
 	type AssistantRole,
+	type Regulations,
+	type DrawBasis,
 	type Details,
 	type EntryGender,
 	type EventSource,
@@ -692,8 +696,116 @@ export type FormatPresetId =
 	| 'pools_only'
 	| 'de_only';
 
+/** A club may use international rankings without adopting the international format. */
+export const LOCAL_RULES: Readonly<Regulations> = Object.freeze({
+	version: '1',
+	authority: 'local',
+	edition: '1',
+	competitionClass: 'open',
+	poolSeparation: 'ranking',
+	bypassTie: 'lot'
+});
+
+// Organisation Rules, August 2026, o.68.2 and o.86.2. The format supplies
+// the number of byes. This policy only decides how a tie there is settled.
+const seniorRules = (competitionClass: string): Regulations => ({
+	version: '1',
+	authority: 'FIE',
+	edition: '2026-08',
+	competitionClass,
+	poolSeparation: 'nation',
+	bypassTie: 'barrage'
+});
+
+/** Persist format and policy atomically. A caller can supply its own combination. */
+export function formatWrite(
+	event: string,
+	rounds: Round[],
+	regulations: Regulations = LOCAL_RULES
+) {
+	return put(
+		'rounds',
+		event,
+		runnable(rounds).map((round, index) =>
+			index === 0 ? { ...round, regulations: { ...regulations } } : round
+		)
+	);
+}
+
+/** Missing metadata identifies old files, never a preset inferred from a display label. */
+export function eventRegulations(state: State, event: string, poolOrdinal?: number): Regulations {
+	const saved = get(state, 'rounds', event)?.[0]?.regulations;
+	if (saved) return saved;
+	// Legacy 0.1.492 and earlier inferred this rule from the Formula A geometry.
+	const list = plan(state, event);
+	let ordinal = 0;
+	const legacy = list.some((round, i) => {
+		if (round.kind !== 'pools') return false;
+		ordinal++;
+		if ((poolOrdinal !== undefined && ordinal !== poolOrdinal) || round.hits !== 5) return false;
+		const next = i + (list[i + 1]?.kind === 'cut' ? 2 : 1);
+		const prelim = list[next],
+			main = list[next + 1];
+		return (
+			prelim?.kind === 'de' &&
+			prelim.to === 32 &&
+			prelim.bypass === 16 &&
+			main?.kind === 'de' &&
+			main.exempt === 16 &&
+			main.fieBands
+		);
+	});
+	return legacy
+		? { ...LOCAL_RULES, competitionClass: 'legacy', bypassTie: 'barrage' }
+		: { ...LOCAL_RULES };
+}
+
+export function separatesNations(rules: Regulations, sources: readonly string[]) {
+	return (
+		rules.poolSeparation === 'nation' ||
+		(rules.poolSeparation === 'ranking' && sources[0] === 'fie')
+	);
+}
+
+/** Capture only decision inputs. No names, birth dates or membership numbers. */
+export function drawBasis(
+	state: State,
+	event: string,
+	category: string,
+	field: Fencer[],
+	rankingSources: string[],
+	sourceOrder: string[],
+	before: StageHandoff | null = null,
+	poolOrdinal?: number
+): DrawBasis {
+	const regulations = eventRegulations(state, event, poolOrdinal);
+	const config = get(state, 'seeding', event);
+	const preLot = before
+		? new Map([...before.ranking, ...before.bypassed].map((line) => [line.id, line.place]))
+		: preSeeds(
+				field.filter((f) => f.present),
+				sourceOrder,
+				config
+			);
+	return {
+		regulations,
+		category,
+		rankingSources: [...rankingSources],
+		sourceOrder: [...sourceOrder],
+		byNation: separatesNations(regulations, rankingSources),
+		...config,
+		field: field.map((f) => ({
+			id: f.id,
+			present: f.present,
+			place: preLot.get(f.id) ?? null,
+			ranks: PLACES.map((key) => f[key] ?? null)
+		}))
+	};
+}
+
 export type FormatPreset = {
 	id: FormatPresetId;
+	regulations?: Regulations;
 	rounds: Round[];
 	/** Optional IOC country code when a preset is national-specific (e.g. GBR). */
 	country?: string;
@@ -723,6 +835,7 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 	},
 	{
 		id: 'fie_world_cup',
+		regulations: seniorRules('world_cup'),
 		rounds: [
 			// FIE o.86.1 allows a 20–30% World Cup cut. Default to 25%.
 			{ kind: 'pools', hits: 5 },
@@ -733,6 +846,7 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 	},
 	{
 		id: 'fie_grand_prix',
+		regulations: seniorRules('grand_prix'),
 		rounds: [
 			// FIE o.86.1 requires a 30% Grand Prix cut. The o.86.2–3 bypass and
 			// preliminary table and o.87.2 exempt seeds follow the World Cup format.
@@ -797,10 +911,15 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 const sameRound = (a: Round, b: Round): boolean => {
 	if (a.kind !== b.kind) return false;
 	if (a.kind === 'cut' && b.kind === 'cut')
-		return a.keep === b.keep && Boolean(a.percent) === Boolean(b.percent);
+		return (
+			a.keep === b.keep &&
+			Boolean(a.percent) === Boolean(b.percent) &&
+			Boolean(a.barrage) === Boolean(b.barrage)
+		);
 	if (a.kind === 'pools' && b.kind === 'pools')
 		return (
 			a.hits === b.hits &&
+			Boolean(a.wheelchair) === Boolean(b.wheelchair) &&
 			Boolean(a.alone) === Boolean(b.alone) &&
 			Boolean(a.banded) === Boolean(b.banded) &&
 			(a.exempt ?? 0) === (b.exempt ?? 0)
@@ -809,6 +928,9 @@ const sameRound = (a: Round, b: Round): boolean => {
 		return (
 			a.hits === b.hits &&
 			a.third === b.third &&
+			a.videoFrom === b.videoFrom &&
+			a.callRoomFrom === b.callRoomFrom &&
+			a.callRoomMinutes === b.callRoomMinutes &&
 			a.to === b.to &&
 			a.repechage === b.repechage &&
 			a.placement === b.placement &&
@@ -820,9 +942,19 @@ const sameRound = (a: Round, b: Round): boolean => {
 };
 
 /** Which built-in preset matches `list` exactly, or `null` if it's a custom format. */
-export function matchingPreset(list: Round[]): FormatPresetId | null {
+export function matchingPreset(list: Round[], regulations?: Regulations): FormatPresetId | null {
 	const current = runnable(list);
 	for (const preset of FORMAT_PRESETS) {
+		const policy = preset.regulations ?? LOCAL_RULES;
+		if (
+			regulations &&
+			(regulations.authority !== policy.authority ||
+				regulations.edition !== policy.edition ||
+				regulations.competitionClass !== policy.competitionClass ||
+				regulations.poolSeparation !== policy.poolSeparation ||
+				regulations.bypassTie !== policy.bypassTie)
+		)
+			continue;
 		const target = runnable(preset.rounds);
 		if (
 			current.length === target.length &&
@@ -1002,7 +1134,7 @@ export const nationKey = (nation: string) => nation.trim().toUpperCase();
 
 /** Whether an event separates pools by nation ahead of club (FIE o.68.2): FIE-seeded events. */
 export const separateByNation = (state: State, event: string) =>
-	get(state, 'rankings', event)?.[0] === 'fie';
+	separatesNations(eventRegulations(state, event), get(state, 'rankings', event) ?? []);
 
 export type Card = Kept<'card'>;
 
@@ -1172,11 +1304,10 @@ export const arrange = (
 function drawnRound(
 	state: State,
 	event: string,
-	round: number,
+	draw: Kept<'pools'> | undefined,
 	spec: Extract<Round, { kind: 'pools' }>,
 	before: StageHandoff | null
 ) {
-	const draw = get(state, 'pools', event, round);
 	if (!draw) return null;
 	// A later stage belongs to the draw or tableau it was seeded from: redo that and this is gone.
 	if (before && draw.after !== before.draw) return null;
@@ -1188,7 +1319,7 @@ function drawnRound(
 	// A fencer removed since the draw leaves the sizes wrong: the draw is stale, and is made again.
 	if (seeded.length !== draw.sizes.reduce((sum, size) => sum + size, 0)) return null;
 	const byId = new Map(seeded.map((fencer) => [fencer.id, fencer]));
-	const byNation = separateByNation(state, event);
+	const byNation = draw.basis?.byNation ?? separateByNation(state, event);
 	// The pools as they were made. A change to how pools are composed mustn't move anyone in an
 	// event already drawn, so they're kept with the draw, and only an older draw is composed here.
 	const composed = draw.made ?? arrange(seeded, draw.sizes, !!before, byNation, !!spec.banded);
@@ -2480,9 +2611,10 @@ function poolBarrage(
 	event: string,
 	drawn: DrawnPools,
 	cut: Extract<Round, { kind: 'cut' }> | null,
-	exemption = false,
+	bypassPlaces = 0,
 	alreadyDrawn = false
 ): BarrageState | null {
+	const exemption = bypassPlaces > 0;
 	if (
 		(!exemption && (!cut?.barrage || cut.keep === null)) ||
 		drawn.bouts === 0 ||
@@ -2491,7 +2623,7 @@ function poolBarrage(
 		return null;
 	// o.86.2 separates the final exemption, not the ordinary o.73.3 cut.
 	// Unlike the o.85.4 lot this uses the ranking after pools.
-	const keep = exemption ? 16 : cutKeep(cut, drawn.ranking.length);
+	const keep = exemption ? bypassPlaces : cutKeep(cut, drawn.ranking.length);
 	const need = barrageNeeded(drawn.ranking, keep);
 	if (!need) return null;
 	const barrageDraw = exemption ? `exemption-${drawn.draw}` : `barrage-${drawn.draw}`;
@@ -2674,30 +2806,29 @@ export function stages(state: State, event: string): EventStage[] {
 			poolOrdinal++;
 			const next = list[index + 1];
 			const cut = next?.kind === 'cut' ? next : null;
+			const savedPools = get(state, 'pools', event, poolOrdinal);
 			const drawn =
 				stageNumber === 1 || upstream
-					? drawnRound(state, event, poolOrdinal, round, upstream)
+					? drawnRound(state, event, savedPools, round, upstream)
 					: null;
 			const prelim = list[index + (cut ? 2 : 1)];
-			const main = list[index + (cut ? 3 : 2)];
+			const rules = savedPools?.basis?.regulations ?? eventRegulations(state, event, poolOrdinal);
+			const bypass = prelim?.kind === 'de' ? (prelim.bypass ?? 0) : 0;
 			const exemption =
 				drawn &&
-				round.hits === 5 &&
+				bypass &&
 				!cut?.barrage &&
-				prelim?.kind === 'de' &&
-				prelim.to === 32 &&
-				prelim.bypass === 16 &&
-				main?.kind === 'de' &&
-				main.exempt === 16 &&
-				main.fieBands &&
-				promoted(drawn.ranking, cutKeep(cut, drawn.ranking.length)).length > 16;
+				rules.bypassTie === 'barrage' &&
+				promoted(drawn.ranking, cutKeep(cut, drawn.ranking.length)).length > bypass
+					? bypass
+					: 0;
 			const barrage = drawn
 				? poolBarrage(
 						state,
 						event,
 						drawn,
 						cut,
-						!!exemption,
+						exemption,
 						!!exemption && get(state, 'tableau', event, deOrdinal + 1)?.pools === drawn.draw
 					)
 				: null;

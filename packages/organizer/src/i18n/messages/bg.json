@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Фехтовачи",
 	"call_room_video_badge": "Видео",
 	"call_room_ready": "Готов",
+	"pool_separation": "Разделяне в групите по",
+	"pool_separation_auto": "Автоматично (източник на класирането)",
 	"barrage_bye_heading": "Пребой за освобождаване",
 	"barrage_bye_intro": "Всички продължават. Боевете до 5 туша решават кой ще пропусне предварителния кръг. Директни места в основната таблица: {value1}.",
 	"barrage_bye_resolved": "Директно в основната таблица: {value1}.",

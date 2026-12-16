@@ -4,7 +4,7 @@
 // is (./laptop.ts), under this device's name rather than an account's. Signing in takes them to
 // fency.events (claimLocal) to sync across devices and publish.
 import { localDay } from './competition-start.ts';
-import { DEFAULT_TEN_TOUCH_ROUNDS, put } from '@fency/rules/competition';
+import { DEFAULT_TEN_TOUCH_ROUNDS, formatWrite } from '@fency/rules/competition';
 import { readDetails } from '@fency/rules/details';
 import { randomId } from '@fency/rules/id';
 import { Log } from '@fency/rules/log';
@@ -326,12 +326,12 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		if (added.participants === 'team') {
 			const store = await open(`competition-${competition.id}`);
 			const localLog = new Log(`${LOCAL}.init`, await store.all());
-			const [key, value] = put('rounds', added.id, DEFAULT_TEAM_ROUNDS);
+			const [key, value] = formatWrite(added.id, DEFAULT_TEAM_ROUNDS);
 			await store.add([localLog.write(key, value)]);
 		} else if (added.format === 'standard' && isTenTouchCategory(added.category)) {
 			const store = await open(`competition-${competition.id}`);
 			const localLog = new Log(`${LOCAL}.init`, await store.all());
-			const [key, value] = put('rounds', added.id, DEFAULT_TEN_TOUCH_ROUNDS);
+			const [key, value] = formatWrite(added.id, DEFAULT_TEN_TOUCH_ROUNDS);
 			await store.add([localLog.write(key, value)]);
 		}
 		return answer({ done: 'added', id: added.id });

@@ -9,7 +9,10 @@ import {
 	keys,
 	plan,
 	put,
-	runnable,
+	eventRegulations,
+	formatWrite,
+	drawBasis,
+	type Regulations,
 	score,
 	sourceStatus,
 	stages,
@@ -224,7 +227,20 @@ export function createEventController(
 	const poolPistes = (stage: PoolStage): 1 | 2 =>
 		pistesPerPool[stage.ordinal] ?? (stage.spec.wheelchair || seated ? 2 : 1);
 	const split = (count: number, round: number) => splitPoolSizes(count, round, chosen);
-	const reshape = (next: Round[]): Promise<void> => write([put('rounds', eventId, runnable(next))]);
+	const regulations = $derived(eventRegulations(session.log, eventId));
+	const reshape = (next: Round[], policy: Regulations = regulations): Promise<void> =>
+		write([formatWrite(eventId, next, policy)]);
+	const basis = (stage: EventStage) =>
+		drawBasis(
+			session.log,
+			eventId,
+			data.event.category,
+			entered,
+			rankings,
+			sourceOrder,
+			stage.before,
+			stage.kind === 'pools' ? stage.ordinal : undefined
+		);
 	const share = (wanting: Place[], what: 'referees' | 'pistes' = 'referees'): void => {
 		const writes = (
 			what === 'pistes'
@@ -258,7 +274,7 @@ export function createEventController(
 			sourceOrder,
 			seeding,
 			split,
-			byNation: rankings[0] === 'fie',
+			basis: basis(stage),
 			wheelchair: poolPistes(stage) === 2,
 			shuffle
 		});
@@ -282,6 +298,7 @@ export function createEventController(
 				event: eventId,
 				stage,
 				tableId: newId(),
+				basis: basis(stage),
 				present,
 				exemptNow,
 				sourceOrder,
@@ -408,6 +425,9 @@ export function createEventController(
 		},
 		get parentEvent() {
 			return parentEvent;
+		},
+		get regulations() {
+			return regulations;
 		},
 		get list() {
 			return list;

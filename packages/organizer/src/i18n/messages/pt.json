@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Atiradores",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Pronto",
+	"pool_separation": "Separar nas poules por",
+	"pool_separation_auto": "Automático (fonte da classificação)",
 	"barrage_bye_heading": "Desempate para a isenção",
 	"barrage_bye_intro": "Todos passam. O desempate a 5 toques decide quem salta a fase preliminar. Vagas diretas no quadro principal: {value1}.",
 	"barrage_bye_resolved": "Acesso direto ao quadro principal: {value1}.",

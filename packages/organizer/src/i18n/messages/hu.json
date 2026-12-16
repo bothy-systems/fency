@@ -1445,6 +1445,8 @@
 	"call_room_col_fencers": "Vivok",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Kesz",
+	"pool_separation": "Szétválasztás a csoportokban",
+	"pool_separation_auto": "Automatikus (ranglista forrása)",
 	"barrage_bye_heading": "Szétvívás a kiemelésért",
 	"barrage_bye_intro": "Mindenki továbbjut. Az 5 találatos szétvívás dönti el, ki hagyhatja ki a selejtezőt. Közvetlen főtáblás helyek száma: {value1}.",
 	"barrage_bye_resolved": "Közvetlenül a főtáblára jut: {value1}.",

@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Tiradores",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Listo",
+	"pool_separation": "Separar en las poules por",
+	"pool_separation_auto": "Automático (fuente de la clasificación)",
 	"barrage_bye_heading": "Desempate por la exención",
 	"barrage_bye_intro": "Todos pasan. Los asaltos a 5 tocados deciden quién se salta la ronda preliminar. Plazas directas en el cuadro principal: {value1}.",
 	"barrage_bye_resolved": "Pasan directamente al cuadro principal: {value1}.",

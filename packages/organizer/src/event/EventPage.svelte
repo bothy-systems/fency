@@ -360,6 +360,7 @@
 	{:else}
 		<section aria-labelledby="format" class:away={ctrl.away('format')}>
 			<Format
+				regulations={ctrl.regulations}
 				list={ctrl.list}
 				eventStages={ctrl.eventStages}
 				team={ctrl.isTeam}

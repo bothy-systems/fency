@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Atleti",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Pronto",
+	"pool_separation": "Separazione nei gironi per",
+	"pool_separation_auto": "Automatico (fonte del ranking)",
 	"barrage_bye_heading": "Spareggio per l’esenzione",
 	"barrage_bye_intro": "Tutti passano. Lo spareggio a 5 stoccate decide chi salta il turno preliminare. Posti diretti nel tabellone principale: {value1}.",
 	"barrage_bye_resolved": "Accesso diretto al tabellone principale: {value1}.",

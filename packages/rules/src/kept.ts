@@ -522,6 +522,48 @@ const leagueConfigReader = shape(
 	{}
 );
 
+// Profiles describe provenance. Only the properties below determine behaviour.
+// Persist the resolved values, so a later edition cannot change a saved event.
+const regulationReader = shape(
+	{
+		version: either('1'),
+		authority: text,
+		edition: text,
+		competitionClass: text,
+		poolSeparation: either('club', 'nation', 'ranking'),
+		bypassTie: either('lot', 'barrage')
+	},
+	{}
+);
+export type Regulations = Read<typeof regulationReader>;
+
+// Keep the rounds array compatible with older clients. Carry the event policy
+// once on the first item on the wire, in the same undo/sync unit as the format.
+// plan() projects only rounds. No stage owns or inherits this metadata.
+const storedRound: Reader<Round & { regulations?: Regulations }> = (value) => {
+	const round = oneRound(value);
+	if (!round) return undefined;
+	const regulations = regulationReader(fields(value)?.regulations);
+	return regulations ? { ...round, regulations } : round;
+};
+
+// o.82.4.b needs the ranking before lots. Keep equal places equal and store
+// admission to the draw separately from points or licence eligibility.
+const drawBasis = shape(
+	{
+		regulations: regulationReader,
+		category: text,
+		byNation: flag,
+		rankingSources: list(text),
+		field: list(
+			shape({ id: text, present: flag, place: orNull(count), ranks: list(orNull(count)) }, {})
+		),
+		sourceOrder: list(text)
+	},
+	{ order: text, protect: count }
+);
+export type DrawBasis = Read<typeof drawBasis>;
+
 /**
  * The log's keys by kind: `key` is where one sits (after `event/<event>/`), and `read` the shape
  * of what it keeps. Setting a key to null takes back what it kept.
@@ -536,7 +578,7 @@ const KINDS = {
 		key: () => 'targets',
 		read: shape({}, { pool: count, de: count, rounds: list(count) })
 	},
-	rounds: { key: () => 'rounds', read: list(oneRound) },
+	rounds: { key: () => 'rounds', read: list(storedRound) },
 	/**
 	 * Which rankings seed the event, in order (rankings.ts's sources): a fencer's `rank` is their
 	 * place in the first, `second` in the next, and so on.
@@ -567,6 +609,7 @@ const KINDS = {
 		read: shape(
 			{ sizes: list(count), order: list(text) },
 			{
+				basis: drawBasis,
 				id: text,
 				after: text,
 				made: shape(
@@ -612,6 +655,7 @@ const KINDS = {
 		read: shape(
 			{ id: text, pools: text, seeds: list(text) },
 			{
+				basis: drawBasis,
 				third: flag,
 				placement: count,
 				repechage: count,

@@ -1456,6 +1456,8 @@
 	"call_room_col_fencers": "Schermers",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Klaar",
+	"pool_separation": "In poules scheiden op",
+	"pool_separation_auto": "Automatisch (ranglijstbron)",
 	"barrage_bye_heading": "Barrage om vrijstelling",
 	"barrage_bye_intro": "Iedereen gaat door. De barrage tot 5 treffers bepaalt wie de voorronde overslaat. Directe plaatsen in het hoofdschema: {value1}.",
 	"barrage_bye_resolved": "Direct in het hoofdschema: {value1}.",

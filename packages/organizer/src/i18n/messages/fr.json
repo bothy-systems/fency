@@ -1457,6 +1457,8 @@
 	"call_room_col_fencers": "Tireurs",
 	"call_room_video_badge": "Video",
 	"call_room_ready": "Pret",
+	"pool_separation": "Séparer en poules par",
+	"pool_separation_auto": "Automatique (source du classement)",
 	"barrage_bye_heading": "Barrage pour l’exemption",
 	"barrage_bye_intro": "Tous les tireurs sont qualifiés. Barrage en 5 touches pour éviter le tour préliminaire. Places directes dans le tableau principal : {value1}.",
 	"barrage_bye_resolved": "Accès direct au tableau principal : {value1}.",

@@ -1433,6 +1433,8 @@
 	"call_room_col_fencers": "選手",
 	"call_room_video_badge": "ビデオ",
 	"call_room_ready": "完了",
+	"pool_separation": "プール分けの基準",
+	"pool_separation_auto": "自動（ランキングの出典）",
 	"barrage_bye_heading": "予選免除を決める決定戦",
 	"barrage_bye_intro": "全員が進出します。５本勝負で予選トーナメントの免除者を決めます。本戦への直接進出枠は{value1}です。",
 	"barrage_bye_resolved": "本戦に直接進出する選手：{value1}。",

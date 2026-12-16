@@ -4,6 +4,8 @@
 	const { t } = useI18n();
 	import {
 		FORMAT_PRESETS,
+		LOCAL_RULES,
+		type Regulations,
 		matchingPreset,
 		type FormatPresetId,
 		type Round
@@ -12,19 +14,21 @@
 
 	let {
 		list,
+		regulations,
 		disabled,
 		team = false,
 		country = '',
 		apply
 	}: {
 		list: Round[];
+		regulations: Regulations;
 		disabled: boolean;
 		team?: boolean;
 		country?: string;
-		apply: (next: Round[]) => unknown;
+		apply: (next: Round[], policy: Regulations) => unknown;
 	} = $props();
 
-	const activePreset = $derived(matchingPreset(list));
+	const activePreset = $derived(matchingPreset(list, regulations));
 	const activeTeamPreset = $derived(
 		team
 			? (TEAM_FORMAT_PRESETS.find((p) => JSON.stringify(p.rounds) === JSON.stringify(list))?.id ??
@@ -139,7 +143,11 @@
 					class:active
 					aria-pressed={active}
 					{disabled}
-					onclick={() => apply(preset.rounds.map((r) => ({ ...r })))}
+					onclick={() =>
+						apply(
+							preset.rounds.map((r) => ({ ...r })),
+							LOCAL_RULES
+						)}
 				>
 					<strong>{preset.label}</strong>
 					<span
@@ -165,7 +173,7 @@
 					class:active
 					aria-pressed={active}
 					{disabled}
-					onclick={() => apply(preset.rounds)}
+					onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
 				>
 					<strong>{copy.name}</strong>
 					<span>{copy.flow}</span>
@@ -190,7 +198,7 @@
 						class:active
 						aria-pressed={active}
 						{disabled}
-						onclick={() => apply(preset.rounds)}
+						onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
 					>
 						<strong>{copy.name}</strong>
 						<span>{copy.flow}</span>

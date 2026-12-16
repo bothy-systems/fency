@@ -1431,6 +1431,8 @@
 	"call_room_col_fencers": "选手",
 	"call_room_video_badge": "录像",
 	"call_room_ready": "就绪",
+	"pool_separation": "分组回避依据",
+	"pool_separation_auto": "自动（排名来源）",
 	"barrage_bye_heading": "免赛资格附加赛",
 	"barrage_bye_intro": "所有人均已晋级。通过5剑制附加赛决定谁可免打预赛。直接进入正赛的名额为{value1}个。",
 	"barrage_bye_resolved": "直接进入正赛：{value1}。",
