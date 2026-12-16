@@ -240,9 +240,11 @@
 							<h2 id="account-title">{t('local_only')}</h2>
 							<p>{t('local_competition_help')}</p>
 							{#if organizer.signIn}
-								<button class="button" onclick={organizer.signIn}>{t('local_sign_in')}</button>
+								<button class="button quiet small" onclick={organizer.signIn}
+									>{t('local_sign_in')}</button
+								>
 							{:else}
-								<a class="button" href={pagePath('/sign-in?next=/competitions')}
+								<a class="button quiet small" href={pagePath('/sign-in?next=/competitions')}
 									>{t('local_sign_in')}</a
 								>
 							{/if}
@@ -354,6 +356,16 @@
 {/if}
 
 <style>
+	.meta-bar .intro,
+	#account p {
+		font-size: var(--text-sm);
+		color: var(--ink-soft);
+	}
+	#account h2 {
+		font-size: var(--text);
+		margin-bottom: var(--space-1);
+	}
+
 	#add-event {
 		scroll-margin-block-start: 10rem;
 	}

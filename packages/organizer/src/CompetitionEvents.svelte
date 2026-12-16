@@ -183,18 +183,20 @@
 				<div class="event-info">
 					<span class="event-title-row">
 						<WeaponIcon weapon={event.weapon} size={16} />
-						{#if event.uploaded}<strong>{title(event)}</strong>{:else}<a href={url}
-								><strong>{title(event)}</strong></a
-							>{/if}
-						{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
-								>{t('event_format_team_badge')}</span
-							>{/if}
-						{#if isSparringFormat(event.format)}<span class="mode-tag"
-								>{t('event_format_sparring')}</span
-							>{/if}
-						{#if event.mode === 'seated' && !isSeatedCategory(event.category)}<span class="mode-tag"
-								>{t('event_mode_seated')}</span
-							>{/if}
+						<span class="event-name"
+							>{#if event.uploaded}<strong>{title(event)}</strong>{:else}<a href={url}
+									><strong>{title(event)}</strong></a
+								>{/if}
+							{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
+									>{t('event_format_team_badge')}</span
+								>{/if}
+							{#if isSparringFormat(event.format)}<span class="mode-tag"
+									>{t('event_format_sparring')}</span
+								>{/if}
+							{#if event.mode === 'seated' && !isSeatedCategory(event.category)}<span
+									class="mode-tag">{t('event_mode_seated')}</span
+								>{/if}</span
+						>
 					</span>
 					{#if slot}
 						<button
@@ -227,7 +229,10 @@
 						>
 						{#each secondary as action (action.hash)}
 							<a class="slot" class:alert={action.alert} href={url + action.hash}
-								>{action.label}<span class="sr-only"> · {context}</span> →</a
+								>{action.label}<span class="sr-only"> · {context}</span><span
+									class="forward-arrow"
+									aria-hidden="true">→</span
+								></a
 							>
 						{/each}
 					</div>{:else}<small>{event.progress ? howFar(event.progress) : ''}</small>{/if}
@@ -311,11 +316,12 @@
 	.actions .slot {
 		margin: 0;
 		min-height: var(--target);
+		color: var(--ink-soft);
 		display: flex;
+		gap: var(--space-1);
 		align-items: center;
 	}
-	.slot.alert,
-	.task.alert {
+	.slot.alert {
 		color: var(--sun-ink);
 	}
 	.slot:hover {
@@ -366,6 +372,8 @@
 		color: var(--sun-ink);
 	}
 	.views span {
+		margin-inline-start: 0.25em;
+		font-weight: 400;
 		font-variant-numeric: tabular-nums;
 	}
 	ul {
@@ -374,7 +382,7 @@
 	li {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
-		align-items: center;
+		align-items: start;
 		gap: var(--space-1) var(--space-3);
 		padding-block: var(--space-2);
 		border-bottom: 1px solid var(--rule);
@@ -384,15 +392,26 @@
 		background: var(--sun-soft);
 		box-shadow: inset 3px 0 var(--sun-ink);
 	}
-	.event-title-row,
-	.task {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
+	.event-title-row strong {
+		font-size: var(--text-lg);
+		font-weight: 600;
+		line-height: 1.25;
+		letter-spacing: -0.015em;
 	}
 	.event-title-row {
+		display: grid;
+		grid-template-columns: 16px minmax(0, 1fr);
+		align-items: center;
+		column-gap: var(--space-2);
+		min-height: var(--target);
 		padding-inline-start: var(--space-2);
+	}
+	.event-name {
+		display: flex;
+		align-items: center;
 		flex-wrap: wrap;
+		gap: var(--space-1);
+		line-height: 1.25;
 	}
 	.event-title-row a {
 		color: var(--ink);
@@ -403,16 +422,23 @@
 		text-decoration: underline;
 	}
 	.task {
-		justify-content: flex-start;
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-weight: 600;
 		text-decoration: none;
 		font-size: var(--text-sm);
 		min-height: var(--target);
 	}
-	.urgent .task {
+	.urgent .task,
+	.task.alert {
 		color: var(--sun-ink);
 		font-weight: 700;
 	}
 	li small {
+		min-height: var(--target);
+		display: flex;
+		align-items: center;
 		color: var(--ink-soft);
 	}
 	.edit {
