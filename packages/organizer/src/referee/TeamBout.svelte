@@ -47,15 +47,19 @@
 		<div>
 			<p class="eyebrow">{title}</p>
 			<h1 class="tb-title">
-				{t('team_leg_of_9', { value1: ctrl.currentLeg, value2: ctrl.target })}
+				{t('team_leg_progress', {
+					value1: ctrl.currentLeg,
+					value2: ctrl.target,
+					value3: ctrl.legs
+				})}
 				<small>({ctrl.active.slots[0]}–{ctrl.active.slots[1]})</small>
 			</h1>
 		</div>
 		<button type="button" class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button>
 	</header>
 
-	<ol class="leg-strip" aria-label={t('team_col_leg')}>
-		{#each TEAM_LEGS as leg (leg)}
+	<ol class="leg-strip" style:--legs={ctrl.legs} aria-label={t('team_col_leg')}>
+		{#each TEAM_LEGS.slice(0, ctrl.legs) as leg (leg)}
 			{@const isDone = leg <= ctrl.completedLegs}
 			{@const isCurrent = leg === ctrl.currentLeg && ctrl.evaluation.status !== 'complete'}
 			<li class:done={isDone} class:now={isCurrent} aria-current={isCurrent ? 'step' : undefined}>
@@ -161,7 +165,7 @@
 		{/if}
 
 		<footer class="leg-actions">
-			{#if ctrl.currentLeg === 9 && ctrl.score[0] === ctrl.score[1] && !ctrl.overtime}
+			{#if ctrl.currentLeg === ctrl.legs && ctrl.score[0] === ctrl.score[1] && !ctrl.overtime}
 				<button type="button" class="button" onclick={ctrl.startOvertime}>
 					{t('team_start_overtime')}
 				</button>
@@ -173,30 +177,34 @@
 				<button type="button" class="button" onclick={() => ctrl.commitLeg('overtime_hit')}>
 					{t('team_finish_match')}
 				</button>
-			{:else if ctrl.atTarget && !(ctrl.currentLeg === 9 && ctrl.score[0] === ctrl.score[1])}
+			{:else if ctrl.atTarget && !(ctrl.currentLeg === ctrl.legs && ctrl.score[0] === ctrl.score[1])}
 				<button type="button" class="button" onclick={() => ctrl.commitLeg('target')}>
-					{ctrl.currentLeg === 9 ? t('team_finish_match') : t('team_next_leg')}
+					{ctrl.currentLeg === ctrl.legs ? t('team_finish_match') : t('team_next_leg')}
 				</button>
 			{:else}
 				<button
 					type="button"
 					class="button quiet"
-					disabled={ctrl.currentLeg === 9 && ctrl.score[0] === ctrl.score[1]}
+					disabled={ctrl.currentLeg === ctrl.legs && ctrl.score[0] === ctrl.score[1]}
 					onclick={() => ctrl.commitLeg('time')}
 				>
-					{ctrl.currentLeg === 9 ? t('team_finish_on_time') : t('team_end_leg_time')}
+					{ctrl.currentLeg === ctrl.legs ? t('team_finish_on_time') : t('team_end_leg_time')}
 				</button>
 			{/if}
 		</footer>
 
-		{#if (ctrl.lineup0?.reserve && !ctrl.meta.sub0) || (ctrl.lineup1?.reserve && !ctrl.meta.sub1)}
+		{#if ctrl.maySub(0) || ctrl.maySub(1)}
 			<div class="sub-tray">
 				{#each [0, 1] as const as side (side)}
-					{#if side === 0 ? ctrl.lineup0?.reserve && !ctrl.meta.sub0 : ctrl.lineup1?.reserve && !ctrl.meta.sub1}
+					{#if ctrl.maySub(side)}
 						<button
 							type="button"
 							class="sub-link"
-							class:confirming={ctrl.pendingSub === side}
+							class:confirming={(side === 0 ? ctrl.meta.sub0 : ctrl.meta.sub1)
+								? ctrl.pendingSub === side
+									? t('team_return_confirm')
+									: t('team_return')
+								: ctrl.pendingSub === side}
 							onclick={() => ctrl.doSub(side)}
 						>
 							{ctrl.pendingSub === side
@@ -236,7 +244,7 @@
 	}
 	.leg-strip {
 		display: grid;
-		grid-template-columns: repeat(9, 1fr);
+		grid-template-columns: repeat(var(--legs), 1fr);
 		gap: 0.25rem;
 		margin: 0;
 		padding: 0;

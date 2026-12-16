@@ -31,8 +31,16 @@
 	const activePreset = $derived(matchingPreset(list, regulations));
 	const activeTeamPreset = $derived(
 		team
-			? (TEAM_FORMAT_PRESETS.find((p) => JSON.stringify(p.rounds) === JSON.stringify(list))?.id ??
-					null)
+			? (TEAM_FORMAT_PRESETS.find(
+					(p) =>
+						JSON.stringify(p.rounds) === JSON.stringify(list) &&
+						('policy' in p
+							? regulations.tacticalReturn &&
+								regulations.teamDraw?.band === p.policy.band &&
+								regulations.teamDraw.fixed === p.policy.fixed &&
+								!regulations.teamDraw.source
+							: !regulations.teamDraw && !regulations.tacticalReturn)
+				)?.id ?? null)
 			: null
 	);
 	const countryCode = $derived(country.trim().toUpperCase());
@@ -146,7 +154,17 @@
 					onclick={() =>
 						apply(
 							preset.rounds.map((r) => ({ ...r })),
-							LOCAL_RULES
+							'policy' in preset
+								? {
+										...LOCAL_RULES,
+										authority: 'FIE',
+										competitionClass: preset.id,
+										edition: '2026-08',
+										reportDays: 10,
+										tacticalReturn: true,
+										teamDraw: preset.policy
+									}
+								: LOCAL_RULES
 						)}
 				>
 					<strong>{preset.label}</strong>

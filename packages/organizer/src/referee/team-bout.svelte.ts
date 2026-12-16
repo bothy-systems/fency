@@ -1,7 +1,8 @@
 import { get, put } from '@fency/rules/competition';
 import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
 import {
-	FIE_RELAY_SPEC,
+	relaySpecForMatch,
+	canReturn,
 	checkSubstitution,
 	legFencers,
 	relayMatchFromState,
@@ -53,8 +54,9 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	const lineup1 = $derived<TeamLineup | null>(
 		get(options.log(), 'lineup', options.eventId(), options.matchId(), 1) ?? null
 	);
+	const spec = $derived(relaySpecForMatch(options.log(), options.eventId(), options.matchId()));
 	const evaluation = $derived(
-		relayMatchFromState(options.log(), options.eventId(), options.matchId())
+		relayMatchFromState(options.log(), options.eventId(), options.matchId(), spec)
 	);
 
 	const members0 = $derived(teamMembers(options.log(), options.eventId(), options.sides()[0].id));
@@ -65,12 +67,12 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 
 	const completedLegs = $derived(evaluation.legs.length);
 	const currentLeg = $derived<LegNumber>(
-		TEAM_LEGS[Math.min(TEAM_LEGS.length - 1, completedLegs)] ?? 9
+		TEAM_LEGS[Math.min(spec.legs - 1, completedLegs)] ?? spec.legs
 	);
-	const target = $derived(currentLeg * FIE_RELAY_SPEC.step);
+	const target = $derived(currentLeg * spec.step);
 	const baseScore = $derived<[number, number]>(evaluation.legs.at(-1)?.cumulative ?? [0, 0]);
 
-	const active = $derived(legFencers(meta, [lineup0, lineup1], currentLeg));
+	const active = $derived(legFencers(meta, [lineup0, lineup1], currentLeg, spec));
 	const activeNames = $derived<[string, string]>([
 		active.members[0]
 			? (memberName.get(active.members[0]) ?? `#${active.slots[0]}`)
@@ -113,7 +115,9 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 
 	// FIE t.41.2–5. Doubles can end intermediate legs level, but cannot give
 	// both teams the match or change the score during the deciding minute.
-	const matchPoint = $derived(currentLeg === 9 && score.every((hits) => hits === target - 1));
+	const matchPoint = $derived(
+		currentLeg === spec.legs && score.every((hits) => hits === target - 1)
+	);
 	const canScore = $derived(!atTarget && (!overtime || score[0] === score[1]));
 	const canDouble = $derived(canScore && !matchPoint && !overtime);
 	const canUndo = $derived(taps.length > (overtime ? regulationTaps : 0));
@@ -161,7 +165,7 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		};
 		const finished =
 			endedBy === 'p_black' ||
-			(leg === 9 &&
+			(leg === spec.legs &&
 				(endedBy === 'target' ||
 					endedBy === 'time' ||
 					endedBy === 'overtime_hit' ||
@@ -207,14 +211,25 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	}
 
 	function startOvertime() {
-		if (overtime || currentLeg !== 9 || score[0] !== score[1] || atTarget) return;
+		if (overtime || currentLeg !== spec.legs || score[0] !== score[1] || atTarget) return;
 		regulationTaps = taps.length;
 		prioritySide = random() < 0.5 ? 0 : 1;
 		overtime = true;
 		clock.reset(TEAM_OT_MS);
 	}
 
+	function maySub(side: 0 | 1) {
+		const existing = side === 0 ? meta.sub0 : meta.sub1;
+		const lineup = side === 0 ? lineup0 : lineup1;
+		return (
+			!!lineup?.reserve &&
+			!taps.length &&
+			!clock.running &&
+			(!existing || canReturn(existing, meta.slots123, currentLeg, spec))
+		);
+	}
 	function doSub(side: 0 | 1) {
+		if (!maySub(side)) return;
 		if (pendingSub !== side) {
 			pendingSub = side;
 			return;
@@ -224,13 +239,16 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		const currentLineup = side === 0 ? lineup0 : lineup1;
 		const starterIndices: readonly StarterIndex[] = [0, 1, 2];
 		const replacedIndex = starterIndices[(active.slots[side] - 1) % 3] ?? 0;
-		const sub: Substitution = {
-			side,
-			replacedIndex,
-			fromLeg: currentLeg,
-			reason: 'tactical'
-		};
-		const check = checkSubstitution(sub, currentLineup, completedLegs);
+		const existing = side === 0 ? meta.sub0 : meta.sub1;
+		const sub: Substitution = existing
+			? { ...existing, returnLeg: currentLeg }
+			: {
+					side,
+					replacedIndex,
+					fromLeg: currentLeg,
+					reason: 'tactical'
+				};
+		const check = checkSubstitution(sub, currentLineup, completedLegs, spec.legs);
 		if (check.errors.length) {
 			subAlert = check.errors[0] ?? options.subInvalidLabel();
 			return;
@@ -247,6 +265,10 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 
 	return {
 		clock,
+		maySub,
+		get legs() {
+			return spec.legs;
+		},
 		get meta() {
 			return meta;
 		},

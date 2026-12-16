@@ -100,7 +100,7 @@
 			</label>
 		{/if}
 		{@render policy()}
-		{#if stage.kind === 'de' && (team || stage.exempt)}
+		{#if stage.kind === 'de' && stage.exempt}
 			<label class="inline-check">
 				<input
 					type="checkbox"
@@ -324,7 +324,7 @@
 						</select>
 					</label>
 				{/if}
-				{#if !team}
+				{#if !team || step === 1}
 					<!-- Seed-banded pools & Stage 2+ exemptions live under More so Round 1 stays calm. -->
 					{@render exemptions(round)}
 				{/if}

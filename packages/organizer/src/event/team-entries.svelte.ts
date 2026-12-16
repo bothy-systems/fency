@@ -1,4 +1,11 @@
-import { put, standings, type Fencer } from '@fency/rules/competition';
+import {
+	put,
+	standings,
+	formatWrite,
+	plan,
+	eventRegulations,
+	type Fencer
+} from '@fency/rules/competition';
 import {
 	isTeamEvent,
 	type EventFormat,
@@ -8,7 +15,6 @@ import {
 } from '@fency/rules/events';
 import type { State } from '@fency/rules/kept';
 import {
-	drawFieTeamSeeds,
 	generateCaptainCode,
 	seedTeamsByMembers,
 	seedTeamsFromIndividualPlaces,
@@ -92,7 +98,10 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 	let expanded = $state<Record<string, boolean>>({});
 	let accessOpen = $state(false);
 	let seedSourceEvent = $state('');
-	let pairDrawNote = $state('');
+	const rules = $derived(eventRegulations(options.log(), options.event()));
+	const fallbackSource = $derived(
+		individualSources.find((s) => s.event.id === rules.teamDraw?.source)
+	);
 
 	const editing = $derived(teamList.find((one) => one.id === editingTeam));
 
@@ -174,6 +183,10 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 				club: team.club,
 				nation: team.nation,
 				rank: rankById.get(team.id) ?? null,
+				...(team.second && { second: team.second }),
+				...(team.third && { third: team.third }),
+				...(team.fourth && { fourth: team.fourth }),
+				...(team.fifth && { fifth: team.fifth }),
 				...(team.captainCode ? { captainCode: team.captainCode } : {}),
 				...(team.captainMemberId ? { captainMemberId: team.captainMemberId } : {}),
 				...(team.captainAccountId ? { captainAccountId: team.captainAccountId } : {}),
@@ -194,20 +207,28 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 		applyRanks(seedTeamsFromIndividualPlaces(teamList, membersByTeam, source.results.places));
 	}
 
-	function drawFieSeeding() {
-		if (teamList.length < 5) return;
-		const nameById = new Map(teamList.map((one) => [one.id, one.nation || one.name] as const));
-		const { rankById, lots } = drawFieTeamSeeds(teamList);
-		applyRanks(rankById);
-		const summary = lots
-			.map(
-				(lot) =>
-					`${lot.band[0]}-${lot.band[1]}: ${lot.drawn.map((tid) => nameById.get(tid) ?? tid).join(', ')}`
-			)
-			.join(' · ');
-		pairDrawNote = options.t('team_seed_fie_pairs_done', { value1: summary });
+	function useFallback(clear = false) {
+		const event = options.event();
+		const rounds = plan(options.log(), event);
+		const first = rounds[0];
+		if (first?.kind !== 'de' || options.drawnIn().size) return;
+		const source = individualSources.find((one) => one.event.id === seedSourceEvent);
+		if (!clear && !source?.results?.final) return;
+		const values = clear ? undefined : source?.results?.places;
+		const fallback = values
+			? [...seedTeamsFromIndividualPlaces(teamList, membersByTeam, values, 'sum')].map(
+					([id, place]) => ({ id, place })
+				)
+			: undefined;
+		const { fixed, band } =
+			rules.teamDraw ?? (first.fieBands ? { fixed: 4, band: 2 } : { fixed: 0, band: 1 });
+		void options.set([
+			formatWrite(event, rounds, {
+				...rules,
+				teamDraw: { fixed, band, ...(fallback ? { source: seedSourceEvent, fallback } : {}) }
+			})
+		]);
 	}
-
 	function setEveryonePresent(here: boolean) {
 		const eventId = options.event();
 		return options.set(
@@ -222,6 +243,13 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 	}
 
 	return {
+		get minimum() {
+			return plan(options.log(), options.event()).some(
+				(round) => round.kind !== 'cut' && round.hits !== 20
+			)
+				? 3
+				: 2;
+		},
 		get teamList() {
 			return teamList;
 		},
@@ -282,14 +310,23 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 		set seedSourceEvent(v: string) {
 			seedSourceEvent = v;
 		},
-		get pairDrawNote() {
-			return pairDrawNote;
+		get fallbackSource() {
+			return fallbackSource?.event;
+		},
+		get hasFallback() {
+			return !!rules.teamDraw?.source;
+		},
+		get canFallback() {
+			return (
+				plan(options.log(), options.event())[0]?.kind === 'de' &&
+				individualSources.some((one) => one.event.id === seedSourceEvent && one.results?.final)
+			);
 		},
 		saveTeamData,
 		removeTeam,
 		seedFromMembers,
 		seedFromIndividualEvent,
-		drawFieSeeding,
+		useFallback,
 		setEveryonePresent,
 		toggleExpanded,
 		readyCount

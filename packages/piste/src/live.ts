@@ -6,7 +6,7 @@ import { get, type MatchMeta, type State, type TeamLineup } from '@fency/rules/k
 import {
 	legFencers,
 	relayMatchFromState,
-	relaySpecForHits,
+	relaySpecForMatch,
 	teamDefaultLineup,
 	teamMembers,
 	type LegNumber
@@ -85,7 +85,7 @@ function teamDisplayFromLog(
 	left: LiveSide;
 	team: LiveTeam;
 } {
-	const spec = relaySpecForHits(stageHits);
+	const spec = relaySpecForMatch(state, eventId, matchId, stageHits);
 	const meta: MatchMeta = get(state, 'matchMeta', eventId, matchId) ?? {
 		slots123: 0,
 		pBlackAdvantage: 0
@@ -101,7 +101,7 @@ function teamDisplayFromLog(
 		? Math.max(1, relay.legs.length) - 1
 		: Math.min(spec.legs, relay.legs.length + 1) - 1;
 	const activeLeg: LegNumber = LEG_NUMBERS[activeIndex] ?? 1;
-	const resolved = legFencers(meta, lineups, activeLeg, spec.legs);
+	const resolved = legFencers(meta, lineups, activeLeg, spec);
 	const rightRoster = new Map(teamMembers(state, eventId, rightTeam.id).map((m) => [m.id, m]));
 	const leftRoster = new Map(teamMembers(state, eventId, leftTeam.id).map((m) => [m.id, m]));
 	const rightMember = resolved.members[0] ? rightRoster.get(resolved.members[0]) : undefined;

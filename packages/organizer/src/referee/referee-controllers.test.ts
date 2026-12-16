@@ -168,6 +168,47 @@ describe('referee controllers', () => {
 		}
 	});
 
+	it('finishes a four-leg pool relay on the phone without opening a fifth leg', () => {
+		const desk = new Log('short-relay');
+		const event = 'team';
+		desk.write(...put('rounds', event, [{ kind: 'pools', hits: 20 }]));
+		desk.write(...put('pools', event, 1, { id: 'draw', sizes: [2], order: ['a', 'b'] }));
+		const signal = createSignal(desk.read());
+		const onresult = vi.fn();
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createTeamBoutController({
+				eventId: () => event,
+				matchId: () => 'event/team/bout/draw/a:b',
+				sides: () => [
+					{ id: 'a', name: 'A' },
+					{ id: 'b', name: 'B' }
+				],
+				log: () => signal.value,
+				onwrites: (writes) => {
+					for (const [key, value] of writes) desk.write(key, value);
+					signal.value = desk.read();
+				},
+				onresult,
+				reserveShortLabel: () => 'R',
+				subInvalidLabel: () => 'Invalid'
+			})
+		);
+		try {
+			expect(ctrl.legs).toBe(4);
+			expect(ctrl.active.slots).toEqual([2, 5]);
+			ctrl.recordTap({ side: 0 });
+			for (let i = 1; i <= 4; i++) {
+				expect(ctrl.currentLeg).toBe(i);
+				expect(ctrl.target).toBe(i * 5);
+				expect(onresult).not.toHaveBeenCalled();
+				ctrl.commitLeg('time');
+			}
+			expect(onresult).toHaveBeenCalledExactlyOnceWith([1, 0], 0);
+			expect(ctrl.evaluation.status).toBe('complete');
+		} finally {
+			cleanup();
+		}
+	});
 	it('scores team relay legs, debounces taps, escalates P-cards, and handles substitutions', () => {
 		const log = new Log('ref', []);
 		const eventId = 'team-mf';

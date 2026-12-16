@@ -411,7 +411,7 @@ const substitutionReader = shape(
 		fromLeg: legIndex,
 		reason: either('tactical', 'medical')
 	},
-	{}
+	{ returnLeg: legIndex }
 );
 
 const terminationReader = shape(
@@ -543,6 +543,11 @@ const regulationReader = shape(
 		bypassTie: either('lot', 'barrage')
 	},
 	{
+		teamDraw: shape(
+			{ fixed: count, band: count },
+			{ source: text, fallback: list(shape({ id: text, place: count }, {})) }
+		),
+		tacticalReturn: flag,
 		poolPCards: flag,
 		cardGuide,
 		reportDays: count,

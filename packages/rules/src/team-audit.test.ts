@@ -1,7 +1,25 @@
+import { Log } from './log.ts';
+import {
+	LOCAL_RULES,
+	formatWrite,
+	keys,
+	put,
+	stages,
+	stageSeeds,
+	fencers,
+	drawBasis,
+	get
+} from './competition.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
 	checkTournamentRoster,
+	canReturn,
+	legFencers,
+	FIE_RELAY_SPEC,
+	relaySpecForMatch,
+	relayMatchFromState,
+	type Substitution,
 	checkRelayLeg,
 	evaluateRelay,
 	quickFillRelayLegs,
@@ -205,4 +223,120 @@ test('t.41.1 only the final hit and a simultaneous penalty permit the extra poin
 			1
 		).length
 	);
+});
+
+test('o.98 and o.102: only ranked teams enter bands, without overwriting any entry ranks', () => {
+	const log = new Log('teams');
+	const event = 'teams';
+	for (let i = 1; i <= 10; i++) {
+		const id = String(i);
+		log.write(
+			...put('team', event, id, { name: id, nation: '', club: '', rank: i <= 7 ? i : null })
+		);
+		log.write(keys.present(event, id), true);
+	}
+	const entries = fencers(log.read(), event);
+	const order = (fixed: number, band: number) => {
+		log.write(
+			...formatWrite(event, [{ kind: 'de', hits: 45, third: true, placement: 16 }], {
+				...LOCAL_RULES,
+				teamDraw: {
+					fixed,
+					band,
+					source: 'ind',
+					fallback: [
+						{ id: '9', place: 1 },
+						{ id: '10', place: 2 }
+					]
+				}
+			})
+		);
+		const first = stages(log.read(), event)[0];
+		assert.ok(first);
+		return stageSeeds(first, entries, [], () => 0.99).order;
+	};
+	assert.deepEqual(order(4, 2), ['1', '2', '3', '4', '6', '5', '7', '9', '10', '8']);
+	assert.deepEqual(order(0, 1), ['1', '2', '3', '4', '5', '6', '7', '9', '10', '8']);
+	assert.equal(get(log.read(), 'team', event, '8')?.rank, null);
+	assert.equal(get(log.read(), 'team', event, '6')?.rank, 6);
+});
+test('o.102.2: the last place plus one for missing results can yield a genuine zonal tie', () => {
+	const team = { id: 't', name: 'A', club: '', nation: '', present: true, rank: null };
+	const members = [1, 2, 3, 4, 5].map((n) => ({
+		...team,
+		id: String(n),
+		name: String(n),
+		family: String(n),
+		given: '',
+		licence: '',
+		teamId: n <= 2 ? 't' : 'u'
+	}));
+	const ranks = seedTeamsFromIndividualPlaces(
+		[team, { ...team, id: 'u' }],
+		new Map([
+			['t', members.slice(0, 2)],
+			['u', members.slice(2)]
+		]),
+		members.map((fencer, i) => ({ place: [1, 4, 2, 3, 6][i]!, fencer })),
+		'sum'
+	);
+	// 1+4+7 = 12, 2+3+6 = 11.
+	assert.equal(ranks.get('u'), 1);
+	assert.equal(ranks.get('t'), 2);
+	const tied = seedTeamsFromIndividualPlaces(
+		[team, { ...team, id: 'u' }],
+		new Map([
+			['t', members.slice(0, 2)],
+			['u', members.slice(2)]
+		]),
+		members.map((fencer, i) => ({ place: [1, 4, 2, 4, 6][i]!, fencer })),
+		'sum'
+	);
+	assert.equal(tied.get('u'), tied.get('t'));
+});
+test('o.99.5–6: the starter gets one final appearance only after a tactical change', () => {
+	const spec = { ...FIE_RELAY_SPEC, tacticalReturn: true };
+	const sub: Substitution = { side: 0, fromLeg: 1, replacedIndex: 2, reason: 'tactical' };
+	assert.equal(canReturn(sub, 0, 5, spec), false);
+	assert.equal(canReturn(sub, 0, 9, spec), true);
+	assert.equal(canReturn(sub, 0, 9, FIE_RELAY_SPEC), false);
+	assert.equal(canReturn({ ...sub, reason: 'medical' }, 0, 9, spec), false);
+	const meta = {
+		slots123: 0 as const,
+		pBlackAdvantage: 0 as const,
+		sub0: { ...sub, returnLeg: 9 as const }
+	};
+	const lineup = {
+		starters: ['a', 'b', 'c'] as [string, string, string],
+		reserve: 'r',
+		locked: true
+	};
+	assert.equal(legFencers(meta, [lineup, null], 5, spec).members[0], 'r');
+	assert.equal(legFencers(meta, [lineup, null], 9, spec).members[0], 'c');
+	assert.equal(evaluateRelay(meta, [lineup, null], new Map(), spec).errors.length, 0);
+	assert.equal(evaluateRelay(meta, [lineup, null], new Map()).status, 'invalid');
+});
+test('the same event resolves a four-leg pool and an eight-leg tableau from their draw keys', () => {
+	const log = new Log('desk');
+	const e = 'relay';
+	log.write(
+		...formatWrite(
+			e,
+			[
+				{ kind: 'pools', hits: 20 },
+				{ kind: 'de', hits: 40, third: true }
+			],
+			{ ...LOCAL_RULES, tacticalReturn: true }
+		)
+	);
+	const basis = drawBasis(log.read(), e, 'Open', [], [], []);
+	log.write(keys.pools(e), { id: 'pool', sizes: [2], order: ['a', 'b'], basis });
+	log.write(keys.tableau(e), { id: 'table', pools: 'pool', seeds: ['a', 'b'], basis });
+	const id = keys.bout(e, 'pool', 'a', 'b');
+	assert.equal(relaySpecForMatch(log.read(), e, id).legs, 4);
+	assert.equal(relaySpecForMatch(log.read(), e, 'table/2/1').legs, 8);
+	assert.equal(relaySpecForMatch(log.read(), e, 'other/2/1').legs, 9);
+	for (const leg of [1, 2, 3, 4] as const)
+		log.write(...put('leg', e, id, leg, { cumulative: [leg * 5, leg], endedBy: 'target' }));
+	assert.equal(relayMatchFromState(log.read(), e, id).status, 'complete');
 });

@@ -9,6 +9,8 @@
 	import type { MatchMeta, TeamLineup } from '@fency/rules/kept';
 	import {
 		checkLineup,
+		relaySpecForMatch,
+		legFencers,
 		relayMatchFromState,
 		teamDefaultLineup,
 		teamMembers,
@@ -264,10 +266,19 @@
 			{#each matches as match (match.matchId)}
 				{@const slotLabels = match.meta.slots123 === match.side ? ['1', '2', '3'] : ['4', '5', '6']}
 				{@const locked = match.lineup.locked || match.started}
-				{@const issues = checkLineup(match.lineup, memberIds)}
-				{@const is123 = match.meta.slots123 === match.side}
-				{@const openerName = memberById.get(match.lineup.starters[2]) ?? ''}
-				{@const anchorName = memberById.get(match.lineup.starters[is123 ? 2 : 1]) ?? ''}
+				{@const spec = relaySpecForMatch(log, event.id, match.matchId)}
+				{@const minStarters = spec.legs === 4 ? 2 : 3}
+				{@const issues = checkLineup(match.lineup, memberIds, { minStarters })}
+				{@const openerName =
+					memberById.get(
+						legFencers(match.meta, [match.lineup, match.lineup], 1, spec).members[match.side] ?? ''
+					) ?? ''}
+				{@const anchorName =
+					memberById.get(
+						legFencers(match.meta, [match.lineup, match.lineup], spec.legs, spec).members[
+							match.side
+						] ?? ''
+					) ?? ''}
 				<section class="panel match-card">
 					<header class="match-head">
 						<div>
@@ -289,7 +300,7 @@
 					{/if}
 
 					<div class="slot-list">
-						{#each [0, 1, 2] as const as idx (idx)}
+						{#each ([0, 1, 2] as const).slice(0, minStarters) as idx (idx)}
 							<label class="slot-row">
 								<span class="slot-num">{slotLabels[idx]}</span>
 								<select
@@ -325,7 +336,11 @@
 
 					{#if openerName && anchorName}
 						<p class="order-preview">
-							{t('team_captain_order_preview', { value1: openerName, value2: anchorName })}
+							{t('team_captain_order_preview', {
+								value1: openerName,
+								value2: anchorName,
+								value3: spec.legs
+							})}
 						</p>
 					{/if}
 

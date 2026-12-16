@@ -973,6 +973,8 @@ export function matchingPreset(list: Round[], regulations?: Regulations): Format
 				regulations.competitionClass !== policy.competitionClass ||
 				regulations.poolSeparation !== policy.poolSeparation ||
 				regulations.bypassTie !== policy.bypassTie ||
+				regulations.teamDraw !== undefined ||
+				regulations.tacticalReturn === true ||
 				(regulations.poolPCards ?? true) !== (policy.poolPCards ?? true) ||
 				JSON.stringify(regulations.cardGuide ?? standardGuide()) !==
 					JSON.stringify(policy.cardGuide ?? standardGuide()) ||
@@ -1286,16 +1288,25 @@ export function drawFieBands(slots: string[], random: () => number = Math.random
  * then 5-6, 7-8, 9-10, ... are each ordered by lot.
  */
 export function drawFieTeamPairs(slots: string[], random: () => number = Math.random): string[] {
-	const out = slots.slice(0, 4);
-	for (let i = 4; i < slots.length; i += 2) {
-		const a = at(slots, i);
-		const b = slots[i + 1];
-		if (b === undefined) {
-			out.push(a);
-		} else if (random() < 0.5) {
-			out.push(a, b);
-		} else {
-			out.push(b, a);
+	return drawTeamBands(slots, 4, 2, random);
+}
+
+/** o.98.2 / o.102.1. Draw only inside ranked bands, never across the
+ * ranked/unranked boundary. A band of one keeps the ordered ranking. */
+export function drawTeamBands(
+	slots: string[],
+	fixed: number,
+	band: number,
+	random: () => number
+): string[] {
+	const out = slots.slice();
+	const width = Math.max(1, band);
+	for (let start = fixed; start < slots.length; start += width) {
+		for (let i = Math.min(start + width, out.length) - 1; i > start; i--) {
+			const j = i - Math.floor(random() * (i - start + 1));
+			const temp = at(out, i);
+			out[i] = at(out, j);
+			out[j] = temp;
 		}
 	}
 	return out;
@@ -2850,6 +2861,7 @@ export type DeStage = {
 	/** 1-based DE-round ordinal (for `keys.tableau(event, ordinal)`). */
 	ordinal: number;
 	spec: Extract<Round, { kind: 'de' }>;
+	teamDraw?: Regulations['teamDraw'];
 	table: DrawnTableau | null;
 	before: StageHandoff | null;
 };
@@ -2978,6 +2990,9 @@ export function stages(state: State, event: string): EventStage[] {
 				kind: 'de',
 				stage: stageNumber,
 				ordinal: deOrdinal,
+				...(stageNumber === 1 && eventRegulations(state, event).teamDraw
+					? { teamDraw: eventRegulations(state, event).teamDraw }
+					: {}),
 				spec: round,
 				table,
 				before: upstream
@@ -3007,10 +3022,25 @@ export function stageSeeds(
 			sourceOrder,
 			config
 		);
-		const order =
-			stage.kind === 'de' && stage.spec.fieBands && !stage.spec.exempt
-				? drawFieTeamPairs(baseOrder, random)
-				: baseOrder;
+		let order = baseOrder;
+		if (stage.kind === 'de' && !stage.spec.exempt) {
+			const policy = stage.teamDraw;
+			if (policy) {
+				const ranks = new Map(present.map((f) => [f.id, f.rank ?? 0]));
+				const fallback = new Map(policy.fallback?.map((row) => [row.id, row.place]));
+				const ranked = baseOrder
+					.filter((id) => (ranks.get(id) ?? 0) > 0)
+					.toSorted((a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0));
+				const tail = baseOrder.filter((id) => !(ranks.get(id) ?? 0));
+				// The base draw has already drawn equal unranked entries by lot.
+				// Stable sorting preserves that lot for an unresolved fallback tie.
+				const place = (id: string) => fallback.get(id) ?? Number.MAX_SAFE_INTEGER;
+				order = [
+					...drawTeamBands(ranked, policy.fixed, policy.band, random),
+					...tail.toSorted((a, b) => place(a) - place(b))
+				];
+			} else if (stage.spec.fieBands) order = drawFieTeamPairs(baseOrder, random);
+		}
 		return {
 			order,
 			throughCount: order.length,

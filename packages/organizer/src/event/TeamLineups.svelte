@@ -10,6 +10,7 @@
 	const SLOTS_456 = ['4', '5', '6'] as const;
 
 	let {
+		minStarters,
 		meta,
 		pair,
 		members,
@@ -20,6 +21,7 @@
 		onclearsub,
 		onshare
 	}: {
+		minStarters: number;
 		meta: MatchMeta;
 		pair: [{ id: string; name: string }, { id: string; name: string }];
 		members: [TeamMember[], TeamMember[]];
@@ -51,7 +53,7 @@
 			<div class="lineup-head">
 				<h3>
 					{team.name}
-					<small>({labels.join('-')})</small>
+					<small>({labels.slice(0, minStarters).join('-')})</small>
 				</h3>
 				<div class="lineup-meta no-print">
 					<Badge tone={lineup.locked ? 'good' : 'warn'} pill size="xs">
@@ -74,7 +76,7 @@
 			</div>
 			{#if squad.length}
 				<div class="slot-grid">
-					{#each [0, 1, 2] as const as idx (idx)}
+					{#each ([0, 1, 2] as const).slice(0, minStarters) as idx (idx)}
 						<label>
 							<span class="slot-num">{labels[idx]}</span>
 							<select

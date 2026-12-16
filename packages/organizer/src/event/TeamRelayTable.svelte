@@ -4,8 +4,9 @@
 	const { t } = useI18n();
 	import type { MatchMeta, RelayLegRecord, TeamLineup } from '@fency/rules/kept';
 	import {
-		FIE_RELAY_SPEC,
-		RELAY_ORDER,
+		type RelaySpec,
+		canReturn,
+		legSlots,
 		legFencers,
 		type EvaluatedRelayLeg,
 		type LegNumber,
@@ -15,6 +16,7 @@
 	const LEGS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 	let {
+		spec,
 		meta,
 		pair,
 		rawLineups,
@@ -24,6 +26,7 @@
 		onupdateleg,
 		onsub
 	}: {
+		spec: RelaySpec;
 		meta: MatchMeta;
 		pair: [{ id: string; name: string }, { id: string; name: string }];
 		rawLineups: [TeamLineup | null, TeamLineup | null];
@@ -75,12 +78,12 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each LEGS as legNum (legNum)}
-				{@const [slotA, slotB] = RELAY_ORDER[legNum - 1]!}
-				{@const target = legNum * FIE_RELAY_SPEC.step}
+			{#each LEGS.slice(0, spec.legs) as legNum (legNum)}
+				{@const [slotA, slotB] = legSlots(meta.slots123, legNum, spec)}
+				{@const target = legNum * spec.step}
 				{@const rec = legMap.get(legNum)}
 				{@const prev = previousCumulative(legNum)}
-				{@const active = legFencers(meta, rawLineups, legNum)}
+				{@const active = legFencers(meta, rawLineups, legNum, spec)}
 				{@const delta = rec ? [rec.cumulative[0] - prev[0], rec.cumulative[1] - prev[1]] : null}
 				<tr class:recorded={!!rec}>
 					<th scope="row" class="leg-id">
@@ -93,14 +96,15 @@
 								{labelForMember(active.members[0], active.slots[0])}
 								{#if active.isReserve[0]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
 							</span>
-							{#if !complete && !rec && rawLineups[0]?.reserve && !meta.sub0}
+							{#if !complete && !rec && rawLineups[0]?.reserve && (!meta.sub0 || canReturn(meta.sub0, meta.slots123, legNum, spec))}
 								<button
 									type="button"
 									class="sub-btn"
-									aria-label="{t('team_sub_button')}: {pair[0].name}, {t('team_col_leg')} {legNum}"
+									aria-label="{t(meta.sub0 ? 'team_return' : 'team_sub_button')}: {pair[0]
+										.name}, {t('team_col_leg')} {legNum}"
 									onclick={() => onsub(0, legNum, starterIndexForSlot(active.slots[0]))}
 								>
-									{t('team_sub_button')}
+									{t(meta.sub0 ? 'team_return' : 'team_sub_button')}
 								</button>
 							{/if}
 						</div>
@@ -141,14 +145,15 @@
 								{labelForMember(active.members[1], active.slots[1])}
 								{#if active.isReserve[1]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
 							</span>
-							{#if !complete && !rec && rawLineups[1]?.reserve && !meta.sub1}
+							{#if !complete && !rec && rawLineups[1]?.reserve && (!meta.sub1 || canReturn(meta.sub1, meta.slots123, legNum, spec))}
 								<button
 									type="button"
 									class="sub-btn"
-									aria-label="{t('team_sub_button')}: {pair[1].name}, {t('team_col_leg')} {legNum}"
+									aria-label="{t(meta.sub1 ? 'team_return' : 'team_sub_button')}: {pair[1]
+										.name}, {t('team_col_leg')} {legNum}"
 									onclick={() => onsub(1, legNum, starterIndexForSlot(active.slots[1]))}
 								>
-									{t('team_sub_button')}
+									{t(meta.sub1 ? 'team_return' : 'team_sub_button')}
 								</button>
 							{/if}
 						</div>
@@ -165,7 +170,7 @@
 							>
 								<option value="target">{t('team_end_target')}</option>
 								<option value="time">{t('team_end_time')}</option>
-								{#if legNum === 9}
+								{#if legNum === spec.legs}
 									<option value="overtime_hit">{t('team_end_ot_hit')}</option>
 									<option value="overtime_priority">{t('team_end_overtime')}</option>
 								{/if}
@@ -182,7 +187,7 @@
 												? t('team_end_overtime')
 												: t('team_end_pblack')}
 							</span>
-							{#if legNum === 9 && rec.endedBy !== 'p_black' && (rec.endedBy === 'overtime_priority' || rec.endedBy === 'overtime_hit' || rec.cumulative[0] === rec.cumulative[1])}
+							{#if legNum === spec.legs && rec.endedBy !== 'p_black' && (rec.endedBy === 'overtime_priority' || rec.endedBy === 'overtime_hit' || rec.cumulative[0] === rec.cumulative[1])}
 								<div class="ot-pick no-print" role="group" aria-label={t('team_ot_winner')}>
 									<span>{t('team_ot_winner')}</span>
 									{#each [0, 1] as const as winSide (winSide)}
@@ -192,7 +197,7 @@
 											class:selected={rec.priority === winSide}
 											aria-pressed={rec.priority === winSide}
 											onclick={() =>
-												onupdateleg(9, String(rec.cumulative[0]), String(rec.cumulative[1]), {
+												onupdateleg(legNum, String(rec.cumulative[0]), String(rec.cumulative[1]), {
 													endedBy:
 														rec.cumulative[0] === rec.cumulative[1]
 															? 'overtime_priority'

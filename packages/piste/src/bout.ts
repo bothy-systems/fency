@@ -21,7 +21,7 @@ import {
 	legFencers,
 	legSlots,
 	relayMatchFromState,
-	relaySpecForHits,
+	relaySpecForMatch,
 	teamDefaultLineup,
 	teamMembers,
 	type LegNumber,
@@ -240,7 +240,7 @@ type TeamMatchContext = {
 };
 
 function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
-	const spec = relaySpecForHits(ctx.stageHits);
+	const spec = relaySpecForMatch(ctx.state, ctx.eventId, ctx.matchId, ctx.stageHits);
 	const meta: MatchMeta = get(ctx.state, 'matchMeta', ctx.eventId, ctx.matchId) ?? {
 		slots123: 0,
 		pBlackAdvantage: 0
@@ -268,7 +268,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 	const LEG_NUMBERS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 	const out: Bout[] = [];
 	for (const leg of LEG_NUMBERS.slice(0, upTo)) {
-		const resolved = legFencers(meta, lineups, leg, spec.legs);
+		const resolved = legFencers(meta, lineups, leg, spec);
 		const slots = legSlots(meta.slots123, leg, spec.legs);
 		const right = memberFencer(rightRoster, resolved.members[0], ctx.rightTeam);
 		const left = memberFencer(leftRoster, resolved.members[1], ctx.leftTeam);

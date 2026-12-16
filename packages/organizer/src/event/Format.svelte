@@ -157,6 +157,40 @@
 					onRemove={() => reshape(list.filter((_, index) => index !== at))}
 				>
 					{#snippet policy()}
+						{#if team && at === 0}
+							{#if round.kind === 'de'}
+								<label class="inline-check"
+									><input
+										type="checkbox"
+										disabled={anyDrawn}
+										checked={regulations.teamDraw
+											? regulations.teamDraw.band === 2
+											: !!round.fieBands}
+										onchange={(e) =>
+											reshape(
+												list.map((r, i) => (i === 0 ? { ...round, fieBands: undefined } : r)),
+												{
+													...regulations,
+													teamDraw: {
+														...regulations.teamDraw,
+														fixed: e.currentTarget.checked ? 4 : 0,
+														band: e.currentTarget.checked ? 2 : 1
+													}
+												}
+											)}
+									/>{t('de_fie_team_pairs_label')}</label
+								>
+							{/if}
+							<label class="inline-check"
+								><input
+									type="checkbox"
+									disabled={anyDrawn}
+									checked={!!regulations.tacticalReturn}
+									onchange={(e) =>
+										reshape(list, { ...regulations, tacticalReturn: e.currentTarget.checked })}
+								/>{t('team_return_allowed')}</label
+							>
+						{/if}
 						{#if !team && at === 0 && round.kind === 'de'}
 							<label class="inline-check"
 								><input

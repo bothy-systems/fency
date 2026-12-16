@@ -1,7 +1,7 @@
 // Team fencing rules engine: FIE 45-touch relays (o.97–o.102, t.41, t.124), Best-of-9 / Winton
 // Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
 // Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
-import { compareRank, written } from './competition.ts';
+import { compareRank, written, eventRegulations } from './competition.ts';
 import { fencerKey, type Weapon } from './events.ts';
 import {
 	get,
@@ -105,6 +105,7 @@ export type RelayLegsCount = 4 | 6 | 8 | 9;
 
 export type RelaySpec = {
 	kind: 'relay';
+	tacticalReturn?: boolean;
 	legs: RelayLegsCount;
 	step: number;
 	legSeconds: number;
@@ -181,6 +182,34 @@ export function relaySpecForHits(hits: number): RelaySpec {
 	return FIE_RELAY_SPEC;
 }
 
+/**
+ * Resolve the stage by its actual draw identity. A competition may run
+ * shorter pools and longer knockout matches. Older loose matches use 45.
+ */
+export function relaySpecForMatch(
+	state: State,
+	event: string,
+	matchId: string,
+	fallbackHits = 45
+): RelaySpec {
+	const rounds = get(state, 'rounds', event) ?? [];
+	let pool = 0,
+		de = 0;
+	for (const round of rounds) {
+		if (round.kind === 'cut') continue;
+		const draw =
+			round.kind === 'pools'
+				? get(state, 'pools', event, ++pool)
+				: get(state, 'tableau', event, ++de);
+		if (!draw) continue;
+		const prefix = round.kind === 'pools' ? `event/${event}/bout/${draw.id ?? ''}/` : `${draw.id}/`;
+		if (!matchId.startsWith(prefix)) continue;
+		const policy = draw.basis?.regulations ?? eventRegulations(state, event);
+		return { ...relaySpecForHits(round.hits), tacticalReturn: policy.tacticalReturn ?? false };
+	}
+	return relaySpecForHits(fallbackHits);
+}
+
 export type BestOfNineSpec = {
 	kind: 'best_of_9';
 	boutHits: number;
@@ -245,13 +274,26 @@ export const DEFAULT_TEAM_ROUNDS = [{ kind: 'de' as const, hits: 45, third: true
 
 export const TEAM_FORMAT_PRESETS = [
 	{
+		id: 'team_world_cup',
+		label: 'FIE World Cup',
+		policy: { fixed: 4, band: 2 },
+		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16 }]
+	},
+	{
+		id: 'team_worlds',
+		label: 'FIE World Championships',
+		policy: { fixed: 0, band: 1 },
+		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16 }]
+	},
+
+	{
 		id: 'team_de_8' as const,
 		label: 'DE · Places 1–8',
 		rounds: [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }]
 	},
 	{
 		id: 'team_de_16' as const,
-		label: 'DE · Places 1–16 (FIE)',
+		label: 'DE · Places 1–16',
 		rounds: [{ kind: 'de' as const, hits: 45, third: true, placement: 16 }]
 	},
 	{
@@ -467,10 +509,11 @@ export function seedTeamsFromIndividualPlaces(
 	individualPlaces: readonly {
 		place: number;
 		fencer: { id: string; name: string; licence?: string; nation?: string };
-	}[]
+	}[],
+	tieBreak: 'best' | 'sum' = 'best'
 ): Map<string, number> {
 	type Result = (typeof individualPlaces)[number];
-	let penalty = individualPlaces.length + 1;
+	let penalty = tieBreak === 'sum' ? 1 : individualPlaces.length + 1;
 	const byId = new Map<string, Result>();
 	const byLicence = new Map<string, Result | null>();
 	const byName = new Map<string, Result | null>();
@@ -506,7 +549,7 @@ export function seedTeamsFromIndividualPlaces(
 			id: team.id,
 			matched: top3.length,
 			sum,
-			best: top3[0] ?? Infinity
+			best: tieBreak === 'sum' ? 0 : (top3[0] ?? Infinity)
 		};
 	});
 
@@ -514,7 +557,7 @@ export function seedTeamsFromIndividualPlaces(
 		if (a.matched === 0 && b.matched === 0) return 0;
 		if (a.matched === 0) return 1;
 		if (b.matched === 0) return -1;
-		return a.sum - b.sum || a.best - b.best || b.matched - a.matched;
+		return a.sum - b.sum || a.best - b.best || (tieBreak === 'sum' ? 0 : b.matched - a.matched);
 	});
 
 	const out = new Map<string, number>();
@@ -523,7 +566,10 @@ export function seedTeamsFromIndividualPlaces(
 		if (entry.matched === 0) return;
 		const prev = scored[index - 1];
 		const tied =
-			prev && prev.sum === entry.sum && prev.best === entry.best && prev.matched === entry.matched;
+			prev &&
+			prev.sum === entry.sum &&
+			prev.best === entry.best &&
+			(tieBreak === 'sum' || prev.matched === entry.matched);
 		if (!tied) currentRank = index + 1;
 		out.set(entry.id, currentRank);
 	});
@@ -749,6 +795,11 @@ export function checkSubstitution(
 	if (sub.fromLeg < 1 || sub.fromLeg > maxLegs) {
 		errors.push(`Substitution leg ${sub.fromLeg} is out of range 1..${maxLegs}.`);
 	}
+	if (
+		sub.returnLeg !== undefined &&
+		(sub.reason !== 'tactical' || sub.returnLeg <= sub.fromLeg || sub.returnLeg > maxLegs)
+	)
+		errors.push('Only a tactical replacement can return in a later leg (o.99.5–6).');
 	// Tactical notice advisory (o.99.5): should be requested before the previous bout starts.
 	if (sub.reason === 'tactical' && sub.fromLeg > 1 && completedLegsBeforeSub >= sub.fromLeg - 1) {
 		warnings.push(
@@ -758,11 +809,26 @@ export function checkSubstitution(
 	return { errors, warnings };
 }
 
+/** o.99.5 permits one more appearance in the same slot, after the reserve. */
+export function canReturn(sub: Substitution, slots123: TeamSide, leg: LegNumber, spec: RelaySpec) {
+	if (
+		!spec.tacticalReturn ||
+		sub.reason !== 'tactical' ||
+		sub.returnLeg !== undefined ||
+		leg <= sub.fromLeg ||
+		leg > spec.legs
+	)
+		return false;
+	const turns = LEG_NUMBERS.slice(0, spec.legs).filter(
+		(n) => slotToStarterIndex(legSlots(slots123, n, spec)[sub.side]) === sub.replacedIndex
+	);
+	return turns.at(-1) === leg && turns.some((n) => n >= sub.fromLeg && n < leg);
+}
+
 /**
  * Resolves the active fencers for a given leg `1..legsCount` (Invariants I6 & I8).
- * Once a reserve replaces `replacedIndex` from `fromLeg`, the reserve fills that slot. The log stores one
- * substitution per side. It cannot encode a tactical return under o.99.5 or the point
- * within a leg when a medical replacement took over under o.99.6.
+ * A tactical swap can be reversed for one last appearance by the original
+ * starter under o.99.5. Medical retirement (o.99.6) is permanent.
  */
 export function legFencers(
 	meta: Pick<MatchMeta, 'slots123' | 'sub0' | 'sub1'>,
@@ -789,6 +855,7 @@ export function legFencers(
 			sub.side === s &&
 			sub.replacedIndex === idx &&
 			leg >= sub.fromLeg &&
+			(sub.returnLeg === undefined || sub.reason === 'medical' || leg < sub.returnLeg) &&
 			lineup.reserve
 		) {
 			members[s] = lineup.reserve;
@@ -1039,6 +1106,11 @@ export function evaluateRelay(
 			errors.push(`Substitution slot sub${s} has mismatched side ${sub.side}.`);
 			continue;
 		}
+		if (sub.returnLeg !== undefined) {
+			if (!spec.tacticalReturn) errors.push('A return is not allowed in this relay.');
+			else if (!canReturn({ ...sub, returnLeg: undefined }, meta.slots123, sub.returnLeg, spec))
+				errors.push('The starter can only return for their final turn after the reserve fenced.');
+		}
 		const completedBefore = [...legsMap.keys()].filter((k) => k < sub.fromLeg).length;
 		const res = checkSubstitution(sub, lineups[s], completedBefore, spec.legs);
 		errors.push(...res.errors);
@@ -1239,7 +1311,7 @@ export function relayMatchFromState(
 	state: State,
 	event: string,
 	matchId: string,
-	spec: RelaySpec = FIE_RELAY_SPEC
+	spec: RelaySpec = relaySpecForMatch(state, event, matchId)
 ): EvaluatedRelay {
 	const meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
 		slots123: 0,

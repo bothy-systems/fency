@@ -77,8 +77,13 @@
 
 <h2 id="entries" class="sr-only">{t('team_entries_heading')}</h2>
 
-{#if ctrl.pairDrawNote}
-	<p class="hint seed-note" role="status">{ctrl.pairDrawNote}</p>
+{#if ctrl.hasFallback}
+	<p class="hint" role="status">
+		{t('team_fallback')} · {ctrl.fallbackSource ? title(ctrl.fallbackSource) : '–'}
+		{#if !drawnIn.size}<button class="link-button" onclick={() => ctrl.useFallback(true)}
+				>{t('undo_a8283a')}</button
+			>{/if}
+	</p>
 {/if}
 
 <div class="team-head">
@@ -106,15 +111,11 @@
 				{t('team_check_all_out')}
 			</button>
 		{/if}
-		{#if ctrl.teamList.length >= 2}
+		{#if ctrl.teamList.length >= 2 && !drawnIn.size}
 			<button type="button" class="button quiet" onclick={ctrl.seedFromMembers}>
 				{t('team_seed_top3_button')}
 			</button>
-			{#if ctrl.teamList.length >= 5}
-				<button type="button" class="button quiet" onclick={ctrl.drawFieSeeding}>
-					{t('team_seed_fie_pairs_button')}
-				</button>
-			{/if}
+
 			{#if ctrl.individualSources.length > 0}
 				<div class="seed-event-group">
 					<select
@@ -134,6 +135,11 @@
 					>
 						{t('team_seed_from_event_button')}
 					</button>
+					{#if ctrl.canFallback}<button
+							class="button quiet"
+							type="button"
+							onclick={() => ctrl.useFallback()}>{t('team_fallback')}</button
+						>{/if}
 				</div>
 			{/if}
 		{/if}
@@ -253,7 +259,7 @@
 						</span>
 					</label>
 					<div class="team-controls">
-						<span class="squad-badge" class:warn={members.length > 0 && hereCount < 3}>
+						<span class="squad-badge" class:warn={members.length > 0 && hereCount < ctrl.minimum}>
 							{t('team_members_ready', { value1: hereCount, value2: members.length })}
 						</span>
 						<button

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Interactive FIE 9-leg 45-touch team relay match sheet (organiser DT view).
-	// Supports side draw (1-2-3 vs 4-5-6), lineups + reserve subs (no-return rule I8),
+	// Supports side draw, lineups and reserve substitutions,
 	// 2026-27 P-cards (P-red / P-black), priority OT, final-only results, print, and score sync.
 	import { tick } from 'svelte';
 	import {
@@ -17,7 +17,8 @@
 	import { get, put } from '@fency/rules/competition';
 	import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
 	import {
-		FIE_RELAY_SPEC,
+		relaySpecForMatch,
+		canReturn,
 		checkLineup,
 		checkSubstitution,
 		relayMatchFromState,
@@ -74,9 +75,16 @@
 		rawLineup1 ?? { starters: ['', '', ''], reserve: null, locked: false }
 	);
 
-	const evaluation = $derived(relayMatchFromState(log, event, matchId));
+	const spec = $derived(relaySpecForMatch(log, event, matchId));
+	const maxScore = $derived(spec.legs * spec.step);
+	const minStarters = $derived(spec.legs === 4 ? (2 as const) : (3 as const));
+	const firstSlots = $derived(minStarters === 2 ? '1–2' : '1–2–3');
+	const secondSlots = $derived(minStarters === 2 ? '4–5' : '4–5–6');
+	const evaluation = $derived(relayMatchFromState(log, event, matchId, spec));
 	const hasLegs = $derived(
-		Array.from({ length: 9 }, (_, i) => get(log, 'leg', event, matchId, i + 1)).some(Boolean)
+		Array.from({ length: spec.legs }, (_, i) => get(log, 'leg', event, matchId, i + 1)).some(
+			Boolean
+		)
 	);
 	const legMap = $derived(new Map(evaluation.legs.map((l) => [l.leg, l] as const)));
 
@@ -87,16 +95,21 @@
 	);
 
 	const lineupIssues0 = $derived(
-		membersA.length && rawLineup0 ? checkLineup(rawLineup0, new Set(membersA.map((m) => m.id))) : []
+		membersA.length && rawLineup0
+			? checkLineup(rawLineup0, new Set(membersA.map((m) => m.id)), { minStarters })
+			: []
 	);
 	const lineupIssues1 = $derived(
-		membersB.length && rawLineup1 ? checkLineup(rawLineup1, new Set(membersB.map((m) => m.id))) : []
+		membersB.length && rawLineup1
+			? checkLineup(rawLineup1, new Set(membersB.map((m) => m.id)), { minStarters })
+			: []
 	);
 
 	let quickA = $state<number>();
 	let quickB = $state<number>();
 	let quickOpen = $state(false);
 	let subMessage = $state('');
+	let medical = $state(false);
 
 	function saveMeta(next: MatchMeta) {
 		void onwrites([put('matchMeta', event, matchId, next)]);
@@ -147,7 +160,7 @@
 		const c1 = Number(score1);
 		if (!Number.isInteger(c0) || !Number.isInteger(c1) || c0 < 0 || c1 < 0) return;
 		const existing = legMap.get(legNum);
-		const target = legNum * FIE_RELAY_SPEC.step;
+		const target = legNum * spec.step;
 		const defaultEnd: RelayLegRecord['endedBy'] = c0 >= target || c1 >= target ? 'target' : 'time';
 		const record: RelayLegRecord = {
 			cumulative: [c0, c1],
@@ -170,17 +183,29 @@
 		subMessage = '';
 		const currentLineup = side === 0 ? rawLineup0 : rawLineup1;
 		const completedBefore = evaluation.legs.filter((l) => l.leg < legNum).length;
-		const sub: Substitution = { side, replacedIndex, fromLeg: legNum, reason: 'tactical' };
-		const check = checkSubstitution(sub, currentLineup, completedBefore);
+		const existing = side === 0 ? meta.sub0 : meta.sub1;
+		if (existing && !canReturn(existing, meta.slots123, legNum, spec)) return;
+		const sub: Substitution = existing
+			? { ...existing, returnLeg: legNum }
+			: { side, replacedIndex, fromLeg: legNum, reason: medical ? 'medical' : 'tactical' };
+		const check = checkSubstitution(sub, currentLineup, completedBefore, spec.legs);
 		if (check.errors.length) {
 			subMessage = check.errors[0] ?? t('team_sub_invalid');
 			return;
 		}
+		medical = false;
 		if (check.warnings.length) subMessage = check.warnings[0] ?? '';
 		saveMeta(side === 0 ? { ...meta, sub0: sub } : { ...meta, sub1: sub });
 	}
 
 	function clearSub(side: 0 | 1) {
+		const existing = side === 0 ? meta.sub0 : meta.sub1;
+		if (existing?.returnLeg) {
+			const restored = { ...existing };
+			delete restored.returnLeg;
+			saveMeta(side === 0 ? { ...meta, sub0: restored } : { ...meta, sub1: restored });
+			return;
+		}
 		saveMeta({
 			slots123: meta.slots123,
 			pBlackAdvantage: meta.pBlackAdvantage,
@@ -196,7 +221,7 @@
 		const b = Number(quickB);
 		if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a === b) return;
 		const winner: 0 | 1 = a > b ? 0 : 1;
-		if (hasLegs || a > 45 || b > 45) return;
+		if (hasLegs || a > maxScore || b > maxScore) return;
 		onsyncscore([a, b], winner);
 		quickOpen = false;
 		onclose();
@@ -310,11 +335,11 @@
 				<div class="quick-inputs">
 					<label>
 						{pair[0].name}
-						<input type="number" min="0" max="45" bind:value={quickA} required />
+						<input type="number" min="0" max={maxScore} bind:value={quickA} required />
 					</label>
 					<label>
 						{pair[1].name}
-						<input type="number" min="0" max="45" bind:value={quickB} required />
+						<input type="number" min="0" max={maxScore} bind:value={quickB} required />
 					</label>
 					<div class="quick-actions">
 						<button
@@ -330,11 +355,11 @@
 		<section class="setup-bar no-print">
 			<div class="side-draw">
 				<span>
-					<strong>{pair[meta.slots123].name}</strong>: 1–2–3 ·
-					<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: 4–5–6
+					<strong>{pair[meta.slots123].name}</strong>: {firstSlots} ·
+					<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: {secondSlots}
 				</span>
-				<button type="button" class="button quiet" onclick={swapSides}>
-					{t('team_swap_sides')}
+				<button type="button" class="button quiet" disabled={hasLegs} onclick={swapSides}>
+					{t('team_swap_sides', { value1: firstSlots, value2: secondSlots })}
 				</button>
 			</div>
 			<label class="adv-pick">
@@ -350,11 +375,12 @@
 			</label>
 		</section>
 		<p class="print-sides print-only">
-			<strong>{pair[meta.slots123].name}</strong>: 1–2–3 ·
-			<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: 4–5–6
+			<strong>{pair[meta.slots123].name}</strong>: {firstSlots} ·
+			<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: {secondSlots}
 		</p>
 
 		<TeamLineups
+			{minStarters}
 			{meta}
 			{pair}
 			members={[membersA, membersB]}
@@ -366,7 +392,13 @@
 			onshare={competitionId ? (teamId) => (shareTeamId = teamId) : undefined}
 		/>
 
+		{#if evaluation.status !== 'complete' && ((rawLineup0?.reserve && !meta.sub0) || (rawLineup1?.reserve && !meta.sub1))}
+			<label class="inline-check no-print"
+				><input type="checkbox" bind:checked={medical} />{t('team_medical')}</label
+			>
+		{/if}
 		<TeamRelayTable
+			{spec}
 			{meta}
 			{pair}
 			rawLineups={[rawLineup0, rawLineup1]}
