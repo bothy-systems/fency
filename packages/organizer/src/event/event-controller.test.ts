@@ -576,3 +576,68 @@ it('respects recorded finishes on rescheduling both medal bouts, including a mid
 	);
 	expect(schedule('23:58')).toEqual(Array(2).fill(['2026-06-13', '00:08']));
 });
+
+it('checks both medal matches against the actual repêchage semi-finals, even across midnight', () => {
+	const log = new Log('desk');
+	const seeds = Array.from({ length: 16 }, (_, i) => 'f' + i);
+	for (const id of seeds) {
+		log.write(
+			...put('fencer', 'e1', id, {
+				given: id,
+				family: 'Test',
+				rank: null,
+				club: '',
+				nation: '',
+				licence: ''
+			})
+		);
+		log.write(...put('present', 'e1', id, true));
+	}
+	const spec = { third: true, repechage: 16 as const };
+	log.write(keys.rounds('e1'), [{ kind: 'de', hits: 15, ...spec, minimumRest: 10 }]);
+	log.write(keys.tableau('e1', 1), { id: 't1', pools: '', seeds, ...spec });
+	const read = () => tableau(log.read(), 'e1')!;
+	const date = '2026-06-12';
+	const finishWave = (time: string) => {
+		for (const b of read().ready)
+			log.write(
+				...tableScore('e1', 't1', b.key, [b.top!.fencer.id, b.bottom!.fencer.id], [15, 9], 'top'),
+				new Date(date + 'T' + time).toISOString()
+			);
+	};
+	for (let wave = 0; wave < 4; wave++) finishWave('09:00:00');
+	const semis = read().ready;
+	expect(semis.map((b) => b.key)).toEqual(['f/4/1', 'f/4/2']);
+	finishWave('10:20:00');
+	const check = (startTime: string, day: string, earliest: string) => {
+		const table = read();
+		const changes = scheduleTableau(table, ['1', '2'], { date, startTime, restMinutes: 0 });
+		expect(changes.map((c) => [c.where.date, c.where.time])).toEqual(
+			Array(2).fill([day, earliest])
+		);
+		expect(restIssues(table, changes, 20, 0, date)).toEqual([]);
+		expect(
+			restIssues(
+				table,
+				changes.map((c) => row(c.place, startTime)),
+				20,
+				0,
+				date
+			)
+		).toHaveLength(2);
+	};
+	check('10:21', date, '10:30');
+	const late = semis[1]!;
+	log.write(
+		...tableScore(
+			'e1',
+			't1',
+			late.key,
+			[late.top!.fencer.id, late.bottom!.fencer.id],
+			[15, 8],
+			'top'
+		),
+		new Date(date + 'T23:57:01').toISOString()
+	);
+	check('23:58', '2026-06-13', '00:08');
+});

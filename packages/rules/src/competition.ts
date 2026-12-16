@@ -2709,6 +2709,9 @@ export type TableauRound = {
 	id: string;
 	section: TableauSection;
 	size: number;
+	/** Table threshold for officials, call room and scheduling. */
+	policySize: number;
+	placement?: { from: number; to: number };
 	name: string;
 	waiting?: boolean;
 	bouts: DrawnTableau['tables'][number]['bouts'];
@@ -2720,6 +2723,7 @@ export function tableauRounds(table: DrawnTableau): TableauRound[] {
 		...table.tables.map((round) => ({
 			id: `main-${round.size}`,
 			section: 'main' as const,
+			policySize: round.size,
 			size: round.size,
 			name: round.name,
 			bouts: round.bouts
@@ -2727,6 +2731,7 @@ export function tableauRounds(table: DrawnTableau): TableauRound[] {
 		...table.repechage.map((round) => ({
 			id: round.id,
 			section: 'repechage' as const,
+			policySize: round.size,
 			size: round.size,
 			name: round.name,
 			waiting: round.waiting,
@@ -2735,6 +2740,7 @@ export function tableauRounds(table: DrawnTableau): TableauRound[] {
 		...table.final.map((round) => ({
 			id: `final-${round.size}`,
 			section: 'final' as const,
+			policySize: round.size,
 			size: round.size,
 			name: round.name,
 			waiting: table.finalWaiting,
@@ -2743,6 +2749,8 @@ export function tableauRounds(table: DrawnTableau): TableauRound[] {
 		...table.placements.map((round) => ({
 			id: round.id,
 			section: 'placement' as const,
+			policySize: 2 ** Math.ceil(Math.log2(round.to)),
+			placement: { from: round.from, to: round.to },
 			size: round.size,
 			name: round.name,
 			bouts: round.bouts

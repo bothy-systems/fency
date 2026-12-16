@@ -389,26 +389,12 @@ const teamClubMap = (state: State, event?: string): Map<string, Set<string>> => 
  * to the last eight, not the gold final. Bronze is already in placements.
  * Keep the actual bracket width separate for the t.50 neutrality check. */
 export function crewRounds(table: DrawnTableau) {
-	return [
-		...[...table.tables, ...table.final].map(({ size, bouts }) => ({
-			size,
-			bouts,
-			sideDraw: false,
-			bracketSize: size
-		})),
-		...table.repechage.map(({ size, bouts }) => ({
-			size,
-			bouts,
-			sideDraw: true,
-			bracketSize: size
-		})),
-		...table.placements.map(({ size, to, bouts }) => ({
-			size: 2 ** Math.ceil(Math.log2(to)),
-			bouts,
-			sideDraw: true,
-			bracketSize: size
-		}))
-	];
+	return tableauRounds(table).map((round) => ({
+		size: round.policySize,
+		bracketSize: round.size,
+		sideDraw: round.section === 'repechage' || round.section === 'placement',
+		bouts: round.bouts
+	}));
 }
 
 /**

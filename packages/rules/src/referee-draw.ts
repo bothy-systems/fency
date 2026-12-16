@@ -167,10 +167,8 @@ export function crewReview(table: DrawnTableau, refs: WorkingReferee[], videoFro
 		for (const bout of round.bouts) {
 			if (!bout.top || !bout.bottom || bout.winner || bout.bye) continue;
 			const field = fields.get(bout.place);
-			const crew = bout.where.assistants ?? [];
 			const judges = round.size <= (table.judgesFrom ?? videoFrom);
 			const video = round.size <= videoFrom;
-			if (!judges && !video && !field && !crew.length) continue;
 			const members = crewSlots(bout.where, video, judges);
 			const seen = new Map<string, RefereeRole>();
 			const assigned = new Set<string>();
@@ -219,6 +217,8 @@ function crewSlots(where: Where, video: boolean, judges: boolean) {
 }
 
 export type DrawTableRefereesOptions = {
+	/** Restrict new appointments only. Retained officials still need full roster lookups. */
+	candidateIds?: ReadonlySet<string>;
 	/** Event weapon to filter qualified referees when referee weapons are recorded. */
 	weapon?: 'foil' | 'epee' | 'sabre';
 	/** Stop round size (e.g. 8 stops after QF; default 2 = draw through Final). */
@@ -293,7 +293,11 @@ export function drawTableReferees(
 	const boutMinutes = Math.max(5, Math.round(options.boutMinutes ?? 20));
 	const random = options.random ?? Math.random;
 
-	const pool = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
+	const pool = referees.filter(
+		(ref) =>
+			(!options.candidateIds || options.candidateIds.has(ref.id)) &&
+			qualifiedForWeapon(ref, options.weapon)
+	);
 	const nations = new Map(referees.map((ref) => [ref.id, nationKey(ref.nation ?? '')]));
 	const unfilled: string[] = [];
 
@@ -342,11 +346,11 @@ export function drawTableReferees(
 				round.size > fromRound ||
 				((round.sideDraw || fields.has(bout.place)) && (!bout.top || !bout.bottom));
 			const keepPrincipal = role !== 'P' || onlyUnassigned || outsideDraw;
-			const principal = officialId(bout.where, pool);
+			const principal = officialId(bout.where, referees);
 			if (keepPrincipal && principal) book(principal, startMin);
 			for (const a of bout.where.assistants ?? []) {
 				const keepAssistant = a.role !== role || onlyUnassigned || outsideDraw;
-				const id = officialId(a, pool);
+				const id = officialId(a, referees);
 				if (keepAssistant && id) book(id, startMin);
 			}
 		}
@@ -414,7 +418,7 @@ export function drawTableReferees(
 				if (onlyUnassigned && (bout.where.referee.trim() || bout.where.official)) continue;
 				const exclude = new Set(
 					existingAssistants
-						.map((a) => officialId(a, pool))
+						.map((a) => officialId(a, referees))
 						.filter((id): id is string => Boolean(id))
 				);
 				const chosen = pickOne(bout, startMin, isFinals, exclude);
@@ -459,9 +463,9 @@ export function drawTableReferees(
 
 			const exclude = new Set<string>(
 				[
-					officialId(bout.where, pool),
-					...kept.map((a) => officialId(a, pool)),
-					...existingSame.map((a) => officialId(a, pool))
+					officialId(bout.where, referees),
+					...kept.map((a) => officialId(a, referees)),
+					...existingSame.map((a) => officialId(a, referees))
 				].filter((id): id is string => Boolean(id))
 			);
 			const added: NonNullable<Where['assistants']> = [];

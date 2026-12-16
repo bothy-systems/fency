@@ -5,6 +5,7 @@
 import {
 	stages,
 	tableauBouts,
+	tableauRounds,
 	type DrawnPools,
 	type DrawnTableau,
 	type Where
@@ -198,6 +199,71 @@ export type TableauScheduleOptions = {
 	date?: string;
 };
 
+// Empty placement byes may be omitted, so use the original bracket slot.
+const bracketIndex = (bout: DrawnBout) => Number(bout.key.split('/').at(-1));
+
+/** The planner and the preview must agree on which finishes start the rest
+ * clock (o.80.3). Follow known entrants through reseeding and byes. While
+ * entrants are unknown reserve the whole source wave for a reseeded draw. */
+export function scheduleBouts(table: DrawnTableau) {
+	const rounds = tableauRounds(table);
+	const medal = table.final.length ? table.final : table.tables;
+	const previous = new Map<string, DrawnBout>();
+	const result: { bout: DrawnBout; feeders: DrawnBout[]; policySize: number }[] = [];
+	let rep: DrawnBout[] = [];
+	for (const round of rounds) {
+		const { section, size, placement, policySize } = round;
+		let source: DrawnBout[] = [];
+		let reseed = false;
+		if (placement) {
+			// A branch starts with losers from the medal bracket. Descendants
+			// take either winners or losers from the enclosing placement range.
+			source =
+				rounds.find(
+					(r) =>
+						r.placement &&
+						r.size === 2 * size &&
+						r.placement.from <= placement.from &&
+						r.placement.to >= placement.to
+				)?.bouts ??
+				medal.find((r) => r.size === policySize)?.bouts ??
+				[];
+		} else if (section === 'repechage') {
+			const merge = rep.length > 0 && rep.length * 2 === size;
+			const direct = table.tables.find((r) => r.size === (merge ? size : size * 2))?.bouts ?? [];
+			source = merge ? [...direct, ...rep] : rep.length ? rep : direct;
+			reseed = merge;
+			rep = round.bouts;
+		} else if (section === 'final' && size === table.final[0]?.size) {
+			source = [...(table.tables.at(-1)?.bouts ?? []), ...rep];
+			reseed = true;
+		} else {
+			source =
+				(section === 'final' ? table.final : table.tables).find((r) => r.size === size * 2)
+					?.bouts ?? [];
+		}
+		const indexed = new Map(source.map((b) => [bracketIndex(b), b]));
+		for (const bout of round.bouts) {
+			if (bout.bye) continue;
+			const n = bracketIndex(bout) * 2;
+			const feeders =
+				bout.top && bout.bottom
+					? [previous.get(bout.top.fencer.id), previous.get(bout.bottom.fencer.id)]
+					: reseed
+						? source
+						: [indexed.get(n - 1), indexed.get(n)];
+			result.push({
+				bout,
+				policySize,
+				feeders: feeders.filter((b): b is DrawnBout => !!b && !b.bye)
+			});
+			if (bout.winner && bout.hits)
+				for (const side of [bout.top, bout.bottom]) if (side) previous.set(side.fencer.id, bout);
+		}
+	}
+	return result;
+}
+
 /**
  * Generates a complete advance piste + start-time schedule for an incomplete or complete DE
  * bracket (T256, T128, T64, ... Final, plus 3rd-place bout if configured).
@@ -264,25 +330,17 @@ export function scheduleTableau(
 
 	// FIE o.80.1–2. Visit bouts in tableau order. This planner does not reserve
 	// dedicated quarter or eighth sections on parallel pistes.
-	for (const round of table.tables) {
-		if (round.size < through) continue;
-		for (const bout of round.bouts) {
-			if (bout.bye) continue;
-			if (bout.winner) {
-				const ready = earliestAfterFeeder(bout, bout.where, boutMinutes, restMinutes, date);
-				if (ready !== null) readyAt.set(bout.key, ready);
-				continue;
-			}
-			const feeders =
-				round.size < (table.tables[0]?.size ?? 0)
-					? [`${round.size * 2}/${bout.number * 2 - 1}`, `${round.size * 2}/${bout.number * 2}`]
-					: [];
-			assignBout(bout.place, bout.key, bout.where, feeders);
-		}
-	}
-
-	if (table.third && !table.third.bye && !table.third.winner && through <= 4) {
-		assignBout(table.third.place, table.third.key, table.third.where, ['4/1', '4/2']);
+	for (const { bout, feeders, policySize } of scheduleBouts(table)) {
+		if (bout.winner) {
+			const ready = earliestAfterFeeder(bout, bout.where, boutMinutes, restMinutes, date);
+			if (ready !== null) readyAt.set(bout.key, ready);
+		} else if (policySize >= through)
+			assignBout(
+				bout.place,
+				bout.key,
+				bout.where,
+				feeders.map((b) => b.key)
+			);
 	}
 
 	return writes;
@@ -496,14 +554,8 @@ export function callRoomQueue(
 	const videoFrom = options.videoFrom ?? 0;
 	const entries: CallRoomEntry[] = [];
 
-	const rounds = [
-		...table.tables.map((r) => ({ size: r.size, name: r.name, bouts: r.bouts })),
-		...(table.third ? [{ size: 4, name: table.third.name, bouts: [table.third] }] : []),
-		...table.final.map((r) => ({ size: r.size, name: r.name, bouts: r.bouts }))
-	];
-
-	for (const round of rounds) {
-		if (round.size > callRoomFrom) continue;
+	for (const round of tableauRounds(table)) {
+		if (round.policySize > callRoomFrom) continue;
 		for (const bout of round.bouts) {
 			if (bout.bye || bout.winner || !bout.top || !bout.bottom) continue;
 			const boutTime = bout.where.time?.trim() ?? '';
@@ -513,7 +565,7 @@ export function callRoomQueue(
 			entries.push({
 				boutKey: bout.key,
 				place: bout.place,
-				roundSize: round.size,
+				roundSize: round.policySize,
 				roundName: round.name,
 				piste: bout.where.piste.trim(),
 				boutTime,
@@ -534,7 +586,7 @@ export function callRoomQueue(
 					nation: bout.bottom.fencer.nation,
 					reported: Boolean(reported[1])
 				},
-				video: videoFrom > 0 && round.size <= videoFrom,
+				video: videoFrom > 0 && round.policySize <= videoFrom,
 				ready: Boolean(reported[0] && reported[1])
 			});
 		}

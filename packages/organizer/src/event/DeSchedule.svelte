@@ -24,6 +24,7 @@
 		table,
 		pistes,
 		refs,
+		candidateIds,
 		restMinutes,
 		weapon,
 		format,
@@ -35,6 +36,7 @@
 		table: DrawnTableau;
 		pistes: string[];
 		refs: EventRef[];
+		candidateIds?: ReadonlySet<string>;
 		restMinutes: number;
 		weapon?: 'foil' | 'epee' | 'sabre';
 		format?: EventFormat | null;
@@ -113,6 +115,7 @@
 		const messages: string[] = [];
 		for (const role of roles) {
 			const result = drawTableReferees(table, pool, {
+				candidateIds,
 				weapon,
 				role,
 				assigned,

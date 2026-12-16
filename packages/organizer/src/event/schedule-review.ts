@@ -6,6 +6,7 @@ import type { State } from '@fency/rules/kept';
 import {
 	buildTimetable,
 	earliestAfterFeeder,
+	scheduleBouts,
 	formatClock,
 	parseClock,
 	type TimetableEntry,
@@ -200,34 +201,26 @@ export function restIssues(
 ) {
 	if (!changes.length) return [];
 	const pending = new Map(changes.map((row) => [row.place, row.where]));
-	const rounds = table.tables;
 	const issues = new Set<string>();
-	for (const [index, round] of rounds.entries()) {
-		const prior = rounds[index - 1];
-		if (!prior) continue;
-		for (const bout of round.size === 2 && table.third
-			? [...round.bouts, table.third]
-			: round.bouts) {
-			if (bout.bye || bout.winner) continue;
-			const next = pending.get(bout.place) ?? bout.where;
-			const start = parseClock(next.time ?? '');
-			if (start === null) continue;
-			const number = bout === table.third ? 1 : bout.number;
-			for (const feeder of prior.bouts.slice((number - 1) * 2, number * 2)) {
-				if (!pending.has(feeder.place) && !pending.has(bout.place)) continue;
-				const previous = pending.get(feeder.place) ?? feeder.where;
-				const deadline = earliestAfterFeeder(
-					feeder,
-					{ ...previous, date: previous.date || defaultDate },
-					minutes,
-					Math.max(rest, table.minimumRest ?? 0),
-					next.date || defaultDate
+	for (const { bout, feeders } of scheduleBouts(table)) {
+		if (bout.bye || bout.winner) continue;
+		const next = pending.get(bout.place) ?? bout.where;
+		const start = parseClock(next.time ?? '');
+		if (start === null) continue;
+		for (const feeder of feeders) {
+			if (!pending.has(feeder.place) && !pending.has(bout.place)) continue;
+			const previous = pending.get(feeder.place) ?? feeder.where;
+			const deadline = earliestAfterFeeder(
+				feeder,
+				{ ...previous, date: previous.date || defaultDate },
+				minutes,
+				Math.max(rest, table.minimumRest ?? 0),
+				next.date || defaultDate
+			);
+			if (deadline !== null && start < deadline)
+				issues.add(
+					feeder.name + ' → ' + bout.name + ' ' + next.time + ' < ' + formatClock(deadline)
 				);
-				if (deadline !== null && start < deadline)
-					issues.add(
-						feeder.name + ' → ' + bout.name + ' ' + next.time + ' < ' + formatClock(deadline)
-					);
-			}
 		}
 	}
 	return [...issues];

@@ -242,7 +242,10 @@
 			{event}
 			{table}
 			pistes={ctrl.parsedPistes.length ? ctrl.parsedPistes : venuePistes}
-			refs={ctrl.selectedRefs.length ? ctrl.selectedRefs : workingRefs}
+			refs={workingRefs}
+			candidateIds={ctrl.selectedRefs.length
+				? new Set(ctrl.selectedRefs.map((ref) => ref.id))
+				: undefined}
 			restMinutes={ctrl.restMinutes}
 			{weapon}
 			{format}

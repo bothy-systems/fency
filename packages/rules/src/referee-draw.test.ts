@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keys, pools, put, standings, tableau, tableScore } from './competition.ts';
+import { keys, pools, put, standings, tableau, tableScore, tableauRounds } from './competition.ts';
 import { fieXml, refereeUsageCsv } from './export.ts';
 import { Log } from './log.ts';
 import {
@@ -12,7 +12,7 @@ import {
 	refereeUsage,
 	type FieReferee
 } from './referee-draw.ts';
-import { parseClock, schedulePools, scheduleTableau } from './schedule.ts';
+import { callRoomQueue, parseClock, schedulePools, scheduleTableau } from './schedule.ts';
 
 const event = 'ref-draw-event';
 
@@ -388,7 +388,7 @@ test('t.50 and o.80 stage settings restrict the whole quarter and preserve the r
 	);
 });
 
-function medalTable(repechage?: 16, placement?: 8) {
+function medalTable(repechage?: 16 | 32 | 64, placement?: 8) {
 	const desk = new Log('desk');
 	const ids = Array.from({ length: repechage ?? 8 }, (_, i) => 'id' + i);
 	for (const [i, id] of ids.entries()) {
@@ -533,5 +533,99 @@ test('intermediate repêchage crews are reviewed and drawn only for resolved bou
 				places.has(w.place)
 			)
 		);
+	}
+});
+
+test('principal-only review includes blank and conflicting referees across side draws', () => {
+	for (const rep of [undefined, 16, 32, 64] as const) {
+		const table = medalTable(rep, rep ? undefined : 8).advance();
+		table.quarterNeutral = false;
+		table.judgesFrom = 2;
+		const b = table.ready.find((bout) => bout.key.startsWith(rep ? 'r/' : 'p/'))!;
+		const refs = [
+			{ id: 'it', label: 'Italian', nation: 'ITA', club: '' },
+			{ id: 'de', label: 'German', nation: 'GER', club: '' }
+		];
+		const missing = () =>
+			crewReview(table, refs)
+				.filter((n) => n.place === b.place)
+				.map((n) => n.role);
+		assert.deepEqual(missing(), ['P']);
+		b.where.referee = 'Italian';
+		assert.deepEqual(missing(), ['P']);
+		b.where.referee = 'German';
+		assert.deepEqual(missing(), []);
+	}
+});
+
+test('shortlisting video referees preserves nationality checks on the retained crew', () => {
+	const table = medalTable(undefined, 8).advance();
+	const b = table.ready.find((bout) => bout.key.startsWith('p/'))!;
+	b.where.referee = 'Principal';
+	const refs = ['Principal', 'Video', 'Alternate'].map((label, i) => ({
+		label,
+		id: label,
+		nation: i === 2 ? 'FRA' : 'GER',
+		club: ''
+	}));
+	const draw = (id: string) =>
+		drawTableReferees(table, refs, {
+			role: 'V',
+			candidateIds: new Set([id]),
+			onlyUnassigned: true,
+			fromRound: 8
+		});
+	assert.ok(draw('Video').unfilled.includes(b.place));
+	assert.equal(
+		draw('Alternate').audit.find((entry) => entry.boutKey === b.key)?.refereeId,
+		'Alternate'
+	);
+});
+
+test('call room, timetable and manual role thresholds agree across placement branches', () => {
+	const { advance } = medalTable(undefined, 8);
+	advance();
+	const table = advance();
+	const rounds = tableauRounds(table);
+	const queue = callRoomQueue(table, { callRoomFrom: 8, videoFrom: 2 });
+	assert.equal(queue.length, 4);
+	assert.deepEqual(
+		queue.filter((c) => c.video).map((c) => c.boutKey),
+		['2/1']
+	);
+	assert.equal(callRoomQueue(table, { callRoomFrom: 4 }).length, 2);
+	const slots = scheduleTableau(table, ['1', '2'], { startTime: '10:00' });
+	for (const b of table.ready) {
+		const size = b.key.startsWith('p/') ? 8 : b === table.third ? 4 : 2;
+		assert.equal(rounds.find((r) => r.bouts.includes(b))?.policySize, size);
+		assert.equal(queue.find((c) => c.place === b.place)?.roundSize, size);
+		assert.equal(slots.filter((s) => s.place === b.place).length, 1);
+	}
+});
+
+test('repêchage and reseeded finals have complete schedules, calls and rest at every wave', () => {
+	for (const rep of [16, 32, 64] as const) {
+		const { read, advance } = medalTable(rep);
+		let table = read();
+		const options = { startTime: '09:00', boutMinutes: 20, restMinutes: 10 };
+		const pistes = Array.from({ length: rep }, (_, i) => String(i + 1));
+		const plan = scheduleTableau(table, pistes, options);
+		const starts = new Map(plan.map((w) => [w.place, parseClock(w.where.time!)!]));
+		const last = new Map<string, number>();
+		while (table.ready.length) {
+			const queue = callRoomQueue(table);
+			assert.equal(queue.length, table.ready.length);
+			const slots = scheduleTableau(table, pistes, options);
+			for (const b of table.ready) {
+				assert.ok(queue.some((c) => c.place === b.place));
+				assert.ok(slots.some((s) => s.place === b.place));
+				const start = starts.get(b.place)!;
+				for (const side of [b.top!, b.bottom!]) {
+					assert.ok(start >= (last.get(side.fencer.id) ?? 0) + 30, b.key);
+					last.set(side.fencer.id, start);
+				}
+			}
+			table = advance();
+		}
 	}
 });

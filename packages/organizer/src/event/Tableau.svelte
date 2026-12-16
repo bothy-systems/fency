@@ -344,7 +344,7 @@
 									<BoutWhere
 										compact={queue}
 										{bout}
-										roundSize={round.size}
+										roundSize={round.policySize}
 										judgesFrom={table.judgesFrom}
 										{videoFrom}
 										feeders={unfinishedFeeders(table, bout.key)}
