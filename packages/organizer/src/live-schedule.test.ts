@@ -66,3 +66,46 @@ it('prefers a current conflict to yesterday’s unfinished slots', () => {
 	const current = slot('10:30');
 	expect(project([...past, current, slot('10:35', 'sabre')]).events.get('foil')?.row).toBe(current);
 });
+
+import { competitionReadiness } from './competition-readiness.ts';
+import type { Readiness } from './event/readiness.ts';
+
+it('orders simultaneous exceptions once per event and keeps scheduled holds out of ready draws', () => {
+	const events = ['review', 'late', 'conflict', 'ready', 'classification', 'results'].map((id) => ({
+		id,
+		weapon: 'foil' as const,
+		gender: 'men' as const,
+		category: 'Senior',
+		uploaded: false
+	}));
+	const draw: Readiness = { part: 'pools', target: 'draw', say: 'Draw' };
+	const tasks = new Map<string, Readiness>([
+		['review', { ...draw, pendingReviews: 4, checkSeason: true }],
+		['late', draw],
+		['conflict', { part: 'settle', attention: true, say: 'Conflict' }],
+		['ready', draw],
+		['classification', { part: 'results', attention: true, say: 'Review' }],
+		['results', { part: 'results', say: 'Finished' }]
+	]);
+	const schedule = project([slot('09:00', 'late')]);
+	const groups = competitionReadiness(events, tasks, schedule);
+	expect(groups.all).toBe(events);
+	expect(groups.attention.map((e) => e.id)).toEqual([
+		'conflict',
+		'late',
+		'review',
+		'classification'
+	]);
+	expect(groups.finished.map((e) => e.id)).toEqual(['results']);
+	expect(groups.running.map((e) => e.id)).toEqual(['classification']);
+	const custom = competitionReadiness(events, tasks, schedule, [
+		({ task }) => !!task?.pendingReviews
+	]);
+	expect(custom.attention.map((e) => e.id)).toEqual([
+		'review',
+		'conflict',
+		'late',
+		'classification'
+	]);
+	expect(custom.draw.map((e) => e.id)).toEqual(['ready']);
+});

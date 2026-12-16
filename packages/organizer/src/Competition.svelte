@@ -38,7 +38,7 @@
 	const project = eventTasks(t);
 	const tasks = $derived(
 		ctrl.ready && ctrl.data
-			? project(ctrl.log, ctrl.data.events)
+			? project(ctrl.log, ctrl.data.events, undefined, ctrl.data.competition)
 			: new Map<string, import('./event/readiness.ts').Readiness>()
 	);
 	$effect(() => {

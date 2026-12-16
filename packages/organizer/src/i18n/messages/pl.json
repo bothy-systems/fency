@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Gotowe do losowania",
 	"entry_defaults": "Wypełnij według",
 	"entry_check_season": "Sprawdź datę graniczną na ten sezon.",
 	"checks_older": "Co najmniej {age} lat w dniu {date}",

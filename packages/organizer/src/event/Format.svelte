@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { entryDefaults } from '@fency/rules/entry-defaults';
-	import { TEAM_FORMAT_PRESETS } from '@fency/rules/team';
+	import { formatDefaults, anyStageDrawn } from './entry-context.ts';
 	import { ConfirmChange } from '@fency/design/ui';
 	import { canonicalJson } from '@fency/rules/backup';
 	// The event's format pipeline: quick presets at top, then a connected top-to-bottom list of
@@ -9,7 +8,6 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import {
-		FORMAT_PRESETS,
 		MAX_STAGES,
 		POOL_ROUNDS,
 		canMoveRound,
@@ -45,12 +43,7 @@
 		reshape: (next: Round[], policy?: Regulations) => unknown;
 	} = $props();
 
-	const defaults = $derived(
-		entryDefaults(
-			{ ...regulations, team, category, country, start },
-			team ? TEAM_FORMAT_PRESETS : FORMAT_PRESETS
-		)
-	);
+	const defaults = $derived(formatDefaults({ ...regulations, team, category, country, start }));
 	let editor = $state<ReturnType<typeof EntryPolicy>>();
 	let confirmation: ReturnType<typeof ConfirmChange>;
 	export function editingChecks() {
@@ -81,9 +74,7 @@
 	};
 	const totalPools = $derived(eventStages.filter((stage) => stage.kind === 'pools').length);
 	const totalDe = $derived(eventStages.filter((stage) => stage.kind === 'de').length);
-	const anyDrawn = $derived(
-		eventStages.some((stage) => (stage.kind === 'pools' ? !!stage.drawn : !!stage.table))
-	);
+	const anyDrawn = $derived(anyStageDrawn(eventStages));
 	const anyDeDrawn = $derived(eventStages.some((stage) => stage.kind === 'de' && !!stage.table));
 	const lastRound = $derived(list.at(-1));
 	const endsCompleteDe = $derived(lastRound?.kind === 'de' && !lastRound.to);

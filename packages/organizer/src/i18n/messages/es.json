@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Listos para el sorteo",
 	"entry_defaults": "Rellenar con",
 	"entry_check_season": "Comprueba la fecha de corte de esta temporada.",
 	"checks_older": "{age} años o más el {date}",

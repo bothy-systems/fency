@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Готови за жребий",
 	"entry_defaults": "Попълване от",
 	"entry_check_season": "Проверете граничната дата за този сезон.",
 	"checks_older": "На {age} или повече години към {date}",

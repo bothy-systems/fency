@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Kuraya hazır",
 	"entry_defaults": "Ayarları al",
 	"entry_check_season": "Bu sezonun yaş sınırı tarihini kontrol edin.",
 	"checks_older": "{date} tarihinde {age} yaşında veya daha büyük",

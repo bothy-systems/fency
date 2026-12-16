@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Prêts pour le tirage",
 	"entry_defaults": "Préremplir avec",
 	"entry_check_season": "Vérifiez la date de référence pour cette saison.",
 	"checks_older": "{age} ans ou plus au {date}",

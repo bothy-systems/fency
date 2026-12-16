@@ -5,7 +5,7 @@
 	import { usfaResultsFilename } from '@fency/rules/usfa';
 	import { tick } from 'svelte';
 	import type { CompetitionController } from './controllers/competition.svelte.ts';
-	import { phase } from './event/event-list.ts';
+	import { competitionReadiness } from './competition-readiness.ts';
 	import { taskHash, type Readiness } from './event/readiness.ts';
 	import { buildCompetitionUsfaResults } from './event/team-export.ts';
 	import UsfaResultsNotice from './event/UsfaResultsNotice.svelte';
@@ -73,27 +73,53 @@
 		usfaPending = null;
 		await saveUsfaResults(filename, output);
 	}
-	const attention = $derived(
-		events.filter((e) => tasks.get(e.id)?.attention || schedule.events.has(e.id)).length
-	);
+	function actions(task: Readiness | undefined, slot?: TimetableEntry) {
+		if (!task) return [];
+		const next = {
+			hash: taskHash(task),
+			label: [
+				task.short ?? task.say,
+				task.pool && slot?.assignment?.pool !== task.pool
+					? t('pool_value1_29a55d', { value1: task.pool })
+					: ''
+			]
+				.filter(Boolean)
+				.join(' · '),
+			alert: false
+		};
+		const checks = [];
+		if (task.checkSeason)
+			checks.push({ hash: '#format/checks', label: t('entry_check_season'), alert: true });
+		if (task.pendingReviews)
+			checks.push({
+				hash: '#entries/review',
+				label: t('entry_checks') + ' · ' + t('ref_review') + ' (' + task.pendingReviews + ')',
+				alert: true
+			});
+		return task.target === 'draw' ? [...checks, next] : [next, ...checks];
+	}
+	const groups = $derived(competitionReadiness(events, tasks, schedule));
 	const howFar = (progress: CompetitionProgress) => progressLine(t, progress);
-	let filter = $state('all');
+	let filter = $state<keyof typeof groups>('all');
 	let editing = $state('');
 	const options = $derived(
-		[
-			{ key: 'all', label: t('fency_overview_filter_all'), count: events.length },
-			{ key: 'attention', label: t('ux_attention'), count: attention },
-			{
-				key: 'running',
-				label: t('in_progress_c1f88e'),
-				count: events.filter((e) => phase(tasks.get(e.id)) === 'running').length
-			},
-			{
-				key: 'finished',
-				label: t('progress_over'),
-				count: events.filter((e) => e.uploaded || tasks.get(e.id)?.part === 'results').length
-			}
-		].filter((option) => option.key === 'all' || (option.count && option.count < events.length))
+		(
+			[
+				{ key: 'all', label: t('fency_overview_filter_all') },
+				{ key: 'attention', label: t('ux_attention') },
+				{ key: 'draw', label: t('overview_ready_draw') },
+				{ key: 'running', label: t('in_progress_c1f88e') },
+				{ key: 'finished', label: t('progress_over') }
+			] as const
+		)
+			.map((option) => ({ ...option, count: groups[option.key].length }))
+			.filter(
+				(option) =>
+					option.key === 'all' ||
+					(option.key === 'attention' &&
+						groups.attention.some((event, i) => event.id !== events[i]?.id)) ||
+					(option.count && option.count < events.length)
+			)
 	);
 	$effect(() => {
 		if (!options.some((option) => option.key === filter) || ctrl.form?.removing) filter = 'all';
@@ -101,19 +127,7 @@
 	$effect(() => {
 		if (ctrl.done === 'added') filter = 'all';
 	});
-	const visible = $derived(
-		events.filter((e) => {
-			const task = tasks.get(e.id);
-			return (
-				filter === 'all' ||
-				(filter === 'attention'
-					? task?.attention || schedule.events.has(e.id)
-					: e.uploaded
-						? filter === 'finished'
-						: phase(task) === filter)
-			);
-		})
-	);
+	const visible = $derived(groups[filter]);
 </script>
 
 <div class="events-head">
@@ -159,7 +173,13 @@
 			{@const confirming = ctrl.form?.removing === event.id}
 			{@const flag = schedule.events.get(event.id)}
 			{@const slot = flag?.row ?? (schedule.next?.eventId === event.id ? schedule.next : undefined)}
-			<li class:urgent={task?.attention} class:watch={!!flag}>
+			{@const context =
+				title(event) + (isTeamEvent(event) ? ' · ' + t('event_format_team_badge') : '')}
+			{@const [primary, ...secondary] = actions(task, slot)}
+			<li
+				class:urgent={task?.attention}
+				class:watch={!!flag || !!task?.pendingReviews || task?.checkSeason}
+			>
 				<div class="event-info">
 					<span class="event-title-row">
 						<WeaponIcon weapon={event.weapon} size={16} />
@@ -197,20 +217,20 @@
 					{/if}
 				</div>
 				{#if event.uploaded}<small>{t('results_uploaded_df621e')}</small>
-				{:else if task}
-					<a class="task" href={url + taskHash(task)}>
-						<span
-							>{[
-								task.short ?? task.say,
-								task.pool && slot?.assignment?.pool !== task.pool
-									? t('pool_value1_29a55d', { value1: task.pool })
-									: ''
-							]
-								.filter(Boolean)
-								.join(' · ')}</span
-						><span class="forward-arrow" aria-hidden="true">→</span>
-					</a>
-				{:else}<small>{event.progress ? howFar(event.progress) : ''}</small>{/if}
+				{:else if primary}<div class="actions">
+						<a class="task" class:alert={primary.alert} href={url + primary.hash}
+							><span
+								>{primary.label}{#if primary.alert}<span class="sr-only">
+										· {context}</span
+									>{/if}</span
+							><span class="forward-arrow" aria-hidden="true">→</span></a
+						>
+						{#each secondary as action (action.hash)}
+							<a class="slot" class:alert={action.alert} href={url + action.hash}
+								>{action.label}<span class="sr-only"> · {context}</span> →</a
+							>
+						{/each}
+					</div>{:else}<small>{event.progress ? howFar(event.progress) : ''}</small>{/if}
 				<ActionMenu compact align="end" label={t('ux_more') + ' · ' + title(event)}>
 					{#if !event.uploaded}<button
 							type="button"
@@ -288,7 +308,14 @@
 		margin-top: var(--space-1);
 		font-weight: 400;
 	}
-	.slot.alert {
+	.actions .slot {
+		margin: 0;
+		min-height: var(--target);
+		display: flex;
+		align-items: center;
+	}
+	.slot.alert,
+	.task.alert {
 		color: var(--sun-ink);
 	}
 	.slot:hover {
@@ -404,7 +431,7 @@
 			grid-column: 2;
 			grid-row: 1;
 		}
-		.task,
+		.actions,
 		li small {
 			grid-column: 1/-1;
 			padding-inline: calc(var(--space-2) * 2 + 16px) var(--space-2);

@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Prontos para o sorteio",
 	"entry_defaults": "Preencher com",
 	"entry_check_season": "Verifique a data de referência desta época.",
 	"checks_older": "{age} anos ou mais em {date}",

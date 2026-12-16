@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "組み合わせ作成可能",
 	"entry_defaults": "設定を反映",
 	"entry_check_season": "今シーズンの基準日を確認してください。",
 	"checks_older": "{date}時点で{age}歳以上",

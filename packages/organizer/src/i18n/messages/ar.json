@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "جاهز للقرعة",
 	"entry_defaults": "تعبئة من",
 	"entry_check_season": "تحقق من التاريخ المرجعي لهذا الموسم.",
 	"checks_older": "العمر {age} أو أكثر في {date}",

@@ -64,6 +64,15 @@ export function revealSlot(showing: string) {
 		(el) => el.getAttribute('aria-labelledby') === tab
 	);
 	if (!section) return;
+	if ((tab === 'entries' && slot === 'review') || (tab === 'format' && slot === 'checks')) {
+		const panel = section.querySelector<HTMLDetailsElement>('details.' + slot);
+		if (panel) {
+			panel.open = true;
+			panel.querySelector('summary')?.focus();
+			panel.scrollIntoView({ block: 'center' });
+		}
+		return;
+	}
 	const pool = /^pools(?:-(\d+))?$/.exec(tab);
 	const target = pool
 		? document.getElementById('pool-card-' + (pool[1] ?? '1') + '-' + slot)

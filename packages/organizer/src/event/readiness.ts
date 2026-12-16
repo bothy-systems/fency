@@ -42,6 +42,8 @@ export type Readiness = {
 	say: string;
 	short?: string;
 	attention?: boolean;
+	pendingReviews?: number;
+	checkSeason?: boolean;
 	progress?: { fenced: number; bouts: number };
 	target?: 'score' | 'draw' | 'check' | 'add' | 'barrage' | 'late' | 'redraw';
 	pool?: number;

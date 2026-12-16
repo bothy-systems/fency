@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Bereit zur Auslosung",
 	"entry_defaults": "Übernehmen von",
 	"entry_check_season": "Stichtag für diese Saison prüfen.",
 	"checks_older": "Am {date} mindestens {age} Jahre alt",

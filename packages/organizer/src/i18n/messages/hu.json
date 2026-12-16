@@ -1,4 +1,5 @@
 {
+	"overview_ready_draw": "Sorsolásra kész",
 	"entry_defaults": "Kitöltés innen",
 	"entry_check_season": "Ellenőrizze a korhatár dátumát erre az idényre.",
 	"checks_older": "{date} napján legalább {age} éves",
