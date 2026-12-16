@@ -533,7 +533,7 @@ const regulationReader = shape(
 		poolSeparation: either('club', 'nation', 'ranking'),
 		bypassTie: either('lot', 'barrage')
 	},
-	{}
+	{ eliminationOrder: either('draw', 'preLot'), exclusionPolicy: either('vacancy', 'points') }
 );
 export type Regulations = Read<typeof regulationReader>;
 
@@ -569,6 +569,14 @@ export type DrawBasis = Read<typeof drawBasis>;
  * of what it keeps. Setting a key to null takes back what it kept.
  */
 const KINDS = {
+	ruling: {
+		key: (draw: string) => 'ruling/' + draw,
+		read: shape({ basis: text, selected: list(text), reason: text }, {})
+	},
+	classification: {
+		key: (draw: string) => 'classification/' + draw,
+		read: shape({ basis: text, excluded: list(text), points: list(text) }, { bronze: text })
+	},
 	fencer: { key: (fencer: string) => `fencer/${fencer}`, read: details },
 	present: { key: (fencer: string) => `present/${fencer}`, read: flag },
 	/** Before `rounds`: how many rounds of pools, and whether a direct elimination followed. */

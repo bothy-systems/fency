@@ -125,6 +125,13 @@ export function readiness(
 				attention: remaining === 1
 			};
 		}
+		if (current.barrage?.stillTied)
+			return {
+				part: stageTab(current),
+				target: 'barrage',
+				attention: true,
+				say: t('committee_ruling')
+			};
 		if (current.barrage && !current.barrage.complete)
 			return {
 				part: stageTab(current),
@@ -162,6 +169,8 @@ export function readiness(
 			attention: table.remaining === 1
 		};
 	}
+	if (current?.kind === 'de' && current.table?.review?.pending)
+		return { part: 'results', say: t('review_classification'), attention: true };
 	if (standings(log, id)?.final) return { part: 'results', say: t('next_over') };
 	const next = list[last + 1];
 	if (!next)

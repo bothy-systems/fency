@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CommitteeRuling from './CommitteeRuling.svelte';
 	import PoolActions from './PoolActions.svelte';
 	import { canStart } from './readiness.ts';
 	import PoolArrivals from './PoolArrivals.svelte';
@@ -56,6 +57,7 @@
 		start = $bindable(),
 		waveMinutes,
 		onpistes,
+		resolveTie,
 		score,
 		status,
 		where,
@@ -103,6 +105,7 @@
 		start: string | undefined;
 		waveMinutes: (size: number) => number;
 		onpistes?: (count: 1 | 2) => unknown;
+		resolveTie: import('./event-controller.svelte.ts').EventController['resolveTie'];
 		score: (
 			draws: string,
 			bout: { key: string; right: { id: string }; left: { id: string } },
@@ -370,6 +373,11 @@
 	{/if}
 	{@render unsigned()}
 	{#if drawn.fenced || drawn.out.length}
+		{#if stage.barrage?.ruling}
+			{#key JSON.stringify(stage.barrage.ruling)}
+				<CommitteeRuling draw={stage.barrage.draw} ruling={stage.barrage.ruling} {resolveTie} />
+			{/key}
+		{/if}
 		<PoolRanking
 			{drawn}
 			barrage={stage.barrage}

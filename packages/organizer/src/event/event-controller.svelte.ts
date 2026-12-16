@@ -256,8 +256,39 @@ export function createEventController(
 		).map(({ place, where }) => put('where', eventId, place, where));
 		void write(writes);
 	};
-	const exclude = (fencer: string): Promise<void> =>
-		write(excludeWrites(eventId, eventStages, fencer));
+	let correction = $state('');
+	const finalTable = $derived.by(() => {
+		const last = eventStages.at(-1);
+		return !isTeam && last?.kind === 'de' && last.table?.review ? last.table : null;
+	});
+	async function exclude(fencer: string) {
+		if (finalTable?.review?.rows.some((row) => row.fencer.id === fencer)) {
+			correction = fencer;
+			open('results');
+			return;
+		}
+		const sets = excludeWrites(eventId, eventStages, fencer);
+		if (!sets.length) return;
+		const lines = preview(sets);
+		if (
+			lines.length &&
+			!(await reviewed(
+				sets,
+				t('exclude_value1_d36c44', { value1: entered.find((f) => f.id === fencer)?.name ?? '' }),
+				lines
+			))
+		)
+			return;
+		await write(sets);
+	}
+	async function classify(decision: import('@fency/rules/competition').Decision) {
+		if (!finalTable?.review || finalTable.review.basis !== decision.basis) return;
+		const sets = [put('classification', eventId, finalTable.id, decision)];
+		const lines = preview(sets);
+		if (lines.length && !(await reviewed(sets, t('review_classification'), lines))) return;
+		await write(sets);
+		correction = '';
+	}
 	const recordCard = (fencer: string, colour: Card['colour'], location = ''): Promise<void> =>
 		write([cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '')]);
 	const removeCard = (card: string): Promise<void> => write([put('card', eventId, card, null)]);
@@ -484,6 +515,24 @@ export function createEventController(
 		split,
 		reshape,
 		share,
+		get finalTable() {
+			return finalTable;
+		},
+		get correction() {
+			return correction;
+		},
+		async resolveTie(drawId: string, ruling: import('@fency/rules/competition').KeptRuling) {
+			const sets = [put('ruling', eventId, drawId, ruling)];
+			const lines = preview(sets);
+			if (lines.length && !(await reviewed(sets, t('committee_ruling'), lines))) return;
+			if (
+				poolStages.some(
+					(s) => s.barrage?.draw === drawId && s.barrage.ruling?.basis === ruling.basis
+				)
+			)
+				await write(sets);
+		},
+		classify,
 		exclude,
 		recordCard,
 		removeCard,

@@ -123,8 +123,6 @@
 		void tick().then(() => {
 			const hash = location.hash;
 			const part = '#' + ctrl.showing;
-			// Keep timetable and ranking links explicit. Resume an active round at the
-			// first outstanding score, even when the previous pool is now complete.
 			if (
 				next &&
 				next.part === ctrl.showing &&
@@ -395,6 +393,7 @@
 		{:else if stage.kind === 'pools'}
 			<section aria-labelledby={tabId} class:away={ctrl.away(tabId)}>
 				<Pools
+					resolveTie={ctrl.resolveTie}
 					bind:start={starts[stage.ordinal]}
 					{stage}
 					total={ctrl.poolStages.length}

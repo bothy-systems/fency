@@ -4,6 +4,9 @@ import { liveBarrageView } from './live-view.ts';
 import { boutsFor } from './bouts-for.ts';
 import {
 	FORMAT_PRESETS,
+	classification,
+	standings,
+	tableScore,
 	LOCAL_RULES,
 	put,
 	drawBasis,
@@ -284,4 +287,191 @@ test('a frozen pool policy decides a bye after a conflicting live format edit', 
 	desk.write(...formatWrite(event, plan(before, event)));
 	assert.equal(eventRegulations(desk.read(), event).bypassTie, 'lot');
 	assert.equal(pool().barrage?.spots, 1);
+});
+
+function finish(desk: Log, out?: 'excluded' | 'withdrew') {
+	for (let i = 0; i < 10; i++) {
+		const table = tableau(desk.read(), event)!;
+		if (table.finished) return table;
+		const b = table.ready[0]!;
+		const status = b.key === '2/1' ? out : undefined;
+		const top = b.top!.fencer.id < b.bottom!.fencer.id;
+		desk.write(
+			...tableScore(
+				event,
+				table.id,
+				b.key,
+				[b.top!.fencer.id, b.bottom!.fencer.id],
+				status ? null : top ? [15, 2] : [2, 15],
+				top ? 'top' : 'bottom',
+				status
+			)
+		);
+	}
+	throw new Error('incomplete');
+}
+test('t.149.2: post-event exclusion separates bronze by pool order and changes XML without rewriting a result', () => {
+	const desk = draw();
+	const table = finish(desk);
+	const [winner, second, ...thirds] = table.places.map((row) => row.fencer.id);
+	assert.deepEqual(thirds, ['c', 'd']);
+	const decision = {
+		basis: table.review!.basis,
+		excluded: [winner!],
+		points: [second!, ...thirds]
+	};
+	const entry = desk.write(...put('classification', event, table.id, decision));
+	const results = standings(desk.read(), event)!;
+	assert.deepEqual(
+		results.places.map((row) => [row.fencer.id, row.place]),
+		[
+			[second, 1],
+			['c', 2],
+			['d', 3]
+		]
+	);
+	assert.equal(results.unplaced[0]?.fencer.id, winner);
+	const after = tableau(desk.read(), event)!;
+	assert.deepEqual(after.tables, table.tables);
+	const xml = fieXml(
+		{
+			competition: { name: 'Open', venue: 'West', starts: '2027-01-16' },
+			event: { id: event, weapon: 'epee', gender: 'women', category: 'Senior' }
+		},
+		[],
+		after,
+		results,
+		stages(desk.read(), event)
+	);
+	assert.match(xml, /Statut="E"/);
+	assert.match(xml, /RangFinal="2"/);
+	desk.write(entry.key, { ...decision, basis: 'stale' });
+	assert.equal(standings(desk.read(), event)?.final, false);
+	desk.write(entry.key, null);
+	assert.deepEqual(tableau(desk.read(), event)?.places, table.places);
+});
+test('o.79, t.150: a withdrawal keeps its place, an exclusion requires evidence under a points policy', () => {
+	for (const out of ['withdrew', 'excluded'] as const) {
+		const desk = draw();
+		desk.write(
+			...formatWrite(event, plan(desk.read(), event), { ...LOCAL_RULES, exclusionPolicy: 'points' })
+		);
+		const basis = drawBasis(desk.read(), event, 'Senior', fencers(desk.read(), event), [], []);
+		desk.write(keys.tableau(event), { ...get(desk.read(), 'tableau', event, 1), basis });
+		const final = finish(desk, out);
+		assert.equal(final.review?.pending, out === 'excluded');
+		if (out === 'withdrew') assert.equal(final.places[1]?.note, 'Withdrew');
+		else {
+			assert.equal(standings(desk.read(), event)?.final, false);
+			desk.write(
+				...put('classification', event, final.id, {
+					basis: final.review!.basis,
+					excluded: [],
+					points: []
+				})
+			);
+			assert.equal(standings(desk.read(), event)?.final, true);
+			assert.deepEqual(
+				standings(desk.read(), event)?.places.map((row) => row.place),
+				[1, 3, 3]
+			);
+		}
+	}
+});
+test('t.149.2: no points, no promotion. Equal pre-draw ranks require a recorded ruling', () => {
+	const rows = [1, 2, 3, 3, 5].map((place, i) => ({ place, fencer: { id: String(i) }, note: '' }));
+	const removed = new Set(['1']);
+	const { review } = classification(rows, removed, new Map(), true);
+	const decision = { basis: review.basis, points: ['2', '3'], excluded: [] };
+	assert.equal(classification(rows, removed, new Map(), true, decision).review.pending, true);
+	const outcome = classification(rows, removed, new Map(), true, { ...decision, bronze: '3' });
+	assert.deepEqual(
+		outcome.places.map((r) => [r.fencer.id, r.place]),
+		[
+			['0', 1],
+			['3', 2],
+			['2', 3],
+			['4', 5]
+		]
+	);
+});
+test('o.82.4.b: the same no-pools tableau can rank by pre-lot place or drawn seed', () => {
+	for (const order of ['preLot', 'draw'] as const) {
+		const desk = new Log('draw');
+		const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+		desk.write(
+			...formatWrite(event, [{ kind: 'de', hits: 15, third: false }], {
+				...LOCAL_RULES,
+				eliminationOrder: order
+			})
+		);
+		for (const [i, id] of ids.entries()) {
+			desk.write(keys.fencer(event, id), {
+				family: id,
+				given: '',
+				nation: '',
+				club: '',
+				rank: i >= 4 ? 5 : i + 1
+			});
+			desk.write(keys.present(event, id), true);
+		}
+		const basis = drawBasis(desk.read(), event, 'Open', fencers(desk.read(), event), [], []);
+		desk.write(keys.tableau(event), { id: 'draw', seeds: ids, pools: '', basis });
+		for (const id of ids)
+			desk.write(keys.fencer(event, id), {
+				family: id,
+				given: '',
+				nation: '',
+				club: '',
+				rank: ids.indexOf(id) + 1
+			});
+		const results = finish(desk);
+		const block = results.places.slice(4).map((row) => row.place);
+		assert.deepEqual(block, order === 'draw' ? [5, 6, 7, 8] : [5, 5, 5, 5]);
+	}
+});
+test('committee ruling applies only to the unresolved group and its exact scores', () => {
+	const { desk, pool } = exemptionPools('fie_grand_prix', 5);
+	const pending = pool().barrage!;
+	const ids = pending.fencers.map((f) => f.id);
+	for (const { right, left } of pending.bouts) {
+		const win = (ids.indexOf(left.id) - ids.indexOf(right.id) + 5) % 5 <= 2;
+		desk.write(
+			...score(
+				event,
+				pending.draw,
+				right.id,
+				left.id,
+				win ? [5, 1] : [1, 5],
+				win ? 'right' : 'left'
+			)
+		);
+	}
+	const ruling = pool().barrage!.ruling!;
+	assert.equal(ruling.spots, 1);
+	const choice = { basis: ruling.basis, selected: ['invalid'], reason: 'Committee decision' };
+	desk.write(...put('ruling', event, pending.draw, choice));
+	assert.equal(pool().barrage!.complete, false);
+	desk.write(...put('ruling', event, pending.draw, { ...choice, selected: [ids[4]!] }));
+	assert.equal(pool().barrage!.resolvedRanking[15]?.id, ids[4]);
+	assert.equal(pool().barrage!.complete, true);
+	const b = pending.bouts[0]!;
+	desk.write(b.key, null);
+	assert.equal(pool().barrage!.complete, false);
+});
+
+test('a missing points award cannot create an accidental tie', () => {
+	const rows = [1, 2, 3].map((place) => ({ place, fencer: { id: String(place) }, note: '' }));
+	const removed = new Set(['1']);
+	const { review } = classification(rows, removed, new Map(), true);
+	const result = classification(rows, removed, new Map(), true, {
+		basis: review.basis,
+		excluded: [],
+		points: ['3']
+	});
+	assert.ok(result.review.pending && result.review.conflict);
+	assert.deepEqual(
+		result.places.map((row) => row.place),
+		[2, 3]
+	);
 });

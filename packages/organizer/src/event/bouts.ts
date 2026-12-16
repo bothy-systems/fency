@@ -177,6 +177,7 @@ export function stageSummary(eventStages: EventStage[]) {
 }
 
 const WHAT: [RegExp, Parameters<I18n['t']>[0]][] = [
+	[/\/classification\//, 'review_classification'],
 	[/\/fencer\//, 'undo_fencer'],
 	[/\/present\//, 'undo_check_in'],
 	[/\/pools/, 'undo_draw'],
@@ -431,6 +432,13 @@ export function excludeWrites(
 				)
 			];
 	}
+	// Never invalidate a completed pool because a later opponent is not yet known.
+	if (
+		eventStages.some(
+			(stage) => stage.kind === 'de' && stage.table?.seeds.some((row) => row.fencer.id === fencer)
+		)
+	)
+		return [];
 	const latestPool = eventStages.findLast((stage) => stage.kind === 'pools' && !!stage.drawn);
 	return latestPool?.kind === 'pools' && latestPool.drawn
 		? [put('out', event, latestPool.drawn.draw, fencer, 'excluded')]

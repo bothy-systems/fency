@@ -157,6 +157,34 @@
 					onRemove={() => reshape(list.filter((_, index) => index !== at))}
 				>
 					{#snippet policy()}
+						{#if !team && at === 0 && round.kind === 'de'}
+							<label class="inline-check"
+								><input
+									type="checkbox"
+									disabled={anyDrawn}
+									checked={regulations.eliminationOrder === 'preLot'}
+									onchange={(e) =>
+										reshape(list, {
+											...regulations,
+											eliminationOrder: e.currentTarget.checked ? 'preLot' : 'draw'
+										})}
+								/>{t('order_before_lots')}</label
+							>
+						{/if}
+						{#if !team && at === 0}
+							<label class="inline-check"
+								><input
+									type="checkbox"
+									disabled={anyDrawn}
+									checked={regulations.exclusionPolicy === 'points'}
+									onchange={(e) =>
+										reshape(list, {
+											...regulations,
+											exclusionPolicy: e.currentTarget.checked ? 'points' : 'vacancy'
+										})}
+								/>{t('review_exclusion_points')}</label
+							>
+						{/if}
 						{#if round.kind === 'pools' && poolsAt(at) === 1 && !round.banded}
 							<label
 								>{t('pool_separation')}

@@ -263,6 +263,7 @@ function collectIndividualData(
 			}
 		}
 	}
+	for (const row of results.unplaced) if (row.note === 'Excluded') left.set(row.fencer.id, 'E');
 	const referees = [
 		...new Set(
 			phases
@@ -2243,6 +2244,27 @@ export function dtAuditReport(options: DtAuditOptions): string {
 	}
 
 	lines.push('', '5. Classification');
+	const identify = (id: string) => byId.get(id)?.name ?? id;
+	for (const stage of stages) {
+		if (stage.kind === 'pools') {
+			const ruling = stage.barrage?.ruling;
+			if (ruling?.selected.length)
+				lines.push(
+					'  Committee decision: ' +
+						ruling.selected.map(identify).join(', ') +
+						' | ' +
+						ruling.reason.replace(/[\r\n]/g, ' ')
+				);
+		} else {
+			const review = stage.table?.review;
+			if (review?.pending) lines.push('  Classification under review');
+			const decision = review?.decision;
+			if (decision) {
+				lines.push('  Confirmed points: ' + (decision.points.map(identify).join(', ') || 'None'));
+				if (decision.bronze) lines.push('  Higher ranked third: ' + identify(decision.bronze));
+			}
+		}
+	}
 	for (const row of results.places) {
 		const aff = [row.fencer.nation, row.fencer.club].filter(Boolean).join(' / ');
 		lines.push(

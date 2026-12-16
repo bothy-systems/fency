@@ -66,6 +66,8 @@ import {
 	type State
 } from './kept.ts';
 import { at, sure } from './sure.ts';
+import { classification } from './reclassify.ts';
+export { classification, type Decision } from './reclassify.ts';
 import { compareClassification, normalizeClassification, parseClassification } from './usfa.ts';
 
 export {
@@ -703,7 +705,9 @@ export const LOCAL_RULES: Readonly<Regulations> = Object.freeze({
 	edition: '1',
 	competitionClass: 'open',
 	poolSeparation: 'ranking',
-	bypassTie: 'lot'
+	bypassTie: 'lot',
+	eliminationOrder: 'draw',
+	exclusionPolicy: 'vacancy'
 });
 
 // Organisation Rules, August 2026, o.68.2 and o.86.2. The format supplies
@@ -714,7 +718,9 @@ const seniorRules = (competitionClass: string): Regulations => ({
 	edition: '2026-08',
 	competitionClass,
 	poolSeparation: 'nation',
-	bypassTie: 'barrage'
+	bypassTie: 'barrage',
+	eliminationOrder: 'preLot',
+	exclusionPolicy: 'points'
 });
 
 /** Persist format and policy atomically. A caller can supply its own combination. */
@@ -952,7 +958,9 @@ export function matchingPreset(list: Round[], regulations?: Regulations): Format
 				regulations.edition !== policy.edition ||
 				regulations.competitionClass !== policy.competitionClass ||
 				regulations.poolSeparation !== policy.poolSeparation ||
-				regulations.bypassTie !== policy.bypassTie)
+				regulations.bypassTie !== policy.bypassTie ||
+				(regulations.eliminationOrder ?? 'draw') !== (policy.eliminationOrder ?? 'draw') ||
+				(regulations.exclusionPolicy ?? 'vacancy') !== (policy.exclusionPolicy ?? 'vacancy'))
 		)
 			continue;
 		const target = runnable(preset.rounds);
@@ -2202,6 +2210,12 @@ function drawnDeStage(
 				initialPlace.set(line.id, bypassOffset + line.place);
 		}
 	}
+	// o.82.4.b. Never substitute today's roster for a missing snapshot.
+	const policy = seeding.basis?.regulations;
+	if (!before && policy?.eliminationOrder === 'preLot') {
+		for (const row of seeding.basis?.field ?? [])
+			if (seedOf.has(row.id)) initialPlace.set(row.id, row.place ?? Number.MAX_SAFE_INTEGER);
+	}
 	const initialRank = initialPlace.size ? initialPlace : undefined;
 
 	// Resolve scores to a fixed point across main, repêchage, final-of-8, and placement rounds.
@@ -2336,7 +2350,7 @@ function drawnDeStage(
 		...shapedPlacements.flatMap((table) => table.bouts)
 	];
 	// o.79.1–2: withdrawal keeps a place, exclusion removes it. Moving others up
-	// under t.149.2 requires points eligibility, which this model does not record.
+	// under t.149.2 is a separate, recorded decision about actual points.
 	const gone = new Map<string, Out>();
 	for (const bout of all) {
 		if (bout.out && bout.winner) {
@@ -2357,16 +2371,17 @@ function drawnDeStage(
 		: qualifiers(seeds, results, stopAt);
 	const decided =
 		stopAt === 1 ? placed.size === activeSeeds.length && !current.rep?.finalWaiting : q.finished;
-	const placedRows = activeSeeds
-		.filter((id) => placed.has(id) && gone.get(id) !== 'excluded')
+	const rankedRows = activeSeeds
+		.filter((id) => placed.has(id))
 		.map((id) => ({
 			place: sure(placed.get(id)),
 			fencer: sure(byId.get(id)),
-			note: gone.has(id) ? 'Withdrew' : ''
+			note: gone.get(id) === 'withdrew' ? 'Withdrew' : ''
 		}))
 		.toSorted(
 			(a, b) => a.place - b.place || sure(seedOf.get(a.fencer.id)) - sure(seedOf.get(b.fencer.id))
 		);
+	const placedRows = rankedRows.filter((row) => gone.get(row.fencer.id) !== 'excluded');
 	const advancingIds = stopAt > 1 ? q.winners.filter((id) => gone.get(id) !== 'excluded') : [];
 	const advancingRows =
 		stopAt > 1 && decided
@@ -2406,7 +2421,20 @@ function drawnDeStage(
 	const excludedHere = activeSeeds
 		.filter((id) => gone.get(id) === 'excluded')
 		.map((id) => ({ fencer: sure(byId.get(id)), note: 'Excluded' }));
-	const unplaced = [...excludedHere, ...(before?.unplaced ?? [])];
+	const corrected =
+		decided && stopAt === 1
+			? classification(
+					[...rankedRows, ...cutPlaced],
+					new Set(excludedHere.map((row) => row.fencer.id)),
+					initialRank ?? seedOf,
+					policy?.exclusionPolicy === 'points',
+					get(state, 'classification', event, seeding.id)
+				)
+			: null;
+	const unplaced = [
+		...(corrected?.vacancies.map(({ fencer }) => ({ fencer, note: 'Excluded' })) ?? excludedHere),
+		...(before?.unplaced ?? [])
+	];
 	const beforePlace = new Map(before?.ranking.map((line) => [line.id, line.place]));
 
 	const fencedIds = new Set<string>();
@@ -2477,7 +2505,8 @@ function drawnDeStage(
 		ready: all.filter((bout) => bout.top && bout.bottom && !bout.winner),
 		remaining: all.filter((bout) => !bout.bye && !bout.winner).length,
 		finished: decided,
-		places: [...advancingRows, ...placedRows, ...(decided ? cutPlaced : [])],
+		review: corrected?.review,
+		places: corrected?.places ?? [...advancingRows, ...placedRows, ...(decided ? cutPlaced : [])],
 		unplaced: decided ? unplaced : unplaced.filter((row) => seedOf.has(row.fencer.id)),
 		eliminatedAll: [
 			...placedRows.map(({ fencer, note }) => ({ fencer, note })),
@@ -2592,7 +2621,9 @@ export type BarrageBout = {
 	result: { hits: [number, number]; winner: Side } | null;
 };
 
+export type KeptRuling = Kept<'ruling'>;
 export type BarrageState = {
+	ruling?: { basis: string; spots: number; tied: Fencer[]; selected: string[]; reason: string };
 	exemption?: boolean;
 	draw: string;
 	place: number;
@@ -2665,12 +2696,43 @@ function poolBarrage(
 		}
 	}
 
-	const miniRank = rank(
+	let miniRank = rank(
 		tiedFencers.map((f) => f.id),
 		scoredBouts
 	).map((line) => ({ ...line, fencer: sure(byId.get(line.id)) }));
 	const unfenced = bouts.filter((b) => !b.result).length;
-	const stillTied = unfenced === 0 && barrageNeeded(miniRank, need.spots) !== null;
+	// Only a committee decision can split a persistent tie. Scope it to the
+	// exact boundary, participants and scores. Replaying a bout invalidates it.
+	const residual = unfenced === 0 ? barrageNeeded(miniRank, need.spots) : null;
+	let ruling: BarrageState['ruling'];
+	if (residual) {
+		const basis = JSON.stringify([need.place, need.spots, bouts.map((b) => [b.key, b.result])]);
+		const decision = get(state, 'ruling', event, barrageDraw);
+		const selected = new Set(decision?.selected);
+		const tied = residual.tied.map((line) => sure(byId.get(line.id)));
+		const valid =
+			decision?.basis === basis &&
+			!!decision.reason.trim() &&
+			selected.size === residual.spots &&
+			decision.selected.length === selected.size &&
+			tied.filter((f) => selected.has(f.id)).length === selected.size;
+		ruling = {
+			basis,
+			tied,
+			spots: residual.spots,
+			selected: valid ? [...selected] : [],
+			reason: valid ? decision.reason : ''
+		};
+		if (valid)
+			miniRank = miniRank
+				.map((row) =>
+					row.place === residual.place && !selected.has(row.id)
+						? { ...row, place: row.place + residual.spots }
+						: row
+				)
+				.toSorted((a, b) => a.place - b.place);
+	}
+	const stillTied = !!residual && !ruling?.selected.length;
 	const complete = unfenced === 0 && !stillTied;
 
 	// Once resolved, splice the barrage-ordered band back into the overall ranking with distinct
@@ -2692,6 +2754,7 @@ function poolBarrage(
 
 	return {
 		draw: barrageDraw,
+		...(ruling && { ruling }),
 		...(exemption ? { exemption: true } : {}),
 		place: need.place,
 		spots: need.spots,
@@ -3019,7 +3082,11 @@ export function standings(state: State, event: string) {
 	if (last.kind === 'de') {
 		const table = last.table;
 		return (
-			table && { final: valid && table.finished, places: table.places, unplaced: table.unplaced }
+			table && {
+				final: valid && table.finished && !table.review?.pending,
+				places: table.places,
+				unplaced: table.unplaced
+			}
 		);
 	}
 	const drawn = last.drawn;
@@ -3163,6 +3230,7 @@ export function stageCandidates(stage: EventStage): {
 	}
 	const table = stage.table;
 	if (!table) return null;
+	if (table.review?.pending) return null;
 	const inStage = new Set(table.seeds.map((seeded) => seeded.fencer.id));
 	const placedInStage = table.places.filter((row) => inStage.has(row.fencer.id));
 	if (table.to > 1) {
@@ -3187,7 +3255,7 @@ export function stageCandidates(stage: EventStage): {
 			candidates: [...advancing, ...eliminated]
 		};
 	}
-	const placedIds = new Set(placedInStage.map((row) => row.fencer.id));
+	const placedIds = new Set([...placedInStage, ...table.unplaced].map((row) => row.fencer.id));
 	const alive: StageCandidate[] = table.finished
 		? []
 		: table.seeds

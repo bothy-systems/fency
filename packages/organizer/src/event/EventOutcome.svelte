@@ -5,6 +5,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	import { useOrganizer } from '../organizer.ts';
 	import EventCloseout from './EventCloseout.svelte';
+	import ClassificationReview from './ClassificationReview.svelte';
 	import EventResults from './EventResults.svelte';
 	import { eventRevision } from './closeout.ts';
 	const { t } = useI18n();
@@ -47,8 +48,17 @@
 		/>
 	{/if}
 {/snippet}
+{#if ctrl.finalTable?.review && !warning && (ctrl.correction || ctrl.finalTable.review.pending || ctrl.finalTable.review.removed.length || ctrl.finalTable.review.decision)}
+	{#key JSON.stringify( [ctrl.finalTable.id, ctrl.finalTable.review.basis, ctrl.finalTable.review.decision, ctrl.correction] )}
+		<ClassificationReview
+			review={ctrl.finalTable.review}
+			proposed={ctrl.correction}
+			save={ctrl.classify}
+		/>
+	{/key}
+{/if}
 <EventResults
-	{warning}
+	warning={warning ?? (ctrl.finalTable?.review?.pending ? t('review_classification') : undefined)}
 	{closeout}
 	{revision}
 	{data}
