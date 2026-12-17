@@ -628,7 +628,10 @@ export const printed = (referee: string) => (referee.includes('@') ? '' : refere
 
 /** `official` is the account of a referee of the competition, where `referee` names one. */
 export type Where = Required<Pick<Kept<'where'>, 'piste' | 'referee'>> &
-	Pick<Kept<'where'>, 'official' | 'time' | 'date' | 'assistants' | 'reported'>;
+	Pick<
+		Kept<'where'>,
+		'official' | 'time' | 'date' | 'assistants' | 'reported' | 'durationMinutes' | 'restMinutes'
+	>;
 const whereOf = (state: State, event: string, bouts: string): Where => ({
 	piste: '',
 	referee: '',

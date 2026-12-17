@@ -109,3 +109,18 @@ it('orders simultaneous exceptions once per event and keeps scheduled holds out 
 	]);
 	expect(custom.draw.map((e) => e.id)).toEqual(['ready']);
 });
+
+it('keeps the original delay separate from the revised finish', () => {
+	const pool = slot('09:00');
+	pool.kind = 'pool';
+	if (!pool.assignment) throw new Error('missing assignment');
+	pool.assignment.minutes = 60;
+	pool.assignment.progress = {
+		total: 6,
+		remaining: 5,
+		recorded: [new Date(2027, 5, 5, 10, 5).toISOString()]
+	};
+	const live = project([pool]);
+	expect(live.flags.get(pool)).toBe('30 min past planned finish');
+	expect(live.ends.get(pool)?.time).toBe('10:55');
+});

@@ -109,7 +109,13 @@ test('drawTableReferees draws neutral-nationality referees across T256, T128, an
 		for (const w of sched) desk.write(...put('where', event, w.place, w.where));
 
 		const scheduledTable = tableau(desk.read(), event, 1)!;
-		const blocked = drawTableReferees(scheduledTable, referees, { available: () => false });
+		const blocked = drawTableReferees(scheduledTable, referees, {
+			boutMinutes: 5,
+			available: (_ref, _where, minutes) => {
+				assert.equal(minutes, 20);
+				return false;
+			}
+		});
 		assert.equal(blocked.writes.length, 0);
 		assert.equal(blocked.unfilled.length, sched.length);
 		const drawn = drawTableReferees(scheduledTable, referees, {
@@ -263,6 +269,21 @@ test('drawPoolReferees avoids compatriot/club conflicts and same-wave double-boo
 	];
 
 	const scheduled = pools(desk.read(), ev)!;
+	const mixed = {
+		...scheduled,
+		pools: scheduled.pools.slice(0, 2).map((p, i) => ({
+			...p,
+			where: { ...p.where, time: i ? '09:30' : '09:00', durationMinutes: i ? 20 : 60 }
+		}))
+	};
+	const mixedResult = drawPoolReferees(mixed, refs.slice(0, 1), {
+		waveMinutes: 20,
+		available: (_ref, where, minutes) => {
+			assert.equal(minutes, where.durationMinutes);
+			return true;
+		}
+	});
+	assert.equal(mixedResult.writes.length, 1);
 	// A shortage leaves work open rather than double-booking the one free referee.
 	const short = drawPoolReferees(scheduled, refs, {
 		weapon: 'foil',

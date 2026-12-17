@@ -5,6 +5,7 @@ import type { Where, DrawnTableau } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
 import {
 	buildTimetable,
+	slotMinutes,
 	earliestAfterFeeder,
 	scheduleBouts,
 	formatClock,
@@ -86,7 +87,7 @@ export function availableOfficial(
 		}
 		return availability(
 			official,
-			{ time: where.time, date: where.date || date, minutes },
+			{ time: where.time, date: where.date || date, minutes: slotMinutes(where, minutes) },
 			slots,
 			policy
 		).allowed;
@@ -160,9 +161,14 @@ export function reviewSchedule(
 		if (!where.piste || !pistes.length) return row;
 		const busy = new Set<string>();
 		for (const slot of reserved)
-			if (intersects(where, minutes, slot.where, slot.minutes)) busy.add(key(slot.where.piste));
+			if (intersects(where, slotMinutes(where, minutes), slot.where, slot.minutes))
+				busy.add(key(slot.where.piste));
 		for (const [other, saved] of merged)
-			if (place !== other && intersects(where, minutes, saved, minutes)) busy.add(key(saved.piste));
+			if (
+				place !== other &&
+				intersects(where, slotMinutes(where, minutes), saved, slotMinutes(saved, minutes))
+			)
+				busy.add(key(saved.piste));
 		if (!busy.has(key(where.piste))) return row;
 		const free = pistes.find((p) => p.trim() && !busy.has(key(p)));
 		if (!free) return row;
@@ -174,7 +180,12 @@ export function reviewSchedule(
 	for (const row of changes) {
 		const { where } = row;
 		function compare(other: Where, duration: number, name?: string) {
-			if (!where.time || !other.time || !intersects(where, minutes, other, duration)) return;
+			if (
+				!where.time ||
+				!other.time ||
+				!intersects(where, slotMinutes(where, minutes), other, duration)
+			)
+				return;
 			const times = other.time + ' / ' + where.time;
 			if (where.piste && key(other.piste) === key(where.piste)) {
 				if (name === undefined)
@@ -197,7 +208,8 @@ export function reviewSchedule(
 				);
 		}
 		for (const slot of reserved) compare(slot.where, slot.minutes, slot.name);
-		for (const [place, other] of merged) if (place !== row.place) compare(other, minutes);
+		for (const [place, other] of merged)
+			if (place !== row.place) compare(other, slotMinutes(other, minutes));
 	}
 	return {
 		changes,
@@ -232,7 +244,7 @@ export function restIssues(
 				feeder,
 				{ ...previous, date: previous.date || defaultDate },
 				minutes,
-				Math.max(rest, table.minimumRest ?? 0),
+				Math.max(next.restMinutes ?? rest, table.minimumRest ?? 0),
 				next.date || defaultDate
 			);
 			if (deadline !== null && start < deadline)

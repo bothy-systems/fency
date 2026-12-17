@@ -23,6 +23,10 @@ const number: Reader<number> = (value) =>
 /** A count: a whole number, none below nought. */
 const count: Reader<number> = (value) =>
 	typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+const interval: Reader<number> = (value) => {
+	const minutes = count(value);
+	return minutes !== undefined && minutes <= 1440 ? minutes : undefined;
+};
 const side: Reader<0 | 1> = (value) => (value === 0 || value === 1 ? value : undefined);
 
 const either =
@@ -794,6 +798,8 @@ const KINDS = {
 				referee: text,
 				official: text,
 				time: text,
+				durationMinutes: interval,
+				restMinutes: interval,
 				date: text,
 				assistants: list(shape({ role: either('V', 'A'), referee: text }, { official: text })),
 				reported: pair(flag)

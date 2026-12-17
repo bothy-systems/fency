@@ -8,6 +8,7 @@
 	import { poolTab, deTab } from './event/bouts.ts';
 	const { dates, t, path } = useI18n();
 	import type { TimetableEntry } from '@fency/rules/schedule';
+	import { stageKey } from '@fency/rules/forecast';
 	import type { LiveSchedule } from './live-schedule.ts';
 	import type { Competition } from './organizer.ts';
 	let {
@@ -40,6 +41,19 @@
 	let search = $state<HTMLInputElement>();
 	const index = $derived(timetableIndex(rows));
 	const matches = $derived(findSlots(index, query, t('timetable_col_piste')));
+	const multiDay = $derived(new Set(rows.map((r) => r.date).filter(Boolean)).size > 1);
+	// A search can narrow a busy timetable to a single round. Its finish
+	// still accounts for parallel pistes hidden by that search.
+	const stageFinish = $derived.by(() => {
+		if (onlyIssues) return;
+		const active = rows.filter((row) => !row.done && matches.has(row));
+		const first = active[0];
+		if (!first || active.length < 2) return;
+		const finish = schedule.stageEnds.get(first);
+		if (!finish || rows.some((row) => matches.has(row) && stageKey(row) !== stageKey(first)))
+			return;
+		return (multiDay || finish.date !== first.date ? finish.date + ' ' : '') + finish.time;
+	});
 	const count = $derived(
 		onlyIssues ? [...flags.keys()].filter((row) => matches.has(row)).length : matches.size
 	);
@@ -48,7 +62,7 @@
 		onlyIssues = false;
 		search?.focus();
 	}
-	const multiDay = $derived(new Set(rows.map((r) => r.date).filter(Boolean)).size > 1);
+
 	const printMeta = $derived(
 		[
 			dates({ starts: competition.starts, ends: competition.ends || competition.starts }),
@@ -90,6 +104,9 @@
 					<span class="total" class:sr-only={count === rows.length} role="status"
 						>{count} / {rows.length}</span
 					>
+					{#if stageFinish}<span class="forecast no-print"
+							>{t('timetable_stage_finish', { value1: stageFinish })}</span
+						>{/if}
 					{#if flags.size}
 						<div class="warnings no-print">
 							<label
@@ -131,6 +148,7 @@
 					<tbody>
 						{#each rows as row, i (`${row.eventId}-${row.label}-${row.piste}-${i}`)}
 							{@const issue = issues.get(row)}
+							{@const end = schedule.ends.get(row)}
 							{@const found = matches.get(row)}
 							{@const assistants = [
 								...new Set([...(issue?.officials ?? []), ...(found?.assistants ?? [])])
@@ -172,14 +190,27 @@
 										'–'}{#each assistants as name (name)}
 										<span class:no-print={!issue?.officials.has(name)}>· {name}</span>{/each}</td
 								>
-								<td class="status"
-									>{flags.get(row) ??
-										(row.done
-											? t('timetable_status_done')
-											: row.time
-												? t('timetable_status_pending')
-												: t('timetable_piste_assigned'))}</td
-								>
+								<td class="status">
+									{#if flags.has(row)}
+										{flags.get(row)}
+									{/if}
+									{#if row.done}
+										{t('timetable_status_done')}
+									{:else if !row.time && !flags.has(row)}
+										{t('timetable_piste_assigned')}
+									{:else if end}
+										<span class="no-print"
+											>{flags.has(row) ? ' · ' : ''}{t('timetable_finish', {
+												value1: (end.date === row.date ? '' : end.date + ' ') + end.time
+											})}</span
+										>
+										{#if !flags.has(row)}<span class="print-status"
+												>{t('timetable_status_pending')}</span
+											>{/if}
+									{:else if !flags.has(row)}
+										{t('timetable_status_pending')}
+									{/if}
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -212,6 +243,11 @@
 	.print-timetable {
 		margin-inline-start: auto;
 		font-size: inherit;
+	}
+	.forecast {
+		overflow-wrap: anywhere;
+		color: var(--ink-soft);
+		font-variant-numeric: tabular-nums;
 	}
 	.total {
 		color: var(--ink-soft);
@@ -248,6 +284,9 @@
 		overflow-wrap: anywhere;
 	}
 	@media screen {
+		.print-status {
+			display: none;
+		}
 		.filtered {
 			display: none !important;
 		}

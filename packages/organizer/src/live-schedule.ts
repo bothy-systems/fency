@@ -1,3 +1,4 @@
+import { forecastTimetable } from '@fency/rules/forecast';
 import { parseClock, type TimetableEntry } from '@fency/rules/schedule';
 import type { timetableIssues } from './event/schedule-review.ts';
 import type { useI18n } from './i18n/index.ts';
@@ -14,6 +15,7 @@ export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date
 		String(now.getDate()).padStart(2, '0')
 	].join('-');
 	const minute = now.getHours() * 60 + now.getMinutes();
+	const forecast = forecastTimetable(rows, now);
 	const flags = new Map<TimetableEntry, string>();
 	const events = new Map<string, Flag>();
 	let next: TimetableEntry | undefined;
@@ -31,7 +33,11 @@ export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date
 				reasons.push(t('desk_waiting_result'));
 				priority = 3;
 			} else if (elapsed > row.assignment.minutes) {
-				reasons.push(t('desk_past_estimate', { value1: elapsed - row.assignment.minutes }));
+				reasons.push(
+					t(forecast.ends.has(row) ? 'desk_past_plan' : 'desk_past_estimate', {
+						value1: elapsed - row.assignment.minutes
+					})
+				);
 				priority = 2;
 			}
 		}
@@ -57,7 +63,7 @@ export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date
 				includesPiste: priority <= 1 && !!overlap?.piste
 			});
 	}
-	return { flags, events, next, today };
+	return { flags, events, next, today, ...forecast };
 }
 
 export type LiveSchedule = ReturnType<typeof liveSchedule>;

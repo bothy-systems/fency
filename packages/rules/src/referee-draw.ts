@@ -14,7 +14,7 @@ import { isTeamEvent, type EventFormat, type EventParticipants } from './events.
 import type { State } from './kept.ts';
 import { crewRounds, principalFields } from './pods.ts';
 import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
-import { defaultBoutMinutes, defaultPoolWaveMinutes, parseClock } from './schedule.ts';
+import { defaultBoutMinutes, defaultPoolWaveMinutes, slotMinutes, parseClock } from './schedule.ts';
 import { at } from './sure.ts';
 
 function officialId(person: { official?: string; referee: string }, pool: WorkingReferee[]) {
@@ -307,19 +307,19 @@ export function drawTableReferees(
 	const conflicts: ConflictNotice[] = [];
 	const audit: RefereeDrawEntry[] = [];
 
-	const overlaps = (refId: string, startMin: number | null): boolean => {
+	const overlaps = (refId: string, startMin: number | null, where: Where): boolean => {
 		if (!respectSchedule || startMin === null) return false;
-		const endMin = startMin + boutMinutes;
+		const endMin = startMin + slotMinutes(where, boutMinutes);
 		const list = busyIntervals.get(refId) ?? [];
 		return list.some(([s, e]) => startMin < e && endMin > s);
 	};
 
-	const book = (refId: string, startMin: number | null) => {
+	const book = (refId: string, startMin: number | null, where: Where) => {
 		if (!load.has(refId)) return;
 		load.set(refId, (load.get(refId) ?? 0) + 1);
 		if (startMin !== null) {
 			const list = busyIntervals.get(refId) ?? [];
-			list.push([startMin, startMin + boutMinutes]);
+			list.push([startMin, startMin + slotMinutes(where, boutMinutes)]);
 			busyIntervals.set(refId, list);
 		}
 	};
@@ -347,11 +347,11 @@ export function drawTableReferees(
 				((round.sideDraw || fields.has(bout.place)) && (!bout.top || !bout.bottom));
 			const keepPrincipal = role !== 'P' || onlyUnassigned || outsideDraw;
 			const principal = officialId(bout.where, referees);
-			if (keepPrincipal && principal) book(principal, startMin);
+			if (keepPrincipal && principal) book(principal, startMin, bout.where);
 			for (const a of bout.where.assistants ?? []) {
 				const keepAssistant = a.role !== role || onlyUnassigned || outsideDraw;
 				const id = officialId(a, referees);
-				if (keepAssistant && id) book(id, startMin);
+				if (keepAssistant && id) book(id, startMin, bout.where);
 			}
 		}
 	}
@@ -383,8 +383,8 @@ export function drawTableReferees(
 				(!field || !!ref.nation?.trim()) &&
 				!exclude.has(ref.id) &&
 				!barred.has(nations.get(ref.id) ?? '') &&
-				!overlaps(ref.id, startMin) &&
-				(options.available?.(ref, bout.where, boutMinutes) ?? true)
+				!overlaps(ref.id, startMin, bout.where) &&
+				(options.available?.(ref, bout.where, slotMinutes(bout.where, boutMinutes)) ?? true)
 		);
 		const neutral: FieReferee[] = [];
 		const clubOnly: FieReferee[] = [];
@@ -436,7 +436,7 @@ export function drawTableReferees(
 						piste: bout.where.piste
 					});
 				}
-				book(chosen.id, startMin);
+				book(chosen.id, startMin, bout.where);
 				const next: Where = {
 					...bout.where,
 					referee: chosen.label,
@@ -476,7 +476,7 @@ export function drawTableReferees(
 					break;
 				}
 				exclude.add(chosen.id);
-				book(chosen.id, startMin);
+				book(chosen.id, startMin, bout.where);
 				const conflict = refereeConflict(chosen, bout);
 				if (conflict) {
 					conflicts.push({
@@ -615,16 +615,16 @@ export function drawPoolReferees(
 		);
 		const busy = new Map<string, [number, number][]>(eligible.map((r) => [r.id, []]));
 
-		const overlaps = (refId: string, startMin: number | null) => {
+		const overlaps = (refId: string, startMin: number | null, where: Where) => {
 			if (!respectSchedule || startMin === null) return false;
-			const endMin = startMin + waveMinutes;
+			const endMin = startMin + slotMinutes(where, waveMinutes);
 			return (busy.get(refId) ?? []).some(([s, e]) => startMin < e && endMin > s);
 		};
-		const book = (refId: string, startMin: number | null) => {
+		const book = (refId: string, startMin: number | null, where: Where) => {
 			load.set(refId, (load.get(refId) ?? 0) + 1);
 			if (startMin !== null) {
 				const list = busy.get(refId) ?? [];
-				list.push([startMin, startMin + waveMinutes]);
+				list.push([startMin, startMin + slotMinutes(where, waveMinutes)]);
 				busy.set(refId, list);
 			}
 		};
@@ -633,7 +633,8 @@ export function drawPoolReferees(
 		if (onlyUnassigned) {
 			for (const slot of allSlots) {
 				const id = officialId(slot.where, eligible);
-				if (id && load.has(id)) book(id, scheduledMinute(slot.where, options.defaultDate));
+				if (id && load.has(id))
+					book(id, scheduledMinute(slot.where, options.defaultDate), slot.where);
 			}
 		}
 
@@ -652,8 +653,8 @@ export function drawPoolReferees(
 			const scored = eligible
 				.filter(
 					(ref) =>
-						!overlaps(ref.id, startMin) &&
-						(options.available?.(ref, slot.where, waveMinutes) ?? true)
+						!overlaps(ref.id, startMin, slot.where) &&
+						(options.available?.(ref, slot.where, slotMinutes(slot.where, waveMinutes)) ?? true)
 				)
 				.map((ref) => {
 					const { nationMatches, clubMatches, firstMatch } = poolConflictDetails(ref, slot.fencers);
@@ -667,7 +668,7 @@ export function drawPoolReferees(
 			if (!scored.length) continue;
 			const chosen = at(scored, 0);
 			penalty += chosen.nationMatches * 100 + chosen.clubMatches * 50;
-			book(chosen.ref.id, startMin);
+			book(chosen.ref.id, startMin, slot.where);
 			writes.push({
 				place: slot.place,
 				where: { ...slot.where, referee: chosen.ref.label, official: chosen.ref.id }

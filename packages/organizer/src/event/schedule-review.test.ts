@@ -71,3 +71,18 @@ it('uses configured breaks and tolerates legacy dates in assignment previews', (
 	).toBe('2');
 	expect(proposal.where.date).toBe('');
 });
+
+it('keeps long saved slots busy when proposing shorter slots', () => {
+	const existing = {
+		place: 'first',
+		where: { ...slot('2027-06-05', '10:00', 60).where, durationMinutes: 60 }
+	};
+	const proposal = {
+		place: 'second',
+		where: { ...existing.where, durationMinutes: 20, time: '10:30' }
+	};
+	const result = reviewSchedule([proposal], [existing], true, 20, [], ['1', '2']);
+	expect(result.changes[0]?.where.piste).toBe('2');
+	expect(result.officials).toHaveLength(1);
+	expect(reviewSchedule([proposal], [existing], true, 20).collisions).toHaveLength(1);
+});

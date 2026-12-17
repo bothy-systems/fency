@@ -33,6 +33,11 @@ export function formatClock(totalMinutes: number): string {
 	return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
+/** Saved slot lengths survive a change of scheduling defaults. */
+export function slotMinutes(where: Where, fallback: number) {
+	return where.durationMinutes || fallback;
+}
+
 /** Wall-clock planning estimates include changeovers, not just fencing time. */
 export function defaultBoutMinutes(weapon?: string, format?: EventFormat | null): number {
 	const isSabre = weapon === 'sabre';
@@ -133,11 +138,16 @@ export function schedulePools(
 			writes.push(
 				{
 					place: pool.place,
-					where: { ...pool.where, piste: at(usable, p1), ...start }
+					where: { ...pool.where, piste: at(usable, p1), ...start, durationMinutes: waveMinutes }
 				},
 				{
 					place: pool.second.place,
-					where: { ...pool.second.where, piste: at(usable, p2), ...start }
+					where: {
+						...pool.second.where,
+						piste: at(usable, p2),
+						...start,
+						durationMinutes: waveMinutes
+					}
 				}
 			);
 		} else {
@@ -146,7 +156,7 @@ export function schedulePools(
 			freeAt[p1] = waveStart + waveMinutes;
 			writes.push({
 				place: pool.place,
-				where: { ...pool.where, piste: at(usable, p1), ...start }
+				where: { ...pool.where, piste: at(usable, p1), ...start, durationMinutes: waveMinutes }
 			});
 		}
 	}
@@ -183,7 +193,7 @@ export function earliestAfterFeeder(
 		}
 	}
 	const start = parseClock(where.time ?? '');
-	return start === null ? null : offset(where.date) + start + duration + rest;
+	return start === null ? null : offset(where.date) + start + slotMinutes(where, duration) + rest;
 }
 
 export type TableauScheduleOptions = {
@@ -323,6 +333,8 @@ export function scheduleTableau(
 		const next: Where = {
 			...existing,
 			piste: chosen,
+			durationMinutes: boutMinutes,
+			restMinutes,
 			...scheduledStart(chosenStart, date)
 		};
 		writes.push({ place, where: next });
@@ -366,6 +378,11 @@ export type TimetableEntry = {
 		feeders?: string[];
 		minimumRest?: number;
 		lane?: number;
+		/** Desk-only progress. Log entries record score entry, not physical touch times. */
+		progress?: { total: number; remaining: number; recorded: string[] };
+		incompleteSchedule?: boolean;
+		scoredAt?: string;
+		walkover?: boolean;
 		where: Where;
 		minutes: number;
 		ordinal: number;
@@ -420,6 +437,16 @@ export function buildTimetable(
 					ev.weapon,
 					ev.format
 				);
+				const incompleteSchedule =
+					options.includeAssignments &&
+					stage.drawn.pools.some((pool) =>
+						pool.bouts.some(
+							(b) =>
+								!b.annulled &&
+								!b.result &&
+								!(b.piste === 2 ? pool.second?.where : pool.where)?.time?.trim()
+						)
+					);
 				const roundPrefix = poolCount > 1 ? `R${stage.ordinal} ` : '';
 				stage.drawn.pools.forEach((pool, index) => {
 					const slots = pool.second
@@ -431,9 +458,10 @@ export function buildTimetable(
 					const active = pool.bouts.filter((b) => !b.annulled).length;
 					const done = active > 0 && pool.scored.length === active;
 					for (const [indexInPool, slot] of slots.entries()) {
-						const remaining = pool.bouts.filter(
-							(b) => !b.annulled && !b.result && (!pool.second || b.piste === indexInPool + 1)
+						const lane = pool.bouts.filter(
+							(b) => !b.annulled && (!pool.second || b.piste === indexInPool + 1)
 						);
+						const remaining = lane.filter((b) => !b.result);
 						const time = slot.where.time?.trim() ?? '';
 						const piste = slot.where.piste.trim();
 						if (!time && !(options.includeUnscheduled && piste)) continue;
@@ -454,8 +482,17 @@ export function buildTimetable(
 											where: slot.where,
 											stage: stage.stage,
 											lane: indexInPool + 1,
+											incompleteSchedule,
+											progress: {
+												total: lane.length,
+												remaining: remaining.length,
+												recorded: lane.flatMap((b) => {
+													const stamp = b.result && state.get(b.key)?.[0]?.at;
+													return stamp ? [stamp] : [];
+												})
+											},
 											participants: [...new Set(remaining.flatMap((b) => [b.right.id, b.left.id]))],
-											minutes,
+											minutes: slotMinutes(slot.where, minutes),
 											ordinal: stage.ordinal,
 											pool: index + 1
 										}
@@ -478,7 +515,11 @@ export function buildTimetable(
 							])
 						)
 					: undefined;
-				for (const bout of tableauBouts(stage.table)) {
+				const bouts = tableauBouts(stage.table);
+				const incompleteSchedule =
+					options.includeAssignments &&
+					bouts.some((b) => !b.bye && !b.winner && !b.where.time?.trim());
+				for (const bout of bouts) {
 					if (bout.bye) continue;
 					const time = bout.where.time?.trim() ?? '';
 					const piste = bout.where.piste.trim();
@@ -511,8 +552,14 @@ export function buildTimetable(
 											side ? [side.fencer.id] : []
 										),
 										feeders: sources?.get(bout.key),
-										minimumRest: stage.table.minimumRest,
-										minutes: defaultBoutMinutes(ev.weapon, ev.format),
+										incompleteSchedule,
+										scoredAt: bout.scoredAt,
+										walkover: !!bout.winner && !bout.hits,
+										minimumRest: Math.max(
+											stage.table.minimumRest ?? 0,
+											bout.where.restMinutes ?? 0
+										),
+										minutes: slotMinutes(bout.where, defaultBoutMinutes(ev.weapon, ev.format)),
 										ordinal: stage.ordinal,
 										bout: bout.key,
 										waiting: !bout.top || !bout.bottom

@@ -51,6 +51,17 @@ test('schedulePools assigns pistes and wave start times in advance without overl
 		date: '2026-12-06'
 	});
 	assert.equal(writes.length, 6);
+	const custom = schedulePools(drawn, ['1', '2'], { startTime: '09:00', waveMinutes: 80 });
+	for (const w of custom) desk.write(...put('where', event, w.place, w.where));
+	const bout = drawn.pools[0]?.bouts[0];
+	assert.ok(bout);
+	const stamp = '2027-06-05T09:05:00Z';
+	desk.write(bout.key, { hits: [5, 3], winner: 0 }, stamp);
+	const assignment = buildTimetable(desk.read(), [{ id: event, name: 'Foil' }], {
+		includeAssignments: true
+	})[0]?.assignment;
+	assert.equal(assignment?.minutes, 80);
+	assert.deepEqual(assignment?.progress, { total: 21, remaining: 20, recorded: [stamp] });
 	// First 4 pools start in wave 1 at 09:00 on pistes 1..4; next 2 start in wave 2 at 10:30 on pistes 1..2.
 	assert.deepEqual(
 		writes.map((w) => [w.where.piste, w.where.time, w.where.date]),
@@ -155,6 +166,11 @@ test('scheduleTableau schedules an entire T128 bracket in advance with zero pist
 	assert.ok(live.some((row) => row.assignment?.participants?.length === 2));
 	assert.ok(live.some((row) => row.assignment?.waiting === false));
 	assert.ok(live.every((row) => row.assignment?.bout));
+	assert.ok(
+		live.every(
+			(row) => row.assignment?.minutes === boutMinutes && row.assignment.minimumRest === restMinutes
+		)
+	);
 	// Invariant 3: FIE XML export contains Heure and Date attributes on Match elements.
 	const xml = fieXml(
 		{
