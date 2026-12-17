@@ -50,8 +50,14 @@
 		pending = undefined;
 		request = undefined;
 	}
+	let recovery = $state<string>();
+	export function showSaved(id?: string) {
+		show('');
+		recovery = id ?? '';
+	}
 	export function show(initial: string, assign?: PickReferee) {
 		reset();
+		recovery = undefined;
 		name = initial.slice(0, 120);
 		pick = assign;
 		opened = true;
@@ -119,9 +125,10 @@
 		<p class="hint">{t('ref_scope')}</p>
 		{#if !pick}
 			<SavedReferees
+				{recovery}
 				{competitionId}
 				{settled}
-				roster={people.map((person) => profile(person.label, person))}
+				roster={people.map((person) => ({ id: person.id, ...profile(person.label, person) }))}
 			/>
 		{/if}
 		{#if pending}
@@ -129,6 +136,9 @@
 					{t('ref_refresh')}
 					<button type="button" class="link-button" onclick={() => verify(true)}
 						>{t('try_again_5b5ded')}</button
+					>
+					<button type="button" class="link-button" onclick={reset}
+						>{t('live_alerts_dismiss')}</button
 					>
 				</p>{/if}
 		{:else}

@@ -45,9 +45,49 @@
 		settled
 	}: { data: EventData; settled: (retry: boolean) => Promise<EventData | undefined> } = $props();
 	import RefereeRoster from './RefereeRoster.svelte';
+	import { useBook } from '../referee-book.svelte.ts';
+	import { profile, compareRoster, type Saved } from '../referee-directory.ts';
 	import { setRoster } from './referee-roster.ts';
 	let refereeRoster = $state<RefereeRoster>();
+	const book = useBook();
+	$effect(() => book.observe(competitionId, ctrl.working));
+	const availableSaved = $derived.by(() => {
+		if (!book.saved.length) return [];
+		const rows = ctrl.working.map((person) => ({
+			id: person.id,
+			...profile(person.label, person)
+		}));
+		const comparison = compareRoster(rows, book.saved, book.links(competitionId));
+		return book.saved.filter(
+			(row) =>
+				comparison.available(row) &&
+				!book.queue.some((item) => item.competition === competitionId && item.uid === row.uid)
+		);
+	});
+	async function addSaved(person: Saved) {
+		const target = competitionId;
+		const event = data.event.id;
+		const id = await book.add(target, person);
+		if (target !== competitionId || event !== data.event.id) return;
+		if (id) {
+			try {
+				await settled(false);
+				await tick();
+				if (target !== competitionId || event !== data.event.id) return;
+				const confirmed = ctrl.working.find((row) => row.id === id);
+				if (confirmed) return confirmed;
+			} catch {
+				// The roster view offers recovery without assigning an unverified official.
+			}
+		}
+		refereeRoster?.showSaved(id);
+		return undefined;
+	}
 	setRoster({
+		get saved() {
+			return availableSaved;
+		},
+		addSaved,
 		get people() {
 			return ctrl.working;
 		},
@@ -58,7 +98,9 @@
 	const visibilityUrl = $derived(
 		pagePath('/competitions/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
 	);
-	const session = $derived(new CompetitionSessionStore(organizer, competitionId, data.event.id));
+	// A roster refresh must keep the active draw, assignment fields and undo history mounted.
+	const sessionEventId = $derived(data.event.id);
+	const session = $derived(new CompetitionSessionStore(organizer, competitionId, sessionEventId));
 	const availablePistes = $derived(freePistes(session.log, data.competition.pistes ?? []));
 	import { setReservations, otherReservations } from './schedule-review.ts';
 	let starts = $state<Record<number, string>>({});

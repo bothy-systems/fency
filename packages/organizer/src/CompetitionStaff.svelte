@@ -177,7 +177,7 @@
 			{settled}
 			roster={referees
 				.filter((person) => !person.desk && person.name)
-				.map((person) => profile(person.name, person))}
+				.map((person) => ({ id: person.id, ...profile(person.name, person) }))}
 		/>
 		{#if referees.length}
 			<ul class="roster">

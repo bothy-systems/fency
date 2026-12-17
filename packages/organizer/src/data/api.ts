@@ -87,6 +87,7 @@ export type CompetitionFormAnswer = {
 };
 
 export type CompetitionActionAnswer = CompetitionFormAnswer & {
+	conflict?: boolean;
 	id?: string;
 	done?: string;
 	gone?: boolean;

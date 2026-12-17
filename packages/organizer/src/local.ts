@@ -329,7 +329,9 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		if (!name) return answer({ problem: t('name_dcd1d5') }, 400);
 		const personId = action === 'add_roster_referee' ? String(form.get('id') ?? '') : randomId();
 		if (!UUID.test(personId)) return answer({ problem: t('not_found_e3ebaa') }, 400);
-		const found = roster.find((person) => person.id === personId);
+		const found = roster.find(
+			(person) => person.id === personId || person.id === form.get('previousOfficial')
+		);
 		if (found) return answer({ done: 'refereed', id: found.id });
 		const [person] = readRoster([
 			{

@@ -42,3 +42,4 @@ export { default as UndoAction } from './UndoAction.svelte';
 export { default as WeaponIcon } from './WeaponIcon.svelte';
 export { acquireWakeLock, printPart, printScoped, printTimestamp } from './print.ts';
 export { default as StatusRow } from './StatusRow.svelte';
+export { foldSearch } from './search.ts';

@@ -98,12 +98,7 @@
 	let listEl: HTMLSpanElement | null = $state(null);
 	let listStyle = $state('');
 
-	const fold = (raw: string) =>
-		raw
-			.normalize('NFD')
-			.replace(/\p{Diacritic}/gu, '')
-			.toLowerCase()
-			.trim();
+	import { foldSearch as fold } from './search.ts';
 
 	const setText = (next: string) => {
 		text = next;

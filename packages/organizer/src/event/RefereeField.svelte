@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Autocomplete, type AutocompleteOption } from '@fency/design/ui';
+	import { onDestroy } from 'svelte';
+	import { describe, type Saved } from '../referee-directory.ts';
 	import { refereeName, uniqueReferee } from '@fency/rules/referee-identity';
 	import { useOrganizer } from '../organizer.ts';
 	import { useI18n } from '../i18n/index.ts';
@@ -25,14 +27,43 @@
 	const draft = $derived(edit ?? name);
 	const editing = $derived(edit !== undefined);
 	const people = $derived(eligible ?? roster.people);
-	const options = $derived(
-		people.map(({ id, label: personName, club, nation, licence }) => ({
+	let adding = $state(false);
+	let destroyed = false;
+	onDestroy(() => (destroyed = true));
+	async function addSaved(person: Saved) {
+		const previous = { name, officialId };
+		reset();
+		adding = true;
+		try {
+			const row = await roster.addSaved(person);
+			if (row && !destroyed && previous.name === name && previous.officialId === officialId)
+				assign(row.label, row.id);
+		} finally {
+			adding = false;
+		}
+	}
+	const options = $derived<AutocompleteOption[]>([
+		...people.map(({ id, label: personName, club, nation, licence }) => ({
 			id,
 			value: personName,
 			label: id === officialId ? '✓ ' + personName : personName,
 			detail: [club, nation, licence].filter(Boolean).join(' · ')
-		}))
-	);
+		})),
+		...(eligible || !editing || !draft.trim()
+			? []
+			: roster.saved.map((person) => ({
+					value: person.name,
+					group: t('ref_saved'),
+					label:
+						person.name +
+						' · ' +
+						(organizer.account() && !navigator.onLine
+							? t('pistes_add_button')
+							: t('ref_add_assign')),
+					detail: describe(person),
+					action: () => void addSaved(person)
+				})))
+	]);
 	function reset() {
 		edit = undefined;
 	}
@@ -78,6 +109,10 @@
 			return;
 		}
 		const only = matches.length === 1 ? matches[0] : undefined;
+		if (enter && only?.action) {
+			only.action();
+			return;
+		}
 		if (enter && only?.id && uniqueReferee(roster.people, only.value)) assign(only.value, only.id);
 		// A partial search must never silently become a one-off assignment.
 		else if (
@@ -90,6 +125,7 @@
 </script>
 
 <Autocomplete
+	disabled={adding}
 	ariaLabel={label}
 	title={options.find((person) => person.id === officialId)?.detail || undefined}
 	listLabel={t('comp_tab_staff')}

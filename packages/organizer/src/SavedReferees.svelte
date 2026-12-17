@@ -1,204 +1,258 @@
 <script lang="ts">
-	import { tick } from 'svelte';
-	import { randomId } from '@fency/rules/id';
-	import { refereeName } from '@fency/rules/referee-identity';
-	import { useOrganizer } from './organizer.ts';
+	import { untrack } from 'svelte';
+	import { foldSearch } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
-	import { changeDirectory, profileKey, readDirectory, type Profile } from './referee-directory.ts';
+	import { useBook } from './referee-book.svelte.ts';
+	import {
+		compareRoster,
+		describe,
+		mergeProfile,
+		sameDetails,
+		type Official
+	} from './referee-directory.ts';
 
 	let {
+		recovery,
 		competitionId,
 		roster,
 		settled
 	}: {
+		recovery?: string;
 		competitionId: string;
-		roster: Profile[];
+		roster: Official[];
 		settled: (retry: boolean) => Promise<unknown>;
 	} = $props();
-	const organizer = useOrganizer();
 	const { t } = useI18n();
-	const key = $derived('fency-referees:' + (organizer.account()?.id ?? 'local'));
-	let saved = $state<Profile[]>([]);
+	const book = useBook();
 	let query = $state('');
-	let problem = $state('');
-	let busy = $state(false);
-	let pending = $state<Profile>();
-	const requests = new Map<string, string>();
-	const present = $derived(new Set(roster.map(profileKey)));
-	const known = $derived(new Map(saved.map((person) => [profileKey(person), person])));
-	const unsaved = $derived(
-		roster.filter((person) => {
-			const previous = known.get(profileKey(person));
-			return (
-				!previous || previous.category !== person.category || previous.weapons !== person.weapons
-			);
-		})
+	let selecting = $state(false);
+	let selected = $state<string[]>([]);
+	let forgetting = $state('');
+	$effect(() => book.observe(competitionId, roster));
+
+	const links = $derived(book.links(competitionId));
+	const waiting = $derived(book.queue.filter((item) => item.competition === competitionId));
+	let opened = $state(untrack(() => recovery !== undefined || waiting.length > 0));
+	const comparison = $derived(compareRoster(roster, book.saved, links));
+	const additions = $derived(comparison.fresh);
+	const chosen = $derived(
+		additions.filter((person) => (selected.length ? selected.includes(person.id) : !selecting))
 	);
+	const queuedIds = $derived(new Set(waiting.map((item) => item.uid)));
 	const filtered = $derived(
-		saved
-			.filter((person) => refereeName(Object.values(person).join(' ')).includes(refereeName(query)))
-			.toSorted((a, b) => a.name.localeCompare(b.name))
+		book.saved
+			.filter(
+				(person) =>
+					queuedIds.has(person.uid) ||
+					foldSearch(person.name + ' ' + describe(person)).includes(foldSearch(query))
+			)
+			.toSorted(
+				(a, b) =>
+					Number(queuedIds.has(b.uid)) - Number(queuedIds.has(a.uid)) ||
+					a.name.localeCompare(b.name)
+			)
 	);
 
-	function load(storageKey: string) {
-		try {
-			saved = readDirectory(storageKey);
-		} catch {
-			saved = [];
-			problem = t('this_laptop_couldnt_3f25c8');
+	function keep() {
+		if (
+			book.edit(
+				competitionId,
+				chosen.map((row) => ({ official: row.id, person: mergeProfile(row) }))
+			)
+		) {
+			selected = [];
+			selecting = false;
+			query = '';
 		}
 	}
-	$effect(() => {
-		const storageKey = key;
-		load(storageKey);
-		const refresh = (event: StorageEvent) => {
-			if (!event.key || event.key === storageKey) load(storageKey);
-		};
-		window.addEventListener('storage', refresh);
-		return () => window.removeEventListener('storage', refresh);
-	});
-	function change(people: Profile[], remove = false) {
+	async function refresh() {
 		try {
-			saved = changeDirectory(key, people, remove);
-			problem = '';
-			if (!remove) query = '';
+			// Wait for the automatic read before requesting a fresh one. Concurrent reads are coalesced.
+			await settled(false);
+			await settled(true);
 		} catch {
-			problem = t('this_laptop_couldnt_3f25c8');
-		}
-	}
-
-	async function add(person: Profile) {
-		if (busy) return;
-		busy = true;
-		problem = '';
-		const identity = profileKey(person);
-		const token = JSON.stringify([key, competitionId, person]);
-		try {
-			if (!pending) {
-				if (present.has(identity)) return;
-				const id = requests.get(token) ?? randomId();
-				requests.set(token, id);
-				const body = new FormData();
-				for (const [field, value] of Object.entries(person)) body.set(field, value);
-				body.set('id', id);
-				const { ok, answer } = await organizer.api.competitions.action(
-					competitionId,
-					'add_roster_referee',
-					body
-				);
-				if (!ok || !answer.id) {
-					problem = answer.problem ?? t('this_laptop_couldnt_3f25c8');
-					return;
-				}
-				requests.delete(token);
-			}
-			const retry = !!pending;
-			pending = person;
-			await settled(retry);
-			await tick();
-			if (present.has(identity)) pending = undefined;
-		} catch {
-			if (!pending) problem = t('this_laptop_couldnt_3f25c8');
-		} finally {
-			busy = false;
+			// The acknowledged row stays available for another refresh or dismissal.
 		}
 	}
 </script>
 
-{#if organizer.lan?.()?.mode !== 'client' && (saved.length || roster.length || problem)}
-	<details class="more">
-		<summary>{t('ref_saved')} ({saved.length}) <span class="hint">{t('local_only')}</span></summary>
-
-		{#if unsaved.length}
-			<button
-				type="button"
-				class="link-button"
-				disabled={busy || !!pending}
-				onclick={() => change(unsaved)}>{t('ref_keep')} ({unsaved.length})</button
-			>
-		{/if}
-		{#if problem}<p role="alert">{problem}</p>{/if}
-		{#if pending && !busy}
-			{@const person = pending}
-			<p role="alert">
-				{t('ref_refresh')}
-				<button type="button" class="link-button" onclick={() => add(person)}
-					>{t('try_again_5b5ded')}</button
-				>
-			</p>
-		{/if}
-		{#if saved.length > 6 || query}
-			<input
-				type="search"
-				aria-label={t('ux_search')}
-				placeholder={t('ux_search')}
-				bind:value={query}
-			/>
-		{/if}
-		{#if query}<span class="hint" role="status">{t('ref_saved')} ({filtered.length})</span>{/if}
-		<div class="directory">
-			{#each filtered as person (profileKey(person))}
-				{@const details = [
-					person.club,
-					person.nation,
-					person.licence,
-					person.category,
-					person.weapons
-				]
-					.filter(Boolean)
-					.join(' · ')}
-				{@const identity = [person.name, details].filter(Boolean).join(' · ')}
-				<div class="entry">
-					<div>
-						<strong>{person.name}</strong>{#if details}<div class="hint">{details}</div>{/if}
-					</div>
-					{#if present.has(profileKey(person))}
-						<span class="hint">{t('ref_in_roster')}</span>
-					{:else}
-						<button
-							type="button"
-							class="button compact quiet"
-							aria-label={t('add_value1_470600', { value1: identity })}
-							disabled={busy || !!pending}
-							onclick={() => add(person)}>{t('pistes_add_button')}</button
-						>
-					{/if}
-					<button
-						type="button"
-						class="link-button"
-						aria-label={t('ref_forget') + ' · ' + identity}
-						disabled={busy || !!pending}
-						onclick={() => change([person], true)}>{t('ref_forget')}</button
+{#if book.saved.length || roster.length || book.problem || waiting.length}
+	<details class="more" bind:open={opened}>
+		<summary
+			>{t('ref_saved')} ({book.saved.length}) <span class="hint">{t('local_only')}</span></summary
+		>
+		{#if opened}
+			{#if recovery === '' && waiting.length}<p role="status">{t('ref_reassign')}</p>{/if}
+			{#if book.problem}<p role="alert">{book.problem}</p>{/if}
+			{#if comparison.conflicts.size}<p role="alert">{t('ref_check_licence')}</p>{/if}
+			{#if additions.length}
+				<div class="tools">
+					<button type="button" class="link-button" disabled={!chosen.length} onclick={keep}
+						>{t('ref_keep')} ({chosen.length})</button
 					>
+					{#if additions.length > 1}
+						<details bind:open={selecting}>
+							<summary>{t('ref_choose')}</summary>
+							<div class="directory">
+								{#each additions as person (person.id)}
+									<label
+										><input type="checkbox" value={person.id} bind:group={selected} />
+										{person.name} <span class="hint">{describe(person)}</span></label
+									>
+								{/each}
+							</div>
+						</details>
+					{/if}
 				</div>
-			{/each}
-		</div>
+			{/if}
+			{#if book.saved.length > 6 || query}
+				<input
+					type="search"
+					aria-label={t('ux_search')}
+					placeholder={t('ux_search')}
+					bind:value={query}
+				/>
+			{/if}
+			{#if query}<span class="hint" role="status">{t('ref_saved')} ({filtered.length})</span>{/if}
+			<div class="directory">
+				{#each filtered as person (person.uid)}
+					{@const details = describe(person)}
+					{@const identity = [person.name, details].filter(Boolean).join(' · ')}
+					{@const queued = waiting.find((item) => item.uid === person.uid)}
+					{@const matches = comparison.matches.get(person.uid) ?? []}
+					{@const possible = comparison.possible.get(person.uid) ?? []}
+					{@const source = matches.length === 1 ? matches[0] : undefined}
+					{@const next = source ? mergeProfile(source, person) : undefined}
+					<div class="entry">
+						<div>
+							<strong>{person.name}</strong>{#if details}<div class="hint">{details}</div>{/if}
+						</div>
+						{#if queued?.confirmed}
+							{#await settled(false)}<span role="status">{t('review_pending')}</span>{:then}
+								<span role="status">{t('ref_refresh')}</span>
+								<button type="button" class="link-button" onclick={refresh}
+									>{t('try_again_5b5ded')}</button
+								>
+								<button type="button" class="link-button" onclick={() => book.cancel(queued)}
+									>{t('live_alerts_dismiss')}</button
+								>
+							{/await}
+						{:else if queued}
+							<span role="status"
+								>{queued.failed || book.busy(competitionId, person.uid)
+									? t('review_pending')
+									: t('ref_queued')}</span
+							>
+							{#if !book.busy(competitionId, person.uid)}
+								<button
+									type="button"
+									class="link-button"
+									onclick={() => book.add(competitionId, person)}>{t('try_again_5b5ded')}</button
+								>
+								<button type="button" class="link-button" onclick={() => book.cancel(queued)}
+									>{t('card_cancel')}</button
+								>
+							{/if}
+						{:else}
+							{#if comparison.conflicts.has(person.uid)}
+								<span class="hint">{t('ref_check_licence')}</span>
+							{:else if possible.length}
+								{#each possible as row (row.id)}
+									<div class="changes">
+										<span>{row.name} · {describe(row)}</span>
+										<button
+											type="button"
+											class="link-button"
+											onclick={() => book.edit(competitionId, [{ person, official: row.id }])}
+											>{t('ref_link')}</button
+										>
+										<button
+											type="button"
+											class="link-button"
+											onclick={() =>
+												book.edit(competitionId, [{ person: mergeProfile(row), official: row.id }])}
+											>{t('ref_separate')}</button
+										>
+									</div>
+								{/each}
+							{:else if matches.length}
+								<span class="hint">{t('ref_in_roster')}</span>
+							{:else}
+								<button
+									type="button"
+									class="button compact quiet"
+									aria-label={t('add_value1_470600', { value1: identity })}
+									onclick={() => book.add(competitionId, person)}>{t('pistes_add_button')}</button
+								>
+							{/if}
+							{#if !book.queue.some((item) => item.uid === person.uid && book.busy(item.competition, person.uid))}
+								{#if forgetting === person.uid}
+									{#if book.queue.some((item) => item.uid === person.uid)}<span
+											>{t('ref_cancel_queue')}</span
+										>{/if}
+									<button
+										type="button"
+										class="link-button"
+										onclick={() => {
+											book.edit(competitionId, [], person.uid);
+											forgetting = '';
+										}}>{t('yes_remove_it_1ca134')}</button
+									>
+									<button type="button" class="link-button" onclick={() => (forgetting = '')}
+										>{t('card_cancel')}</button
+									>
+								{:else}
+									<button
+										type="button"
+										class="link-button"
+										aria-label={t('ref_forget') + ' · ' + identity}
+										onclick={() => (forgetting = person.uid)}>{t('ref_forget')}</button
+									>
+								{/if}
+							{/if}
+							{#if matches.length > 1}
+								<span role="alert">{t('ref_check_licence')}</span>
+							{:else if source && next && (!sameDetails(person, next) || person.category !== next.category || person.weapons !== next.weapons)}
+								<div class="changes">
+									<span>→ {next.name} · {describe(next)}</span>
+									<button
+										type="button"
+										class="link-button"
+										disabled={book.queue.some((item) => item.uid === person.uid)}
+										onclick={() =>
+											book.edit(competitionId, [{ person: next, official: source.id }])}
+										>{t('save_these_f15a6c')}</button
+									>
+								</div>
+							{/if}
+						{/if}
+					</div>
+				{/each}
+			</div>
+			{#if roster.length}<h3>{t('ref_current')}</h3>{/if}
+		{/if}
 	</details>
 {/if}
 
 <style>
-	details {
+	.more {
 		margin-block: var(--space-2);
 	}
 	summary .hint {
 		margin-inline-start: var(--space-1);
 		font-weight: 400;
 	}
-	details > button {
-		margin-bottom: var(--space-1);
-	}
-	.entry > span,
-	.entry > .button {
-		min-inline-size: 5rem;
-		text-align: center;
-	}
-
-	.entry {
+	.tools,
+	.entry,
+	.changes {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		flex-wrap: wrap;
 		padding-block: var(--space-1);
+	}
+	.tools {
+		align-items: baseline;
 	}
 	.directory {
 		max-height: 18rem;
@@ -208,11 +262,27 @@
 		border-bottom: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
-	.entry > div {
+	.entry > div:first-child {
 		flex: 1 1 9rem;
 		min-width: 0;
 	}
-	input {
+	.changes {
+		flex-basis: 100%;
+	}
+	.entry > span,
+	.entry > .button {
+		min-inline-size: 5rem;
+		text-align: center;
+	}
+	label {
+		display: block;
+		padding-block: var(--space-1);
+	}
+	input[type='search'] {
 		width: 100%;
+	}
+	h3 {
+		margin: var(--space-3) 0 0;
+		font-size: 1rem;
 	}
 </style>

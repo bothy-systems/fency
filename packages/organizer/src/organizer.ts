@@ -1,6 +1,7 @@
 // What the organiser's pages are given by the app they're in (apps/fency/events, the site, or
 // apps/fency/desktop, the app): where fency.events' API is and how to reach it as whoever is
 // signed in, who that is, and how to go to another page. Each page reads it with useOrganizer.
+import { provideBook, refereeBook } from './referee-book.svelte.ts';
 import { manageDeskDrafts } from './event/desk-drafts.svelte.ts';
 import { getContext, setContext } from 'svelte';
 import {
@@ -106,6 +107,7 @@ export const provideOrganizer = (organizer: Organizer): Provided => {
 		});
 	const provided = { ...client, cache, desktop, api };
 	manageDeskDrafts(provided);
+	provideBook(refereeBook(provided));
 	return setContext(key, provided);
 };
 export const useOrganizer = () => getContext<Provided>(key);
