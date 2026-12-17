@@ -32,7 +32,9 @@
 
 	const links = $derived(book.links(competitionId));
 	const waiting = $derived(book.queue.filter((item) => item.competition === competitionId));
-	let opened = $state(untrack(() => recovery !== undefined || waiting.length > 0));
+	let expanded = $state<boolean>();
+	const initial = untrack(() => recovery !== undefined || waiting.length > 0);
+	const opened = $derived(expanded ?? (initial || (!roster.length && book.saved.length > 0)));
 	const comparison = $derived(compareRoster(roster, book.saved, links));
 	const additions = $derived(comparison.fresh);
 	const chosen = $derived(
@@ -76,21 +78,21 @@
 	}
 </script>
 
-{#if book.saved.length || roster.length || book.status === 'paused' || book.problem || waiting.length}
-	<details class="more" bind:open={opened}>
+{#if book.saved.length || roster.length || book.status === 'paused' || book.pending || book.problem || waiting.length}
+	<details class="more" open={opened} ontoggle={(event) => (expanded = event.currentTarget.open)}>
 		<summary
 			>{t('ref_saved')} ({book.saved.length})
-			<span class="hint">{book.signedIn ? t('ref_account') : t('local_only')}</span></summary
+			{#if !book.signedIn}<span class="hint">{t('ref_local')}</span>{/if}
+			{#if book.status === 'paused' || book.status === 'limit' || (book.status === 'offline' && book.pending)}<span
+					class="hint">{t('ref_paused')}</span
+				>{/if}</summary
 		>
 		{#if opened}
 			{#if book.legacy}<button type="button" class="link-button" onclick={book.enable}
 					>{t('ref_enable')}</button
 				>
-			{:else if book.status === 'offline' && !waiting.length}<span class="hint"
-					>{t('ref_paused')}</span
-				>
 			{:else if book.status === 'limit'}<p role="alert">{t('ref_limit')}</p>
-			{:else if book.status === 'paused'}<span role="status">{t('ref_paused')}</span>
+			{:else if book.status === 'paused'}
 				<button type="button" class="link-button" onclick={book.retry}
 					>{t('try_again_5b5ded')}</button
 				>{/if}
@@ -164,40 +166,43 @@
 								>
 							{/if}
 						{:else}
-							{#if comparison.conflicts.has(person.uid)}
-								<span class="hint">{t('ref_check_licence')}</span>
-							{:else if possible.length}
-								{#each possible as row (row.id)}
-									<div class="changes">
-										<span>{row.name} · {describe(row)}</span>
-										<button
-											type="button"
-											class="link-button"
-											onclick={() => book.edit(competitionId, [{ person, official: row.id }])}
-											>{t('ref_link')}</button
-										>
-										<button
-											type="button"
-											class="link-button"
-											onclick={() =>
-												book.edit(competitionId, [{ person: mergeProfile(row), official: row.id }])}
-											>{t('ref_separate')}</button
-										>
-									</div>
-								{/each}
-							{:else if matches.length}
-								<span class="hint">{t('ref_in_roster')}</span>
-							{:else}
-								<button
-									type="button"
-									class="button compact quiet"
-									aria-label={t('add_value1_470600', { value1: identity })}
-									onclick={() => book.add(competitionId, person)}>{t('pistes_add_button')}</button
-								>
+							{#if forgetting !== person.uid}
+								{#if comparison.conflicts.has(person.uid)}
+									<span class="hint">{t('ref_check_licence')}</span>
+								{:else if possible.length}
+									{#each possible as row (row.id)}
+										<div class="changes">
+											<span>{row.name} · {describe(row)}</span>
+											<button
+												type="button"
+												class="link-button"
+												onclick={() => book.edit(competitionId, [{ person, official: row.id }])}
+												>{t('ref_link')}</button
+											>
+											<button
+												type="button"
+												class="link-button"
+												onclick={() =>
+													book.edit(competitionId, [
+														{ person: mergeProfile(row), official: row.id }
+													])}>{t('ref_separate')}</button
+											>
+										</div>
+									{/each}
+								{:else if matches.length}
+									<span class="hint">{t('ref_in_roster')}</span>
+								{:else}
+									<button
+										type="button"
+										class="button compact quiet"
+										aria-label={t('add_value1_470600', { value1: identity })}
+										onclick={() => book.add(competitionId, person)}>{t('pistes_add_button')}</button
+									>
+								{/if}
 							{/if}
 							{#if !book.queue.some((item) => item.uid === person.uid && book.busy(item.competition, person.uid))}
 								{#if forgetting === person.uid}
-									{#if book.signedIn}<span>{t('ref_forget_all')}</span>{/if}
+									<span>{book.signedIn ? t('ref_forget_all') : t('ref_forget_local')}</span>
 									{#if book.queue.some((item) => item.uid === person.uid)}<span
 											>{t('ref_cancel_queue')}</span
 										>{/if}
@@ -207,7 +212,7 @@
 										onclick={() => {
 											book.edit(competitionId, [], person.uid);
 											forgetting = '';
-										}}>{t('yes_remove_it_1ca134')}</button
+										}}>{t('ref_forget')}</button
 									>
 									<button type="button" class="link-button" onclick={() => (forgetting = '')}
 										>{t('card_cancel')}</button
@@ -279,6 +284,9 @@
 	}
 	.changes {
 		flex-basis: 100%;
+	}
+	.entry > .button {
+		margin-block-end: 2px;
 	}
 	.entry > span,
 	.entry > .button {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefereeEntry from '../RefereeEntry.svelte';
 	import SavedReferees from '../SavedReferees.svelte';
 	import { profile } from '../referee-directory.ts';
 	import { tick } from 'svelte';
@@ -12,12 +13,14 @@
 	const organizer = useOrganizer();
 	const { t, path } = useI18n();
 	let {
+		fencerClubs = [],
 		competitionId,
 		country,
 		people,
 		settled,
 		inline = false
 	}: {
+		fencerClubs?: (string | undefined)[];
 		competitionId: string;
 		country?: string | null;
 		people: People;
@@ -39,7 +42,7 @@
 	);
 	const clubOptions = refereeClubs(
 		() => (editable && (inline || opened) ? country : null),
-		() => people.map((person) => person.club)
+		() => [...fencerClubs, ...people.map((person) => person.club)]
 	);
 	const uid = $props.id();
 	function reset() {
@@ -141,50 +144,57 @@
 						>{t('live_alerts_dismiss')}</button
 					>
 				</p>{/if}
-		{:else}
-			<form
-				onsubmit={(e) => {
-					e.preventDefault();
-					if (name.trim()) void save(new FormData(e.currentTarget));
-				}}
-			>
-				<div>
-					<label for={uid + '-name'}>{t('name_dcd1d5')}</label>
-					<input
-						id={uid + '-name'}
-						name="name"
-						bind:value={name}
-						required
-						maxlength="120"
-						disabled={busy}
-					/>
-				</div>
-				<div>
-					<label for={uid + '-club'}>{t('their_club_d84038')}</label>
-					<Autocomplete
-						id={uid + '-club'}
-						name="club"
-						bind:value={club}
-						maxlength={100}
-						options={clubOptions()}
-						disabled={busy}
-					/>
-				</div>
-				{#if existing.length}<div class="hint" role="status">
-						{t('ref_same')}
-						{#each existing as person (person.id)}
-							<div>
-								{[person.label, person.club, person.nation, person.licence]
-									.filter(Boolean)
-									.join(' · ')}
-							</div>
-						{/each}
-					</div>{/if}
-				<button class="button" disabled={busy || !name.trim()}
-					>{pick ? t('ref_add_assign') : t('add_this_referee_ecd05d')}</button
-				>
-			</form>
 		{/if}
+		<RefereeEntry direct={!inline}>
+			{#if !pending}
+				<form
+					onsubmit={(e) => {
+						e.preventDefault();
+						if (name.trim()) void save(new FormData(e.currentTarget));
+					}}
+				>
+					<div>
+						<label for={uid + '-name'}>{t('name_dcd1d5')}</label>
+						<input
+							id={uid + '-name'}
+							name="name"
+							bind:value={name}
+							required
+							maxlength="120"
+							disabled={busy}
+						/>
+					</div>
+					<div>
+						<label for={uid + '-club'}>{t('their_club_d84038')}</label>
+						<Autocomplete
+							id={uid + '-club'}
+							name="club"
+							bind:value={club}
+							maxlength={100}
+							options={clubOptions()}
+							disabled={busy}
+						/>
+					</div>
+					{#if existing.length}<div class="hint" role="status">
+							{t('ref_same')}
+							{#each existing as person (person.id)}
+								<div>
+									{[person.label, person.club, person.nation, person.licence]
+										.filter(Boolean)
+										.join(' · ')}
+								</div>
+							{/each}
+						</div>{/if}
+					<button class="button" class:field-action={inline} disabled={busy || !name.trim()}
+						>{pick
+							? t('ref_add_assign')
+							: inline
+								? t('pistes_add_button')
+								: t('add_this_referee_ecd05d')}</button
+					>
+				</form>
+			{/if}</RefereeEntry
+		>
 		{#if problem}<p role="alert">{problem}</p>{/if}
 	{/if}
 	{#if !pick}

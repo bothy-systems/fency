@@ -29,6 +29,7 @@ export function refereeBook(organizer: Provided) {
 	const owner = $derived(scope && organizer.account()?.id);
 	let status = $state<'ready' | 'offline' | 'paused' | 'limit'>('ready');
 	let legacy = $state(false);
+	let dirty = $state(false);
 	let retry: (() => void) | undefined;
 	let saved = $state.raw<Saved[]>([]);
 	let state = $state.raw<State>({ links: {}, queue: [] });
@@ -46,6 +47,7 @@ export function refereeBook(organizer: Provided) {
 			const data = directory(key);
 			saved = data.people;
 			legacy = !!owner && !!data.legacy;
+			dirty = !!owner && !legacy && pending(data);
 			state = stateOf(key);
 		} catch {
 			saved = [];
@@ -76,6 +78,7 @@ export function refereeBook(organizer: Provided) {
 			if (forget && !snapshot.legacy) snapshot.forgotten.push(forget);
 			localStorage.setItem(scope, JSON.stringify(owner ? snapshot : next));
 			saved = next;
+			dirty = !!owner && !snapshot.legacy && pending(snapshot);
 			write(scope, (data) => {
 				if (forget) {
 					data.queue = data.queue.filter((item) => item.uid !== forget);
@@ -165,6 +168,7 @@ export function refereeBook(organizer: Provided) {
 		const account = owner;
 		problem = '';
 		status = 'ready';
+		dirty = false;
 		legacy = false;
 		untrack(() => load(key));
 		if (!key) return;
@@ -195,6 +199,7 @@ export function refereeBook(organizer: Provided) {
 				if (next !== current) {
 					localStorage.setItem(key, JSON.stringify(next));
 					saved = next.people;
+					dirty = pending(next);
 					const ids = new Set(saved.map((row) => row.uid));
 					const removed = current.people.filter((row) => !ids.has(row.uid));
 					if (removed.length)
@@ -264,6 +269,9 @@ export function refereeBook(organizer: Provided) {
 		};
 	});
 	return {
+		get pending() {
+			return dirty;
+		},
 		get signedIn() {
 			return !!owner && !legacy;
 		},
@@ -276,6 +284,7 @@ export function refereeBook(organizer: Provided) {
 				const data = directory(scope);
 				localStorage.setItem(scope, JSON.stringify({ ...data, legacy: false }));
 				legacy = false;
+				dirty = pending(data);
 				retry?.();
 			} catch {
 				error();

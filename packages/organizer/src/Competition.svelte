@@ -15,6 +15,7 @@
 	import { keepCompetitionTab, revealAddEvent } from './competition-tab.ts';
 	import CompetitionSettings from './CompetitionSettings.svelte';
 	import StaffHandoff from './StaffHandoff.svelte';
+	import { fencers as eventFencers } from '@fency/rules/competition';
 	import RefereeRoster from './event/RefereeRoster.svelte';
 	import CompetitionStaff from './CompetitionStaff.svelte';
 	import CompetitionTimetable from './CompetitionTimetable.svelte';
@@ -117,6 +118,14 @@
 		ctrl.openTab('venue');
 		void server?.showJoin(ref);
 	}
+	const fencerClubs = $derived.by(() => {
+		const log = ctrl.log;
+		return log && ctrl.data
+			? ctrl.data.events.flatMap((event) =>
+					eventFencers(log, event.id).map((person) => person.club)
+				)
+			: [];
+	});
 </script>
 
 <svelte:head
@@ -295,6 +304,7 @@
 			/>
 		{:else if ctrl.tab === 'staff' && (!ctrl.signedIn || organizer.lan?.()?.mode === 'client')}
 			<RefereeRoster
+				{fencerClubs}
 				inline
 				competitionId={id}
 				country={competition.country}
@@ -311,6 +321,7 @@
 		{:else if ctrl.tab === 'staff'}
 			<StaffHandoff data={ctrl.data} session={ctrl.session} {join} />
 			<CompetitionStaff
+				{fencerClubs}
 				settled={ctrl.rosterReady}
 				{competition}
 				organisers={ctrl.data.organisers}

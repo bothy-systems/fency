@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefereeEntry from './RefereeEntry.svelte';
 	import SavedReferees from './SavedReferees.svelte';
 	import { profile } from './referee-directory.ts';
 	// Staff tab on Competition.svelte: Organisers and Referees & check-in desk, stacked cleanly
@@ -17,6 +18,7 @@
 	import RefereeUsage from './RefereeUsage.svelte';
 
 	let {
+		fencerClubs = [],
 		competition,
 		settled,
 		organisers,
@@ -27,6 +29,7 @@
 		refereeing = '',
 		act
 	}: {
+		fencerClubs?: (string | undefined)[];
 		competition: Competition;
 		settled: (retry: boolean) => Promise<unknown>;
 		organisers: CompetitionPerson[];
@@ -48,7 +51,7 @@
 	import { refereeClubs } from './referee-clubs.svelte.ts';
 	const clubOptions = refereeClubs(
 		() => competition.country,
-		() => referees.map((person) => person.club)
+		() => [...fencerClubs, ...referees.map((person) => person.club)]
 	);
 	const nationOptions = $derived(
 		nationAutocompleteOptions({
@@ -72,6 +75,11 @@
 		await act('update_referee')(submitted);
 		editingId = null;
 	}
+
+	let email = $state('');
+	let name = $state('');
+	let desk = $state(false);
+	const invitingReferee = $derived(desk || !!email.trim());
 
 	async function submitAdd(submitted: SubmitEvent) {
 		await act('referee')(submitted);
@@ -137,7 +145,7 @@
 						id="email"
 						name="email"
 						type="email"
-						autocomplete="email"
+						autocomplete="off"
 						required
 						maxlength="200"
 						defaultValue={inviting}
@@ -214,10 +222,10 @@
 									/>
 								</div>
 								<div class="edit-foot">
-									<label class="desk-check">
-										<input type="checkbox" name="desk" value="yes" checked={!!referee.desk} />
-										{t('desk_checkbox')}
-									</label>
+									{#if !importedOnly || referee.desk}<label class="desk-check">
+											<input type="checkbox" name="desk" value="yes" checked={!!referee.desk} />
+											{t('desk_checkbox')}
+										</label>{/if}
 									<div class="row-actions">
 										<button class="button compact">{t('save_the_change_d4566a')}</button>
 										<button type="button" class="link-button" onclick={() => (editingId = null)}
@@ -266,54 +274,61 @@
 			</ul>
 		{/if}
 
-		<form class="add-ref" onsubmit={submitAdd}>
-			<input type="hidden" name="weapons" value={addWeapons.join(',')} />
-			<div class="add-primary">
-				<div class="field">
-					<label for="referee">{t('add_a_referee_2e99b7')}</label>
+		<RefereeEntry open={!!refereeing}
+			><form class="add-ref" onsubmit={submitAdd}>
+				<input type="hidden" name="weapons" value={addWeapons.join(',')} />
+				<div class="add-primary">
+					<div class="field">
+						<label for="referee">{t('share_email')}</label>
+						<input
+							id="referee"
+							name="email"
+							type="email"
+							autocomplete="off"
+							maxlength="200"
+							bind:value={email}
+							disabled={!!name.trim()}
+							required={invitingReferee}
+						/>
+					</div>
+					<div class="field">
+						<label for="referee-name">{t('name_dcd1d5')}</label>
+						<input
+							id="referee-name"
+							name="name"
+							autocomplete="off"
+							maxlength="120"
+							bind:value={name}
+							disabled={invitingReferee}
+							required={!invitingReferee}
+						/>
+					</div>
+					<div class="field">
+						<label for="referee-club">{t('their_club_d84038')}</label>
+						<Autocomplete id="referee-club" name="club" maxlength={100} options={clubOptions()} />
+					</div>
+					<button class="button quiet field-action" disabled={!name.trim() && !email.trim()}
+						>{invitingReferee ? t('team_captain_email_send') : t('pistes_add_button')}</button
+					>
+				</div>
+				<label class="desk-check">
 					<input
-						id="referee"
-						name="email"
-						type="email"
-						autocomplete="email"
-						maxlength="200"
-						defaultValue={refereeing}
+						type="checkbox"
+						name="desk"
+						value="yes"
+						bind:checked={desk}
+						disabled={!!name.trim()}
 					/>
-				</div>
-				<div class="field">
-					<label for="referee-name">{t('referee_name_optional_label')}</label>
-					<input
-						id="referee-name"
-						name="name"
-						autocomplete="name"
-						maxlength="120"
-						placeholder={t('referee_name_optional_placeholder')}
-					/>
-				</div>
-				<div class="field">
-					<label for="referee-club">{t('their_club_d84038')}</label>
-					<Autocomplete
-						id="referee-club"
-						name="club"
-						maxlength={100}
-						ariaDescribedby="referee-club-hint"
-						options={clubOptions()}
-					/>
-				</div>
-				<button class="button quiet">{t('add_this_referee_ecd05d')}</button>
-			</div>
-			<span class="hint club-hint" id="referee-club-hint">{t('spell_it_as_6e7775')}</span>
-			<label class="desk-check">
-				<input type="checkbox" name="desk" value="yes" />
-				{t('desk_checkbox')}
-			</label>
-			<details class="more">
-				<summary>{t('referee_fie_details_summary')}</summary>
-				<div class="fie-grid">
-					<RefereeFieFields prefix="referee" {nationOptions} bind:weapons={addWeapons} />
-				</div>
-			</details>
-		</form>
+					{t('desk_checkbox')}
+				</label>
+				<details class="more">
+					<summary>{t('referee_fie_details_summary')}</summary>
+					<div class="fie-grid">
+						<RefereeFieFields prefix="referee" {nationOptions} bind:weapons={addWeapons} />
+					</div>
+				</details>
+			</form></RefereeEntry
+		>
 
 		<RefereeImport onsubmit={act('import_referees')} />
 	</section>
@@ -447,14 +462,13 @@
 	.add-ref {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3);
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
 	}
 	.add-primary {
 		display: grid;
-		grid-template-columns: minmax(13rem, 1.4fr) minmax(10rem, 1fr) minmax(9rem, 1fr) auto;
+		grid-template-columns: minmax(13rem, 1.4fr) minmax(10rem, 1fr) minmax(9rem, 1fr) minmax(
+				8rem,
+				max-content
+			);
 		gap: var(--space-2);
 		align-items: end;
 	}
@@ -468,14 +482,15 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
+	.add-primary input:disabled {
+		background: var(--surface);
+		border-color: var(--rule);
+		cursor: not-allowed;
+	}
 	.add-primary .field,
 	.fie-grid .field {
 		margin: 0;
 		min-width: 0;
-	}
-	.club-hint {
-		margin: -0.35rem 0 0;
-		font-size: var(--text-sm);
 	}
 	.desk-check {
 		display: inline-flex;

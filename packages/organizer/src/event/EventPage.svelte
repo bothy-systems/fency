@@ -625,6 +625,7 @@
 	{/if}
 
 	<RefereeRoster
+		fencerClubs={ctrl.entered.map((person) => person.club)}
 		country={data.competition.country}
 		{settled}
 		bind:this={refereeRoster}

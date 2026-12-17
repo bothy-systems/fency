@@ -698,6 +698,18 @@ select {
 	border-radius: var(--radius-sm);
 }
 
+/* Match an adjacent input, including the button’s 2px bottom ledge. */
+.button.field-action {
+	min-height: calc(var(--target) - 2px);
+	margin-block-end: 2px;
+	padding-block: calc(0.6em - 1px);
+	font-size: inherit;
+	line-height: inherit;
+}
+.button.quiet.field-action {
+	padding-block: 0.6em;
+}
+
 /* Keep dense inline score-sheet table inputs lighter so pool grids stay uncluttered. */
 :where(table) input:not([type='checkbox'], [type='radio'], [type='hidden']) {
 	border-width: 1px;
