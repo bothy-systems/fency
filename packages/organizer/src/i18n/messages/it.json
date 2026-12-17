@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "{value1} gironi programmati.",
 	"pool_ref_draw_apply": "Sorteggia arbitri gironi",
 	"pool_ref_draw_done": "Assegnazioni degli arbitri ai gironi · {value1}",
-	"pool_ref_draw_done_conflicts": "Assegnazioni degli arbitri ai gironi · {value1} — Conflitti · {value2}",
+	"pool_ref_draw_done_conflicts": "Assegnazioni degli arbitri ai gironi · {value1} (Conflitti · {value2})",
 	"pool_layout_report": "Rapporto gironi",
 	"timetable_search": "Nome, pedana o gara",
 	"timetable_title": "Programma",

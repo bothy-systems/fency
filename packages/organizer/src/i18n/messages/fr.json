@@ -1466,7 +1466,7 @@
 	"pool_schedule_done": "{value1} poules planifiees.",
 	"pool_ref_draw_apply": "Tirer les arbitres de poules",
 	"pool_ref_draw_done": "Affectations des arbitres de poule · {value1}",
-	"pool_ref_draw_done_conflicts": "Affectations des arbitres de poule · {value1} — Conflits · {value2}",
+	"pool_ref_draw_done_conflicts": "Affectations des arbitres de poule · {value1} (Conflits · {value2})",
 	"pool_layout_report": "Rapport de poules",
 	"timetable_search": "Nom, piste ou épreuve",
 	"timetable_title": "Programme",

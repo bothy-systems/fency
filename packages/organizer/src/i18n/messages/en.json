@@ -1470,7 +1470,7 @@
 	"pool_schedule_done": "Pools scheduled · {value1}",
 	"pool_ref_draw_apply": "Draw pool referees",
 	"pool_ref_draw_done": "Pool referee assignments · {value1}",
-	"pool_ref_draw_done_conflicts": "Pool referee assignments · {value1} — Conflicts · {value2}",
+	"pool_ref_draw_done_conflicts": "Pool referee assignments · {value1} (Conflicts · {value2})",
 	"pool_layout_report": "Layout report",
 	"timetable_search": "Name, piste or event",
 	"timetable_title": "Timetable",

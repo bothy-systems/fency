@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "{value1} Runden geplant.",
 	"pool_ref_draw_apply": "Runden-Kampfrichter auslosen",
 	"pool_ref_draw_done": "Kampfrichtereinsätze in den Runden · {value1}",
-	"pool_ref_draw_done_conflicts": "Kampfrichtereinsätze in den Runden · {value1} — Konflikte · {value2}",
+	"pool_ref_draw_done_conflicts": "Kampfrichtereinsätze in den Runden · {value1} (Konflikte · {value2})",
 	"pool_layout_report": "Rundenbericht",
 	"timetable_search": "Name, Bahn oder Wettbewerb",
 	"timetable_title": "Zeitplan",

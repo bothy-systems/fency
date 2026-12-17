@@ -1454,7 +1454,7 @@
 	"pool_schedule_done": "{value1} csoport idozitve.",
 	"pool_ref_draw_apply": "Csoportbirok sorsolasa",
 	"pool_ref_draw_done": "Csoportbírói beosztások · {value1}",
-	"pool_ref_draw_done_conflicts": "Csoportbírói beosztások · {value1} — Ütközések · {value2}",
+	"pool_ref_draw_done_conflicts": "Csoportbírói beosztások · {value1} (Ütközések · {value2})",
 	"pool_layout_report": "Csoportjelentes",
 	"timetable_search": "Név, pást vagy versenyszám",
 	"timetable_title": "Idorend",

@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "Aikataulutettiin {value1} erää.",
 	"pool_ref_draw_apply": "Arvo erien tuomarit",
 	"pool_ref_draw_done": "Erätuomarien määräykset · {value1}",
-	"pool_ref_draw_done_conflicts": "Erätuomarien määräykset · {value1} — Ristiriidat · {value2}",
+	"pool_ref_draw_done_conflicts": "Erätuomarien määräykset · {value1} (Ristiriidat · {value2})",
 	"pool_layout_report": "Eräjakoraportti",
 	"timetable_search": "Nimi, alue tai sarja",
 	"timetable_title": "Aikataulu",

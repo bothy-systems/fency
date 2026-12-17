@@ -1440,7 +1440,7 @@
 	"pool_schedule_done": "已安排 {value1} 个小组。",
 	"pool_ref_draw_apply": "抽签小组裁判",
 	"pool_ref_draw_done": "小组赛裁判分配 · {value1}",
-	"pool_ref_draw_done_conflicts": "小组赛裁判分配 · {value1} — 冲突 · {value2}",
+	"pool_ref_draw_done_conflicts": "小组赛裁判分配 · {value1} (冲突 · {value2})",
 	"pool_layout_report": "分组报告",
 	"timetable_search": "姓名、剑道或项目",
 	"timetable_title": "总赛程表",

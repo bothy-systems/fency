@@ -1513,7 +1513,7 @@
 	"pool_schedule_done": "Zaplanowano grupy: {value1}.",
 	"pool_ref_draw_apply": "Losuj sedziow grup",
 	"pool_ref_draw_done": "Przydziały sędziów do grup · {value1}",
-	"pool_ref_draw_done_conflicts": "Przydziały sędziów do grup · {value1} — Konflikty · {value2}",
+	"pool_ref_draw_done_conflicts": "Przydziały sędziów do grup · {value1} (Konflikty · {value2})",
 	"pool_layout_report": "Raport grup",
 	"timetable_search": "Nazwisko, plansza lub konkurencja",
 	"timetable_title": "Harmonogram",

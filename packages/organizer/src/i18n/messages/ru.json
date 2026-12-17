@@ -1513,7 +1513,7 @@
 	"pool_schedule_done": "Запланировано пулов: {value1}.",
 	"pool_ref_draw_apply": "Жеребьевка судей пулов",
 	"pool_ref_draw_done": "Назначения судей в группы · {value1}",
-	"pool_ref_draw_done_conflicts": "Назначения судей в группы · {value1} — Конфликты · {value2}",
+	"pool_ref_draw_done_conflicts": "Назначения судей в группы · {value1} (Конфликты · {value2})",
 	"pool_layout_report": "Отчет по пулам",
 	"timetable_search": "Имя, дорожка или дисциплина",
 	"timetable_title": "Расписание",

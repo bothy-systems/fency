@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "{value1} poules gepland.",
 	"pool_ref_draw_apply": "Poulescheidsrechters loten",
 	"pool_ref_draw_done": "Scheidsrechterstoewijzingen voor poules · {value1}",
-	"pool_ref_draw_done_conflicts": "Scheidsrechterstoewijzingen voor poules · {value1} — Conflicten · {value2}",
+	"pool_ref_draw_done_conflicts": "Scheidsrechterstoewijzingen voor poules · {value1} (Conflicten · {value2})",
 	"pool_layout_report": "Poulerapport",
 	"timetable_search": "Naam, loper of onderdeel",
 	"timetable_title": "Tijdschema",

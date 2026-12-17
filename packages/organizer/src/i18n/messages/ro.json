@@ -1487,7 +1487,7 @@
 	"pool_schedule_done": "Grupe programate: {value1}.",
 	"pool_ref_draw_apply": "Trage la sorți arbitrii grupelor",
 	"pool_ref_draw_done": "Alocări de arbitri la grupe · {value1}",
-	"pool_ref_draw_done_conflicts": "Alocări de arbitri la grupe · {value1} — Conflicte · {value2}",
+	"pool_ref_draw_done_conflicts": "Alocări de arbitri la grupe · {value1} (Conflicte · {value2})",
 	"pool_layout_report": "Raport de repartizare",
 	"timetable_search": "Nume, planșă sau probă",
 	"timetable_title": "Program orar",

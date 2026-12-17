@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "{value1} poules agendadas.",
 	"pool_ref_draw_apply": "Sortear arbitros de poules",
 	"pool_ref_draw_done": "Atribuições de árbitros às poules · {value1}",
-	"pool_ref_draw_done_conflicts": "Atribuições de árbitros às poules · {value1} — Conflitos · {value2}",
+	"pool_ref_draw_done_conflicts": "Atribuições de árbitros às poules · {value1} (Conflitos · {value2})",
 	"pool_layout_report": "Relatorio de poules",
 	"timetable_search": "Nome, pista ou prova",
 	"timetable_title": "Horario",

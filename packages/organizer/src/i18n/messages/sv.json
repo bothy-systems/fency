@@ -1466,7 +1466,7 @@
 	"pool_schedule_done": "{value1} pouler schemalagda.",
 	"pool_ref_draw_apply": "Lotta pouledomare",
 	"pool_ref_draw_done": "Domartillsättningar i pouler · {value1}",
-	"pool_ref_draw_done_conflicts": "Domartillsättningar i pouler · {value1} — Konflikter · {value2}",
+	"pool_ref_draw_done_conflicts": "Domartillsättningar i pouler · {value1} (Konflikter · {value2})",
 	"pool_layout_report": "Översiktsrapport",
 	"timetable_search": "Namn, pist eller gren",
 	"timetable_title": "Tidsschema",

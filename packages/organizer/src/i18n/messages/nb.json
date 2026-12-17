@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "{value1} puljer planlagt.",
 	"pool_ref_draw_apply": "Trekk puljedommere",
 	"pool_ref_draw_done": "Dommertildelinger i puljer · {value1}",
-	"pool_ref_draw_done_conflicts": "Dommertildelinger i puljer · {value1} — Konflikter · {value2}",
+	"pool_ref_draw_done_conflicts": "Dommertildelinger i puljer · {value1} (Konflikter · {value2})",
 	"pool_layout_report": "Oppsettoversikt",
 	"timetable_search": "Navn, pist eller øvelse",
 	"timetable_title": "Tidsskjema",

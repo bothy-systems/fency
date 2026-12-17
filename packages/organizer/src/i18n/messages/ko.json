@@ -1439,7 +1439,7 @@
 	"pool_schedule_done": "풀 {value1}개 일정 배정 완료.",
 	"pool_ref_draw_apply": "풀 심판 추첨",
 	"pool_ref_draw_done": "풀 심판 배정 · {value1}",
-	"pool_ref_draw_done_conflicts": "풀 심판 배정 · {value1} — 충돌 · {value2}",
+	"pool_ref_draw_done_conflicts": "풀 심판 배정 · {value1} (충돌 · {value2})",
 	"pool_layout_report": "배치 보고서",
 	"timetable_search": "이름, 피스트 또는 종목",
 	"timetable_title": "시간표",

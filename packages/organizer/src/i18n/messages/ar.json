@@ -1468,7 +1468,7 @@
 	"pool_schedule_done": "عدد المجموعات المجدولة: {value1}.",
 	"pool_ref_draw_apply": "إجراء قرعة حكام المجموعات",
 	"pool_ref_draw_done": "تعيينات حكام المجموعات · {value1}",
-	"pool_ref_draw_done_conflicts": "تعيينات حكام المجموعات · {value1} — تعارضات · {value2}",
+	"pool_ref_draw_done_conflicts": "تعيينات حكام المجموعات · {value1} (تعارضات · {value2})",
 	"pool_layout_report": "تقرير التوزيع",
 	"timetable_search": "الاسم أو الملعب أو المسابقة",
 	"timetable_title": "الجدول الزمني",

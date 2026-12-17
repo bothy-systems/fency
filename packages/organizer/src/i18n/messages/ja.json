@@ -1442,7 +1442,7 @@
 	"pool_schedule_done": "{value1}プールをスケジュールしました。",
 	"pool_ref_draw_apply": "プール審判を抽選",
 	"pool_ref_draw_done": "プールの審判割り当て · {value1}",
-	"pool_ref_draw_done_conflicts": "プールの審判割り当て · {value1} — 競合 · {value2}",
+	"pool_ref_draw_done_conflicts": "プールの審判割り当て · {value1} (競合 · {value2})",
 	"pool_layout_report": "編成レポート",
 	"timetable_search": "名前、ピスト、種目",
 	"timetable_title": "タイムテーブル",

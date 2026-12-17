@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "Προγραμματίστηκαν {value1} όμιλοι.",
 	"pool_ref_draw_apply": "Κλήρωση διαιτητών ομίλων",
 	"pool_ref_draw_done": "Αναθέσεις διαιτητών σε ομίλους · {value1}",
-	"pool_ref_draw_done_conflicts": "Αναθέσεις διαιτητών σε ομίλους · {value1} — Συγκρούσεις · {value2}",
+	"pool_ref_draw_done_conflicts": "Αναθέσεις διαιτητών σε ομίλους · {value1} (Συγκρούσεις · {value2})",
 	"pool_layout_report": "Αναφορά κατανομής",
 	"timetable_search": "Όνομα, πίστα ή αγώνισμα",
 	"timetable_title": "Χρονοδιάγραμμα",

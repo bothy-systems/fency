@@ -1518,7 +1518,7 @@
 	"pool_schedule_done": "Заплановано груп: {value1}.",
 	"pool_ref_draw_apply": "Провести жеребкування суддів для груп",
 	"pool_ref_draw_done": "Призначення суддів у групи · {value1}",
-	"pool_ref_draw_done_conflicts": "Призначення суддів у групи · {value1} — Конфлікти · {value2}",
+	"pool_ref_draw_done_conflicts": "Призначення суддів у групи · {value1} (Конфлікти · {value2})",
 	"pool_layout_report": "Звіт про розподіл",
 	"timetable_search": "Ім’я, доріжка або дисципліна",
 	"timetable_title": "Розклад",

@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "{value1} pul planlandı.",
 	"pool_ref_draw_apply": "Pul hakemi kurası çek",
 	"pool_ref_draw_done": "Pul hakemi atamaları · {value1}",
-	"pool_ref_draw_done_conflicts": "Pul hakemi atamaları · {value1} — Çakışmalar · {value2}",
+	"pool_ref_draw_done_conflicts": "Pul hakemi atamaları · {value1} (Çakışmalar · {value2})",
 	"pool_layout_report": "Yerleşim raporu",
 	"timetable_search": "Ad, pist veya kategori",
 	"timetable_title": "Zaman çizelgesi",

@@ -1465,7 +1465,7 @@
 	"pool_schedule_done": "Насрочени са {value1} групи.",
 	"pool_ref_draw_apply": "Жребий за съдии на групите",
 	"pool_ref_draw_done": "Съдийски назначения в групите · {value1}",
-	"pool_ref_draw_done_conflicts": "Съдийски назначения в групите · {value1} — Конфликти · {value2}",
+	"pool_ref_draw_done_conflicts": "Съдийски назначения в групите · {value1} (Конфликти · {value2})",
 	"pool_layout_report": "Справка за разпределението",
 	"timetable_search": "Име, пътека или събитие",
 	"timetable_title": "График",
