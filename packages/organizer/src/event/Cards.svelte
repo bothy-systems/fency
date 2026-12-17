@@ -254,7 +254,8 @@
 	}
 	.discipline {
 		max-width: 48rem;
-		padding: var(--space-2);
+		container-type: inline-size;
+		padding-block: var(--space-2);
 	}
 	.carding {
 		display: grid;
@@ -282,9 +283,6 @@
 		justify-self: start;
 		grid-column: 1/-1;
 	}
-	.carding .bout-field:has(#card-bout):last-of-type {
-		grid-column: 1 / -1;
-	}
 	.carding .field {
 		min-width: 0;
 		margin: 0;
@@ -310,7 +308,7 @@
 	.card-log small {
 		overflow-wrap: anywhere;
 	}
-	@media (max-width: 40rem) {
+	@container (max-width: 36rem) {
 		.carding {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		}

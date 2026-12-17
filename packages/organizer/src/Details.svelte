@@ -243,7 +243,7 @@
 		{@render geography()}
 	</details>
 {:else}{@render geography()}{/if}
-<div class={compact ? 'field-grid pair dates' : 'days'}>
+<div class={['aligned-fields', compact ? 'field-grid pair dates' : 'days']}>
 	<div class="field">
 		<label for="starts">{t('first_day_6c0f6d')}</label>
 		<input

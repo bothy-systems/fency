@@ -142,14 +142,29 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 		}
 	};
 
-	const clearDeadLetterOps = async (): Promise<void> => {
+	const clearDeadLetterOps = async (
+		review: (title: string, lines: string[]) => Promise<boolean>
+	): Promise<void> => {
+		if (busy || !deadLetterOps.length || deadLetterOps.length !== status?.deadLetterMetaCount)
+			return;
 		const { competition } = getInput();
+		const reviewed = deadLetterOps;
 		busy = true;
 		problem = '';
 		notice = '';
 		try {
-			await desktop.vault.clearDeadLetterMetaOps(competition.id);
+			if (
+				!(await review(t('backups_discard_title'), [
+					competition.name,
+					t('backups_dead_letter_ops', { value1: reviewed.length }),
+					t('backups_discard_hint')
+				]))
+			)
+				return;
+			if (competitionId !== competition.id) return;
+			const removed = await desktop.vault.clearDeadLetterMetaOps(competition.id, reviewed);
 			await refresh(competition.id);
+			if (removed !== reviewed.length) problem = t('backups_queue_changed');
 		} catch (err) {
 			problem = err instanceof Error ? err.message : String(err);
 		} finally {

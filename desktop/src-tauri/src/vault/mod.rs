@@ -857,11 +857,12 @@ pub fn vault_retry_dead_letter_meta_ops(
 pub fn vault_clear_dead_letter_meta_ops(
     vault: State<'_, Arc<VaultManager>>,
     competition_id: String,
+    reviewed: Option<Vec<(String, String)>>,
 ) -> Result<usize, String> {
     let arc = vault.get_or_open(&competition_id)?;
     let mut store = arc.lock();
     store
-        .clear_dead_letter_meta_ops()
+        .clear_dead_letter_meta_ops(reviewed.as_deref())
         .map_err(|err| format!("Could not dismiss dead-letter ops: {err}"))
 }
 

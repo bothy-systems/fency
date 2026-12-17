@@ -152,7 +152,7 @@
 </script>
 
 <div class="pool-schedule">
-	<div class="schedule-fields">
+	<div class="schedule-fields aligned-fields dense">
 		<label>
 			<span>{t('pool_schedule_start_label')}</span>
 			<input type="time" bind:value={startTime} />
@@ -188,18 +188,18 @@
 			total={proposals.length}
 		/><button
 			type="button"
-			class="button quiet"
+			class="button quiet field-action"
 			disabled={!preview.changes.length || !!preview.collisions.length}
 			onclick={applySchedule}
 		>
 			{t('pool_schedule_apply')}
 		</button>
 		{#if refs.length}
-			<button type="button" class="button quiet" onclick={drawRefs}>
+			<button type="button" class="button quiet field-action" onclick={drawRefs}>
 				{t('pool_ref_draw_apply')}
 			</button>
 		{/if}
-		<button type="button" class="button quiet" onclick={downloadLayoutReport}>
+		<button type="button" class="button quiet field-action" onclick={downloadLayoutReport}>
 			{t('pool_layout_report')}
 		</button>
 	</div>

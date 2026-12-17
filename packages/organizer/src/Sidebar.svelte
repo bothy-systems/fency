@@ -178,7 +178,9 @@
 					</ul>
 				{:else}
 					<a class="nav-row new" href={pagePath(compBase) + '#add-event'}
-						>+ {t('add_an_event_e72b77')}</a
+						><span class="row-icon"><Icon name="plus" size={15} /></span>{t(
+							'add_an_event_e72b77'
+						)}</a
 					>
 				{/if}
 			</div>
@@ -240,7 +242,8 @@
 				<a
 					class="nav-row new"
 					href={pagePath('/venues/new')}
-					aria-current={ctrl.here('/venues/new')}>+ {t('venue_add')}</a
+					aria-current={ctrl.here('/venues/new')}
+					><span class="row-icon"><Icon name="plus" size={15} /></span>{t('venue_add')}</a
 				>
 			{/if}
 		</div>
@@ -253,14 +256,14 @@
 						href={pagePath('/payouts')}
 						aria-current={ctrl.here('/payouts')}>{t('your_payouts')}</a
 					>
-					<a
-						class="section-plus"
-						href={pagePath('/payouts/new')}
-						aria-label={t('payout_add')}
-						title={t('payout_add')}
-					>
-						<Icon name="plus" size={14} />
-					</a>
+					{#if ctrl.payouts.length}<a
+							class="section-plus"
+							href={pagePath('/payouts/new')}
+							aria-label={t('payout_add')}
+							title={t('payout_add')}
+						>
+							<Icon name="plus" size={14} />
+						</a>{/if}
 				</div>
 				{#if ctrl.payouts.length}
 					<ul class="nav-list">
@@ -283,7 +286,8 @@
 					<a
 						class="nav-row new"
 						href={pagePath('/payouts/new')}
-						aria-current={ctrl.here('/payouts/new')}>+ {t('payout_add')}</a
+						aria-current={ctrl.here('/payouts/new')}
+						><span class="row-icon"><Icon name="plus" size={15} /></span>{t('payout_add')}</a
 					>
 				{/if}
 			</div>

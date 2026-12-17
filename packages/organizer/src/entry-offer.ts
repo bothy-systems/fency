@@ -62,15 +62,21 @@ export function priceLines(price: Price, currency: string, off: string, locale: 
 			: money(price.entryFee);
 }
 export function access(data: EntrySettingsData, starts: string, now: Date) {
-	const enabled = data.events.filter((e) => activePrice(e, now) !== null);
-	const needs = enabled.some((e) => (activePrice(e, now)?.amount ?? 0) > 0);
-	const ready = !!data.attachedPayout?.stripeReady && (data.stripeOn || data.stripeStub);
 	const state = entryWindowState({ ...data.settings, starts, now });
+	const at =
+		state === 'upcoming' && data.settings.entriesOpenAt
+			? new Date(data.settings.entriesOpenAt)
+			: now;
+	const prices = data.events.map((e) => activePrice(e, at));
+	const enabled = prices.some((p) => p !== null);
+	const needs = prices.some((p) => (p?.amount ?? 0) > 0);
+	const ready = !!data.attachedPayout?.stripeReady && (data.stripeOn || data.stripeStub);
 	return {
 		ready,
+		enabled,
 		state,
 		blocked: needs && !ready,
-		available: enabled.length > 0 && (!needs || ready) && state === 'open'
+		available: enabled && (!needs || ready) && state === 'open'
 	};
 }
 export type EntryMode = 'off' | 'free' | 'paid';

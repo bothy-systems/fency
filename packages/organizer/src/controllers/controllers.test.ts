@@ -353,6 +353,7 @@ describe('createBackupsController', () => {
 				failedAt: '2026-05-01T10:00:00Z'
 			}
 		]);
+		const clearDeadLetterMetaOps = vi.fn(async () => 1);
 		const retryDeadLetterMetaOps = vi.fn(async () => 1);
 		const replayDeadLetterOpsDirect = vi.fn(async () => ({
 			succeeded: 1,
@@ -375,6 +376,7 @@ describe('createBackupsController', () => {
 				})),
 				listSnapshots: vi.fn(async () => []),
 				listDeadLetterMetaOps,
+				clearDeadLetterMetaOps,
 				retryDeadLetterMetaOps
 			},
 			localServer: {
@@ -400,6 +402,17 @@ describe('createBackupsController', () => {
 		await ctrl.refresh('c1');
 		expect(listDeadLetterMetaOps).toHaveBeenCalledWith('c1');
 		expect(ctrl.deadLetterOps).toHaveLength(1);
+
+		await ctrl.clearDeadLetterOps(async () => false);
+		expect(clearDeadLetterMetaOps).not.toHaveBeenCalled();
+
+		// The vault declines a stale confirmation if sync replaced the queue.
+		clearDeadLetterMetaOps.mockResolvedValueOnce(0);
+		await ctrl.clearDeadLetterOps(async () => true);
+		expect(ctrl.problem).toBeTruthy();
+		await ctrl.clearDeadLetterOps(async () => true);
+		expect(clearDeadLetterMetaOps).toHaveBeenCalledWith('c1', ctrl.deadLetterOps);
+		expect(ctrl.problem).toBe('');
 
 		// Signed out & not hosting -> asks user to sign in.
 		await ctrl.retryDeadLetterOps();

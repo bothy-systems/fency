@@ -464,7 +464,21 @@ impl LocalServerStore {
     }
 
     /// Permanently dismisses all dead-lettered metadata ops for this competition.
-    pub fn clear_dead_letter_meta_ops(&mut self) -> io::Result<usize> {
+    pub fn clear_dead_letter_meta_ops(
+        &mut self,
+        reviewed: Option<&[(String, String)]>,
+    ) -> io::Result<usize> {
+        // Manual discard must match the confirmation, even if sync ran while it
+        // was open. Direct replay uses the same command without a review.
+        if let Some(expected) = reviewed {
+            let current = self.sync_state.dead_letter_meta_ops.iter();
+            if !current
+                .map(|item| (&item.op.id, &item.failed_at))
+                .eq(expected.iter().map(|(id, at)| (id, at)))
+            {
+                return Ok(0);
+            }
+        }
         let removed = self.sync_state.dead_letter_meta_ops.len();
         if removed == 0 {
             return Ok(0);
@@ -677,7 +691,14 @@ mod tests {
         store
             .record_dead_letter_meta_op(op, "HTTP 400".into())
             .unwrap();
-        assert_eq!(store.clear_dead_letter_meta_ops().unwrap(), 1);
+        let stale = [("op-1".to_string(), "earlier attempt".to_string())];
+        assert_eq!(store.clear_dead_letter_meta_ops(Some(&stale)).unwrap(), 0);
+        let entry = &store.dead_letter_meta_ops()[0];
+        let reviewed = [(entry.op.id.clone(), entry.failed_at.clone())];
+        assert_eq!(
+            store.clear_dead_letter_meta_ops(Some(&reviewed)).unwrap(),
+            1
+        );
         assert!(store.dead_letter_meta_ops().is_empty());
     }
 }

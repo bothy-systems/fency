@@ -155,7 +155,7 @@
 
 <details class="schedule-setup">
 	<summary>{t('de_schedule_heading')}</summary>
-	<div class="schedule-fields">
+	<div class="schedule-fields aligned-fields dense">
 		<label>
 			<span>{t('de_schedule_start_label')}</span>
 			<input class="clock" type="time" bind:value={scheduleStart} />
@@ -185,7 +185,7 @@
 				{t('de_autopilot_rest_label')} · {rest.join(', ')}
 			</p>{/if}<button
 			type="button"
-			class="button quiet"
+			class="button quiet field-action"
 			disabled={!preview.changes.length || !!preview.collisions.length || !!rest.length}
 			onclick={scheduleAllBouts}
 		>

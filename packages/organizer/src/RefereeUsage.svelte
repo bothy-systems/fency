@@ -64,18 +64,18 @@
 	}
 </script>
 
-<section class="work-section usage-panel" id="referee-usage" aria-labelledby="referee-usage-title">
-	<div class="panel-head">
-		<h2 id="referee-usage-title">{t('referee_usage_title')}</h2>
-		{#if rows.length}
+{#if rows.length}
+	<section
+		class="work-section usage-panel"
+		id="referee-usage"
+		aria-labelledby="referee-usage-title"
+	>
+		<div class="panel-head">
+			<h2 id="referee-usage-title">{t('referee_usage_title')}</h2>
 			<button type="button" class="button quiet" onclick={downloadCsv}>
 				{t('referee_usage_csv')}
 			</button>
-		{/if}
-	</div>
-	{#if !rows.length}
-		<p class="hint">{t('referee_usage_empty')}</p>
-	{:else}
+		</div>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide referee usage tables.) -->
 		<div class="scroll" role="region" aria-label={t('referee_usage_title')} tabindex="0">
 			<table>
@@ -113,8 +113,8 @@
 				</tbody>
 			</table>
 		</div>
-	{/if}
-</section>
+	</section>
+{/if}
 
 <style>
 	.usage-panel {

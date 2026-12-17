@@ -101,16 +101,30 @@
 		{#if ctrl.data.competitions.length}
 			<ul aria-label={t('your_competitions_f7d095')}>
 				{#each listed as competition (competition.id)}
-					<li class="panel">
-						<h2><a href={pagePath('/competitions/' + competition.id)}>{competition.name}</a></h2>
-						<p class="hint">
-							{#if ctrl.app && isToday(competition, today)}<strong>{t('ux_today')}</strong> ·
-							{/if}{dates(competition)}
-						</p>
-						{#if competition.venue}<p>{competition.venue}</p>{/if}
-						{#if competition.events?.length}
-							<p class="hint">{competition.events.map((event) => title(event)).join(' · ')}</p>
-						{/if}
+					<li>
+						<div class="identity">
+							<h2><a href={pagePath('/competitions/' + competition.id)}>{competition.name}</a></h2>
+							{#if competition.venue}<span>{competition.venue}</span>{/if}
+							{#if competition.events?.length}
+								<span class="work-meta"
+									>{competition.events.map((event) => title(event)).join(' · ')}</span
+								>
+							{/if}
+						</div>
+						<div class="date work-meta">
+							<span>
+								{#if ctrl.app && isToday(competition, today)}<strong>{t('ux_today')}</strong> ·
+								{/if}{dates(competition)}
+							</span>
+							{#if visit?.id === competition.id}
+								<span>
+									{t('start_opened')} · {new Date(visit.at).toLocaleString(locale, {
+										dateStyle: 'medium',
+										timeStyle: 'short'
+									})}
+								</span>
+							{/if}
+						</div>
 						<div class="visibility">
 							<span>
 								{competition.published
@@ -124,14 +138,6 @@
 								>
 							{/if}
 						</div>
-						{#if visit?.id === competition.id}
-							<p class="hint">
-								{t('start_opened')} · {new Date(visit.at).toLocaleString(locale, {
-									dateStyle: 'medium',
-									timeStyle: 'short'
-								})}
-							</p>
-						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -157,14 +163,14 @@
 			<h2>{t('where_youre_refereeing_200612')}</h2>
 			<ul>
 				{#each ctrl.data.refereeing as competition (competition.id)}
-					<li class="panel">
+					<li>
 						<h3>
 							<a
 								href={`${organizer.base}/referee/${competition.id}`}
 								target={organizer.base && '_blank'}>{competition.name}</a
 							>
 						</h3>
-						<p class="hint">{dates(competition)}</p>
+						<span class="date work-meta">{dates(competition)}</span>
 					</li>
 				{/each}
 			</ul>
@@ -195,31 +201,53 @@
 		align-items: center;
 		gap: var(--space-2);
 	}
+	.head-row h1,
+	li h2,
+	li h3 {
+		margin: 0;
+	}
 	ul {
-		display: grid;
-		gap: var(--space-3);
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+		container-type: inline-size;
 		margin: var(--space-3) 0;
 		padding: 0;
 		list-style: none;
+		border-block-start: 1px solid var(--rule);
 	}
 	li {
-		min-width: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 32% 20%;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-2);
+		padding-block: var(--space-2);
+		border-block-end: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
-	li p {
-		margin: var(--space-1) 0;
+	.identity,
+	.date,
+	.visibility {
+		display: grid;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+	.date {
+		font-variant-numeric: tabular-nums;
 	}
 	.visibility {
-		display: flex;
-		gap: var(--space-2);
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		border-top: 1px solid var(--rule);
-		padding-top: var(--space-2);
-		margin-top: var(--space-3);
+		justify-items: end;
+		text-align: end;
 		font-size: var(--text-sm);
-		font-weight: 700;
+		font-weight: 600;
+	}
+	@container (max-width: 42rem) {
+		li {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.visibility {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			align-items: center;
+			text-align: start;
+		}
 	}
 </style>

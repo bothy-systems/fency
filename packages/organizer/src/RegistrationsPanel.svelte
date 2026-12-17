@@ -4,12 +4,12 @@
 	// Organiser dashboard panel for online registrations, waiting lists, refund requests,
 	// discretionary/event-cancellation refunds, dispute alerts, and CSV export.
 	import { useI18n } from './i18n/index.ts';
-	const { title, t, locale } = useI18n();
+	const { title, t, locale, path: pagePath } = useI18n();
 	import { decimalMoney, formatMoney } from '@fency/organizer/money';
 	import { createRegistrationsController } from './controllers/registrations.svelte.ts';
 	import { useOrganizer } from './organizer.ts';
 	import RefundRequestsList from './RefundRequestsList.svelte';
-	import RegistrationsEmpty from './RegistrationsEmpty.svelte';
+
 	import { access } from './entry-offer.ts';
 	import { Resource } from './data/resource.svelte.ts';
 	import { organizerScope } from './data/api.ts';
@@ -42,7 +42,7 @@
 	);
 
 	$effect(() => ctrl.connect());
-	let sharing = $state(false);
+	let now = $state(new Date());
 	const entries = new Resource(
 		() => organizer.api.competitions.getEntries(id),
 		organizer.cache,
@@ -50,7 +50,13 @@
 		() => `${id}|${organizerScope(organizer)}`
 	);
 	$effect(() => {
-		if (sharing) return entries.connect();
+		if (!published || !slug) return;
+		const stop = entries.connect();
+		const timer = setInterval(() => (now = new Date()), 60000);
+		return () => {
+			clearInterval(timer);
+			stop();
+		};
 	});
 </script>
 
@@ -60,7 +66,22 @@
 	confirm={t('warn_edit_confirm')}
 />
 
+{#snippet share()}
+	<details class="share-toggle">
+		<summary>{t('share_entries_heading')}</summary>
+		<div class="share-inner">
+			<a
+				href={`${organizer.base}${pagePath('/live/' + slug + '/enter')}`}
+				target={organizer.base && '_blank'}>{t('entries_enter_online_button')}</a
+			>
+			<ShareCompetition {slug} {name} {dateLine} kind="entries" compact />
+		</div>
+	</details>
+{/snippet}
+
 {#if ctrl.data}
+	{@const config = published && slug && entries.status === 'ready' ? entries.data : undefined}
+	{@const offer = config && access(config, starts, now)}
 	{@const data = ctrl.data}
 	{#if ctrl.hasActivity}
 		<section class="work-section" id="registrations" aria-labelledby="registrations-heading">
@@ -75,21 +96,7 @@
 				</a>
 			</div>
 
-			{#if published && slug}
-				<details class="share-toggle" bind:open={sharing}>
-					<summary>{t('share_entries_heading')}</summary>
-					<div class="share-inner">
-						{#if sharing && entries.data && access(entries.data, starts, new Date()).available}
-							<ShareCompetition {slug} {name} {dateLine} kind="entries" compact />
-						{:else if onOpenEntries}
-							<button type="button" class="link-button" onclick={onOpenEntries}
-								>{t('entries_settings_heading')}</button
-							>
-						{/if}
-					</div>
-				</details>
-			{/if}
-
+			{#if offer?.available}{@render share()}{/if}
 			{#if ctrl.done && ctrl.done in ctrl.doneLabels && !ctrl.problem}
 				<p class="note" role="status">{ctrl.doneLabels[ctrl.done]}</p>
 			{/if}
@@ -307,7 +314,32 @@
 			{/if}
 		</section>
 	{:else}
-		<RegistrationsEmpty {published} {slug} {name} {dateLine} {onOpenEntries} />
+		<section class="work-section" id="registrations" aria-labelledby="registrations-heading">
+			<h2 id="registrations-heading">{t('org_reg_empty')}</h2>
+			{#if offer?.available}
+				{@render share()}
+			{:else if !published || !slug || entries.status !== 'loading'}
+				{#if offer?.enabled && offer.state === 'closed'}
+					<p class="hint">{t('offer_closed')}</p>
+				{:else if offer?.blocked}
+					<p class="hint">
+						{offer.state === 'open' ? t('offer_blocked_live') : t('offer_payout_draft')}
+					</p>
+				{:else if offer?.enabled && offer.state === 'upcoming' && config?.settings.entriesOpenAt}
+					<p class="hint">
+						{t('entries_open_at_label')} · {new Date(config.settings.entriesOpenAt).toLocaleString(
+							locale,
+							{ dateStyle: 'medium', timeStyle: 'short' }
+						)}
+					</p>
+				{/if}
+				{#if onOpenEntries}
+					<button type="button" class="button quiet" onclick={onOpenEntries}>
+						{t('org_reg_empty_setup')}
+					</button>
+				{/if}
+			{/if}
+		</section>
 	{/if}
 {/if}
 

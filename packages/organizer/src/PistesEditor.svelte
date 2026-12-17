@@ -141,7 +141,7 @@
 	{/if}
 
 	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
-	<div class="adders">
+	<div class="adders aligned-fields">
 		<div class="adder">
 			<label for="{idPrefix}-from">{t('pistes_add_numbered')}</label>
 			<div class="range-row">
@@ -169,7 +169,7 @@
 				/>
 				<button
 					type="button"
-					class="button quiet"
+					class="button quiet field-action"
 					aria-label={t('pistes_add_numbered')}
 					onclick={addRange}
 				>
@@ -191,7 +191,7 @@
 				/>
 				<button
 					type="button"
-					class="button quiet"
+					class="button quiet field-action"
 					aria-label={t('pistes_add_named')}
 					onclick={addNamed}
 				>

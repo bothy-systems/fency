@@ -132,8 +132,11 @@
 		{/if}
 		{#if assignments.length}
 			<Disclosure
-				label={t('referees_dde5e7')}
-				detail={assignments.filter((a) => a.name).length + ' / ' + assignments.length}
+				label={t('staff_assignments')}
+				detail={t('staff_assignments_filled', {
+					value1: assignments.filter((a) => a.name).length,
+					value2: assignments.length
+				})}
 			>
 				<div class="rows" class:remote={!host}>
 					{#each assignments as a (a.d.event.id + '/' + a.d.tab + '/' + a.d.key)}

@@ -131,8 +131,6 @@
 				</tbody>
 			</table>
 		</div>
-	{:else}
-		<p class="hint">{t('team_roster_empty')}</p>
 	{/if}
 
 	{#if pasteOpen}
@@ -149,7 +147,7 @@
 			</button>
 		</form>
 	{:else}
-		<form class="add-member" onsubmit={addMember}>
+		<form class="add-member aligned-fields dense" onsubmit={addMember}>
 			<label class="m-field">
 				<span>{t('ffe_family')}</span>
 				<input name="family" autocomplete="family-name" required maxlength="60" />
@@ -194,7 +192,7 @@
 				<span>{t('ranking_2ef9d5')}</span>
 				<input name="memberRank" type="number" min="1" max="9999" />
 			</label>
-			<button class="button quiet add-btn">{t('team_add_member_button')}</button>
+			<button class="button quiet field-action add-btn">{t('team_add_member_button')}</button>
 		</form>
 		<p class="roster-foot">
 			<button type="button" class="link-button" onclick={() => (pasteOpen = true)}>
@@ -258,14 +256,7 @@
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 	}
-	.m-field input {
-		height: var(--target);
-		min-height: var(--target);
-		padding-block: 0;
-	}
 	.add-btn {
-		height: var(--target);
-		min-height: var(--target);
 		white-space: nowrap;
 	}
 	.roster-foot {

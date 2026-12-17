@@ -143,7 +143,37 @@ describe('createEntrySettingsController', () => {
 			const now = new Date('2026-06-08T12:00:00Z');
 			const free = { ...payload.events[1]!, entryFee: 0 };
 			const mixed = { ...payload, attachedPayout: null, events: [payload.events[0]!, free] };
-			expect(access(mixed, '2026-06-21', now).available).toBe(false);
+			expect(access(mixed, '2026-06-21', now)).toMatchObject({
+				available: false,
+				blocked: true,
+				state: 'open'
+			});
+			expect(access({ ...mixed, events: [] }, '2026-06-21', now)).toMatchObject({
+				enabled: false,
+				available: false,
+				blocked: false
+			});
+			const scheduled = {
+				...mixed,
+				events: [
+					{
+						...free,
+						priceTiers: [
+							{ kind: 'early' as const, amount: 0, until: '2026-05-30T00:00:00Z' },
+							{ kind: 'standard' as const, amount: 1500, until: null }
+						]
+					}
+				]
+			};
+			expect(access(scheduled, '2026-06-21', new Date('2026-05-01'))).toMatchObject({
+				state: 'upcoming',
+				blocked: true,
+				available: false
+			});
+			expect(access(payload, '2026-06-21', new Date('2026-06-22'))).toMatchObject({
+				state: 'closed',
+				available: false
+			});
 			expect(access({ ...mixed, events: [free] }, '2026-06-21', now).available).toBe(true);
 			expect(access(payload, '2026-06-21', now).available).toBe(true);
 			expect(access(payload, '2026-06-21', new Date('2026-05-01')).available).toBe(false);

@@ -74,9 +74,12 @@
 
 		{#if pricing && !status.ready}
 			<p class="unpublished-banner" role="note">
-				<span>{t('offer_blocked')}</span>
+				<span
+					>{status.blocked && published && status.state === 'open'
+						? t('offer_blocked_live')
+						: t('offer_payout_draft')}</span
+				>
 				{#if data.attachedPayout && data.attachedPayout.ownedByMe && !data.attachedPayout.stripeReady}
-					<span>{t('entries_stripe_pending_notice', { name: data.attachedPayout.name })}</span>
 					<a class="link-button" href={pagePath(`/payouts/${data.attachedPayout.id}`)}>
 						{t('entries_stripe_finish_link')}
 					</a>
@@ -198,7 +201,7 @@
 						</div>
 					</div>
 				{/if}
-				<div class="grid">
+				<div class="grid aligned-fields">
 					<div class="field">
 						<label for="entries-open-at">{t('entries_open_at_label')}</label>
 						<input id="entries-open-at" type="datetime-local" bind:value={ctrl.openAtInput} />

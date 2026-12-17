@@ -130,7 +130,7 @@
 	{#if showPicker}
 		<form class="picker" onsubmit={linkVenue}>
 			<label class="sr-only" for="competition-venue-pick">{t('venue_link_label')}</label>
-			<div class="picker-row">
+			<div class="picker-row aligned-fields">
 				<select
 					id="competition-venue-pick"
 					name="venueId"
@@ -145,7 +145,7 @@
 						</option>
 					{/each}
 				</select>
-				<button class="button quiet compact">{t('venue_link_button')}</button>
+				<button class="button quiet field-action">{t('venue_link_button')}</button>
 				<button
 					type="button"
 					class="link-button"

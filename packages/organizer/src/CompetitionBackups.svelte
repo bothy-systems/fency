@@ -30,6 +30,7 @@
 	} = $props();
 
 	let confirmChange: ConfirmChange;
+	let confirmDiscard: ConfirmChange;
 	const organizer = useOrganizer();
 	const ctrl = createBackupsController(
 		() => ({ competition, events, organisers, referees, screens }),
@@ -38,12 +39,23 @@
 
 	$effect(() => ctrl.connect());
 	function focusBackups(node: HTMLElement) {
-		if (location.hash !== '#competition-backups') return;
-		const frame = requestAnimationFrame(() => {
-			node.focus({ preventScroll: true });
-			node.scrollIntoView({ block: 'start' });
-		});
-		return { destroy: () => cancelAnimationFrame(frame) };
+		let frame = 0;
+		function reveal() {
+			cancelAnimationFrame(frame);
+			if (location.hash !== '#competition-backups') return;
+			frame = requestAnimationFrame(() => {
+				node.focus({ preventScroll: true });
+				node.scrollIntoView({ block: 'start' });
+			});
+		}
+		reveal();
+		window.addEventListener('hashchange', reveal);
+		return {
+			destroy() {
+				window.removeEventListener('hashchange', reveal);
+				cancelAnimationFrame(frame);
+			}
+		};
 	}
 </script>
 
@@ -80,31 +92,35 @@
 				<div class="dead-letter">
 					<p>{t('backups_dead_letter_ops', { value1: ctrl.status.deadLetterMetaCount })}</p>
 					{#if ctrl.deadLetterOps.length > 0}
-						<ul class="dead-letter-list">
-							{#each ctrl.deadLetterOps as item (item.op.id)}
-								<li>
-									<code>{item.op.kind}</code>: {item.reason}
-									<small>({formatBackupTime(item.failedAt)})</small>
-								</li>
-							{/each}
-						</ul>
+						<details>
+							<summary>{t('fency_manage_adj_details')}</summary>
+							<ul class="dead-letter-list">
+								{#each ctrl.deadLetterOps as item (item.op.id)}
+									<li>
+										<code>{item.op.kind}</code>: {item.reason}
+										<small>({formatBackupTime(item.failedAt)})</small>
+									</li>
+								{/each}
+							</ul>
+						</details>
 					{/if}
 					<div class="actions">
 						<button
 							type="button"
-							class="button quiet"
+							class="button"
 							disabled={ctrl.busy}
 							onclick={ctrl.retryDeadLetterOps}
 						>
-							{t('try_again_5b5ded')}
+							{t('backups_retry_sync')}
 						</button>
 						<button
 							type="button"
-							class="link-button"
-							disabled={ctrl.busy}
-							onclick={ctrl.clearDeadLetterOps}
+							class="link-button danger"
+							disabled={ctrl.busy || ctrl.deadLetterOps.length !== ctrl.status.deadLetterMetaCount}
+							onclick={() =>
+								ctrl.clearDeadLetterOps((heading, lines) => confirmDiscard.ask(heading, lines))}
 						>
-							{t('live_alerts_dismiss')}
+							{t('backups_discard_all')}
 						</button>
 					</div>
 				</div>
@@ -161,15 +177,18 @@
 		</details>
 
 		<div class="sub">
-			<p class="hint">{t('backups_open_app_settings')}</p>
-			<div class="actions">
-				<button type="button" class="button quiet" onclick={ctrl.openAppSettings}>
-					{t('app_settings_title')}
-				</button>
-			</div>
+			<button type="button" class="link-button settings-link" onclick={ctrl.openAppSettings}>
+				{t('backups_open_app_settings')}
+			</button>
 		</div>
 	{/if}
 </section>
+<ConfirmChange
+	bind:this={confirmDiscard}
+	destructive
+	confirm={t('entry_discard')}
+	cancel={t('backups_import_cancel')}
+/>
 <ConfirmChange
 	bind:this={confirmChange}
 	eyebrow={t('backups_title')}
@@ -202,6 +221,9 @@
 		padding-top: var(--space-3);
 		border-top: 1px solid var(--rule);
 	}
+	.settings-link {
+		justify-self: start;
+	}
 	.sub .hint {
 		margin: 0;
 	}
@@ -219,7 +241,8 @@
 		margin: 0;
 	}
 	.dead-letter-list {
-		margin: 0;
+		overflow-wrap: anywhere;
+		margin: var(--space-1) 0 0;
 		padding-inline-start: 1.25rem;
 		font-size: var(--text-sm);
 	}

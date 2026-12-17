@@ -54,6 +54,8 @@
 		id: () => id()
 	});
 
+	const minimum = $derived(ctrl.minimum);
+
 	export async function showMember(teamId: string, member: string) {
 		ctrl.finding = '';
 		if (!ctrl.expanded[teamId]) ctrl.toggleExpanded(teamId);
@@ -173,7 +175,7 @@
 
 <form class="work-section work-rule add-team" onsubmit={saveTeam}>
 	<h3>{ctrl.editing ? t('team_edit_heading') : t('team_add_heading')}</h3>
-	<div class="team-fields">
+	<div class="team-fields aligned-fields dense">
 		<label class="field">
 			<span class="work-label">{t('team_name_label')}</span>
 			<input
@@ -213,7 +215,7 @@
 			<input name="rank" type="number" min="1" max="9999" value={ctrl.editing?.rank ?? ''} />
 		</label>
 		<div class="form-actions">
-			<button class="button"
+			<button class="button field-action"
 				>{ctrl.editing ? t('save_the_change_d4566a') : t('team_add_button')}</button
 			>
 			{#if ctrl.editing}
@@ -269,9 +271,21 @@
 						</span>
 					</label>
 					<div class="team-controls">
-						<span class="squad-badge" class:warn={members.length > 0 && hereCount < ctrl.minimum}>
-							{t('team_members_ready', { value1: hereCount, value2: members.length })}
-						</span>
+						{#if !members.length}
+							<span class="meta">{t('team_roster_empty')}</span>
+						{:else if hereCount < minimum}
+							<span class="squad-badge warn">
+								{t('team_squad_short', {
+									value1: hereCount,
+									value2: members.length,
+									value3: minimum
+								})}
+							</span>
+						{:else}
+							<span class="squad-badge">
+								{t('team_squad_here', { value1: hereCount, value2: members.length })}
+							</span>
+						{/if}
 						<button
 							type="button"
 							class="button quiet"
@@ -346,15 +360,12 @@
 	}
 	.sorting select,
 	.seed-event-group select,
-	.head-actions .button,
-	.field input,
-	.form-actions .button {
+	.head-actions .button {
 		height: var(--target);
 		min-height: var(--target);
 	}
 	.sorting select,
-	.seed-event-group select,
-	.field input {
+	.seed-event-group select {
 		padding-block: 0;
 	}
 	.sorting select,
@@ -455,9 +466,9 @@
 	.squad-badge {
 		font-size: var(--text-sm);
 		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 	.seed-pill {
+		white-space: nowrap;
 		font-weight: 700;
 		color: var(--ink-soft);
 	}
@@ -466,6 +477,7 @@
 		color: var(--ink-soft);
 	}
 	.squad-badge {
+		overflow-wrap: anywhere;
 		padding: 0.15rem 0.5rem;
 		border-radius: var(--radius-xs);
 		background: var(--mint-soft);

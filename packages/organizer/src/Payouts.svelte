@@ -25,7 +25,9 @@
 	<main class="wrap page-body">
 		<div class="head">
 			<h1>{t('your_payouts')}</h1>
-			<a class="button" href={pagePath('/payouts/new')}>{t('payout_add')}</a>
+			{#if data.payouts.length}<a class="button" href={pagePath('/payouts/new')}
+					>{t('payout_add')}</a
+				>{/if}
 		</div>
 		<p class="intro">{t('payout_fee_summary')}</p>
 		{#if data.payouts.length}

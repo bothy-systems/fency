@@ -120,10 +120,16 @@ export async function vaultRetryDeadLetterMetaOps(competitionId: string): Promis
 	return await app.core.invoke<number>('vault_retry_dead_letter_meta_ops', { competitionId });
 }
 
-export async function vaultClearDeadLetterMetaOps(competitionId: string): Promise<number> {
+export async function vaultClearDeadLetterMetaOps(
+	competitionId: string,
+	reviewed: DeadLetterMetaOp[]
+): Promise<number> {
 	const app = tauri();
 	if (!app) return 0;
-	return await app.core.invoke<number>('vault_clear_dead_letter_meta_ops', { competitionId });
+	return await app.core.invoke<number>('vault_clear_dead_letter_meta_ops', {
+		competitionId,
+		reviewed: reviewed.map(({ op, failedAt }) => [op.id, failedAt])
+	});
 }
 
 export async function vaultCacheRead(key: string): Promise<string | null> {

@@ -54,8 +54,8 @@
 		{#if ctrl.vStatus && ctrl.vStatus.deadLetterMetaCount > 0 && ctrl.targetCompId}
 			<a
 				class="pill warn"
-				href={pagePath(`/competitions/${ctrl.targetCompId}#settings`)}
-				onclick={(ev) => ctrl.jumpToCompHash(ev, ctrl.targetCompId, '#settings')}
+				href={pagePath(`/competitions/${ctrl.targetCompId}#competition-backups`)}
+				onclick={(ev) => ctrl.jumpToCompHash(ev, ctrl.targetCompId, '#competition-backups')}
 			>
 				<span class="dot"></span>{t('backups_dead_letter_ops', {
 					value1: ctrl.vStatus.deadLetterMetaCount

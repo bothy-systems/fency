@@ -125,7 +125,9 @@
 						</div>
 					{/if}
 					<button type="button" class="button quiet print-timetable" onclick={printTimetable}>
-						{t('timetable_print') + (count !== rows.length ? ' (' + rows.length + ')' : '')}
+						{count === rows.length
+							? t('timetable_print')
+							: t('timetable_print_all', { value1: rows.length })}
 					</button>
 				</div>
 			{/snippet}

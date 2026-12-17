@@ -710,6 +710,24 @@ select {
 	padding-block: 0.6em;
 }
 
+/* A row may mix native dates, text, lookups and raised actions. Keep their
+   painted edges aligned without overriding the row's grid or flex layout. */
+.aligned-fields {
+	--field-size: max(var(--target), 2.75rem);
+}
+.aligned-fields.dense {
+	--field-size: max(calc(var(--target) + 2px), 2.375rem);
+}
+.aligned-fields input:not([type='checkbox'], [type='radio'], [type='hidden']),
+.aligned-fields select {
+	height: var(--field-size);
+	padding-block: 0;
+}
+.aligned-fields .button.field-action {
+	min-height: calc(var(--field-size) - 2px);
+	padding-block: 0;
+}
+
 /* Keep dense inline score-sheet table inputs lighter so pool grids stay uncluttered. */
 :where(table) input:not([type='checkbox'], [type='radio'], [type='hidden']) {
 	border-width: 1px;
