@@ -331,13 +331,18 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		if (!UUID.test(personId)) return answer({ problem: t('not_found_e3ebaa') }, 400);
 		const found = roster.find((person) => person.id === personId);
 		if (found) return answer({ done: 'refereed', id: found.id });
-		const person = {
-			id: personId,
-			name,
-			club: String(form.get('club') ?? '')
-				.trim()
-				.slice(0, 100)
-		};
+		const [person] = readRoster([
+			{
+				id: personId,
+				name,
+				club: form.get('club'),
+				nation: form.get('nation'),
+				licence: form.get('licence'),
+				category: form.get('category'),
+				weapons: form.get('weapons')
+			}
+		]);
+		if (!person) return answer({ problem: t('not_found_e3ebaa') }, 400);
 		change(competition.id, (one) => ({ ...one, roster: [...roster, person] }));
 		return answer({ done: 'refereed', id: person.id });
 	}

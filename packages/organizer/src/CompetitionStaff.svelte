@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SavedReferees from './SavedReferees.svelte';
+	import { profile } from './referee-directory.ts';
 	// Staff tab on Competition.svelte: Organisers and Referees & check-in desk, stacked cleanly
 	// with metadata pills, inline editing, compact weapon toggles, smart club/nation autocomplete,
 	// and FIE XML dropzone import.
@@ -16,6 +18,7 @@
 
 	let {
 		competition,
+		settled,
 		organisers,
 		referees,
 		events = [],
@@ -25,6 +28,7 @@
 		act
 	}: {
 		competition: Competition;
+		settled: (retry: boolean) => Promise<unknown>;
 		organisers: CompetitionPerson[];
 		referees: CompetitionPerson[];
 		events?: {
@@ -168,6 +172,13 @@
 			</div>
 		</header>
 
+		<SavedReferees
+			competitionId={competition.id}
+			{settled}
+			roster={referees
+				.filter((person) => !person.desk && person.name)
+				.map((person) => profile(person.name, person))}
+		/>
 		{#if referees.length}
 			<ul class="roster">
 				{#each referees as referee (referee.id)}

@@ -190,6 +190,8 @@ it('stores two local officials with the same name and retries each add by ID', a
 		body.set('id', id);
 		body.set('name', 'Rae');
 		body.set('club', club);
+		body.set('licence', 'FIE-' + club);
+		body.set('weapons', 'E');
 		return (await local(path, { method: 'POST', body }, organizer.i18n)).json();
 	};
 	const first = crypto.randomUUID();
@@ -199,7 +201,7 @@ it('stores two local officials with the same name and retries each add by ID', a
 	expect(await add(first, 'Cannot overwrite')).toMatchObject({ id: first });
 	expect(await (await local(path, {}, organizer.i18n)).json()).toMatchObject({
 		referees: [
-			{ id: first, club: 'First' },
+			{ id: first, club: 'First', licence: 'FIE-First', weapons: 'E' },
 			{ id: second, club: 'Second' }
 		]
 	});

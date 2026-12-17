@@ -311,6 +311,7 @@
 		{:else if ctrl.tab === 'staff'}
 			<StaffHandoff data={ctrl.data} session={ctrl.session} {join} />
 			<CompetitionStaff
+				settled={ctrl.rosterReady}
 				{competition}
 				organisers={ctrl.data.organisers}
 				referees={ctrl.data.referees}

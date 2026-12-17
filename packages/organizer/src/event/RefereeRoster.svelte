@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SavedReferees from '../SavedReferees.svelte';
+	import { profile } from '../referee-directory.ts';
 	import { tick } from 'svelte';
 	import { Autocomplete, Modal } from '@fency/design/ui';
 	import { randomId } from '@fency/rules/id';
@@ -115,6 +117,13 @@
 {#snippet content()}
 	{#if editable}
 		<p class="hint">{t('ref_scope')}</p>
+		{#if !pick}
+			<SavedReferees
+				{competitionId}
+				{settled}
+				roster={people.map((person) => profile(person.label, person))}
+			/>
+		{/if}
 		{#if pending}
 			{#if !busy}<p role="alert">
 					{t('ref_refresh')}
