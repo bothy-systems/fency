@@ -1,3 +1,4 @@
+import type { Exchange } from '../referee-sync.ts';
 // Typed API client and domain response shapes for @fency/organizer.
 // Replaces untyped read<T>() / send(SubmitEvent) calls across organizer pages and controllers
 // with strongly typed methods and automatic QueryCache invalidation.
@@ -304,6 +305,7 @@ const jsonRequest = async <T>(
 
 export function createOrganizerApi(transport: OrganizerApiTransport) {
 	return {
+		syncDirectory: (body: Exchange) => jsonRequest<Exchange>(transport, '/me/referees', body),
 		competitions: {
 			list: () => transport.read<CompetitionsListData>('/competitions'),
 			get: (id: string) => transport.read<CompetitionDetailData>(`/competitions/${id}`),

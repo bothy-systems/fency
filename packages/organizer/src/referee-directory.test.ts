@@ -1,3 +1,4 @@
+import { pending, reconcile } from './referee-sync.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 import { compareRoster, mergeProfile, profile, readDirectory } from './referee-directory.ts';
 
@@ -41,4 +42,46 @@ it('distinguishes unlicensed namesakes by explicit links', () => {
 	expect(unlinked.matches.size).toBe(0);
 	expect(unlinked.possible.size).toBe(2);
 	expect(unlinked.fresh).toEqual([]);
+});
+
+it('keeps licence pairs intact, replays independent edits and respects remote removal', () => {
+	const a = mergeProfile(west);
+	const b = mergeProfile(west);
+	const c = mergeProfile(west);
+	const local = {
+		revision: 1,
+		base: [a, b],
+		people: [{ ...a, licence: '456' }, b, c],
+		forgotten: []
+	};
+	const sent = { owner: 'one', revision: 1, people: local.people };
+	const remote = {
+		...sent,
+		revision: 2,
+		people: [{ ...a, nation: 'USA', licence: '789', club: 'New' }]
+	};
+	expect(reconcile(local, sent, remote).people).toEqual([{ ...a, licence: '456', club: 'New' }, c]);
+});
+
+it('retains edits and removals across delayed or lost creation acknowledgements', () => {
+	const a = mergeProfile(west);
+	const sent = { owner: 'one', revision: 0, people: [a] };
+	const local = { revision: 0, base: [], people: [{ ...a, name: 'Updated' }], forgotten: [] };
+	const reply = { owner: 'one', revision: 1 };
+	for (const response of [reply, { ...reply, people: [a] }]) {
+		const changed = reconcile(local, sent, response);
+		expect(changed.people).toEqual(local.people);
+		expect(pending(changed)).toBe(true);
+		const removed = reconcile({ ...local, people: [], forgotten: [a.uid] }, sent, response);
+		expect(removed.people).toEqual([]);
+		expect(pending(removed)).toBe(true);
+	}
+});
+
+it('does not recreate a forgotten profile after a lost create response', () => {
+	const a = mergeProfile(west);
+	const sent = { owner: 'one', revision: 0, people: [a] };
+	const local = { revision: 0, base: [], people: [a], forgotten: [] };
+	const reply = { owner: 'one', revision: 2, people: [], removed: [a.uid] };
+	expect(pending(reconcile(local, sent, reply))).toBe(false);
 });

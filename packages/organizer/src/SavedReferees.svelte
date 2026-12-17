@@ -76,12 +76,24 @@
 	}
 </script>
 
-{#if book.saved.length || roster.length || book.problem || waiting.length}
+{#if book.saved.length || roster.length || book.status === 'paused' || book.problem || waiting.length}
 	<details class="more" bind:open={opened}>
 		<summary
-			>{t('ref_saved')} ({book.saved.length}) <span class="hint">{t('local_only')}</span></summary
+			>{t('ref_saved')} ({book.saved.length})
+			<span class="hint">{book.signedIn ? t('ref_account') : t('local_only')}</span></summary
 		>
 		{#if opened}
+			{#if book.legacy}<button type="button" class="link-button" onclick={book.enable}
+					>{t('ref_enable')}</button
+				>
+			{:else if book.status === 'offline' && !waiting.length}<span class="hint"
+					>{t('ref_paused')}</span
+				>
+			{:else if book.status === 'limit'}<p role="alert">{t('ref_limit')}</p>
+			{:else if book.status === 'paused'}<span role="status">{t('ref_paused')}</span>
+				<button type="button" class="link-button" onclick={book.retry}
+					>{t('try_again_5b5ded')}</button
+				>{/if}
 			{#if recovery === '' && waiting.length}<p role="status">{t('ref_reassign')}</p>{/if}
 			{#if book.problem}<p role="alert">{book.problem}</p>{/if}
 			{#if comparison.conflicts.size}<p role="alert">{t('ref_check_licence')}</p>{/if}
@@ -90,7 +102,7 @@
 					<button type="button" class="link-button" disabled={!chosen.length} onclick={keep}
 						>{t('ref_keep')} ({chosen.length})</button
 					>
-					{#if additions.length > 1}
+					{#if additions.length > 1 || selecting || selected.length}
 						<details bind:open={selecting}>
 							<summary>{t('ref_choose')}</summary>
 							<div class="directory">
@@ -144,10 +156,8 @@
 									: t('ref_queued')}</span
 							>
 							{#if !book.busy(competitionId, person.uid)}
-								<button
-									type="button"
-									class="link-button"
-									onclick={() => book.add(competitionId, person)}>{t('try_again_5b5ded')}</button
+								<button type="button" class="link-button" onclick={() => book.resume(queued)}
+									>{t('try_again_5b5ded')}</button
 								>
 								<button type="button" class="link-button" onclick={() => book.cancel(queued)}
 									>{t('card_cancel')}</button
@@ -187,6 +197,7 @@
 							{/if}
 							{#if !book.queue.some((item) => item.uid === person.uid && book.busy(item.competition, person.uid))}
 								{#if forgetting === person.uid}
+									{#if book.signedIn}<span>{t('ref_forget_all')}</span>{/if}
 									{#if book.queue.some((item) => item.uid === person.uid)}<span
 											>{t('ref_cancel_queue')}</span
 										>{/if}

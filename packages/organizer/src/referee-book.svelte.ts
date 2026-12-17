@@ -1,7 +1,8 @@
+import { directory, pending, reconcile, type Exchange } from './referee-sync.ts';
 import { createContext, untrack } from 'svelte';
 import { randomId } from '@fency/rules/id';
 import type { Provided } from './organizer.ts';
-import { profile, readDirectory, type Saved, type Links } from './referee-directory.ts';
+import { profile, type Saved, type Links } from './referee-directory.ts';
 
 type Addition = {
 	competition: string;
@@ -25,6 +26,10 @@ export function refereeBook(organizer: Provided) {
 			? ''
 			: 'fency-referees:' + (organizer.account()?.id ?? 'local')
 	);
+	const owner = $derived(scope && organizer.account()?.id);
+	let status = $state<'ready' | 'offline' | 'paused' | 'limit'>('ready');
+	let legacy = $state(false);
+	let retry: (() => void) | undefined;
 	let saved = $state.raw<Saved[]>([]);
 	let state = $state.raw<State>({ links: {}, queue: [] });
 	let problem = $state('');
@@ -38,7 +43,9 @@ export function refereeBook(organizer: Provided) {
 			return;
 		}
 		try {
-			saved = readDirectory(key);
+			const data = directory(key);
+			saved = data.people;
+			legacy = !!owner && !!data.legacy;
 			state = stateOf(key);
 		} catch {
 			saved = [];
@@ -59,12 +66,15 @@ export function refereeBook(organizer: Provided) {
 	) {
 		if (!scope) return false;
 		try {
-			const rows = readDirectory(scope);
+			const snapshot = directory(scope);
+			const rows = snapshot.people;
 			const entries = new Map(rows.map((row) => [row.uid, row]));
 			if (forget) entries.delete(forget);
 			for (const { person } of changes) entries.set(person.uid, person);
 			const next = [...entries.values()];
-			localStorage.setItem(scope, JSON.stringify(next));
+			snapshot.people = next;
+			if (forget && !snapshot.legacy) snapshot.forgotten.push(forget);
+			localStorage.setItem(scope, JSON.stringify(owner ? snapshot : next));
 			saved = next;
 			write(scope, (data) => {
 				if (forget) {
@@ -75,6 +85,7 @@ export function refereeBook(organizer: Provided) {
 				for (const { person, official } of changes) links[person.uid] = official;
 			});
 			problem = '';
+			retry?.();
 			return true;
 		} catch {
 			error();
@@ -151,35 +162,129 @@ export function refereeBook(organizer: Provided) {
 	}
 	$effect(() => {
 		const key = scope;
+		const account = owner;
 		problem = '';
-		if (!key) {
-			load(key);
-			return;
+		status = 'ready';
+		legacy = false;
+		untrack(() => load(key));
+		if (!key) return;
+		let disposed = false;
+		let running = false;
+		const stale = () => disposed || key !== scope;
+
+		async function exchange(id: string) {
+			for (let attempt = 0; attempt < 5; attempt++) {
+				const data = directory(key);
+				if (data.legacy) return true;
+				const sent: Exchange = { owner: id, revision: data.revision };
+				if (pending(data)) {
+					if (
+						data.people.length > 2000 ||
+						data.people.some((row) => Object.values(row).some((value) => value.length > 256))
+					) {
+						status = 'limit';
+						return false;
+					}
+					sent.people = data.people;
+				}
+				// oxlint-disable-next-line no-await-in-loop -- Each retry needs the latest server revision.
+				const { ok, answer } = await organizer.api.syncDirectory(sent);
+				if (stale() || !ok || answer.owner !== id || answer.revision < sent.revision) return false;
+				const current = directory(key);
+				const next = reconcile(current, sent, answer);
+				if (next !== current) {
+					localStorage.setItem(key, JSON.stringify(next));
+					saved = next.people;
+					const ids = new Set(saved.map((row) => row.uid));
+					const removed = current.people.filter((row) => !ids.has(row.uid));
+					if (removed.length)
+						write(key, (rosters) => {
+							rosters.queue = rosters.queue.filter((item) => ids.has(item.uid));
+							for (const links of Object.values(rosters.links))
+								for (const row of removed) delete links[row.uid];
+						});
+				}
+				if (!pending(next)) return true;
+			}
+			return false;
 		}
-		const refresh = () => load(key);
-		const flush = async () => {
-			if (scope !== key) return;
-			refresh();
+		async function refresh() {
+			if (running || stale()) return;
+			if (account && !navigator.onLine) {
+				status = 'offline';
+				return;
+			}
+			running = true;
+			try {
+				if (account && !(await exchange(account))) {
+					if (!stale() && status !== 'limit') status = navigator.onLine ? 'paused' : 'offline';
+					return;
+				}
+				if (stale()) return;
+				status = 'ready';
+			} catch {
+				if (!stale()) status = navigator.onLine ? 'paused' : 'offline';
+				return;
+			} finally {
+				running = false;
+			}
+			load(key);
 			for (const row of state.queue) {
-				if (key !== scope || !navigator.onLine) break;
+				if (stale() || !navigator.onLine) break;
 				if (row.failed || row.confirmed || !state.queue.some((current) => current.id === row.id))
 					continue;
 				// oxlint-disable-next-line no-await-in-loop -- Recheck account and cancellation between additions.
 				await send(key, row);
 			}
-		};
+		}
 		const sync = (event: StorageEvent) => {
-			if (!event.key || event.key === key || event.key === key + ':rosters') refresh();
+			if (!event.key || event.key === key || event.key === key + ':rosters') load(key);
 		};
+		const visible = () => {
+			if (!document.hidden) void refresh();
+		};
+		const offline = () => {
+			if (account) status = 'offline';
+		};
+		retry = refresh;
 		window.addEventListener('storage', sync);
-		window.addEventListener('online', flush);
-		untrack(() => void flush());
+		window.addEventListener('online', refresh);
+		window.addEventListener('offline', offline);
+		if (account) window.addEventListener('focus', refresh);
+		const timer = account ? window.setInterval(visible, 60000) : undefined;
+		untrack(() => void refresh());
 		return () => {
+			disposed = true;
+			retry = undefined;
 			window.removeEventListener('storage', sync);
-			window.removeEventListener('online', flush);
+			window.removeEventListener('online', refresh);
+			window.removeEventListener('offline', offline);
+			window.removeEventListener('focus', refresh);
+			window.clearInterval(timer);
 		};
 	});
 	return {
+		get signedIn() {
+			return !!owner && !legacy;
+		},
+		get legacy() {
+			return legacy;
+		},
+		enable() {
+			if (!owner || !legacy) return;
+			try {
+				const data = directory(scope);
+				localStorage.setItem(scope, JSON.stringify({ ...data, legacy: false }));
+				legacy = false;
+				retry?.();
+			} catch {
+				error();
+			}
+		},
+		get status() {
+			return status;
+		},
+		retry: () => retry?.(),
 		get saved() {
 			return saved;
 		},
@@ -209,6 +314,18 @@ export function refereeBook(organizer: Provided) {
 		links: (competition: string) => state.links[competition] ?? {},
 		busy: (competition: string, uid: string) =>
 			active.some((row) => row.competition === competition && row.uid === uid),
+		resume(item: Addition) {
+			try {
+				write(scope, (data) => {
+					const row = data.queue.find((entry) => entry.id === item.id);
+					if (row) row.failed = false;
+				});
+				problem = '';
+				retry?.();
+			} catch {
+				error();
+			}
+		},
 		cancel(item: Addition) {
 			try {
 				write(scope, (data) => {
