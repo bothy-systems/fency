@@ -1,14 +1,19 @@
 import { forecastTimetable } from '@fency/rules/forecast';
 import { parseClock, type TimetableEntry } from '@fency/rules/schedule';
-import type { timetableIssues } from './event/schedule-review.ts';
+import { calendarIssues } from '@fency/rules/conflicts';
+import type { timetableReservations } from '@fency/rules/resources';
 import type { useI18n } from './i18n/index.ts';
 
-type Report = ReturnType<typeof timetableIssues>;
 type Translate = ReturnType<typeof useI18n>['t'];
 type Flag = { row: TimetableEntry; reason: string; priority: number; includesPiste: boolean };
 
 /** Times are local wall times entered at the desk. They are never evidence a bout has started. */
-export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date, t: Translate) {
+export function liveSchedule(
+	rows: TimetableEntry[],
+	calendar: ReturnType<typeof timetableReservations>,
+	now: Date,
+	t: Translate
+) {
 	const today = [
 		now.getFullYear(),
 		String(now.getMonth() + 1).padStart(2, '0'),
@@ -16,6 +21,7 @@ export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date
 	].join('-');
 	const minute = now.getHours() * 60 + now.getMinutes();
 	const forecast = forecastTimetable(rows, now);
+	const overlaps = calendarIssues(calendar, forecast.holds);
 	const flags = new Map<TimetableEntry, string>();
 	const events = new Map<string, Flag>();
 	let next: TimetableEntry | undefined;
@@ -41,14 +47,36 @@ export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date
 				priority = 2;
 			}
 		}
+		const delayed = forecast.delayedStarts.get(row);
+		if (delayed) {
+			reasons.push(
+				t('desk_earliest_start', {
+					value1: (delayed.date === row.date ? '' : delayed.date + ' ') + delayed.time
+				})
+			);
+			priority = Math.max(priority, 1);
+		}
+		const includesPiste = !!overlap?.piste && !reasons.length;
 		if (overlap) {
+			const participants = new Set(
+				overlap.clashes.flatMap((c) =>
+					c.resources
+						.filter((r) => r.kind === 'participant')
+						.map((r) => r.label || t('pool_tool_col_fencer'))
+				)
+			);
 			const resource = [
 				overlap.piste ? t('timetable_col_piste') + ' ' + row.piste : '',
-				overlap.officials.size ? t('timetable_col_referee') : ''
+				overlap.officials.size ? t('timetable_col_referee') : '',
+				...participants
 			]
 				.filter(Boolean)
 				.join(' + ');
-			reasons.push(t('desk_overlap', { value1: resource }));
+			reasons.push(
+				t(overlap.clashes.every((c) => c.projected) ? 'desk_projected_overlap' : 'desk_overlap', {
+					value1: resource
+				})
+			);
 			priority = Math.max(priority, row.date && row.date < today ? 0 : 1);
 		}
 		const reason = reasons[0];
@@ -60,10 +88,10 @@ export function liveSchedule(rows: TimetableEntry[], overlaps: Report, now: Date
 				row,
 				reason,
 				priority,
-				includesPiste: priority <= 1 && !!overlap?.piste
+				includesPiste
 			});
 	}
-	return { flags, events, next, today, ...forecast };
+	return { flags, events, next, today, issues: overlaps, ...forecast };
 }
 
 export type LiveSchedule = ReturnType<typeof liveSchedule>;

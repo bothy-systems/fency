@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { TimetableEntry } from '@fency/rules/schedule';
 import { createStubOrganizer } from './testing/harness.svelte.ts';
 import { liveSchedule } from './live-schedule.ts';
-import { timetableIssues } from './event/schedule-review.ts';
+import { timetableReservations } from '@fency/rules/resources';
 
 const { t } = createStubOrganizer().organizer.i18n;
 const now = new Date(2027, 5, 5, 10, 30);
@@ -21,7 +21,7 @@ function slot(time: string, eventId = 'foil', piste = '1', waiting = false): Tim
 		assignment: { ordinal: 1, minutes: 25, waiting, where: { piste, referee: '', time } }
 	};
 }
-const project = (rows: TimetableEntry[]) => liveSchedule(rows, timetableIssues(rows), now, t);
+const project = (rows: TimetableEntry[]) => liveSchedule(rows, timetableReservations(rows), now, t);
 it('checks the estimated finish, never infers a start, and skips old, malformed or completed slots', () => {
 	const end = slot('10:05'),
 		past = slot('10:00'),
@@ -123,4 +123,62 @@ it('keeps the original delay separate from the revised finish', () => {
 	const live = project([pool]);
 	expect(live.flags.get(pool)).toBe('30 min past planned finish');
 	expect(live.ends.get(pool)?.time).toBe('10:55');
+});
+
+it('flags the next booking before it starts and clears it as the pool finishes', () => {
+	const pool = slot('10:00');
+	pool.kind = 'pool';
+	if (!pool.assignment) throw new Error('missing assignment');
+	pool.assignment.progress = {
+		total: 5,
+		remaining: 4,
+		recorded: [new Date(2027, 5, 5, 10, 29).toISOString()]
+	};
+	const next = slot('10:40', 'sabre');
+	const live = project([pool, next]);
+	expect(live.events.get('sabre')?.row).toBe(next);
+	expect(live.issues.get(next)?.clashes[0]?.projected).toBe(true);
+	expect(project([{ ...pool, done: true }, next]).flags.size).toBe(0);
+});
+it('announces a rest constraint even when the later bout uses a different piste', () => {
+	const semi = slot('10:20'),
+		final = slot('10:46', 'foil', '2', true);
+	if (!semi.assignment || !final.assignment) throw new Error('missing assignment');
+	semi.assignment.bout = 'sf';
+	final.assignment.feeders = ['sf'];
+	final.assignment.minimumRest = 10;
+	expect(project([final, semi]).flags.get(final)).toBe('Earliest start 10:55');
+	final.time = '10:55';
+	expect(project([final, semi]).flags.size).toBe(0);
+});
+it('keeps a scored but unfinished lane busy when the estimate expires without displaying a stale ETA', () => {
+	const pool = slot('09:00');
+	pool.kind = 'pool';
+	if (!pool.assignment) throw new Error('missing assignment');
+	pool.assignment.progress = {
+		total: 3,
+		remaining: 2,
+		recorded: [new Date(2027, 5, 5, 9, 55).toISOString()]
+	};
+	pool.assignment.minutes = 60;
+	const other = slot('10:25', 'sabre');
+	const rows = [pool, other];
+	const at = (minute: number) =>
+		liveSchedule(rows, timetableReservations(rows), new Date(2027, 5, 5, 10, minute), t);
+	expect(at(34).ends.get(pool)?.time).toBe('10:35');
+	expect(at(35).ends.has(pool)).toBe(false);
+	expect(at(35).flags.get(other)).toBe('Piste 1 · projected overlap');
+	pool.done = true;
+	expect(at(36).flags.has(other)).toBe(false);
+});
+it('keeps the piste in the overview when an earlier result delays a shared slot', () => {
+	const semi = slot('10:20', 'foil', '2'),
+		final = slot('10:46', 'foil', '1', true);
+	if (!semi.assignment || !final.assignment) throw new Error('missing assignment');
+	semi.assignment.bout = 'sf';
+	final.assignment.feeders = ['sf'];
+	final.assignment.minimumRest = 10;
+	const live = project([semi, final, slot('10:50', 'sabre')]);
+	expect(live.events.get('foil')?.includesPiste).toBe(false);
+	expect(live.flags.get(final)).toContain('Piste 1');
 });

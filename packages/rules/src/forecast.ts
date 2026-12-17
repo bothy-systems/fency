@@ -25,7 +25,7 @@ export function stageKey(row: TimetableEntry) {
 	const a = row.assignment;
 	return JSON.stringify([row.eventId, row.kind, a?.stage ?? a?.ordinal]);
 }
-function start(row: TimetableEntry) {
+export function timetableMinute(row: Finish) {
 	const date = fullDate(row.date),
 		time = parseClock(row.time);
 	return date && time !== null ? Date.parse(date) / 60000 + time : undefined;
@@ -58,6 +58,8 @@ export function forecastTimetable(
 		group.push(row);
 		stages.set(key, group);
 	}
+	const delayedStarts = new Map<TimetableEntry, Finish>();
+	const holds = new Map<TimetableEntry, Finish>();
 	const ends = new Map<TimetableEntry, Finish>();
 	const stageEnds = new Map<TimetableEntry, Finish>();
 	for (const group of stages.values()) {
@@ -69,7 +71,7 @@ export function forecastTimetable(
 			if (resolved.has(row)) return resolved.get(row);
 			resolved.set(row, undefined);
 			const a = row.assignment;
-			const scheduled = start(row);
+			const scheduled = timetableMinute(row);
 			if (
 				!a ||
 				scheduled === undefined ||
@@ -115,6 +117,9 @@ export function forecastTimetable(
 					}
 					const pace = times.length > 1 ? sum / (prior + times.length - 1) : typical;
 					end = last + Math.ceil(pace * p.remaining);
+					// A missed estimate is not completion. Keep a recently scored,
+					// unfinished lane occupied through this minute without posting a new ETA.
+					if (end <= current && current - last < 1440) holds.set(row, finish(current + 1));
 				}
 			}
 			if (
@@ -123,6 +128,7 @@ export function forecastTimetable(
 				(!row.done && end <= current)
 			)
 				return;
+			if (!row.done && from > scheduled && from > current) delayedStarts.set(row, finish(from));
 			resolved.set(row, end);
 			return end;
 		}
@@ -133,7 +139,9 @@ export function forecastTimetable(
 			const end = estimate(row);
 			if (row.assignment?.incompleteSchedule || end === undefined) complete = false;
 			if (end === undefined) continue;
-			ends.set(row, finish(end));
+			const value = finish(end);
+			ends.set(row, value);
+			holds.set(row, value);
 			latest = Math.max(latest, end);
 		}
 		if (complete && active.length) {
@@ -141,5 +149,5 @@ export function forecastTimetable(
 			for (const row of active) stageEnds.set(row, value);
 		}
 	}
-	return { ends, stageEnds };
+	return { ends, stageEnds, delayedStarts, holds };
 }

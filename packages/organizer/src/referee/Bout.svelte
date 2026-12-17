@@ -233,7 +233,7 @@
 			{#each sides as side, index (side.id)}
 				<div class="fencer">
 					<h2>{side.name}</h2>
-					<small>{t('on_your_value1_bc9b45', { value1: index === 0 ? 'left' : 'right' })}</small>
+					<small>{index === 0 ? t('referee_on_your_left') : t('referee_on_your_right')}</small>
 					<output
 						class="score"
 						aria-label={t('value1s_score_0a438c', { value1: side.name })}

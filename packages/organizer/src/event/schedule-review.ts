@@ -10,7 +10,6 @@ import {
 	scheduleBouts,
 	formatClock,
 	parseClock,
-	type TimetableEntry,
 	type TimetableEvent
 } from '@fency/rules/schedule';
 
@@ -94,39 +93,7 @@ export function availableOfficial(
 	};
 }
 
-/** Flag both sides so a filtered timetable never hides the other assignment. */
-export function timetableIssues(rows: TimetableEntry[]) {
-	const issues = new Map<TimetableEntry, { piste: boolean; officials: Set<string> }>();
-	const slots = timetableReservations(rows)
-		.flatMap(({ row, slot, resources }) => {
-			const start = parseClock(row.time);
-			if (start === null) return [];
-			// Sweep by clock so undated reservations still participate. At midnight
-			// also include the tail of the previous evening, then check actual dates.
-			const entry = { slot, resources, row, start };
-			return start + slot.minutes > 1440 ? [entry, { ...entry, start: start - 1440 }] : [entry];
-		})
-		.toSorted((a, b) => a.start - b.start);
-	let active: typeof slots = [];
-	for (const a of slots) {
-		active = active.filter((b) => b.start + b.slot.minutes > a.start);
-		for (const b of active) {
-			if (a.row === b.row || !slotsOverlap(a.slot, b.slot)) continue;
-			const piste = !!a.row.piste && key(a.row.piste) === key(b.row.piste);
-			const officials = shared(a.resources, b.resources);
-			if (!piste && !officials.length) continue;
-			for (const row of [a.row, b.row]) {
-				const issue = issues.get(row) ?? { piste: false, officials: new Set<string>() };
-				issue.piste ||= piste;
-				for (const person of row === a.row ? officials : shared(b.resources, a.resources))
-					issue.officials.add(person.label);
-				issues.set(row, issue);
-			}
-		}
-		active.push(a);
-	}
-	return issues;
-}
+export { timetableIssues } from '@fency/rules/conflicts';
 
 export function reviewSchedule(
 	proposals: WhereWrite[],

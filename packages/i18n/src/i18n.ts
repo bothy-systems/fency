@@ -43,7 +43,8 @@ export const languages = {
 	ar: 'العربية',
 	ko: '한국어',
 	ro: 'Română',
-	el: 'Ελληνικά'
+	el: 'Ελληνικά',
+	uk: 'Українська'
 };
 export type Locale = keyof typeof languages;
 export const directionOf = (locale: Locale) => (locale === 'ar' ? 'rtl' : 'ltr');

@@ -8,7 +8,7 @@
 
 	import VenueStatus from './VenueStatus.svelte';
 	import { tick } from 'svelte';
-	import { timetableIssues } from './event/schedule-review.ts';
+	import { timetableReservations } from '@fency/rules/resources';
 	import { liveSchedule } from './live-schedule.ts';
 	import { buildTimetable, type TimetableEntry } from '@fency/rules/schedule';
 	import AddEvent from './AddEvent.svelte';
@@ -48,22 +48,25 @@
 			nav.overview = null;
 		};
 	});
-	const rows = $derived(
-		ctrl.ready && ctrl.data && (ctrl.tab === 'events' || ctrl.tab === 'timetable')
-			? buildTimetable(
-					ctrl.log,
-					ctrl.data.events.filter((e) => !e.uploaded).map((e) => ({ ...e, name: title(e) })),
-					{
-						defaultDate: ctrl.data.competition.starts,
-						includeAssignments: true,
-						includeUnscheduled: true,
-						includeHeld: true,
-						includeParticipants: true
-					}
-				).filter((row) => row.time || !row.done)
+	const scheduledEvents = $derived(
+		ctrl.data
+			? ctrl.data.events.filter((e) => !e.uploaded).map((e) => ({ ...e, name: title(e) }))
 			: []
 	);
-	const issues = $derived(timetableIssues(rows));
+	const rows = $derived(
+		ctrl.ready && ctrl.data && (ctrl.tab === 'events' || ctrl.tab === 'timetable')
+			? buildTimetable(ctrl.log, scheduledEvents, {
+					defaultDate: ctrl.data.competition.starts,
+					includeAssignments: true,
+					includeUnscheduled: true,
+					includeHeld: true,
+					includeParticipants: true
+				}).filter((row) => row.time || !row.done)
+			: []
+	);
+	const calendar = $derived(
+		rows.length ? timetableReservations(rows, { state: ctrl.log, events: scheduledEvents }) : []
+	);
 	let now = $state(new Date());
 	const refresh = () => {
 		now = new Date();
@@ -79,7 +82,7 @@
 			document.removeEventListener('visibilitychange', refresh);
 		};
 	});
-	const schedule = $derived(liveSchedule(rows, issues, now, t));
+	const schedule = $derived(liveSchedule(rows, calendar, now, t));
 	let toolbarHeight = $state(0);
 	let conflictView = $state(false);
 	async function review(row: TimetableEntry, onlyIssues = true) {
@@ -302,7 +305,7 @@
 				act={ctrl.act}
 			/>
 		{:else if ctrl.tab === 'timetable'}
-			<CompetitionTimetable {conflictView} {rows} {issues} {schedule} {competition} />
+			<CompetitionTimetable {conflictView} {rows} {schedule} {competition} />
 		{:else if ctrl.tab === 'settings'}
 			<CompetitionSettings
 				data={ctrl.data}

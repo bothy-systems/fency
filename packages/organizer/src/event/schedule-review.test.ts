@@ -30,7 +30,20 @@ it('flags both assignments and reserves the official across midnight', () => {
 	).toBe('2');
 	const issues = timetableIssues([next.row, late.row]);
 	for (const row of [late.row, next.row])
-		expect(issues.get(row)).toEqual({ piste: true, officials: new Set(['R']) });
+		expect(issues.get(row)).toEqual({
+			piste: true,
+			officials: new Set(['R']),
+			clashes: [
+				{
+					other: row === late.row ? next.row : late.row,
+					projected: false,
+					resources: expect.arrayContaining([
+						expect.objectContaining({ kind: 'official' }),
+						expect.objectContaining({ kind: 'piste' })
+					])
+				}
+			]
+		});
 	for (const other of [
 		slot('2027-01-01', '00:20', 20),
 		slot('2027-01-02', '00:05', 20),

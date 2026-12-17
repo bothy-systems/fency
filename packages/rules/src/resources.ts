@@ -65,7 +65,7 @@ export function assignedResources(where: Where, venue?: string): Resource[] {
 
 /** Resolve roster links only in memory. A bare number or a name is not a competition identity. */
 function rosterLinks(state: State, events: readonly TimetableEvent[]) {
-	const people = new Map<string, string[]>();
+	const people = new Map<string, Resource[]>();
 	const byKey = new Map<string, string>();
 	// Link components before returning any IDs. The last event can bridge two earlier rosters.
 	const parent = new Map<string, string>();
@@ -99,11 +99,12 @@ function rosterLinks(state: State, events: readonly TimetableEvent[]) {
 				if (a !== b) parent.set(a < b ? b : a, a < b ? a : b);
 			}
 			const ids = people.get(owner) ?? [];
-			ids.push(local);
+			ids.push({ kind: 'participant', id: local, label: entry.name });
 			people.set(owner, ids);
 		}
 	}
-	for (const [owner, ids] of people) people.set(owner, [...new Set(ids.map(root))]);
+	for (const entries of people.values())
+		for (const entry of entries) if (entry.id) entry.id = root(entry.id);
 	return people;
 }
 
@@ -125,8 +126,9 @@ export function timetableReservations(rows: readonly TimetableEntry[], context?:
 		if (context?.venue) resources.push({ kind: 'venue', id: context.venue, label: '' });
 		for (const entry of a.participants ?? []) {
 			const local = JSON.stringify([row.eventId, entry]);
-			for (const id of links?.get(local) ?? [local])
-				resources.push({ kind: 'participant', id, label: '' });
+			resources.push(
+				...(links?.get(local) ?? [{ kind: 'participant' as const, id: local, label: '' }])
+			);
 		}
 		return [
 			{

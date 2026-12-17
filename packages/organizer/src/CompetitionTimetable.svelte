@@ -4,7 +4,7 @@
 	import { findSlots, timetableIndex } from './timetable-search.ts';
 	import { ListViewport, PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
-	import type { timetableIssues } from './event/schedule-review.ts';
+
 	import { poolTab, deTab } from './event/bouts.ts';
 	const { dates, t, path } = useI18n();
 	import type { TimetableEntry } from '@fency/rules/schedule';
@@ -13,13 +13,12 @@
 	import type { Competition } from './organizer.ts';
 	let {
 		rows,
-		issues,
 		schedule,
 		competition,
 		conflictView = false
 	}: {
 		rows: TimetableEntry[];
-		issues: ReturnType<typeof timetableIssues>;
+
 		schedule: LiveSchedule;
 		competition: Competition;
 		conflictView?: boolean;
@@ -32,6 +31,7 @@
 	$effect(() => {
 		onlyIssues = conflictView;
 	});
+	const issues = $derived(schedule.issues);
 	const flags = $derived(schedule.flags);
 
 	$effect(() => {
@@ -41,6 +41,16 @@
 	let search = $state<HTMLInputElement>();
 	const index = $derived(timetableIndex(rows));
 	const matches = $derived(findSlots(index, query, t('timetable_col_piste')));
+	function slotLink(row: TimetableEntry) {
+		const round = row.assignment?.ordinal ?? 1;
+		return (
+			path('/competitions/' + competition.id + '/events/' + row.eventId) +
+			'#' +
+			(row.kind === 'pool' ? poolTab(round) : deTab(round)) +
+			'/' +
+			encodeURIComponent(row.assignment?.pool ?? row.assignment?.bout ?? '')
+		);
+	}
 	const multiDay = $derived(new Set(rows.map((r) => r.date).filter(Boolean)).size > 1);
 	// A search can narrow a busy timetable to a single round. Its finish
 	// still accounts for parallel pistes hidden by that search.
@@ -112,7 +122,6 @@
 							<label
 								><input type="checkbox" bind:checked={onlyIssues} />{t('ux_attention')} · {flags.size}</label
 							>
-							{#if issues.size}<span>{t('schedule_estimate')}</span>{/if}
 						</div>
 					{/if}
 					<button type="button" class="button quiet print-timetable" onclick={printTimetable}>
@@ -147,13 +156,17 @@
 					</thead>
 					<tbody>
 						{#each rows as row, i (`${row.eventId}-${row.label}-${row.piste}-${i}`)}
+							{@const status = row.done
+								? t('timetable_status_done')
+								: row.time
+									? t('timetable_status_pending')
+									: t('timetable_piste_assigned')}
 							{@const issue = issues.get(row)}
 							{@const end = schedule.ends.get(row)}
 							{@const found = matches.get(row)}
 							{@const assistants = [
 								...new Set([...(issue?.officials ?? []), ...(found?.assistants ?? [])])
 							].filter((name) => name !== row.referee)}
-							{@const round = row.assignment?.ordinal ?? 1}
 							<tr
 								class:done={row.done}
 								data-slot={i}
@@ -166,15 +179,7 @@
 									><span class="mobile">{t('timetable_col_piste')} </span>{row.piste || '–'}</td
 								>
 								<td class="event"
-									><a
-										class="work-action"
-										href={path('/competitions/' + competition.id + '/events/' + row.eventId) +
-											'#' +
-											(row.kind === 'pool' ? poolTab(round) : deTab(round)) +
-											'/' +
-											encodeURIComponent(row.assignment?.pool ?? row.assignment?.bout ?? '')}
-										>{row.eventName}</a
-									></td
+									><a class="work-action" href={slotLink(row)}>{row.eventName}</a></td
 								>
 								<td class="round">{row.label}</td>
 								<td class="detail"
@@ -191,25 +196,29 @@
 										<span class:no-print={!issue?.officials.has(name)}>· {name}</span>{/each}</td
 								>
 								<td class="status">
-									{#if flags.has(row)}
-										{flags.get(row)}
-									{/if}
-									{#if row.done}
-										{t('timetable_status_done')}
-									{:else if !row.time && !flags.has(row)}
-										{t('timetable_piste_assigned')}
-									{:else if end}
-										<span class="no-print"
-											>{flags.has(row) ? ' · ' : ''}{t('timetable_finish', {
+									<span class="print-status"
+										>{issue?.clashes.some((c) => !c.projected) ? t('ux_attention') : status}</span
+									>
+									<span class="no-print"
+										>{flags.get(row) ?? (end ? '' : status)}{#if end}{flags.has(row)
+												? ' · '
+												: ''}{t('timetable_finish', {
 												value1: (end.date === row.date ? '' : end.date + ' ') + end.time
-											})}</span
+											})}{/if}</span
+									>
+									{#each issue?.clashes ?? [] as clash (clash.other)}
+										{@const other = clash.other}
+										<a class="clash no-print" href={slotLink(other)}
+											>{[
+												other.date !== row.date ? other.date : '',
+												other.time,
+												other.eventId !== row.eventId ? other.eventName : '',
+												other.label
+											]
+												.filter(Boolean)
+												.join(' · ')}</a
 										>
-										{#if !flags.has(row)}<span class="print-status"
-												>{t('timetable_status_pending')}</span
-											>{/if}
-									{:else if !flags.has(row)}
-										{t('timetable_status_pending')}
-									{/if}
+									{/each}
 								</td>
 							</tr>
 						{/each}
@@ -221,6 +230,13 @@
 </section>
 
 <style>
+	.clash {
+		display: block;
+		font-weight: 400;
+		font-size: var(--text-sm);
+		color: inherit;
+		text-decoration: underline;
+	}
 	.lookup {
 		width: 100%;
 	}
