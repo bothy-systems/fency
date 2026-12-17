@@ -360,6 +360,12 @@ export type TimetableEntry = {
 	/** Internal assignment details for the desk. Omitted from public timetables. */
 	participantNames?: string[];
 	assignment?: {
+		/** Event-local roster IDs and dependency information, never sent to public timetables. */
+		participants?: string[];
+		stage?: number;
+		feeders?: string[];
+		minimumRest?: number;
+		lane?: number;
 		where: Where;
 		minutes: number;
 		ordinal: number;
@@ -425,6 +431,9 @@ export function buildTimetable(
 					const active = pool.bouts.filter((b) => !b.annulled).length;
 					const done = active > 0 && pool.scored.length === active;
 					for (const [indexInPool, slot] of slots.entries()) {
+						const remaining = pool.bouts.filter(
+							(b) => !b.annulled && !b.result && (!pool.second || b.piste === indexInPool + 1)
+						);
 						const time = slot.where.time?.trim() ?? '';
 						const piste = slot.where.piste.trim();
 						if (!time && !(options.includeUnscheduled && piste)) continue;
@@ -443,6 +452,9 @@ export function buildTimetable(
 								? {
 										assignment: {
 											where: slot.where,
+											stage: stage.stage,
+											lane: indexInPool + 1,
+											participants: [...new Set(remaining.flatMap((b) => [b.right.id, b.left.id]))],
 											minutes,
 											ordinal: stage.ordinal,
 											pool: index + 1
@@ -453,15 +465,19 @@ export function buildTimetable(
 							detail: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`,
 							referee: slot.where.referee.trim(),
 							// The desk can free one piste while the other half of a split pool continues.
-							done: options.includeAssignments
-								? !pool.bouts.some(
-										(b) => !b.annulled && !b.result && (!pool.second || b.piste === indexInPool + 1)
-									)
-								: done
+							done: options.includeAssignments ? !remaining.length : done
 						});
 					}
 				});
 			} else if (stage.kind === 'de' && stage.table && (!stage.table.held || options.includeHeld)) {
+				const sources = options.includeAssignments
+					? new Map(
+							scheduleBouts(stage.table).map(({ bout, feeders }) => [
+								bout.key,
+								feeders.map((b) => b.key)
+							])
+						)
+					: undefined;
 				for (const bout of tableauBouts(stage.table)) {
 					if (bout.bye) continue;
 					const time = bout.where.time?.trim() ?? '';
@@ -490,6 +506,12 @@ export function buildTimetable(
 							? {
 									assignment: {
 										where: bout.where,
+										stage: stage.stage,
+										participants: [bout.top, bout.bottom].flatMap((side) =>
+											side ? [side.fencer.id] : []
+										),
+										feeders: sources?.get(bout.key),
+										minimumRest: stage.table.minimumRest,
 										minutes: defaultBoutMinutes(ev.weapon, ev.format),
 										ordinal: stage.ordinal,
 										bout: bout.key,

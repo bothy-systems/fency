@@ -151,6 +151,8 @@ test('scheduleTableau schedules an entire T128 bracket in advance with zero pist
 		includeAssignments: true
 	});
 	assert.ok(live.some((row) => row.assignment?.waiting));
+	assert.ok(live.some((row) => row.assignment?.feeders?.length));
+	assert.ok(live.some((row) => row.assignment?.participants?.length === 2));
 	assert.ok(live.some((row) => row.assignment?.waiting === false));
 	assert.ok(live.every((row) => row.assignment?.bout));
 	// Invariant 3: FIE XML export contains Heure and Date attributes on Match elements.

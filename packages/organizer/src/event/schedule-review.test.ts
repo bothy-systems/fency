@@ -46,3 +46,28 @@ it('treats missing dates conservatively on either side of midnight', () => {
 	expect(availableOfficial([late])({ id: 'r', label: 'R' }, next.where, 20)).toBe(false);
 	expect(timetableIssues([late.row, next.row]).size).toBe(2);
 });
+
+it('uses configured breaks and tolerates legacy dates in assignment previews', () => {
+	const prior = slot('31/12/2026', '09:00', 30);
+	const next = slot('', '09:30', 30);
+	const official = { id: 'r', label: 'R' };
+	const profiles = new Map([['r', { ...official, kind: 'official' as const, restMinutes: 10 }]]);
+	expect(availableOfficial([prior], '2026-12-31', profiles)(official, next.where, 30)).toBe(false);
+	expect(
+		availableOfficial([prior], '2026-12-31', profiles, { rest: 'preferred' })(
+			official,
+			next.where,
+			30
+		)
+	).toBe(true);
+	const proposal = { place: 'final', where: { ...next.where, time: '09:15' } };
+	expect(
+		reviewSchedule([proposal], [], false, 30, [prior], ['1', '2'], '2027-01-01').changes[0]?.where
+			.piste
+	).toBe('1');
+	expect(
+		reviewSchedule([proposal], [], false, 30, [prior], ['1', '2'], 'Thursday').changes[0]?.where
+			.piste
+	).toBe('2');
+	expect(proposal.where.date).toBe('');
+});
