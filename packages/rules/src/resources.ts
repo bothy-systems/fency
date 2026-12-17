@@ -46,6 +46,9 @@ export function sameResource(a: Resource, b: Resource) {
 	if (a.kind !== b.kind) return false;
 	if (a.kind === 'piste' && a.venue && b.venue && a.venue !== b.venue) return false;
 	if (a.id && b.id) return a.id === b.id;
+	// Empty means an explicit one-off, unlike a legacy assignment with no ID field.
+	if (a.kind === 'official' && a.id !== undefined && b.id !== undefined && a.id !== b.id)
+		return false;
 	return (
 		a.kind !== 'participant' &&
 		!!resourceLabel(a.label) &&

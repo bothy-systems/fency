@@ -56,8 +56,8 @@ export function refereeViewData(
 	say: (value: string) => string,
 	text: ReturnType<typeof useI18n>['t']
 ) {
-	const theirs = (where: Where) =>
-		where.official ? where.official === me.id : where.referee === me.label;
+	// Match the permissions check. A name alone never grants scoring rights.
+	const theirs = (where: Where) => !!me.id && where.official === me.id;
 
 	const mine = events.map((event) => {
 		const all = stages(log, event.id);

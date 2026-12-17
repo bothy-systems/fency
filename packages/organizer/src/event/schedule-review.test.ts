@@ -99,3 +99,11 @@ it('keeps long saved slots busy when proposing shorter slots', () => {
 	expect(result.officials).toHaveLength(1);
 	expect(reviewSchedule([proposal], [existing], true, 20).collisions).toHaveLength(1);
 });
+
+it('a one-off assignment leaves both rostered namesakes available in another event', () => {
+	const booked = slot('2027-01-01', '09:00', 30);
+	const free = availableOfficial([
+		{ ...booked, where: { ...booked.where, referee: 'Sam Lee', official: '' } }
+	]);
+	for (const id of ['a', 'b']) expect(free({ id, label: 'Sam Lee' }, booked.where, 30)).toBe(true);
+});

@@ -41,7 +41,7 @@
 	let confirmChange: ConfirmChange;
 	export async function showJoin(ref?: string) {
 		if (!ctrl.hostingHere) return;
-		if (ref && !referees.some((r) => r.id === ref)) return;
+		if (ref && !ctrl.phoneReferees.some((r) => r.id === ref)) return;
 		if (ref) ctrl.pickedRef = ref;
 		ctrl.tab = ref ? 'referee' : 'desk';
 		await tick();
@@ -188,14 +188,14 @@
 			<SegmentedTabs items={ctrl.roleTabs} bind:value={ctrl.tab} label={t('local_server_title')} />
 
 			<div class="join-box">
-				{#if ctrl.tab === 'referee' && !referees.length}
+				{#if ctrl.tab === 'referee' && !ctrl.phoneReferees.length}
 					<p class="hint">{t('local_server_referee_none')}</p>
 				{:else}
 					{#if ctrl.tab === 'referee'}
 						<div class="field">
 							<label for="local-server-ref-pick">{t('local_server_referee_pick')}</label>
 							<select id="local-server-ref-pick" bind:value={ctrl.pickedRef}>
-								{#each referees as ref (ref.id)}
+								{#each ctrl.phoneReferees as ref (ref.id)}
 									<option value={ref.id}>{ref.name || ref.email}</option>
 								{/each}
 							</select>

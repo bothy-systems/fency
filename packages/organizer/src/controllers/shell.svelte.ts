@@ -190,11 +190,22 @@ export function createShellController(organizer: Provided) {
 		};
 	};
 
+	let claimFailed = $state(false);
+	let claiming: string | undefined;
 	const claimLocalIfNeeded = (): void => {
-		if (!account || organizer.lan?.()?.mode === 'client' || !hasLocal()) return;
-		void claimLocal(account, (to, body) => call(organizer, to, { method: 'POST', body })).then(() =>
-			notifyChanged(organizer)
-		);
+		const owner = account;
+		claimFailed = false;
+		if (!owner || organizer.lan?.()?.mode === 'client' || !hasLocal() || claiming === owner) return;
+		claiming = owner;
+		void claimLocal(owner, (to, body) => call(organizer, to, { method: 'POST', body }))
+			.catch(() => {})
+			.finally(() => {
+				if (claiming === owner) claiming = undefined;
+				if (account === owner) {
+					claimFailed = hasLocal();
+					notifyChanged(organizer);
+				}
+			});
 	};
 
 	const syncWindowTitle = (): void => {
@@ -288,6 +299,9 @@ export function createShellController(organizer: Provided) {
 		connectEvents,
 		connectChrome,
 		claimLocalIfNeeded,
+		get claimFailed() {
+			return claimFailed;
+		},
 		syncWindowTitle,
 		triggerScopedPrint,
 		here

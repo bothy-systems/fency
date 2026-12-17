@@ -323,6 +323,12 @@ impl LocalServerStore {
 
     /// Refreshes structural metadata from host/UI while preserving offline pending ops and codes.
     pub fn refresh_meta(&mut self, incoming: LocalServerMeta) -> io::Result<u64> {
+        // Refresh is a full roster snapshot, including removing the last
+        // person. Unlike opening an existing Vault with placeholder metadata,
+        // an empty roster here must also invalidate the last join code.
+        if incoming.referees.is_empty() {
+            self.meta.referees.clear();
+        }
         merge_meta_into(&mut self.meta, incoming);
         self.sessions.ensure_referee_codes(&self.meta.referees);
         self.dirty_since_snapshot = true;

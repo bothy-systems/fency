@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDesktopGateway } from './data/desktop.ts';
+import { canJoinAsReferee } from './lan/ipc.ts';
 import { call, read } from './organizer.ts';
 import { createStubOrganizer } from './testing/harness.svelte.ts';
 
@@ -54,6 +56,83 @@ describe('organizer call() and read() routing', () => {
 				headers: expect.objectContaining({ authorization: 'Bearer lan-tok' })
 			})
 		);
+	});
+
+	it('updates the desktop Vault on an event roster edit without hosting or reopening the overview', async () => {
+		storageMap.set(
+			'fency-local',
+			JSON.stringify([{ id: 'c1', name: 'Open', events: [{ id: 'event1' }], venue: '' }])
+		);
+		const desktop = { ...createDesktopGateway(false), available: true };
+		const { organizer } = createStubOrganizer({ account: null, desktop });
+		const sync = vi.spyOn(desktop.vault, 'syncMeta');
+		const id = '11111111-1111-4111-8111-111111111111';
+		const body = new FormData();
+		body.set('action', 'add_roster_referee');
+		body.set('id', id);
+		body.set('name', 'Rae');
+		const post = () => call(organizer, '/competitions/c1', { method: 'POST', body });
+		expect((await post()).ok).toBe(true);
+		expect(sync).toHaveBeenLastCalledWith(
+			'c1',
+			expect.objectContaining({
+				events: [expect.objectContaining({ id: 'event1' })],
+				referees: [expect.objectContaining({ id, name: 'Rae' })]
+			})
+		);
+		body.set('action', 'unreferee');
+		body.set('account', id);
+		expect((await post()).ok).toBe(true);
+		expect(sync).toHaveBeenLastCalledWith('c1', expect.objectContaining({ referees: [] }));
+	});
+
+	it('publishes an offline host roster to joined desks and retries IPC without duplicating the add', async () => {
+		storageMap.set(
+			'fency-local',
+			JSON.stringify([{ id: 'c1', name: 'Open', events: [], venue: '' }])
+		);
+		const { organizer } = createStubOrganizer({
+			account: null,
+			lan: {
+				mode: 'host',
+				base: 'http://127.0.0.1',
+				token: 'host-token',
+				competitionId: 'c1',
+				devicePrefix: 'host'
+			}
+		});
+		const publish = vi
+			.spyOn(organizer.desktop.localServer, 'syncMeta')
+			.mockRejectedValueOnce(new Error('busy'));
+		const network = vi.fn(async () => Response.json({}));
+		vi.stubGlobal('fetch', network);
+		const id = '11111111-1111-4111-8111-111111111111';
+		const path = '/competitions/c1';
+		const body = new FormData();
+		body.set('action', 'add_roster_referee');
+		body.set('id', id);
+		body.set('name', 'Rae');
+		expect((await call(organizer, path, { method: 'POST', body })).ok).toBe(true);
+		expect(network).not.toHaveBeenCalled();
+		await call(organizer, path);
+		expect(publish).toHaveBeenCalledTimes(2);
+		expect(publish).toHaveBeenLastCalledWith(
+			'c1',
+			expect.objectContaining({
+				referees: [expect.objectContaining({ id, name: 'Rae', email: '' })]
+			})
+		);
+		body.set('action', 'unreferee');
+		body.set('account', id);
+		await call(organizer, path, { method: 'POST', body });
+		expect(publish).toHaveBeenLastCalledWith('c1', expect.objectContaining({ referees: [] }));
+	});
+
+	it('does not offer local scoring codes to roster names or desk workers', () => {
+		expect(canJoinAsReferee({ email: 'ref@example.org' })).toBe(true);
+		expect(canJoinAsReferee({ email: 'ref@example.org', desk: true })).toBe(false);
+		expect(canJoinAsReferee({ email: '' })).toBe(false);
+		expect(canJoinAsReferee({ email: 'ref@fie-xml.invalid' })).toBe(false);
 	});
 
 	it('routes host log to loopback and falls back to loopback when signed-in cloud GET fails', async () => {

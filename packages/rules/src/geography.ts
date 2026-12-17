@@ -2,6 +2,7 @@
 // FIE (global) -> Continental Zone (EFC/CPE/FCA/CAE/OFC) -> Member Federation (IOC)
 // -> Constituent Nation / Linguistic Body (ENG/SCO/WAL/NIR/VSB/FFCEB) / Super-Region (USA R1-R6)
 // -> Operational Fencing Region / Division.
+import { ADMIN_REGIONS } from './admin-regions.ts';
 import {
 	CONSTITUENTS,
 	GEONAMES_ADMIN1,
@@ -200,6 +201,24 @@ for (const [ioc, entries] of Object.entries(REGIONS_BY_NATION)) {
 			keywords: entry.keywords,
 			zones: entry.zones
 		});
+	}
+}
+
+// Where no sporting mapping exists, use a geographic region. Country-scoped codes keep
+// links stable across renames and distinguish identically named subdivisions.
+const administrative = new Map<string, Jurisdiction>();
+for (const [ioc, areas] of Object.entries(ADMIN_REGIONS)) {
+	const parentId = ioc.toLowerCase();
+	for (const [code, name] of Object.entries(areas)) {
+		if (GEONAMES_ADMIN1[ioc]?.[code]) continue;
+		const node: Jurisdiction = {
+			id: `${parentId}:geo-${code.toLowerCase()}`,
+			kind: 'region',
+			name,
+			parentId
+		};
+		register(node);
+		administrative.set(`${ioc}.${code}`, node);
 	}
 }
 
@@ -486,6 +505,8 @@ export function resolveJurisdiction(input: {
 	// 2. GeoNames admin1 code (e.g. FRA '11' -> fra:ile-de-france, GBR 'WLS' -> gbr:wal)
 	if (input.geonamesAdmin1?.trim()) {
 		const adminCode = input.geonamesAdmin1.trim().toUpperCase();
+		const geographic = administrative.get(`${fedIoc}.${adminCode}`);
+		if (geographic) return geographic;
 		const mappedId = GEONAMES_ADMIN1[fedIoc]?.[adminCode];
 		if (mappedId) {
 			const mapped = NODES.get(mappedId);

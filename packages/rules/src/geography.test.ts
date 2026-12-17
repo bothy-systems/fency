@@ -281,3 +281,19 @@ test('Wales and Scotland sub-regions nest cleanly under gbr:wal and gbr:sco', ()
 		region: 'edinburgh'
 	});
 });
+
+test('GeoNames resolves each mapped code within its federation, including administrative fallbacks', () => {
+	for (const [country, areas] of Object.entries(GEONAMES_ADMIN1)) {
+		for (const [geonamesAdmin1, id] of Object.entries(areas)) {
+			assert.equal(resolveJurisdiction({ country, geonamesAdmin1 })?.id, id);
+			assert.ok(isDescendant(id, country));
+		}
+	}
+	assert.equal(resolveJurisdiction({ country: 'HUN', geonamesAdmin1: '05' })?.name, 'Budapest');
+	assert.equal(resolveJurisdiction({ country: 'HUN', geonamesAdmin1: '16' })?.name, 'Pest');
+	assert.equal(resolveJurisdiction({ country: 'HUN', geonamesAdmin1: '03' })?.name, 'Békés');
+	assert.equal(resolveJurisdiction({ country: 'POR', geonamesAdmin1: '14' })?.name, 'Lisboa');
+	assert.equal(resolveJurisdiction({ country: 'JPN', geonamesAdmin1: '40' })?.name, 'Tokyo');
+	assert.equal(resolveJurisdiction({ country: 'TUR', geonamesAdmin1: '34' })?.name, 'Istanbul');
+	assert.equal(resolveJurisdiction({ country: 'HUN', geonamesAdmin1: 'XX' })?.id, 'hun');
+});

@@ -10,6 +10,10 @@ import { fromLog, type LivePiste } from '@fency/piste/live';
 import { vaultLogAll } from '../vault.ts';
 import type { LocalServerMetaPayload, LocalServerStatus } from './types.ts';
 
+/** Only phone-capable accounts get LAN join codes and scoring permissions. */
+export function canJoinAsReferee(ref: { desk?: boolean; email?: string; rosterOnly?: boolean }) {
+	return !ref.desk && !ref.rosterOnly && !!ref.email?.trim() && !ref.email.endsWith('.invalid');
+}
 const tauri = () => globalThis.window?.__TAURI__;
 
 let livePisteOwner = '';
@@ -67,13 +71,14 @@ export async function syncHostPermissionsFromVault(
 		if (!res.ok || !Array.isArray(entries)) return;
 		const body: {
 			events?: { id?: string }[];
-			referees?: { id?: string }[];
+			referees?: { id?: string; email?: string; desk?: boolean; rosterOnly?: boolean }[];
 		} = await res.json();
 		const eventIds = (body.events ?? [])
 			.map((e) => e.id)
 			.filter((id): id is string => typeof id === 'string' && id.length > 0);
 		if (!eventIds.length) return;
 		const refereeIds = (body.referees ?? [])
+			.filter(canJoinAsReferee)
 			.map((r) => r.id)
 			.filter((id): id is string => typeof id === 'string' && id.length > 0);
 		const state = new Log('host', entries).read();
@@ -195,7 +200,7 @@ export function syncHostLocalServerEvent(
 			category?: string;
 			gender?: string;
 		}[];
-		referees: { id: string }[];
+		referees: { id: string; rosterOnly?: boolean }[];
 	},
 	log: import('@fency/rules/kept').State
 ): void {
@@ -203,12 +208,13 @@ export function syncHostLocalServerEvent(
 	if (lan?.mode !== 'host' || lan.competitionId !== data.competition.id) return;
 	const events = data.events ?? [data.event];
 	const eventIds = events.map((e) => e.id);
-	const ids = data.referees.map((one) => one.id).filter(Boolean);
+	const ids = data.referees
+		.filter((person) => !person.rosterOnly)
+		.map((one) => one.id)
+		.filter(Boolean);
 	const refereePerms = ids.length ? allRefereePermissions(log, eventIds, ids) : {};
 	const captainPerms = allCaptainPermissions(log, eventIds);
-	if (ids.length || Object.keys(captainPerms).length) {
-		void localServerSetPermissions(data.competition.id, refereePerms, captainPerms).catch(() => {});
-	}
+	void localServerSetPermissions(data.competition.id, refereePerms, captainPerms).catch(() => {});
 	// When the desktop Cyrano bridge is attached to this competition, it already publishes the
 	// merged live-machine + log board (so don't clobber live clocks/lights with log-only state).
 	if (livePisteOwner === data.competition.id) return;

@@ -642,10 +642,14 @@ export const REGIONS_BY_NATION: Record<string, readonly RegionEntry[]> = {
 		{ name: "Valle d'Aosta", detail: 'FIS' }
 	],
 	ESP: [
-		{ name: 'Madrid', detail: 'RFEE', keywords: ['MAD'] },
+		{ name: 'Madrid', detail: 'RFEE', keywords: ['MAD', 'Comunidad de Madrid'] },
 		{ name: 'Cataluña', detail: 'RFEE', keywords: ['CAT', 'Barcelona', 'Catalunya'] },
 		{ name: 'Andalucía', detail: 'RFEE', keywords: ['AND', 'Sevilla', 'Málaga'] },
-		{ name: 'Comunidad Valenciana', detail: 'RFEE', keywords: ['VAL', 'Valencia', 'Alicante'] },
+		{
+			name: 'Comunidad Valenciana',
+			detail: 'RFEE',
+			keywords: ['VAL', 'Valencia', 'Alicante', 'Comunitat Valenciana']
+		},
 		{ name: 'País Vasco', detail: 'RFEE', keywords: ['Euskadi', 'Bilbao', 'San Sebastián'] },
 		{ name: 'Castilla y León', detail: 'RFEE', keywords: ['Valladolid', 'Burgos'] },
 		{ name: 'Galicia', detail: 'RFEE', keywords: ['Vigo', 'A Coruña'] },
@@ -799,7 +803,15 @@ export const REGIONS_BY_NATION: Record<string, readonly RegionEntry[]> = {
 		{ name: 'Komárom-Esztergom', detail: 'MVSZ', keywords: ['Tata', 'Tatabánya'] },
 		{ name: 'Veszprém', detail: 'MVSZ' },
 		{ name: 'Vas', detail: 'MVSZ', keywords: ['Szombathely'] },
-		{ name: 'Bács-Kiskun', detail: 'MVSZ', keywords: ['Kecskemét'] }
+		{ name: 'Bács-Kiskun', detail: 'MVSZ', keywords: ['Kecskemét'] },
+		{ name: 'Békés', detail: 'MVSZ' },
+		{ name: 'Heves', detail: 'MVSZ' },
+		{ name: 'Nógrád', detail: 'MVSZ' },
+		{ name: 'Somogy', detail: 'MVSZ' },
+		{ name: 'Szabolcs-Szatmár-Bereg', detail: 'MVSZ' },
+		{ name: 'Jász-Nagykun-Szolnok', detail: 'MVSZ' },
+		{ name: 'Tolna', detail: 'MVSZ' },
+		{ name: 'Zala', detail: 'MVSZ' }
 	],
 	JPN: [
 		{ name: 'Tokyo', detail: 'FJE', keywords: ['東京都', '東京'] },

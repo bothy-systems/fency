@@ -15,17 +15,9 @@ import type { State } from './kept.ts';
 import { crewRounds, principalFields } from './pods.ts';
 import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
 import { defaultBoutMinutes, defaultPoolWaveMinutes, slotMinutes, parseClock } from './schedule.ts';
+import { refereeIndex, refereeName } from './referee-identity.ts';
 import { at } from './sure.ts';
 
-function officialId(person: { official?: string; referee: string }, pool: WorkingReferee[]) {
-	return (
-		person.official ||
-		(person.referee.trim()
-			? pool.find((ref) => ref.label.trim().toLowerCase() === person.referee.trim().toLowerCase())
-					?.id
-			: undefined)
-	);
-}
 function scheduledMinute(where: Where, defaultDate?: string) {
 	const clock = parseClock(where.time ?? '');
 	if (clock === null) return null;
@@ -162,7 +154,7 @@ export function crewReview(table: DrawnTableau, refs: WorkingReferee[], videoFro
 	const fields = principalFields(table);
 	const notices: { place: string; role: RefereeRole; slot: number; name: string; bout: string }[] =
 		[];
-	const byId = new Map(refs.map((r) => [r.id, r]));
+	const { resolve } = refereeIndex(refs);
 	for (const round of crewRounds(table)) {
 		for (const bout of round.bouts) {
 			if (!bout.top || !bout.bottom || bout.winner || bout.bye) continue;
@@ -173,7 +165,7 @@ export function crewReview(table: DrawnTableau, refs: WorkingReferee[], videoFro
 			const seen = new Map<string, RefereeRole>();
 			const assigned = new Set<string>();
 			for (const { person, role, slot } of members) {
-				const ref = person && byId.get(officialId(person, refs) ?? '');
+				const ref = person && resolve(person);
 				const nation = nationKey(ref?.nation ?? '');
 				const other = seen.get(nation);
 				const conflict =
@@ -298,6 +290,7 @@ export function drawTableReferees(
 			(!options.candidateIds || options.candidateIds.has(ref.id)) &&
 			qualifiedForWeapon(ref, options.weapon)
 	);
+	const { idOf } = refereeIndex(referees);
 	const nations = new Map(referees.map((ref) => [ref.id, nationKey(ref.nation ?? '')]));
 	const unfilled: string[] = [];
 
@@ -346,11 +339,11 @@ export function drawTableReferees(
 				round.size > fromRound ||
 				((round.sideDraw || fields.has(bout.place)) && (!bout.top || !bout.bottom));
 			const keepPrincipal = role !== 'P' || onlyUnassigned || outsideDraw;
-			const principal = officialId(bout.where, referees);
+			const principal = idOf(bout.where);
 			if (keepPrincipal && principal) book(principal, startMin, bout.where);
 			for (const a of bout.where.assistants ?? []) {
 				const keepAssistant = a.role !== role || onlyUnassigned || outsideDraw;
-				const id = officialId(a, referees);
+				const id = idOf(a);
 				if (keepAssistant && id) book(id, startMin, bout.where);
 			}
 		}
@@ -368,10 +361,10 @@ export function drawTableReferees(
 		const barred = new Set<string>();
 		if (role !== 'P') {
 			for (const side of [bout.top, bout.bottom]) barred.add(nationKey(side?.fencer.nation ?? ''));
-			barred.add(nations.get(officialId(bout.where, referees) ?? '') ?? '');
+			barred.add(nations.get(idOf(bout.where) ?? '') ?? '');
 		}
 		for (const member of bout.where.assistants ?? []) {
-			if (member.role !== role) barred.add(nations.get(officialId(member, referees) ?? '') ?? '');
+			if (member.role !== role) barred.add(nations.get(idOf(member) ?? '') ?? '');
 		}
 		barred.delete('');
 		const field = fields.get(bout.place);
@@ -417,9 +410,7 @@ export function drawTableReferees(
 			if (role === 'P') {
 				if (onlyUnassigned && (bout.where.referee.trim() || bout.where.official)) continue;
 				const exclude = new Set(
-					existingAssistants
-						.map((a) => officialId(a, referees))
-						.filter((id): id is string => Boolean(id))
+					existingAssistants.map((a) => idOf(a)).filter((id): id is string => Boolean(id))
 				);
 				const chosen = pickOne(bout, startMin, isFinals, exclude);
 				if (!chosen) {
@@ -462,11 +453,9 @@ export function drawTableReferees(
 			if (needed === 0) continue;
 
 			const exclude = new Set<string>(
-				[
-					officialId(bout.where, referees),
-					...kept.map((a) => officialId(a, referees)),
-					...existingSame.map((a) => officialId(a, referees))
-				].filter((id): id is string => Boolean(id))
+				[idOf(bout.where), ...kept.map((a) => idOf(a)), ...existingSame.map((a) => idOf(a))].filter(
+					(id): id is string => Boolean(id)
+				)
 			);
 			const added: NonNullable<Where['assistants']> = [];
 			for (let s = 0; s < needed; s++) {
@@ -591,6 +580,7 @@ export function drawPoolReferees(
 	const trials = Math.max(1, Math.round(options.trials ?? 10));
 	const random = options.random ?? Math.random;
 
+	const { idOf } = refereeIndex(referees);
 	const eligible = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
 	if (!eligible.length) return { writes: [], conflicts: [] };
 
@@ -632,7 +622,7 @@ export function drawPoolReferees(
 		// Seed busy waves from already-assigned pools when keeping existing assignments.
 		if (onlyUnassigned) {
 			for (const slot of allSlots) {
-				const id = officialId(slot.where, eligible);
+				const id = idOf(slot.where);
 				if (id && load.has(id))
 					book(id, scheduledMinute(slot.where, options.defaultDate), slot.where);
 			}
@@ -751,8 +741,7 @@ export function refereeUsage(
 	referees: FieReferee[] = [],
 	defaultDate = ''
 ): RefereeUsageRow[] {
-	const byId = new Map(referees.map((r) => [r.id, r]));
-	const byLabel = new Map(referees.map((r) => [r.label.trim().toLowerCase(), r]));
+	const { resolve } = refereeIndex(referees);
 	const rows = new Map<string, RefereeUsageRow>();
 
 	const ensureByRef = (
@@ -762,13 +751,11 @@ export function refereeUsage(
 	): RefereeUsageRow | null => {
 		const official = officialRaw?.trim() ?? '';
 		const rawName = printed(refereeRaw).trim();
-		const known =
-			(official ? byId.get(official) : undefined) ??
-			(rawName ? byLabel.get(rawName.toLowerCase()) : undefined);
+		const known = resolve({ official: officialRaw?.trim(), referee: rawName });
 		const name = known?.label || rawName;
 		if (!name && !official) return null;
 		const id = known?.id ?? official;
-		const key = `${date}|${id || name.toLowerCase()}`;
+		const key = `${date}|${id ? 'id:' + id : 'name:' + refereeName(name)}`;
 		let row = rows.get(key);
 		if (!row) {
 			row = {

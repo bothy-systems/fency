@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { getRoster } from './referee-roster.ts';
+	const roster = getRoster();
+	const canReport = (id?: string) =>
+		id && roster.people.some((person) => person.id === id && !person.rosterOnly);
 	// One pool: its sheet, as referees know it (a row a fencer, V or D and their hits against each
 	// opponent), and its bouts in the order fenced, each with its score to type.
 	import { poolScores } from './pool-scores.svelte.ts';
@@ -262,7 +266,7 @@
 										})
 									: t('piste_value1_53dc37', { value1: group.slot })}
 							</h5>
-							{#if group.where.official}
+							{#if canReport(group.where.official)}
 								<p class="with">
 									{t('value1_sends_these_aad75c', { value1: group.where.referee })}
 								</p>
@@ -276,7 +280,7 @@
 					{/each}
 				</div>
 			{:else}
-				{#if pool.where.official}
+				{#if canReport(pool.where.official)}
 					<!-- A referee with an account sends this pool's scores from their phone. -->
 					<p class="with">
 						{t('value1_sends_these_aad75c', { value1: pool.where.referee })}

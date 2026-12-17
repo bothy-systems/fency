@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::diag;
 use crate::local_server::auth::{
-    Role, Session, entry_id_allowed, is_valid_entry, key_allowed, staff_entry,
+    Role, Session, entry_id_allowed, is_valid_entry, key_allowed, roster_only, staff_entry,
 };
 use crate::local_server::http::{
     LocalServerSignal, LocalServerState, MAX_EXCHANGE_ENTRIES, authenticate_headers, new_uuid_v4,
@@ -77,6 +77,47 @@ pub(super) async fn get_competition(
     })))
 }
 
+// Vault metadata uses competition people. The event route exposes only the
+// assignable fields and must use the same names as the cloud event API.
+fn event_referees(people: &[Value]) -> Vec<Value> {
+    people.iter().filter_map(|person| {
+        if person["desk"].as_bool().unwrap_or(false) {
+            return None;
+        }
+        let id = person["id"].as_str().filter(|id| !id.is_empty())?;
+        let name = person["name"].as_str().unwrap_or("").trim();
+        let label = if name.is_empty() {
+            person["email"].as_str().unwrap_or("")
+        } else {
+            name
+        };
+        let mut row = json!({
+            "id": id, "label": label, "here": !name.is_empty(),
+            "club": person["club"].as_str().unwrap_or(""),
+            "rosterOnly": roster_only(person),
+        });
+        for field in ["nation", "licence", "category", "weapons"] {
+            if let Some(value) = person[field].as_str() {
+                row[field] = json!(value);
+            }
+        }
+        Some(row)
+    }).collect()
+}
+
+#[test]
+fn event_roster_matches_the_cloud_shape() {
+    let rows = event_referees(&[
+        json!({"id":"a","name":"Rae","club":"ABC","nation":"BEL","email":""}),
+        json!({"id":"b","name":"Desk","desk":true}),
+        json!({"id":"c","name":"","email":"ref@example.org"}),
+    ]);
+    assert_eq!(rows, vec![
+        json!({"id":"a","label":"Rae","club":"ABC","nation":"BEL","here":true,"rosterOnly":true}),
+        json!({"id":"c","label":"ref@example.org","club":"","here":false,"rosterOnly":false}),
+    ]);
+}
+
 pub(super) async fn get_competition_event(
     State(state): State<Arc<LocalServerState>>,
     Path((id, event_id)): Path<(String, String)>,
@@ -101,7 +142,7 @@ pub(super) async fn get_competition_event(
         "event": event,
         "events": store.meta.events,
         "bf": false,
-        "referees": store.meta.referees,
+        "referees": event_referees(&store.meta.referees),
     })))
 }
 

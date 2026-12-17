@@ -53,6 +53,7 @@ export type EventData = {
 		category?: string;
 		weapons?: string;
 		here: boolean;
+		rosterOnly?: boolean;
 	}[];
 };
 

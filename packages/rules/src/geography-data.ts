@@ -414,6 +414,213 @@ export const SUPER_REGIONS: readonly SuperRegionDefinition[] = [
  * automatic region resolution from `competitions.location.place.region`.
  */
 export const GEONAMES_ADMIN1: Record<string, Record<string, string>> = {
+	ARG: {
+		'01': 'arg:buenos-aires',
+		'05': 'arg:cordoba',
+		'07': 'arg:ciudad-de-buenos-aires',
+		'13': 'arg:mendoza',
+		'21': 'arg:santa-fe',
+		'24': 'arg:tucuman'
+	},
+	BRA: {
+		'05': 'bra:bahia',
+		'07': 'bra:distrito-federal',
+		'15': 'bra:minas-gerais',
+		'18': 'bra:parana',
+		'21': 'bra:rio-de-janeiro',
+		'23': 'bra:rio-grande-do-sul',
+		'26': 'bra:santa-catarina',
+		'27': 'bra:sao-paulo',
+		'30': 'bra:pernambuco'
+	},
+	CHN: {
+		'01': 'chn:anhui',
+		'02': 'chn:zhejiang',
+		'04': 'chn:jiangsu',
+		'07': 'chn:fujian',
+		'12': 'chn:hubei',
+		'19': 'chn:liaoning',
+		'22': 'chn:beijing',
+		'23': 'chn:shanghai',
+		'25': 'chn:shandong',
+		'28': 'chn:tianjin',
+		'30': 'chn:guangdong',
+		'32': 'chn:sichuan'
+	},
+	CZE: {
+		'52': 'cze:praha',
+		'78': 'cze:jihomoravsky',
+		'82': 'cze:kralovehradecky',
+		'83': 'cze:liberecky',
+		'84': 'cze:olomoucky',
+		'85': 'cze:moravskoslezsky',
+		'87': 'cze:plzensky',
+		'88': 'cze:stredocesky',
+		'89': 'cze:ustecky'
+	},
+	DEN: {
+		'17': 'den:hovedstaden',
+		'18': 'den:midtjylland',
+		'19': 'den:nordjylland',
+		'20': 'den:sj-lland',
+		'21': 'den:syddanmark'
+	},
+	FIN: {
+		'01': 'fin:uusimaa',
+		'02': 'fin:varsinais-suomi',
+		'06': 'fin:pirkanmaa',
+		'11': 'fin:pohjois-savo',
+		'13': 'fin:keski-suomi',
+		'17': 'fin:pohjois-pohjanmaa'
+	},
+	GRE: {
+		ESYE12: 'gre:kentriki-makedonia',
+		ESYE14: 'gre:thessalia',
+		ESYE21: 'gre:ipeiros',
+		ESYE23: 'gre:dytiki-ellada',
+		ESYE31: 'gre:attiki',
+		ESYE43: 'gre:kriti'
+	},
+	HUN: {
+		'01': 'hun:bacs-kiskun',
+		'02': 'hun:baranya',
+		'03': 'hun:bekes',
+		'04': 'hun:borsod-abauj-zemplen',
+		'05': 'hun:budapest',
+		'06': 'hun:csongrad-csanad',
+		'08': 'hun:fejer',
+		'09': 'hun:gyor-moson-sopron',
+		'10': 'hun:hajdu-bihar',
+		'11': 'hun:heves',
+		'12': 'hun:komarom-esztergom',
+		'14': 'hun:nograd',
+		'16': 'hun:pest',
+		'17': 'hun:somogy',
+		'18': 'hun:szabolcs-szatmar-bereg',
+		'20': 'hun:jasz-nagykun-szolnok',
+		'21': 'hun:tolna',
+		'22': 'hun:vas',
+		'23': 'hun:veszprem',
+		'24': 'hun:zala'
+	},
+	ISR: {
+		'01': 'isr:south',
+		'02': 'isr:central',
+		'03': 'isr:north',
+		'04': 'isr:haifa',
+		'05': 'isr:tel-aviv',
+		'06': 'isr:jerusalem'
+	},
+	JPN: {
+		'01': 'jpn:aichi',
+		'04': 'jpn:chiba',
+		'07': 'jpn:fukuoka',
+		'09': 'jpn:gifu',
+		'12': 'jpn:hokkaido',
+		'13': 'jpn:hyogo',
+		'17': 'jpn:kagawa',
+		'19': 'jpn:kanagawa',
+		'22': 'jpn:kyoto',
+		'24': 'jpn:miyagi',
+		'30': 'jpn:oita',
+		'32': 'jpn:osaka',
+		'34': 'jpn:saitama',
+		'40': 'jpn:tokyo',
+		'43': 'jpn:wakayama'
+	},
+	KOR: {
+		'03': 'kor:jeonbuk',
+		'06': 'kor:gangwon',
+		'10': 'kor:busan',
+		'11': 'kor:seoul',
+		'12': 'kor:incheon',
+		'13': 'kor:gyeonggi',
+		'14': 'kor:gyeongbuk',
+		'15': 'kor:daegu',
+		'17': 'kor:chungnam',
+		'18': 'kor:gwangju',
+		'19': 'kor:daejeon',
+		'21': 'kor:ulsan'
+	},
+	MEX: {
+		'02': 'mex:baja-california',
+		'09': 'mex:ciudad-de-mexico',
+		'14': 'mex:jalisco',
+		'15': 'mex:estado-de-mexico',
+		'19': 'mex:nuevo-leon',
+		'21': 'mex:puebla',
+		'22': 'mex:queretaro',
+		'31': 'mex:yucatan'
+	},
+	NOR: {
+		'01': 'nor:akershus',
+		'12': 'nor:oslo',
+		'14': 'nor:rogaland',
+		'18': 'nor:troms',
+		'21': 'nor:tr-ndelag',
+		'42': 'nor:agder',
+		'46': 'nor:vestland'
+	},
+	NZL: {
+		E7: 'nzl:auckland',
+		E8: 'nzl:bay-of-plenty',
+		E9: 'nzl:canterbury',
+		F7: 'nzl:otago',
+		G1: 'nzl:waikato',
+		G2: 'nzl:wellington'
+	},
+	POR: {
+		'02': 'por:aveiro',
+		'04': 'por:braga',
+		'07': 'por:coimbra',
+		'09': 'por:faro',
+		'10': 'por:madeira',
+		'14': 'por:lisboa',
+		'17': 'por:porto',
+		'19': 'por:setubal',
+		'23': 'por:acores'
+	},
+	ROU: {
+		'05': 'rou:bihor',
+		'09': 'rou:brasov',
+		'10': 'rou:bucuresti',
+		'13': 'rou:cluj',
+		'14': 'rou:constanta',
+		'17': 'rou:dolj',
+		'23': 'rou:iasi',
+		'27': 'rou:mures',
+		'32': 'rou:satu-mare',
+		'36': 'rou:timis'
+	},
+	RSA: {
+		'02': 'rsa:kwazulu-natal',
+		'03': 'rsa:free-state',
+		'05': 'rsa:eastern-cape',
+		'06': 'rsa:gauteng',
+		'09': 'rsa:limpopo',
+		'11': 'rsa:western-cape'
+	},
+	SWE: {
+		'09': 'swe:kalmar',
+		'15': 'swe:orebro',
+		'16': 'swe:ostergotland',
+		'21': 'swe:uppsala',
+		'23': 'swe:vasterbotten',
+		'26': 'swe:stockholm',
+		'27': 'swe:skane',
+		'28': 'swe:vastra-gotaland'
+	},
+	UKR: {
+		'01': 'ukr:cherkasy',
+		'04': 'ukr:dnipro',
+		'07': 'ukr:kharkiv',
+		'09': 'ukr:khmelnytskyi',
+		'12': 'ukr:kyiv',
+		'15': 'ukr:lviv',
+		'16': 'ukr:mykolaiv',
+		'17': 'ukr:odesa',
+		'25': 'ukr:zakarpattia'
+	},
 	GBR: {
 		ENG: 'gbr:eng',
 		SCT: 'gbr:sco',
@@ -532,11 +739,11 @@ export const GEONAMES_ADMIN1: Record<string, Record<string, string>> = {
 	POL: {
 		'78': 'pol:mazowieckie',
 		'83': 'pol:slaskie',
-		'77': 'pol:malopolskie',
+		'77': 'pol:ma-opolskie',
 		'82': 'pol:pomorskie',
 		'86': 'pol:wielkopolskie',
 		'72': 'pol:dolnoslaskie',
-		'74': 'pol:lodzkie',
+		'74': 'pol:odzkie',
 		'87': 'pol:zachodniopomorskie',
 		'73': 'pol:kujawsko-pomorskie',
 		'75': 'pol:lubelskie',

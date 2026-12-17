@@ -65,6 +65,9 @@
 </script>
 
 <svelte:window
+	ononline={() => {
+		if (ctrl.claimFailed) ctrl.claimLocalIfNeeded();
+	}}
 	onhashchange={() => (menu = false)}
 	onkeydown={(ev) => {
 		if (ev.defaultPrevented) return;
@@ -108,6 +111,14 @@
 			id={app ? 'organizer-main' : 'main'}
 			tabindex="-1"
 		>
+			{#if ctrl.claimFailed}
+				<div class="note no-print" role="alert">
+					{t('ref_transfer')}
+					<button type="button" class="link-button" onclick={ctrl.claimLocalIfNeeded}
+						>{t('try_again_5b5ded')}</button
+					>
+				</div>
+			{/if}
 			{@render children()}
 		</div>
 		{#if app}

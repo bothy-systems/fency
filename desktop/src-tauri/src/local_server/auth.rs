@@ -140,15 +140,28 @@ impl SessionStore {
         }
     }
 
-    /// Ensures every known referee in `meta.referees` has a dedicated join code.
+    /// A name on a sheet is not an invitation. Keep existing codes for eligible
+    /// accounts, and revoke a removed referee's sessions as well as their code.
     pub fn ensure_referee_codes(&mut self, referees: &[Value]) {
+        let mut codes = HashMap::new();
         for r in referees {
-            if let Some(id) = r.get("id").and_then(Value::as_str)
-                && !id.is_empty()
+            if r["desk"].as_bool().unwrap_or(false) || roster_only(r) {
+                continue;
+            }
+            if let Some(id) = r["id"].as_str().filter(|id| !id.is_empty()) {
+                let code = self.referee_codes.remove(id).unwrap_or_else(random_code);
+                codes.insert(id.to_string(), code);
+            }
+        }
+        self.referee_codes = codes;
+        for session in &mut self.sessions {
+            if session.role == Role::Referee
+                && session
+                    .official_id
+                    .as_ref()
+                    .is_none_or(|id| !self.referee_codes.contains_key(id))
             {
-                self.referee_codes
-                    .entry(id.to_string())
-                    .or_insert_with(random_code);
+                session.revoked = true;
             }
         }
     }
@@ -318,7 +331,9 @@ impl SessionStore {
             Some("display") => self.join_codes.display = random_code(),
             Some("referee") => {
                 if let Some(id) = official_id {
-                    self.referee_codes.insert(id.to_string(), random_code());
+                    if let Some(code) = self.referee_codes.get_mut(id) {
+                        *code = random_code();
+                    }
                 } else {
                     for code in self.referee_codes.values_mut() {
                         *code = random_code();
@@ -361,6 +376,11 @@ impl RateLimiter {
         let queue = self.attempts.entry(ip).or_default();
         queue.push_back(Instant::now());
     }
+}
+
+pub(super) fn roster_only(person: &Value) -> bool {
+    let email = person["email"].as_str().unwrap_or("").trim();
+    person["rosterOnly"].as_bool().unwrap_or(false) || email.is_empty() || email.ends_with(".invalid")
 }
 
 pub fn normalize_code(raw: &str) -> String {
@@ -720,10 +740,28 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn roster_changes_revoke_phone_access_and_never_grant_it_to_names_only() {
+        let mut store = SessionStore::new();
+        store.ensure_referee_codes(&[
+            json!({"id":"active","email":"ref@example.org"}),
+            json!({"id":"desk","email":"desk@example.org","desk":true}),
+            json!({"id":"local","email":""}),
+            json!({"id":"import","email":"sample@fie-xml.invalid"}),
+        ]);
+        store.rotate_codes(Some("referee"), Some("local"));
+        assert_eq!(store.referee_codes.len(), 1);
+        let old_code = store.referee_codes["active"].clone();
+        let phone = store.create_session("host", Role::Referee, "Ref".into(), Some("active".into()));
+        store.ensure_referee_codes(&[]);
+        assert!(store.match_code(&old_code).is_none());
+        assert!(store.authenticate(&phone.token).is_none());
+    }
+
+    #[test]
     fn join_codes_match_and_enforce_role_acls_and_dob_redaction() {
         let mut store = SessionStore::new();
         let ref_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-        store.ensure_referee_codes(&[json!({ "id": ref_id, "name": "Jane Ref" })]);
+        store.ensure_referee_codes(&[json!({ "id": ref_id, "name": "Jane Ref", "email": "jane@example.org" })]);
 
         let org_code = store.join_codes.organizer.clone();
         let dashed = format!("{}-{}", &org_code[..3], &org_code[3..]);

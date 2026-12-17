@@ -57,6 +57,7 @@
 	async function exportTournamentUsfaResults(confirmedXml?: string) {
 		if (!ctrl.data) return;
 		const refs = ctrl.data.referees.map((ref) => ({
+			id: ref.id,
 			label: ref.name || ref.email,
 			nation: ref.nation,
 			club: ref.club,

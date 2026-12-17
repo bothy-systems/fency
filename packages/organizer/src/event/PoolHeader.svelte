@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefereeField from './RefereeField.svelte';
 	// Pool card header: piste/referee/time controls on screen, clean write-in meta bar on paper.
 	import { PrintHeader } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
@@ -61,41 +62,46 @@
 		<div class="where-slots">
 			{#each slots as group (group.slot)}
 				<div class="where-slot">
-					{#each ['piste', 'referee'] as const as field (field)}
-						<label class="where" class:piste-field={field === 'piste'}>
-							{field === 'piste'
-								? t('piste_value1_53dc37', { value1: group.slot })
-								: t('referee_value1_c202fa', { value1: group.slot })}
-							<input
-								value={group.where[field]}
-								maxlength="200"
-								list={field === 'referee' ? 'referees' : undefined}
-								class:address={field === 'referee' && group.where.referee.includes('@')}
-								onchange={(change) =>
-									onwhere(group.place, {
-										...group.where,
-										[field]: change.currentTarget.value.trim()
-									})}
-							/>
-						</label>
-					{/each}
+					<label class="where piste-field"
+						>{t('piste_value1_53dc37', { value1: group.slot })}
+						<input
+							value={group.where.piste}
+							maxlength="200"
+							onchange={(change) =>
+								onwhere(group.place, { ...group.where, piste: change.currentTarget.value.trim() })}
+						/></label
+					>
+					<label class="where"
+						>{t('referee_value1_c202fa', { value1: group.slot })}
+						<RefereeField
+							label={t('referee_value1_c202fa', { value1: group.slot })}
+							officialId={group.where.official}
+							name={group.where.referee}
+							onpick={(person) => onwhere(group.place, { ...group.where, ...person })}
+						/></label
+					>
 				</div>
 			{/each}
 		</div>
 	{:else}
-		{#each ['piste', 'referee'] as const as field (field)}
-			<label class="where" class:piste-field={field === 'piste'}>
-				{field === 'piste' ? t('piste_15e643') : t('referee_24d350')}
-				<input
-					value={where[field]}
-					maxlength="200"
-					list={field === 'referee' ? 'referees' : undefined}
-					class:address={field === 'referee' && where.referee.includes('@')}
-					onchange={(change) =>
-						onwhere(place, { ...where, [field]: change.currentTarget.value.trim() })}
-				/>
-			</label>
-		{/each}
+		<label class="where piste-field"
+			>{t('piste_15e643')}
+			<input
+				value={where.piste}
+				maxlength="200"
+				onchange={(change) =>
+					onwhere(place, { ...where, piste: change.currentTarget.value.trim() })}
+			/></label
+		>
+		<label class="where"
+			>{t('referee_24d350')}
+			<RefereeField
+				label={t('referee_24d350')}
+				officialId={where.official}
+				name={where.referee}
+				onpick={(person) => onwhere(place, { ...where, ...person })}
+			/></label
+		>
 		<label class="where time-field">
 			{t('schedule_time_label')}
 			<input
@@ -177,6 +183,7 @@
 		gap: var(--space-1);
 		font-size: var(--text-sm);
 	}
+	.where :global(.ac-wrap),
 	.where input {
 		width: 9rem;
 		text-align: start;

@@ -9,7 +9,11 @@ const mocks = vi.hoisted(() => ({
 		| null,
 	vaultDeletedListener: null as ((competitionId: string) => void) | null,
 	logRenamedListener: null as ((competitionId: string) => void) | null,
-	streamHandlers: null as { onLog?: () => void; onRevoked?: () => void } | null,
+	streamHandlers: null as {
+		onLog?: () => void;
+		onMeta?: () => void;
+		onRevoked?: () => void;
+	} | null,
 	openCompetitionSpy: vi.fn<() => Promise<CompetitionSession>>(),
 	stopStreamSpy: vi.fn()
 }));
@@ -32,7 +36,7 @@ vi.mock('./lan.ts', async (importOriginal) => {
 			_base: string,
 			_compId: string,
 			_token: string,
-			handlers: { onLog?: () => void; onRevoked?: () => void }
+			handlers: { onLog?: () => void; onMeta?: () => void; onRevoked?: () => void }
 		) => {
 			mocks.streamHandlers = handlers;
 			return mocks.stopStreamSpy;
@@ -258,6 +262,11 @@ describe('CompetitionCoordinator (attachCompetition)', () => {
 		mocks.streamHandlers?.onLog?.();
 		expect(onSync).toHaveBeenCalledWith(true);
 
+		const refresh = vi.fn();
+		const stop = organizer.cache.subscribe('competition:comp-lan', refresh);
+		mocks.streamHandlers?.onMeta?.();
+		expect(refresh).toHaveBeenCalledTimes(1);
+		stop();
 		mocks.streamHandlers?.onRevoked?.();
 		expect(leaveLan).toHaveBeenCalledTimes(1);
 

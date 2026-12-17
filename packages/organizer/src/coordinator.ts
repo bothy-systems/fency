@@ -205,6 +205,12 @@ function createEntry(
 		if (matched)
 			stopStream = subscribeLocalServerStream(matched.base, competitionId, matched.token, {
 				onLog: () => notifySync(true),
+				// Hosts publish their own metadata. Only a joined desk needs to
+				// refetch on receipt, or a refresh would feed back into itself.
+				onMeta: () => {
+					if (matched.mode === 'client')
+						organizer.cache?.invalidate(`competition:${competitionId}`);
+				},
 				onRevoked: () => organizer.leaveLan?.()
 			});
 	}

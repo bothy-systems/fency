@@ -25,7 +25,7 @@ import {
 	type Gender,
 	type Weapon
 } from '@fency/rules/events';
-import type { Competition, Venue } from './organizer.ts';
+import type { Competition, Venue, CompetitionPerson } from './organizer.ts';
 import { open } from './store.ts';
 import { vaultDeleteCompetition } from './vault.ts';
 
@@ -41,7 +41,16 @@ type Event = {
 	participants?: EventParticipants;
 	format?: EventFormat;
 };
-type Kept = Competition & { events: Event[]; removedEvents?: Event[] };
+type LocalOfficial = Omit<CompetitionPerson, 'email' | 'lost' | 'desk' | 'club'> & {
+	club: string;
+	transferId?: string;
+};
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+type Kept = Competition & {
+	roster?: LocalOfficial[];
+	events: Event[];
+	removedEvents?: Event[];
+};
 
 // As in the server's event index, changing the fencing mode does not create another event.
 const sameEvent = (one: Event, kind: NonNullable<ReturnType<typeof kindOf>>) => {
@@ -103,7 +112,7 @@ const localVenues = (): Venue[] => {
 };
 const keepVenues = (all: Venue[]) => localStorage.setItem(VENUES_KEY, JSON.stringify(all));
 const venueByName = (name: string) => localVenues().find((one) => named(one.name) === named(name));
-const listedCompetition = ({ removedEvents: _removed, ...one }: Kept) => ({
+const listedCompetition = ({ roster: _roster, removedEvents: _removed, ...one }: Kept) => ({
 	...one,
 	place: venueByName(one.venue)?.id ?? null
 });
@@ -277,7 +286,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		return answer({ id: made.id });
 	}
 	if (!competition) return answer({ gone: true }, 404);
-	const { events, removedEvents = [], ...stored } = competition;
+	const { events, removedEvents = [], roster = [], ...stored } = competition;
 	const matched = venueByName(stored.venue);
 	const shown = { ...stored, place: matched?.id ?? null, pistes: matched?.pistes ?? [] };
 	if (path.endsWith('/log'))
@@ -285,7 +294,18 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 	if (event) {
 		const found = events.find((one) => one.id === event);
 		return found
-			? answer({ competition: shown, event: found, events, bf: true, referees: [] })
+			? answer({
+					competition: shown,
+					event: found,
+					events,
+					bf: true,
+					referees: roster.map(({ name, transferId: _token, ...person }) => ({
+						...person,
+						label: name,
+						here: true,
+						rosterOnly: true
+					}))
+				})
 			: answer({}, 404);
 	}
 	if (!posted)
@@ -293,11 +313,41 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 			competition: shown,
 			events: events.map((one) => ({ ...one, uploaded: false })),
 			organisers: [],
-			referees: [],
+			referees: roster.map(({ transferId: _token, ...person }) => ({
+				...person,
+				email: '',
+				lost: false
+			})),
 			categories: categoriesForCountry(stored.country)
 		});
 
 	const action = form.get('action');
+	if ((action === 'referee' || action === 'add_roster_referee') && !form.get('email')) {
+		const name = String(form.get('name') ?? '')
+			.trim()
+			.slice(0, 120);
+		if (!name) return answer({ problem: t('name_dcd1d5') }, 400);
+		const personId = action === 'add_roster_referee' ? String(form.get('id') ?? '') : randomId();
+		if (!UUID.test(personId)) return answer({ problem: t('not_found_e3ebaa') }, 400);
+		const found = roster.find((person) => person.id === personId);
+		if (found) return answer({ done: 'refereed', id: found.id });
+		const person = {
+			id: personId,
+			name,
+			club: String(form.get('club') ?? '')
+				.trim()
+				.slice(0, 100)
+		};
+		change(competition.id, (one) => ({ ...one, roster: [...roster, person] }));
+		return answer({ done: 'refereed', id: person.id });
+	}
+	if (action === 'unreferee') {
+		change(competition.id, (one) => ({
+			...one,
+			roster: roster.filter((person) => person.id !== form.get('account'))
+		}));
+		return answer({ done: 'removed' });
+	}
 	if (action === 'add') {
 		const file = form.get('results');
 		if (file instanceof File && file.size > 0) return answer({ problem: t('sign_in_needed') }, 400);
@@ -448,17 +498,55 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		indexedDB.deleteDatabase(`competition-${competition.id}`);
 		return answer({ gone: true });
 	}
-	// Publishing, organisers, referees: each is other people, through fency.events.
+	// Publishing and invitations: each is other people, through fency.events.
 	return answer({ problem: t('sign_in_needed') }, 400);
 }
 
 /** Whether anything is kept here, waiting for an account to take it. */
 export const hasLocal = () => competitions().length > 0 || localVenues().length > 0;
 
+// Backups and older on-device stores can contain repeated IDs or IDs from a
+// different system. Preserve the latter in the log and give each one a stable
+// token for retrying the server claim. Distinct namesakes stay distinct.
+function readRoster(raw: Record<string, unknown>[]): LocalOfficial[] {
+	const seen = new Set<string>();
+	const people: LocalOfficial[] = [];
+	for (const row of raw) {
+		if (!row) continue;
+		const { id, name, desk, email, transferId } = row;
+		if (
+			desk ||
+			(email && (typeof email !== 'string' || !email.endsWith('@fie-xml.invalid'))) ||
+			typeof id !== 'string' ||
+			!id ||
+			seen.has(id) ||
+			typeof name !== 'string' ||
+			!name.trim()
+		)
+			continue;
+		seen.add(id);
+		const person: LocalOfficial = {
+			id,
+			name: name.trim().slice(0, 120),
+			club: typeof row.club === 'string' ? row.club.trim().slice(0, 100) : ''
+		};
+		if (!UUID.test(id))
+			person.transferId =
+				typeof transferId === 'string' && UUID.test(transferId) ? transferId : randomId();
+		for (const key of ['nation', 'licence', 'category', 'weapons'] as const) {
+			const value = row[key];
+			if (typeof value === 'string') person[key] = value.trim().slice(0, 40);
+		}
+		people.push(person);
+	}
+	return people;
+}
+
 /** Registers or updates a competition + events locally (used when restoring a .fency backup offline). */
 export function upsertLocalCompetition(
 	competition: Record<string, unknown>,
-	rawEvents: Record<string, unknown>[]
+	rawEvents: Record<string, unknown>[],
+	rawRoster: Record<string, unknown>[] = []
 ): void {
 	const id = typeof competition.id === 'string' ? competition.id : '';
 	if (!id) return;
@@ -495,6 +583,7 @@ export function upsertLocalCompetition(
 		country: typeof competition.country === 'string' ? competition.country : null,
 		published: Boolean(competition.published),
 		test: Boolean(competition.test),
+		roster: readRoster(rawRoster),
 		events
 	};
 	const existing = competitions();
@@ -536,10 +625,64 @@ export async function claimLocal(
 			body.set('scope', competition.scope ?? 'tournament');
 			body.set('days', days(competition));
 			body.set('events', JSON.stringify(events));
+			const roster = readRoster(competition.roster ?? []);
+			if (roster.some((person) => person.transferId))
+				change(competition.id, (one) => ({ ...one, roster }));
 			body.set('pistes', pistesAt(competition.venue).join('\n'));
-			const response = await post('/competitions', body).catch(() => null);
-			if (!response?.ok) return;
-			await (await open(`competition-${competition.id}`)).rename(`${LOCAL}.`, `${account}.`);
+			const store = await open(`competition-${competition.id}`);
+			const ids = new Map<string, string>();
+			// Claim the competition before sending further batches. Even when the server
+			// is older or a later batch fails, the score log can already sync. Replaying
+			// the batches is safe and recovers every ID before we rewrite assignments.
+			const batchSize = 500;
+			const claimBatch = async (offset: number) => {
+				const batch = roster.slice(offset, offset + batchSize);
+				if (batch.length)
+					body.set(
+						'roster',
+						JSON.stringify(
+							batch.map(({ transferId, id, ...person }) => ({ ...person, id: transferId ?? id }))
+						)
+					);
+				const response = await post('/competitions', body).catch(() => null);
+				if (!response?.ok) return false;
+				if (!offset) await store.rename(`${LOCAL}.`, `${account}.`);
+				if (!batch.length) return true;
+				const result = await response.json();
+				for (const person of batch) {
+					const serverId = result?.refereeIds?.[person.transferId ?? person.id];
+					if (typeof serverId !== 'string' || !serverId) return false;
+					ids.set(person.id, serverId);
+				}
+				return true;
+			};
+			if (!(await claimBatch(0))) return;
+			for (let offset = batchSize; offset < roster.length; offset += batchSize) {
+				// oxlint-disable-next-line no-await-in-loop -- Bound requests and stop at the first failed batch.
+				if (!(await claimBatch(offset))) return;
+			}
+			if (roster.length) {
+				const log = new Log(account + '.' + randomId().slice(0, 8), await store.all());
+				const writes = [];
+				for (const [key, entries] of log.read()) {
+					if (!key.includes('/where/') && !key.includes('/dispatch/')) continue;
+					for (const { id, value, at } of entries) {
+						if (!value) continue;
+						const original = JSON.stringify(value);
+						const mapped = JSON.stringify(value, (field, v) => {
+							if (field === 'official' && typeof v === 'string') return ids.get(v) ?? v;
+							if (field === 'referees' && Array.isArray(v))
+								return v.map((ref) => ids.get(ref) ?? ref);
+							return v;
+						});
+						// Each rewrite supersedes its own branch only. A sign-in cannot
+						// decide between competing assignments made on different laptops.
+						if (original !== mapped)
+							writes.push({ ...log.write(key, JSON.parse(mapped), at), replaces: [id] });
+					}
+				}
+				if (writes.length) await store.add(writes);
+			}
 			change(competition.id, () => null);
 		})
 	);

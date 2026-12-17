@@ -1,0 +1,261 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { Autocomplete, Modal } from '@fency/design/ui';
+	import { randomId } from '@fency/rules/id';
+	import { refereeName } from '@fency/rules/referee-identity';
+	import { useI18n } from '../i18n/index.ts';
+	import { useOrganizer } from '../organizer.ts';
+	import { refereeClubs } from '../referee-clubs.svelte.ts';
+	import type { People, PickReferee } from './referee-roster.ts';
+	const organizer = useOrganizer();
+	const { t, path } = useI18n();
+	let {
+		competitionId,
+		country,
+		people,
+		settled,
+		inline = false
+	}: {
+		competitionId: string;
+		country?: string | null;
+		people: People;
+		settled: (retry: boolean) => Promise<unknown>;
+		inline?: boolean;
+	} = $props();
+	let opened = $state(false);
+	let pick = $state<PickReferee>();
+	let name = $state('');
+	let club = $state('');
+	let request: { id: string; name: string; club: string } | undefined;
+	let removing = $state('');
+	let problem = $state('');
+	let busy = $state(false);
+	let pending = $state<{ id: string; remove: boolean }>();
+	const editable = $derived(organizer.lan?.()?.mode !== 'client');
+	const existing = $derived(
+		people.filter((person) => refereeName(person.label) === refereeName(name))
+	);
+	const clubOptions = refereeClubs(
+		() => (editable && (inline || opened) ? country : null),
+		() => people.map((person) => person.club)
+	);
+	const uid = $props.id();
+	function reset() {
+		name = '';
+		club = '';
+		problem = '';
+		removing = '';
+		pending = undefined;
+		request = undefined;
+	}
+	export function show(initial: string, assign?: PickReferee) {
+		reset();
+		name = initial.slice(0, 120);
+		pick = assign;
+		opened = true;
+	}
+	function close() {
+		if (!busy) {
+			opened = false;
+			pick = undefined;
+			reset();
+		}
+	}
+	async function verify(retry: boolean) {
+		if (!pending || busy) return;
+		busy = true;
+		try {
+			await settled(retry);
+			await tick();
+			const person = people.find((one) => one.id === pending?.id);
+			if (
+				pending.remove
+					? !!person
+					: !person || person.label !== request?.name || person.club !== request.club
+			)
+				return;
+			if (pick && person) {
+				pick({ referee: person.label, official: person.id });
+				opened = false;
+				pick = undefined;
+			}
+			reset();
+		} finally {
+			busy = false;
+		}
+	}
+	async function save(body: FormData, remove = false) {
+		if (busy || pending || !editable) return;
+		busy = true;
+		problem = '';
+		if (!remove) {
+			// Only an unchanged retry may reuse a creation ID after a lost response.
+			if (!request || request.name !== name.trim() || request.club !== club.trim())
+				request = { id: randomId(), name: name.trim(), club: club.trim() };
+			body.set('id', request.id);
+		}
+		try {
+			const { ok, answer } = await organizer.api.competitions.action(
+				competitionId,
+				remove ? 'unreferee' : 'add_roster_referee',
+				body
+			);
+			const id = remove ? removing : answer.id;
+			if (!ok || !id) problem = answer.problem ?? t('this_laptop_couldnt_3f25c8');
+			else pending = { id, remove };
+		} catch {
+			problem = t('this_laptop_couldnt_3f25c8');
+		} finally {
+			busy = false;
+		}
+		await verify(false);
+	}
+</script>
+
+{#snippet content()}
+	{#if editable}
+		<p class="hint">{t('ref_scope')}</p>
+		{#if pending}
+			{#if !busy}<p role="alert">
+					{t('ref_refresh')}
+					<button type="button" class="link-button" onclick={() => verify(true)}
+						>{t('try_again_5b5ded')}</button
+					>
+				</p>{/if}
+		{:else}
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					if (name.trim()) void save(new FormData(e.currentTarget));
+				}}
+			>
+				<div>
+					<label for={uid + '-name'}>{t('name_dcd1d5')}</label>
+					<input
+						id={uid + '-name'}
+						name="name"
+						bind:value={name}
+						required
+						maxlength="120"
+						disabled={busy}
+					/>
+				</div>
+				<div>
+					<label for={uid + '-club'}>{t('their_club_d84038')}</label>
+					<Autocomplete
+						id={uid + '-club'}
+						name="club"
+						bind:value={club}
+						maxlength={100}
+						options={clubOptions()}
+						disabled={busy}
+					/>
+				</div>
+				{#if existing.length}<div class="hint" role="status">
+						{t('ref_same')}
+						{#each existing as person (person.id)}
+							<div>
+								{[person.label, person.club, person.nation, person.licence]
+									.filter(Boolean)
+									.join(' · ')}
+							</div>
+						{/each}
+					</div>{/if}
+				<button class="button" disabled={busy || !name.trim()}
+					>{pick ? t('ref_add_assign') : t('add_this_referee_ecd05d')}</button
+				>
+			</form>
+		{/if}
+		{#if problem}<p role="alert">{problem}</p>{/if}
+	{/if}
+	{#if !pick}
+		{#if !inline && organizer.account()}<a
+				href={path('/competitions/' + competitionId) + '#referees'}>{t('comp_tab_staff')} →</a
+			>{/if}
+		{#each people as person (person.id)}
+			{@const identity = [person.label, person.club, person.nation, person.licence]
+				.filter(Boolean)
+				.join(' · ')}
+			<div class="person">
+				<strong>{person.label}</strong>
+				<span>{[person.club, person.nation, person.licence].filter(Boolean).join(' · ')}</span>
+				{#if editable && !organizer.account()}
+					<button
+						class="link-button"
+						aria-label={removing === person.id
+							? t('yes_remove_it_1ca134') + ' · ' + identity
+							: t('remove_value1_0ab4d0', { value1: identity })}
+						disabled={busy || !!pending}
+						type="button"
+						onclick={() => {
+							if (removing !== person.id) {
+								removing = person.id;
+								return;
+							}
+							const body = new FormData();
+							body.set('account', person.id);
+							void save(body, true);
+						}}>{removing === person.id ? t('yes_remove_it_1ca134') : t('remove_c3812f')}</button
+					>
+				{/if}
+			</div>
+		{/each}
+	{/if}
+{/snippet}
+{#if inline}
+	<section class="work-section" id="referees">
+		<h2 class="work-title">{t('referees_dde5e7')} ({people.length})</h2>
+		{@render content()}
+	</section>
+{:else if opened}
+	<Modal
+		title={pick ? t('add_this_referee_ecd05d') : t('referees_dde5e7')}
+		closeLabel={t('derive_close')}
+		onclose={close}
+		maxWidth="32rem"
+		hideOnPrint
+	>
+		{@render content()}
+	</Modal>
+{/if}
+
+<style>
+	form,
+	form > div {
+		display: grid;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+	form {
+		gap: var(--space-2);
+		margin-block: var(--space-2);
+	}
+	form button {
+		justify-self: start;
+	}
+	.work-section form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+	}
+	.work-section form > div {
+		flex: 1 1 13rem;
+	}
+	.work-section form > .hint {
+		flex-basis: 100%;
+		order: 1;
+	}
+	.person {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto);
+		align-items: center;
+		gap: var(--space-2);
+		padding-block: var(--space-2);
+		border-bottom: 1px solid var(--rule);
+		overflow-wrap: anywhere;
+	}
+	.person span {
+		margin-inline-end: auto;
+		color: var(--ink-soft);
+	}
+</style>

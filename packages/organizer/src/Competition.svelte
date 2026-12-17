@@ -15,6 +15,7 @@
 	import { keepCompetitionTab, revealAddEvent } from './competition-tab.ts';
 	import CompetitionSettings from './CompetitionSettings.svelte';
 	import StaffHandoff from './StaffHandoff.svelte';
+	import RefereeRoster from './event/RefereeRoster.svelte';
 	import CompetitionStaff from './CompetitionStaff.svelte';
 	import CompetitionTimetable from './CompetitionTimetable.svelte';
 	import CompetitionVenue from './CompetitionVenue.svelte';
@@ -292,7 +293,22 @@
 				dateLine={[dates(competition), competition.venue].filter(Boolean).join(' · ')}
 				onOpenEntries={() => ctrl.openTab('entries')}
 			/>
-		{:else if ctrl.tab === 'staff' && ctrl.signedIn}
+		{:else if ctrl.tab === 'staff' && (!ctrl.signedIn || organizer.lan?.()?.mode === 'client')}
+			<RefereeRoster
+				inline
+				competitionId={id}
+				country={competition.country}
+				settled={ctrl.rosterReady}
+				people={ctrl.data.referees
+					.filter((person) => !person.desk && person.name)
+					.map((person) => ({
+						...person,
+						label: person.name,
+						club: person.club ?? '',
+						here: true
+					}))}
+			/>
+		{:else if ctrl.tab === 'staff'}
 			<StaffHandoff data={ctrl.data} session={ctrl.session} {join} />
 			<CompetitionStaff
 				{competition}

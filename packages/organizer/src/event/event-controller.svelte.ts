@@ -1,3 +1,4 @@
+import { refereeIndex } from '@fency/rules/referee-identity';
 import type { ChangeLine } from '@fency/design/ui';
 // Reactive projections and typed event commands for EventPage.
 import {
@@ -229,10 +230,8 @@ export function createEventController(
 		}
 		return write(sets);
 	}
-	const official = (where: Where): Where => ({
-		...where,
-		official: data.referees.find((referee) => referee.label === where.referee)?.id ?? ''
-	});
+	const directory = $derived(refereeIndex(working));
+	const official = (where: Where): Where => ({ ...where, official: directory.idOf(where) ?? '' });
 	const poolPistes = (stage: PoolStage): 1 | 2 =>
 		pistesPerPool[stage.ordinal] ?? (stage.spec.wheelchair || seated ? 2 : 1);
 	const split = (count: number, round: number) => splitPoolSizes(count, round, chosen);

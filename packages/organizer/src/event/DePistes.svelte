@@ -10,6 +10,7 @@
 	import { createDePistesController } from './de-pistes.svelte.ts';
 	import { crewReview } from '@fency/rules/referee-draw';
 	import DeAutoBar from './DeAutoBar.svelte';
+	import RefereeField from './RefereeField.svelte';
 	import DeRefPicker from './DeRefPicker.svelte';
 	import DeSchedule, { type EventRef } from './DeSchedule.svelte';
 
@@ -162,19 +163,16 @@
 								placeholder={t('piste_15e643')}
 								oninput={(e) => ctrl.setPodOverride(row.key, { piste: e.currentTarget.value })}
 							/>
-							{#if rowRefChoices.length}
-								<select
-									aria-label={t('de_pod_referee_aria', { value1: label })}
-									value={row.official}
-									onchange={(e) =>
-										ctrl.setPodOverride(row.key, { official: e.currentTarget.value })}
-								>
-									<option value="">{t('de_pod_referee_any')}</option>
-									{#each rowRefChoices as ref (ref.id)}
-										<option value={ref.id}>{ref.label}</option>
-									{/each}
-								</select>
-							{/if}
+							<RefereeField
+								label={t('de_pod_referee_aria', { value1: label })}
+								name={rowRefChoices.find((ref) => ref.id === row.official)?.label ?? ''}
+								officialId={row.official}
+								eligible={rowRefChoices}
+								onpick={({ official }) => {
+									if (official && !ctrl.selectedRefSet.has(official)) ctrl.toggleRef(official);
+									ctrl.setPodOverride(row.key, { official });
+								}}
+							/>
 						</div>
 					</div>
 				{/each}
@@ -414,7 +412,7 @@
 		justify-content: flex-end;
 		min-width: 0;
 	}
-	.pod-inputs select {
+	.pod-inputs :global(.ac-wrap) {
 		width: auto;
 		max-width: 100%;
 		min-width: 0;

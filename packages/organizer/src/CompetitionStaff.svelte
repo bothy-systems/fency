@@ -8,7 +8,7 @@
 	import { meant, type EventFormat, type Gender, type Weapon } from '@fency/rules/events';
 	import type { State } from '@fency/rules/kept';
 	import { parseWeapons } from '@fency/rules/referee-draw';
-	import { mergeClubOptions, nationAutocompleteOptions } from './autocomplete.ts';
+	import { nationAutocompleteOptions } from './autocomplete.ts';
 	import { useOrganizer, type Competition, type CompetitionPerson } from './organizer.ts';
 	import RefereeFieFields from './RefereeFieFields.svelte';
 	import RefereeImport from './RefereeImport.svelte';
@@ -41,36 +41,10 @@
 	} = $props();
 
 	const organizer = useOrganizer();
-	let countryClubs = $state<string[]>([]);
-	let fetchedCountry = '';
-	$effect(() => {
-		const code = (competition.country ?? '').trim().toUpperCase();
-		if (!code) {
-			fetchedCountry = '';
-			countryClubs = [];
-			return;
-		}
-		if (code === fetchedCountry) return;
-		fetchedCountry = '';
-		countryClubs = [];
-		let cancelled = false;
-		void organizer.api.lookup
-			.clubs(code)
-			.then((clubs) => {
-				if (cancelled || clubs === null) return;
-				fetchedCountry = code;
-				countryClubs = clubs;
-			})
-			.catch(() => {});
-		return () => {
-			cancelled = true;
-		};
-	});
-	const clubOptions = $derived(
-		mergeClubOptions(
-			referees.map((r) => r.club),
-			countryClubs
-		)
+	import { refereeClubs } from './referee-clubs.svelte.ts';
+	const clubOptions = refereeClubs(
+		() => competition.country,
+		() => referees.map((person) => person.club)
 	);
 	const nationOptions = $derived(
 		nationAutocompleteOptions({
@@ -216,7 +190,7 @@
 											name="club"
 											maxlength={100}
 											defaultValue={referee.club ?? ''}
-											options={clubOptions}
+											options={clubOptions()}
 										/>
 									</div>
 									<RefereeFieFields
@@ -256,7 +230,6 @@
 									{#if weaponSummary}<span class="pill">{weaponSummary}</span>{/if}
 									{#if referee.licence}<span class="licence">{referee.licence}</span>{/if}
 									{#if referee.desk}<span class="pill desk">{t('desk_marker')}</span>{/if}
-									{#if importedOnly}<span class="pill muted">{t('referee_roster_only')}</span>{/if}
 								</div>
 								{#if !importedOnly}{@render slip(referee)}{/if}
 							</div>
@@ -313,7 +286,7 @@
 						name="club"
 						maxlength={100}
 						ariaDescribedby="referee-club-hint"
-						options={clubOptions}
+						options={clubOptions()}
 					/>
 				</div>
 				<button class="button quiet">{t('add_this_referee_ecd05d')}</button>
@@ -440,11 +413,6 @@
 	.pill.desk {
 		background: var(--surface);
 		color: var(--ink-soft);
-	}
-	.pill.muted {
-		border: 1px dashed var(--control-border);
-		color: var(--ink-soft);
-		font-weight: 500;
 	}
 	.licence {
 		font-family: var(--font-mono);

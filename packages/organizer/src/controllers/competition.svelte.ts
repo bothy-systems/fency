@@ -64,7 +64,13 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 			: showEntriesPreview
 				? [{ id: 'entries' as const, label: t('entries_settings_heading') }]
 				: []),
-		...(signedIn ? [{ id: 'staff' as const, label: t('comp_tab_staff') }] : []),
+		{
+			id: 'staff',
+			label:
+				signedIn && organizer.lan?.()?.mode !== 'client'
+					? t('comp_tab_staff')
+					: t('referees_dde5e7')
+		},
 		{ id: 'venue', label: t('comp_tab_venue') },
 		{ id: 'settings', label: t('comp_tab_settings') }
 	]);
@@ -213,6 +219,8 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		get data() {
 			return competitionResource.data;
 		},
+		rosterReady: (reload: boolean) =>
+			reload ? competitionResource.refresh() : competitionResource.settled(),
 		get failed() {
 			return competitionResource.failed;
 		},

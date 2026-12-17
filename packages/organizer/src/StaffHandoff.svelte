@@ -138,7 +138,7 @@
 				<div class="rows" class:remote={!host}>
 					{#each assignments as a (a.d.event.id + '/' + a.d.tab + '/' + a.d.key)}
 						<a href={href(a.d)}>{duty(a.d)}</a><strong>{a.name || '–'}</strong>
-						{#if host}<span>{a.ref ? last(a.seen) : ''}</span>
+						{#if host}<span>{a.ref && host.refereeCodes[a.ref.id] ? last(a.seen) : ''}</span>
 							<span
 								>{#if a.ref && host?.refereeCodes[a.ref.id]}<button
 										class="link-button"

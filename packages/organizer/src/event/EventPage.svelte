@@ -40,7 +40,19 @@
 	import type { Place } from './give.ts';
 	import { keepTab, revealSlot } from './tab.ts';
 
-	let { data }: { data: EventData } = $props();
+	let {
+		data,
+		settled
+	}: { data: EventData; settled: (retry: boolean) => Promise<EventData | undefined> } = $props();
+	import RefereeRoster from './RefereeRoster.svelte';
+	import { setRoster } from './referee-roster.ts';
+	let refereeRoster = $state<RefereeRoster>();
+	setRoster({
+		get people() {
+			return ctrl.working;
+		},
+		open: (...args) => refereeRoster?.show(...args)
+	});
 	const organizer = useOrganizer();
 	const competitionId = $derived(data.competition.id);
 	const visibilityUrl = $derived(
@@ -570,6 +582,13 @@
 		</section>
 	{/if}
 
+	<RefereeRoster
+		country={data.competition.country}
+		{settled}
+		bind:this={refereeRoster}
+		{competitionId}
+		people={ctrl.working}
+	/>
 	<datalist id="referees">
 		{#each ctrl.working as referee (referee.id)}<option value={referee.label}></option>{/each}
 	</datalist>

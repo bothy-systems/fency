@@ -5,6 +5,7 @@ import {
 	printed,
 	tableauBouts,
 	type Card,
+	type Where,
 	type EventStage,
 	type Fencer,
 	type pools,
@@ -18,6 +19,7 @@ import {
 	parseClassification,
 	usfaEventCode
 } from './usfa.ts';
+import { refereeIndex } from './referee-identity.ts';
 import type { RefereeUsageRow } from './referee-draw.ts';
 
 type Pools = NonNullable<ReturnType<typeof pools>>;
@@ -177,6 +179,7 @@ const status = (out: string, started: boolean) => (out === 'excluded' ? 'E' : st
 type Phase = { kind: 'pools'; drawn: Pools } | { kind: 'de'; table: Tableau };
 
 export type ExportReferee = {
+	id?: string;
 	label: string;
 	nation?: string;
 	club?: string;
@@ -206,11 +209,13 @@ export function poolQualifiers(drawn: Pools, next: Phase | undefined) {
 	return through;
 }
 
+type Appointment = Pick<Where, 'referee' | 'official'>;
 function collectIndividualData(
 	rounds: Pools[],
 	table: Tableau | null,
 	results: Standings,
-	allStages?: EventStage[]
+	allStages?: EventStage[],
+	refereeDetails: ExportReferee[] = []
 ) {
 	const phases: Phase[] = allStages
 		? allStages.flatMap((stage): Phase[] =>
@@ -264,24 +269,29 @@ function collectIndividualData(
 		}
 	}
 	for (const row of results.unplaced) if (row.note === 'Excluded') left.set(row.fencer.id, 'E');
-	const referees = [
-		...new Set(
-			phases
-				.flatMap((phase) =>
-					phase.kind === 'pools'
-						? phase.drawn.pools.flatMap(({ where, second }) => [
-								printed(where.referee),
-								...(second ? [printed(second.where.referee)] : [])
-							])
-						: tableauBouts(phase.table).flatMap(({ where }) => [
-								printed(where.referee),
-								...(where.assistants ?? []).map((a) => printed(a.referee))
-							])
-				)
-				.filter(Boolean)
-		)
-	];
-	return { phases, everyone, left, referees };
+	const directory = refereeIndex(refereeDetails);
+	const referees = new Map<string, { number: number; name: string; info?: ExportReferee }>();
+	const add = (person: Appointment) => {
+		const name = printed(person.referee);
+		const key = directory.keyOf(person);
+		if (name && !referees.has(key))
+			referees.set(key, { number: referees.size + 1, name, info: directory.resolve(person) });
+	};
+	for (const phase of phases) {
+		if (phase.kind === 'pools') {
+			for (const { where, second } of phase.drawn.pools) {
+				add(where);
+				if (second) add(second.where);
+			}
+		} else {
+			for (const { where } of tableauBouts(phase.table)) {
+				add(where);
+				for (const assistant of where.assistants ?? []) add(assistant);
+			}
+		}
+	}
+	const numberOf = (person: Appointment) => referees.get(directory.keyOf(person))?.number;
+	return { phases, everyone, left, referees: [...referees.values()], numberOf };
 }
 
 /** The whole event as the FIE's XML: its fencers, referees, pools and tableaux, bout by bout. */
@@ -293,25 +303,25 @@ export function fieXml(
 	allStages?: EventStage[],
 	refereeDetails?: ExportReferee[]
 ) {
-	const { phases, everyone, left, referees } = collectIndividualData(
+	const { phases, everyone, left, referees, numberOf } = collectIndividualData(
 		rounds,
 		table,
 		results,
-		allStages
+		allStages,
+		refereeDetails
 	);
 	const within = withinPool;
 	const participantsOf = phaseParticipants;
 	// The file's own numbers for fencers and referees: ours are too long for other software.
 	const ref = new Map(everyone.map((fencer, index) => [fencer.id, index + 1]));
 	const final = new Map(results.places.map(({ place, fencer }) => [fencer.id, place]));
-	const referee = (typed: string, role: 'P' | 'V' | 'A' = 'P', name = printed(typed)) =>
-		name ? [element('Arbitre', { REF: referees.indexOf(name) + 1, Role: role })] : [];
-	const matchReferees = (where: {
-		referee: string;
-		assistants?: { role: 'V' | 'A'; referee: string }[];
-	}) => [
-		...referee(where.referee, 'P'),
-		...(where.assistants ?? []).flatMap((a) => referee(a.referee, a.role))
+	const referee = (person: Appointment, role: 'P' | 'A' | 'V' = 'P') => {
+		const number = numberOf(person);
+		return number ? [element('Arbitre', { REF: number, Role: role })] : [];
+	};
+	const matchReferees = (where: Where) => [
+		...referee(where),
+		...(where.assistants ?? []).flatMap((a) => referee(a, a.role))
 	];
 	const poolTotal = phases.filter((phase) => phase.kind === 'pools').length;
 	const deTotal = phases.filter((phase) => phase.kind === 'de').length;
@@ -353,9 +363,9 @@ export function fieXml(
 				...drawn.pools.map((pool, poolIndex) => {
 					const pistes = [pool.where.piste, pool.second?.where.piste].filter(Boolean).join(', ');
 					const secondRef =
-						pool.second && printed(pool.second.where.referee) !== printed(pool.where.referee)
-							? pool.second.where.referee
-							: '';
+						pool.second && numberOf(pool.second.where) !== numberOf(pool.where)
+							? referee(pool.second.where)
+							: [];
 					return element(
 						'Poule',
 						{
@@ -377,8 +387,8 @@ export function fieXml(
 									RangPoule: line?.place
 								});
 							}),
-							...referee(pool.where.referee),
-							...referee(secondRef),
+							...referee(pool.where),
+							...secondRef,
 							...pool.bouts.map((bout, number) => {
 								const at = bout.piste === 2 && pool.second ? pool.second.where : pool.where;
 								return element(
@@ -390,7 +400,7 @@ export function fieXml(
 										Heure: at.time
 									},
 									[
-										...referee(at.referee),
+										...referee(at),
 										...(['right', 'left'] as const).map((side, hits) =>
 											element('Tireur', {
 												REF: ref.get(bout[side].id),
@@ -615,12 +625,9 @@ export function fieXml(
 				element(
 					'Arbitres',
 					{},
-					referees.map((name, index) => {
-						const info = refereeDetails?.find(
-							(r) => printed(r.label).trim().toLowerCase() === name.trim().toLowerCase()
-						);
+					referees.map(({ number, name, info }) => {
 						return element('Arbitre', {
-							ID: index + 1,
+							ID: number,
 							...named(names(name)),
 							Nation: info?.nation?.toUpperCase(),
 							Club: info?.club,
@@ -1365,7 +1372,12 @@ export function askFredFrd(
 				Source: 'Fency',
 				xmlns: 'http://www.askfred.net'
 			},
-			[tournamentNode, clubDb, fencerDb, ...renderFrdRefereeDatabase(referees)]
+			[
+				tournamentNode,
+				clubDb,
+				fencerDb,
+				...renderFrdRefereeDatabase(referees.map((ref) => ref.name))
+			]
 		) +
 		'\n'
 	);
@@ -1712,21 +1724,15 @@ export function usfaResultsXml(
 		refs.map((r, i) => ({ ...r, id: String(i) })),
 		'USA'
 	);
-	const refereeLookup = new Map<string, ExportReferee>();
-	for (const [i, ref] of refs.entries()) {
-		const key = printed(ref.label).toLowerCase();
-		refereeLookup.set(key, {
-			...ref,
-			licence: refereeLookup.has(key) ? '' : (refIds.get(String(i)) ?? '')
-		});
-	}
+	const directory = refereeIndex(
+		refs.map((ref, i) => ({ ...ref, licence: refIds.get(String(i)) ?? '' }))
+	);
 	const usedReferees = new Map<string, { label: string; memberNum: string }>();
-
-	const resolveBoutReferee = (raw: string, tag: string): string | null => {
-		const label = printed(raw);
+	const resolveBoutReferee = (person: Appointment, tag: string): string | null => {
+		const label = printed(person.referee);
 		if (!label) return null;
-		const key = label.toLowerCase();
-		const info = refereeLookup.get(key);
+		const key = directory.keyOf(person);
+		const info = directory.resolve(person);
 		const valid = info?.licence;
 		if (!valid) {
 			const missingKey = `referee:${key}`;
@@ -1844,13 +1850,13 @@ export function usfaResultsXml(
 				});
 			};
 
-			const refNames = [
-				printed(bout.where.referee),
-				...(bout.where.assistants ?? []).map((a) => printed(a.referee))
-			].filter(Boolean);
-			const uniqueRefs = [...new Set(refNames)].slice(0, 4);
-			const refNodes = uniqueRefs
-				.map((name, idx) => resolveBoutReferee(name, `Referee${idx + 1}`))
+			const crew = [bout.where, ...(bout.where.assistants ?? [])].filter((person) =>
+				printed(person.referee)
+			);
+			const uniqueRefs = new Map(crew.map((person) => [directory.keyOf(person), person]));
+			const refNodes = [...uniqueRefs.values()]
+				.slice(0, 4)
+				.map((person, idx) => resolveBoutReferee(person, `Referee${idx + 1}`))
 				.filter((node): node is string => node !== null);
 
 			return usfaElement('Bout', { BoutNum: String(boutNum) }, [
@@ -1889,13 +1895,11 @@ export function usfaResultsXml(
 						});
 						return [usfaElement('Bout', {}, [c1, c2])];
 					});
-					const ref1Name = printed(pool.where.referee);
-					const ref2Raw = pool.second ? printed(pool.second.where.referee) : '';
-					const ref2Name =
-						ref2Raw && ref2Raw.toLowerCase() !== ref1Name.toLowerCase() ? ref2Raw : '';
 					const poolRefNodes = [
-						resolveBoutReferee(ref1Name, 'Referee1'),
-						resolveBoutReferee(ref2Name, 'Referee2')
+						resolveBoutReferee(pool.where, 'Referee1'),
+						pool.second && directory.keyOf(pool.second.where) !== directory.keyOf(pool.where)
+							? resolveBoutReferee(pool.second.where, 'Referee2')
+							: null
 					].filter((node): node is string => node !== null);
 
 					return usfaElement('Pool', { PoolNum: poolIndex + 1 }, [

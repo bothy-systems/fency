@@ -10,6 +10,8 @@
 		detail?: string;
 		keywords?: readonly string[];
 		group?: string;
+		id?: string;
+		action?: () => void;
 	};
 
 	let {
@@ -18,6 +20,9 @@
 		defaultValue,
 		value = $bindable(),
 		options = [],
+		actions = [],
+		oncommit,
+		oncancel,
 		placeholder,
 		required = false,
 		disabled = false,
@@ -31,6 +36,7 @@
 		class: className = '',
 		inputClass = '',
 		ariaLabel,
+		listLabel,
 		ariaLabelledby,
 		ariaDescribedby,
 		ariaInvalid,
@@ -47,6 +53,9 @@
 		defaultValue?: string;
 		value?: string;
 		options?: readonly AutocompleteOption[];
+		actions?: readonly AutocompleteOption[];
+		oncommit?: (value: string, suggestions: readonly AutocompleteOption[], enter: boolean) => void;
+		oncancel?: () => void;
 		placeholder?: string;
 		required?: boolean;
 		disabled?: boolean;
@@ -60,6 +69,7 @@
 		class?: string;
 		inputClass?: string;
 		ariaLabel?: string;
+		listLabel?: string;
 		ariaLabelledby?: string;
 		ariaDescribedby?: string;
 		ariaInvalid?: boolean | 'true' | 'false';
@@ -100,7 +110,7 @@
 		if (value !== undefined) value = next;
 	};
 
-	const matches = $derived.by(() => {
+	const filtered = $derived.by(() => {
 		if (!options.length) return [] as AutocompleteOption[];
 		const needle = fold(current);
 		if (needle.length < minChars) return [] as AutocompleteOption[];
@@ -138,12 +148,13 @@
 		return scored.slice(0, limit).map((one) => one.option);
 	});
 
+	const matches = $derived([...filtered, ...actions]);
 	const groupedMatches = $derived.by(() => {
 		const groups: {
 			name: string | null;
 			items: { option: AutocompleteOption; index: number }[];
 		}[] = [];
-		for (const [index, option] of matches.entries()) {
+		for (const [index, option] of filtered.entries()) {
 			const groupName = option.group ?? null;
 			const last = groups.at(-1);
 			if (last && last.name === groupName) {
@@ -207,6 +218,7 @@
 			queueMicrotask(() => {
 				const fallback = defaultValue ?? inputEl?.defaultValue ?? '';
 				if (inputEl && defaultValue !== undefined) inputEl.value = fallback;
+				pending = false;
 				setText(fallback);
 				open = false;
 				activeIndex = -1;
@@ -222,15 +234,28 @@
 		item?.scrollIntoView({ block: 'nearest' });
 	});
 
+	// Enter, native change and blur can all fire for the same edit.
+	let pending = false;
+	function commit(enter = false) {
+		if (!pending) return;
+		pending = false;
+		oncommit?.(current, filtered, enter);
+	}
 	function select(option: AutocompleteOption) {
-		setText(option.value);
+		pending = false;
 		open = false;
 		activeIndex = -1;
+		if (option.action) {
+			option.action();
+			return;
+		}
+		setText(option.value);
 		oninput?.(option.value);
 		onselect?.(option);
 	}
 
 	function handleInput(event: Event & { currentTarget: HTMLInputElement }) {
+		pending = true;
 		const next = event.currentTarget.value;
 		setText(next);
 		open = true;
@@ -239,12 +264,17 @@
 	}
 
 	function handleFocus() {
-		if (!disabled && options.length > 0 && fold(current).length >= minChars) {
+		if (
+			!disabled &&
+			(options.length > 0 || actions.length > 0) &&
+			fold(current).length >= minChars
+		) {
 			open = true;
 		}
 	}
 
 	function handleBlur() {
+		commit();
 		open = false;
 		activeIndex = -1;
 	}
@@ -278,12 +308,18 @@
 				event.preventDefault();
 				select(picked);
 			} else {
+				if (oncommit) {
+					event.preventDefault();
+					commit(true);
+				}
 				open = false;
 				activeIndex = -1;
 			}
 			return;
 		}
 		if (event.key === 'Escape') {
+			pending = false;
+			oncancel?.();
 			if (showList) {
 				event.preventDefault();
 				event.stopPropagation();
@@ -310,6 +346,7 @@
 		data-ac-index={index}
 		aria-selected={index === activeIndex}
 		class="ac-option"
+		class:command={!!option.action}
 		class:active={index === activeIndex}
 		onmousedown={(event) => {
 			event.preventDefault();
@@ -363,7 +400,9 @@
 		aria-invalid={ariaInvalid}
 		oninput={handleInput}
 		onfocus={handleFocus}
+		onclick={actions.length ? handleFocus : undefined}
 		onblur={handleBlur}
+		onchange={oncommit ? () => commit() : undefined}
 		onkeydown={handleKeydown}
 	/>
 	{#if showList}
@@ -372,24 +411,34 @@
 			id={listboxId}
 			role="listbox"
 			class="ac-list"
+			class:with-actions={actions.length > 0}
 			style={listStyle}
-			aria-label={ariaLabel ? `${ariaLabel} suggestions` : undefined}
+			aria-label={listLabel ?? (ariaLabel ? `${ariaLabel} suggestions` : undefined)}
 		>
-			{#each groupedMatches as group, groupIndex (`${groupIndex}\0${group.name ?? ''}`)}
-				{#if group.name}
-					{@const groupLabelId = `${listboxId}-group-${groupIndex}`}
-					<span class="ac-group-wrap" role="group" aria-labelledby={groupLabelId}>
-						<span id={groupLabelId} class="ac-group" role="presentation">{group.name}</span>
+			<span class="ac-results">
+				{#each groupedMatches as group, groupIndex (`${groupIndex}\0${group.name ?? ''}`)}
+					{#if group.name}
+						{@const groupLabelId = `${listboxId}-group-${groupIndex}`}
+						<span class="ac-group-wrap" role="group" aria-labelledby={groupLabelId}>
+							<span id={groupLabelId} class="ac-group" role="presentation">{group.name}</span>
+							{#each group.items as { option, index } (`${index}\0${option.value}\0${option.detail ?? ''}`)}
+								{@render optionRow(option, index)}
+							{/each}
+						</span>
+					{:else}
 						{#each group.items as { option, index } (`${index}\0${option.value}\0${option.detail ?? ''}`)}
 							{@render optionRow(option, index)}
 						{/each}
-					</span>
-				{:else}
-					{#each group.items as { option, index } (`${index}\0${option.value}\0${option.detail ?? ''}`)}
-						{@render optionRow(option, index)}
+					{/if}
+				{/each}
+			</span>
+			{#if actions.length}
+				<span class="ac-actions">
+					{#each actions as option, index (option.value)}
+						{@render optionRow(option, filtered.length + index)}
 					{/each}
-				{/if}
-			{/each}
+				</span>
+			{/if}
 		</span>
 	{/if}
 </span>
@@ -450,6 +499,38 @@
 		color: var(--ink, #0b0c0c);
 		line-height: 1.35;
 	}
+	.ac-option.command {
+		color: var(--link);
+		font-weight: 600;
+	}
+	.ac-results {
+		display: contents;
+	}
+	.ac-list.with-actions {
+		display: flex;
+		flex-direction: column;
+	}
+	.with-actions .ac-results {
+		display: block;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.ac-actions {
+		flex: none;
+	}
+	.with-actions .ac-results .ac-option {
+		display: grid;
+		gap: 0.1rem;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.with-actions .ac-results :is(.ac-detail, .ac-label) {
+		max-width: none;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.ac-results:has(.ac-option) + .ac-actions {
+		border-top: 1px solid var(--rule);
+	}
 	.ac-option.active,
 	.ac-option:hover {
 		background: var(--hover, #e5e4e2);
@@ -471,6 +552,9 @@
 		white-space: nowrap;
 	}
 	.ac-detail {
+		max-width: 48%;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		flex-shrink: 0;
 		font-size: 0.82em;
 		color: var(--ink-soft, #505a5f);

@@ -68,7 +68,7 @@ export function createCompetitionsController(organizer: Provided) {
 				const store = await open(`competition-${archive.competitionId}`);
 				await store.add(archive.entries);
 			}
-			upsertLocalCompetition(archive.meta.competition, archive.meta.events);
+			upsertLocalCompetition(archive.meta.competition, archive.meta.events, archive.meta.referees);
 			pendingImport = null;
 			notifyChanged(organizer);
 			await organizer.goto(pagePath(`/competitions/${archive.competitionId}`));

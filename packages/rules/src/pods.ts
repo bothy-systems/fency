@@ -9,6 +9,7 @@ import {
 	type Where
 } from './competition.ts';
 import { keyOf, kindOf, readAs, type DispatchConfig, type State } from './kept.ts';
+import { refereeIndex, refereeName } from './referee-identity.ts';
 import { teamClubs, teamMembers, teams } from './team.ts';
 
 export type DrawnBout = DrawnTableau['tables'][number]['bouts'][number];
@@ -173,7 +174,7 @@ function onPiste(where: Where, piste: string, referee?: string, official?: strin
 	const next = { ...where, piste };
 	if (referee !== undefined) {
 		next.referee = referee.trim();
-		if (official) next.official = official;
+		if (official !== undefined) next.official = official;
 		else delete next.official;
 	}
 	return next;
@@ -181,14 +182,8 @@ function onPiste(where: Where, piste: string, referee?: string, official?: strin
 
 type Appointment = Pick<Where, 'official' | 'referee'>;
 
-const refereeName = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
-
 function refereeDirectory(refs: WorkingReferee[]) {
-	const ids = new Map(refs.map((r) => [r.id, r]));
-	const labels = new Map(refs.map((r) => [refereeName(r.label), r]));
-	const resolve = (person: Appointment) =>
-		(person.official ? ids.get(person.official) : undefined) ??
-		(person.referee.trim() ? labels.get(refereeName(person.referee)) : undefined);
+	const { idOf, resolve } = refereeIndex(refs);
 	function conflicts(where: Where, principal: Appointment) {
 		const ref = resolve(principal);
 		const nation = ref?.nation?.trim().toUpperCase();
@@ -204,7 +199,7 @@ function refereeDirectory(refs: WorkingReferee[]) {
 			return same || (!!nation && nation === other?.nation?.trim().toUpperCase());
 		});
 	}
-	const idOf = (person: Appointment) => person.official || resolve(person)?.id;
+
 	return { resolve, conflicts, idOf };
 }
 
@@ -539,7 +534,7 @@ export function fillPodReferees(
 	const crew = refereeDirectory(roster);
 	const fields = table ? principalFields(table) : undefined;
 	if (!workingRefs.length) return pods.map(() => '');
-	const { activeCount, openLoad } = refereeActivity(state, workingRefs);
+	const { activeCount, openLoad } = refereeActivity(state, roster);
 	const memberClubs = teamClubMap(state);
 	const used = new Set<string>();
 

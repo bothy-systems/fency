@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefereeField from './RefereeField.svelte';
 	// Piste, 4-referee crew (main, video, 2 assistants), branch-piste apply, and withdrawal controls
 	// for a single direct-elimination bout card.
 	import { useI18n } from '../i18n/index.ts';
@@ -34,15 +35,15 @@
 	const sides = ['top', 'bottom'] as const;
 	const other = (side: Side) => (side === 'top' ? 'bottom' : 'top');
 
-	const assistantName = (where: Where, role: 'V' | 'A', index = 0) =>
-		(where.assistants ?? []).filter((a) => a.role === role)[index]?.referee ?? '';
+	const assistant = (where: Where, role: 'V' | 'A', index = 0) =>
+		(where.assistants ?? []).filter((a) => a.role === role)[index];
 
-	function setAssistant(role: 'V' | 'A', index: number, raw: string) {
+	function setAssistant(role: 'V' | 'A', index: number, raw: string, official?: string) {
 		const name = raw.trim();
 		const others = (bout.where.assistants ?? []).filter((a) => a.role !== role);
 		const same = (bout.where.assistants ?? []).filter((a) => a.role === role);
 		const nextSame = [...same];
-		if (name) nextSame[index] = { role, referee: name };
+		if (name) nextSame[index] = { role, referee: name, official };
 		else nextSame.splice(index, 1);
 		const cleaned = [...others, ...nextSame.filter((a) => a && a.referee.trim())];
 		onwhere(bout, {
@@ -77,9 +78,9 @@
 			? `${other(bout.winner)} ${bout.out as Out}`
 			: ''
 	);
-	const showVideo = $derived(roundSize <= (videoFrom ?? 0) || !!assistantName(bout.where, 'V'));
+	const showVideo = $derived(roundSize <= (videoFrom ?? 0) || !!assistant(bout.where, 'V'));
 	const showJudges = $derived(
-		roundSize <= (judgesFrom ?? videoFrom ?? 0) || !!assistantName(bout.where, 'A')
+		roundSize <= (judgesFrom ?? videoFrom ?? 0) || !!assistant(bout.where, 'A')
 	);
 </script>
 
@@ -91,48 +92,50 @@
 		<span class="paper">{placed(bout.where, true)}</span>
 	</summary>
 	<div class="more">
-		{#each ['piste', 'referee'] as const as field (field)}
-			<label>
-				{field === 'piste' ? t('piste_15e643') : t('referee_24d350')}
-				<input
-					value={bout.where[field]}
-					maxlength="200"
-					list={field === 'referee' ? 'referees' : undefined}
-					onchange={(change) =>
-						onwhere(bout, {
-							...bout.where,
-							[field]: change.currentTarget.value.trim(),
-							...(field === 'referee' && { official: undefined })
-						})}
-				/>
-			</label>
-		{/each}
+		<label
+			>{t('piste_15e643')}
+			<input
+				value={bout.where.piste}
+				maxlength="200"
+				onchange={(change) =>
+					onwhere(bout, { ...bout.where, piste: change.currentTarget.value.trim() })}
+			/></label
+		>
+		<label
+			>{t('referee_24d350')}
+			<RefereeField
+				label={t('referee_24d350')}
+				officialId={bout.where.official}
+				name={bout.where.referee}
+				onpick={(person) => onwhere(bout, { ...bout.where, ...person })}
+			/></label
+		>
 		{#if showVideo}
 			<label>
 				{t('de_bout_video_label')}
-				<input
-					value={assistantName(bout.where, 'V', 0)}
-					maxlength="200"
-					list={'referees'}
-					onchange={(change) => setAssistant('V', 0, change.currentTarget.value)}
+				<RefereeField
+					label={t('de_bout_video_label')}
+					officialId={assistant(bout.where, 'V', 0)?.official}
+					name={assistant(bout.where, 'V', 0)?.referee ?? ''}
+					onpick={(person) => setAssistant('V', 0, person.referee, person.official)}
 				/>
 			</label>
 		{/if}{#if showJudges}<label
 				>{t('de_bout_assist_1_label')}
-				<input
-					value={assistantName(bout.where, 'A', 0)}
-					maxlength="200"
-					list={'referees'}
-					onchange={(change) => setAssistant('A', 0, change.currentTarget.value)}
+				<RefereeField
+					label={t('de_bout_assist_1_label')}
+					officialId={assistant(bout.where, 'A', 0)?.official}
+					name={assistant(bout.where, 'A', 0)?.referee ?? ''}
+					onpick={(person) => setAssistant('A', 0, person.referee, person.official)}
 				/>
 			</label>
 			<label>
 				{t('de_bout_assist_2_label')}
-				<input
-					value={assistantName(bout.where, 'A', 1)}
-					maxlength="200"
-					list={'referees'}
-					onchange={(change) => setAssistant('A', 1, change.currentTarget.value)}
+				<RefereeField
+					label={t('de_bout_assist_2_label')}
+					officialId={assistant(bout.where, 'A', 1)?.official}
+					name={assistant(bout.where, 'A', 1)?.referee ?? ''}
+					onpick={(person) => setAssistant('A', 1, person.referee, person.official)}
 				/>
 			</label>
 		{/if}
@@ -150,6 +153,8 @@
 				<select
 					value={lost}
 					onchange={(change) => {
+						// Finish any pending crew edit before a withdrawal replaces the bout.
+						change.currentTarget.focus({ preventScroll: true });
 						const choice = change.currentTarget.value;
 						change.currentTarget.value = lost;
 						onleft(bout, choice);
@@ -201,6 +206,7 @@
 		align-items: center;
 		gap: 0.4rem;
 	}
+	.more :global(.ac-wrap input),
 	.more input,
 	.more select {
 		min-width: 0;

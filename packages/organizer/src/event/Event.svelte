@@ -38,7 +38,10 @@
 >
 
 {#if resource.data?.event.id === event}
-	{#key resource.data.event.id}<EventPage data={resource.data} />{/key}
+	{#key resource.data.event.id}<EventPage
+			data={resource.data}
+			settled={(retry) => (retry ? resource.refresh() : resource.settled())}
+		/>{/key}
 {:else if resource.failed}
 	<Unreachable onretry={() => void resource.refresh()} />
 {/if}

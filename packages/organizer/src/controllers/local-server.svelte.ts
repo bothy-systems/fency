@@ -6,6 +6,7 @@ import { Log } from '@fency/rules/log';
 import { allCaptainPermissions, allRefereePermissions } from '@fency/rules/permissions';
 import type { VenueScreen } from '@fency/rules/pistes';
 import {
+	canJoinAsReferee,
 	formatCode,
 	primaryLocalServerOrigin,
 	type LocalServerMetaPayload,
@@ -38,6 +39,7 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 	let refreshSeq = 0;
 
 	const input = $derived(getInput());
+	const phoneReferees = $derived(input.referees.filter(canJoinAsReferee));
 	const roleTabs = $derived([
 		{ value: 'dt' as const, label: t('local_server_tab_dt') },
 		{ value: 'desk' as const, label: t('local_server_tab_desk') },
@@ -101,8 +103,8 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 	};
 
 	const syncPickedRef = (): void => {
-		if (!input.referees.some((ref) => ref.id === pickedRef)) {
-			pickedRef = input.referees[0]?.id ?? '';
+		if (!phoneReferees.some((ref) => ref.id === pickedRef)) {
+			pickedRef = phoneReferees[0]?.id ?? '';
 		}
 	};
 
@@ -119,7 +121,7 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 		const refereePermissions = allRefereePermissions(
 			state,
 			eventIds,
-			referees.map((ref) => ref.id)
+			referees.filter(canJoinAsReferee).map((ref) => ref.id)
 		);
 		const captainPermissions = allCaptainPermissions(state, eventIds);
 		return {
@@ -253,6 +255,9 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 		},
 		set tab(value: LocalServerTab) {
 			tab = value;
+		},
+		get phoneReferees() {
+			return phoneReferees;
 		},
 		get pickedRef() {
 			return pickedRef;

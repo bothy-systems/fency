@@ -3,7 +3,12 @@
 // signed in, who that is, and how to go to another page. Each page reads it with useOrganizer.
 import { manageDeskDrafts } from './event/desk-drafts.svelte.ts';
 import { getContext, setContext } from 'svelte';
-import { createOrganizerApi, organizerScope, type OrganizerApi } from './data/api.ts';
+import {
+	createOrganizerApi,
+	organizerScope,
+	type CompetitionDetailData,
+	type OrganizerApi
+} from './data/api.ts';
 import { createDesktopGateway, type DesktopGateway } from './data/desktop.ts';
 import { QueryCache } from './data/resource.svelte.ts';
 import { useI18n } from './i18n/index.ts';
@@ -106,6 +111,49 @@ export const provideOrganizer = (organizer: Organizer): Provided => {
 export const useOrganizer = () => getContext<Provided>(key);
 
 const LOCAL_SERVER_HOST_ACTIONS = new Set(['add', 'rename']);
+const pendingRosters = new WeakMap<OrganizerClient, string>();
+const ROSTER_ACTIONS = new Set([
+	'add_roster_referee',
+	'referee',
+	'unreferee',
+	'update_referee',
+	'import_referees'
+]);
+
+/** Local roster IDs belong to the host's offline competition or to the cloud.
+ * Never allocate a second set on the LAN. Publish the authoritative roster
+ * before invalidating the event so a signed-out host reads back its own edit. */
+async function publishRoster(client: OrganizerClient, lan: LanConnection | null, path: string) {
+	const response = client.account()
+		? await routeRequest(client, path, {})
+		: await local(path, {}, client.i18n);
+	if (!response.ok) return;
+	const { competition, events, organisers, referees }: CompetitionDetailData =
+		await response.json();
+	if (!lan) {
+		// Event pages can take a pre-draw Vault snapshot before the overview
+		// mounts again. Keep the roster current before committing the assignment.
+		if (competition?.id && path === `/competitions/${competition.id}` && Array.isArray(referees))
+			await client.desktop?.vault.syncMeta(competition.id, {
+				competition,
+				events,
+				organisers,
+				referees
+			});
+		return;
+	}
+	if (!Array.isArray(referees) || client.lan?.()?.token !== lan.token) return;
+	// Leave competition details and pending offline event edits untouched.
+	await client.desktop?.localServer.syncMeta(lan.competitionId, {
+		competitionId: lan.competitionId,
+		hostAccount: '',
+		competition: null,
+		events: [],
+		organisers: [],
+		referees
+	});
+	pendingRosters.delete(client);
+}
 
 function isHostLogRoute(competitionId: string, path: string): boolean {
 	return path === `/competitions/${competitionId}/log`;
@@ -157,7 +205,39 @@ function fetchLan(lan: LanConnection, path: string, init: RequestInit = {}) {
  * A request to fency.events' API (apps/fency/events/src/routes/api) as whoever is signed in,
  * to the active local fency.local when hosting/joined over LAN, or answered locally before sign-in.
  */
-export function call(organizer: OrganizerClient, path: string, init: RequestInit = {}) {
+export async function call(
+	organizer: OrganizerClient,
+	path: string,
+	init: RequestInit = {}
+): Promise<Response> {
+	const host = organizer.lan?.();
+	if (
+		host?.mode === 'host' &&
+		pendingRosters.get(organizer) === host.token &&
+		(init.method ?? 'GET') === 'GET' &&
+		isHostOfflineGetRoute(host.competitionId, path)
+	) {
+		await publishRoster(organizer, host, '/competitions/' + host.competitionId).catch(() => {});
+	}
+	const response = await routeRequest(organizer, path, init);
+	if (
+		response.ok &&
+		host?.mode !== 'client' &&
+		/^\/competitions\/[^/]+$/.test(path) &&
+		init.body instanceof FormData &&
+		ROSTER_ACTIONS.has(String(init.body.get('action')))
+	) {
+		// A transport failure here must not cause a second POST. Event refresh
+		// detects stale choices, and opening the local server resyncs metadata.
+		const activeHost = host && path === `/competitions/${host.competitionId}` ? host : null;
+		if (activeHost) pendingRosters.set(organizer, activeHost.token);
+		if (activeHost || organizer.desktop?.available)
+			await publishRoster(organizer, activeHost, path).catch(() => {});
+	}
+	return response;
+}
+
+function routeRequest(organizer: OrganizerClient, path: string, init: RequestInit) {
 	const lan = lanTarget(organizer, path, init);
 	if (lan) return fetchLan(lan, path, init);
 	if (!organizer.account() && (path.startsWith('/competitions') || path.startsWith('/venues')))

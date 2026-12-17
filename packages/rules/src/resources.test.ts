@@ -23,6 +23,12 @@ test('resource IDs take precedence, with scoped fallback for older assignments',
 	);
 	assert.ok(piste && primary && assistant);
 	assert.ok(sameResource(primary, ref));
+	const [oneOff] = assignedResources({ piste: '', referee: 'Ana', official: '' });
+	assert.ok(oneOff);
+	assert.ok(!sameResource(oneOff, ref));
+	assert.ok(!sameResource(ref, oneOff));
+	assert.ok(sameResource(oneOff, primary));
+	assert.ok(!sameResource(oneOff, { ...oneOff, label: 'Someone else' }));
 	assert.ok(!sameResource(assistant, ref));
 	assert.ok(!sameResource(piste, { ...piste, venue: 'west' }));
 	assert.ok(

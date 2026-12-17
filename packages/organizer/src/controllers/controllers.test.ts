@@ -61,11 +61,12 @@ describe('createCompetitionController', () => {
 			createCompetitionController(() => 'c1', organizer)
 		);
 
-		// Signed out & not LAN client: shows preview entries tab, no staff/registrations.
+		// Signed out & not LAN client: shows preview entries tab, roster without invitations.
 		expect(ctrl.tabs.map((item) => item.id)).toEqual([
 			'events',
 			'timetable',
 			'entries',
+			'staff',
 			'venue',
 			'settings'
 		]);
@@ -87,7 +88,7 @@ describe('createCompetitionController', () => {
 		ctrl.openTab('registrations');
 		expect(ctrl.tab).toBe('registrations');
 
-		// Switching to LAN client signed out hides entries/registrations/staff -> falls back to events.
+		// Switching to LAN client signed out hides entries/registrations -> falls back to events.
 		signals.account.value = null;
 		signals.lan.value = {
 			mode: 'client',
@@ -97,7 +98,13 @@ describe('createCompetitionController', () => {
 			devicePrefix: 'desk-1'
 		};
 		flushSync();
-		expect(ctrl.tabs.map((item) => item.id)).toEqual(['events', 'timetable', 'venue', 'settings']);
+		expect(ctrl.tabs.map((item) => item.id)).toEqual([
+			'events',
+			'timetable',
+			'staff',
+			'venue',
+			'settings'
+		]);
 		expect(ctrl.tab).toBe('events');
 
 		cleanup();
