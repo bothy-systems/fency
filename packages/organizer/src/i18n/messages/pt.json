@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Broker externo",
 	"opp2_broker_clients": "{value1} conectados",
 	"opp2_broker_stopped": "O broker OpenPiste integrado está parado.",
+	"opp2_end_save": "Não foi possível confirmar a gravação. Verifique o resultado antes de voltar a premir END.",
+	"opp2_end_send": "Falha na resposta. Se o aparelho continuar em Ending, volte a premir END.",
 	"opp2_send_failed": "Não foi possível enviar o assalto.",
 	"opp2_unconfirmed": "A aguardar que o aparelho confirme o assalto.",
 	"opp2_resend": "Reenviar assalto",

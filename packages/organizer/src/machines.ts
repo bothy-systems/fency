@@ -5,6 +5,7 @@ import { getContext, setContext } from 'svelte';
 import { displaySources } from './piste-monitor.ts';
 import { answer as cyranoAnswer } from '@fency/cyrano/piste';
 import { hello as cyranoHello, parse as parseCyrano, type Message } from '@fency/cyrano/protocol';
+import { createEndResponder } from './opp2-ending.ts';
 import { Level3Publisher } from '@fency/opp2/level3';
 import {
 	OPP2_DEFAULT_HOST,
@@ -137,6 +138,7 @@ export type MachinesSnapshot = {
 	opp2Live: Record<string, LivePiste>;
 	opp2HeardAt: Record<string, number>;
 	opp2Warnings: Record<string, string>;
+	endingBouts?: Record<string, LivePiste>;
 	deliveries?: Record<string, { piste: string; failed: boolean; sentAt: number; pair: string }>;
 	logBoard: LivePiste[];
 };
@@ -285,6 +287,18 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	const spoken = new Map<string, string>();
 	const replied = new Map<string, { reply: string; at: number }>();
 	const opp2 = new Opp2Session();
+	const respondToEnd = createEndResponder();
+	const endWarnings = new Map<string, 'opp2_end_send' | 'opp2_end_save'>();
+	const awaitingExit = new Map<string, ReturnType<typeof setTimeout>>();
+	function cancelExitCheck(piste: string) {
+		clearTimeout(awaitingExit.get(piste));
+		awaitingExit.delete(piste);
+	}
+	function clearEndChecks() {
+		for (const timer of awaitingExit.values()) clearTimeout(timer);
+		awaitingExit.clear();
+		endWarnings.clear();
+	}
 	const level3 = new Level3Publisher();
 	const listeners = new Set<(snap: MachinesSnapshot) => void>();
 
@@ -309,7 +323,18 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		infoAt,
 		opp2Live,
 		opp2HeardAt,
-		opp2Warnings,
+		opp2Warnings: {
+			...opp2Warnings,
+			...Object.fromEntries(
+				[...endWarnings].map(([piste, message]) => [piste, organizer.i18n.t(message)])
+			)
+		},
+		endingBouts: Object.fromEntries(
+			[...endWarnings.keys()].flatMap((piste) => {
+				const machine = opp2Live[piste];
+				return machine && !opp2Warnings[piste] ? [[piste.toLowerCase(), machine] as const] : [];
+			})
+		),
 		deliveries: Object.fromEntries(
 			opp2.allPistes().flatMap((s) => {
 				if (!s.delivery || !s.online || s.state !== 'W' || !laptop || !isOpp2Ready(opp2Status))
@@ -649,14 +674,60 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			opp2Warnings = rest;
 		}
 
-		// Kept on this laptop before the apparatus is sent ACK.
-		if (laptop && res.record.length) {
-			await laptop.write(res.record);
-			void laptop.sync(true).catch(() => {});
-			given();
-		}
-		if (res.publish.length) {
-			await publishReply(piste, res.publish);
+		const control = res.publish.find((m) => m.topic.endsWith('/software/control'));
+		if (control && pisteState) {
+			cancelExitCheck(piste);
+			const bound = laptop;
+			const key = bindingKey;
+			const current = () => !stopped && bindingKey === key && bound === laptop;
+			const outcome = await respondToEnd(
+				res,
+				control,
+				pisteState.activeBout,
+				bound,
+				current,
+				publishOpp2Strict
+			);
+			if (!current()) return;
+			if (outcome === 'save') endWarnings.set(piste, 'opp2_end_save');
+			else if (outcome === 'send') endWarnings.set(piste, 'opp2_end_send');
+			else {
+				endWarnings.delete(piste);
+				// §25.8: broker acceptance doesn't prove the apparatus left Ending.
+				// Never replay a late ACK automatically: it has no bout identifier.
+				awaitingExit.set(
+					piste,
+					setTimeout(() => {
+						awaitingExit.delete(piste);
+						if (!current() || pisteState.state !== 'E') return;
+						endWarnings.set(piste, 'opp2_end_send');
+						emit();
+					}, 3000)
+				);
+			}
+			if (outcome === 'accepted' || res.record.length) {
+				if (outcome !== 'save') void bound?.sync(true).catch(() => {});
+				given();
+			}
+			const announcements = res.publish.filter((m) => m.topic.endsWith('/software/connection'));
+			if (announcements.length) await publishOpp2(announcements);
+		} else {
+			if (
+				parsed.publisher === 'apparatus' &&
+				!retained &&
+				parsed.type === 'state' &&
+				pisteState?.state !== 'E'
+			) {
+				cancelExitCheck(piste);
+				if (pisteState?.state === 'W' || endWarnings.get(piste) === 'opp2_end_send')
+					endWarnings.delete(piste);
+			}
+			if (laptop && res.record.length) {
+				await laptop.write(res.record);
+				void laptop.sync(true).catch(() => {});
+				given();
+			}
+			if (res.publish.length) await publishReply(piste, res.publish);
 		}
 		emit();
 		if (res.liveChanged) {
@@ -700,6 +771,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		competitionId = activeId;
 		setLivePisteOwner(activeId);
 		teardownCompetition();
+		clearEndChecks();
 		laptop = undefined;
 
 		if (changedCompetition) {
@@ -1120,6 +1192,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		},
 		stop() {
 			stopped = true;
+			clearEndChecks();
 			setLivePisteOwner('');
 			teardownCompetition();
 			clearInterval(greetingTimer);

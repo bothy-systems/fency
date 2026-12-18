@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Broker externo",
 	"opp2_broker_clients": "{value1} conectados",
 	"opp2_broker_stopped": "El broker OpenPiste integrado está detenido.",
+	"opp2_end_save": "No se pudo confirmar el guardado. Comprueba el resultado antes de volver a pulsar END.",
+	"opp2_end_send": "Falló la respuesta. Si el aparato sigue en Ending, vuelve a pulsar END.",
 	"opp2_send_failed": "No se pudo enviar el asalto.",
 	"opp2_unconfirmed": "Esperando a que el aparato confirme el asalto.",
 	"opp2_resend": "Reenviar asalto",

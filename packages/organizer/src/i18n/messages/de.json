@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Externer Broker",
 	"opp2_broker_clients": "{value1} verbunden",
 	"opp2_broker_stopped": "Integrierter OpenPiste-Broker ist gestoppt.",
+	"opp2_end_save": "Speichern nicht bestätigt. Vor erneutem Drücken von END das Ergebnis prüfen.",
+	"opp2_end_send": "Antwort fehlgeschlagen. Wenn der Melder noch auf Ending steht, erneut END drücken.",
 	"opp2_send_failed": "Gefecht konnte nicht gesendet werden.",
 	"opp2_unconfirmed": "Warten auf Bestätigung des Gefechts durch den Melder.",
 	"opp2_resend": "Gefecht erneut senden",

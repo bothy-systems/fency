@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Ulkoinen välityspalvelin",
 	"opp2_broker_clients": "Yhdistettyjä laitteita {value1}",
 	"opp2_broker_stopped": "Sisäinen OpenPiste-välityspalvelin on pysäytetty.",
+	"opp2_end_save": "Tallennusta ei voitu vahvistaa. Tarkista tulos ennen kuin painat END uudelleen.",
+	"opp2_end_send": "Vastauksen lähetys epäonnistui. Jos laite on yhä Ending-tilassa, paina END uudelleen.",
 	"opp2_send_failed": "Ottelun lähetys epäonnistui.",
 	"opp2_unconfirmed": "Odotetaan laitteen vahvistusta ottelulle.",
 	"opp2_resend": "Lähetä ottelu uudelleen",

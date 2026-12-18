@@ -1713,6 +1713,8 @@
 	"opp2_mode_client": "Külső bróker",
 	"opp2_broker_clients": "{value1} csatlakoztatva",
 	"opp2_broker_stopped": "A beépített OpenPiste bróker leállítva.",
+	"opp2_end_save": "A mentés nem igazolható. Az END újbóli megnyomása előtt ellenőrizze az eredményt.",
+	"opp2_end_send": "A válasz küldése sikertelen. Ha a gép még Ending állapotban van, nyomja meg újra az END gombot.",
 	"opp2_send_failed": "Az asszó küldése sikertelen.",
 	"opp2_unconfirmed": "Várakozás az asszó visszaigazolására a géptől.",
 	"opp2_resend": "Asszó újraküldése",

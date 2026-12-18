@@ -1,3 +1,6 @@
+import { Opp2Session, type Opp2Publish } from '@fency/opp2/opp2';
+import type { Bout } from '@fency/piste/bout';
+import { createEndResponder } from './opp2-ending.ts';
 import { Log, type Entry } from '@fency/rules/log';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { openCompetition } from './laptop.ts';
@@ -121,4 +124,99 @@ it('ignores a late server response after the coordinator is disposed', async () 
 	await expect(syncing).rejects.toMatchObject({ name: 'AbortError' });
 	expect(add).not.toHaveBeenCalled();
 	expect(session.log.entries).toEqual([]);
+});
+
+// OpenPiste §25.8, https://github.com/OpenPiste/protocols/blob/main/docs/level2.md
+const fencer = (id: string) => ({ id, given: id, family: 'Test', nation: 'GBR', name: id });
+async function ending() {
+	const session = await openCompetition('event', undefined, post);
+	add.mockClear();
+	const bout: Bout = {
+		compe: 'open',
+		phase: '1',
+		poultab: 'A2',
+		match: '1',
+		weapon: 'E',
+		referee: 'Ref',
+		left: fencer('Bo'),
+		right: fencer('Ada'),
+		hits: null,
+		winner: null,
+		target: 15,
+		record: (hits, winner) => [['result', { hits, winner }]]
+	};
+	const opp = new Opp2Session();
+	let seq = 0;
+	const send = (type: string, body: object) =>
+		opp.onMessage(
+			'openpiste/7/apparatus/' + type,
+			JSON.stringify({ protocol: 'OPP2', version: '1.0', seq: ++seq, ...body }),
+			[bout]
+		);
+	send('control', { command: 'NEXT' });
+	send('score', { right: { score: 15 }, left: { score: 11 } });
+	send('state', { state: 'E' });
+	const respond = createEndResponder();
+	const publish = vi.fn<(messages: Opp2Publish[]) => Promise<boolean>>().mockResolvedValue(true);
+	const end = (current = () => true) => {
+		const res = send('control', { command: 'END' });
+		const control = res.publish.find((m) => m.topic.endsWith('/control'));
+		if (!control) throw Error('missing control');
+		return respond(res, control, opp.getPiste('7')?.activeBout ?? null, session, current, publish);
+	};
+	const sent = () =>
+		publish.mock.calls.flatMap(([messages]) =>
+			messages.map((m) => JSON.parse(m.payload).command ?? m.topic)
+		);
+	return { session, end, publish, sent, send };
+}
+
+it('retries an append before ACK and never rewrites the result on a repeated END', async () => {
+	const { session, end, sent } = await ending();
+	add.mockRejectedValueOnce(failure);
+	expect(await end()).toBe('accepted');
+	expect(sent()).toEqual(['ACK', 'openpiste/7/software/record']);
+	expect(add).toHaveBeenCalledTimes(2);
+	expect(add.mock.calls[0]).toEqual(add.mock.calls[1]);
+	expect(await end()).toBe('accepted');
+	expect(session.log.entries).toHaveLength(1);
+	expect(add).toHaveBeenCalledTimes(2);
+	expect(post).not.toHaveBeenCalled();
+});
+
+it('refuses every END until the original result is durable', async () => {
+	const { end, sent, session } = await ending();
+	add.mockRejectedValue(failure);
+	expect(await end()).toBe('save');
+	expect(await end()).toBe('save');
+	expect(sent()).toEqual(['NAK', 'NAK']);
+	add.mockResolvedValue(undefined);
+	expect(await end()).toBe('accepted');
+	expect(sent()).toEqual(['NAK', 'NAK', 'ACK', 'openpiste/7/software/record']);
+	expect(session.log.entries).toHaveLength(1);
+	await session.write([['result', { hits: [11, 15] }]]);
+	expect(await end()).toBe('save');
+	expect(sent().at(-1)).toBe('NAK');
+});
+
+it('retries just the rejected control packet, and surfaces sustained failure', async () => {
+	const { end, sent, publish, send } = await ending();
+	publish.mockResolvedValueOnce(false);
+	expect(await end()).toBe('accepted');
+	expect(sent()).toEqual(['ACK', 'ACK', 'openpiste/7/software/record']);
+	expect(publish.mock.calls[0]).toEqual(publish.mock.calls[1]);
+	publish.mockResolvedValue(false);
+	expect(await end()).toBe('send');
+	send('score', { left: { score: 11 }, right: { score: 11 } });
+	expect(await end()).toBe('send');
+	expect(sent().slice(-4)).toEqual(['ACK', 'ACK', 'NAK', 'NAK']);
+});
+it('does not send a stale ACK after switching competitions during a save', async () => {
+	const { end, sent } = await ending();
+	let active = true;
+	add.mockImplementationOnce(async () => {
+		active = false;
+	});
+	await end(() => active);
+	expect(sent()).toEqual([]);
 });

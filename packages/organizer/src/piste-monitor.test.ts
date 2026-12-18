@@ -94,3 +94,14 @@ it('offers recovery only on a recent, unambiguous machine', () => {
 	snapshot.infoAt = { Blue: now };
 	expect(monitor(snapshot, [], [], now)[0]?.delivery).toBeUndefined();
 });
+it('keeps a failed END with the machine bout when the draw has moved on', () => {
+	const snapshot = feed();
+	const machine = snapshot.opp2Live.Blue;
+	if (!machine) throw Error('missing machine');
+	snapshot.endingBouts = { blue: { ...machine, state: 'E', context: 'Pool 1 · #1' } };
+	snapshot.opp2Warnings.Blue = 'Reply failed';
+	const row = monitor(snapshot, [], [], now)[0];
+	expect(row?.current?.context).toBe('Pool 1 · #1');
+	expect(row?.scheduled).toBeUndefined();
+	expect(displaySources(snapshot, now)).toEqual([]);
+});

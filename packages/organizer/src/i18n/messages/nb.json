@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Ekstern broker",
 	"opp2_broker_clients": "{value1} tilkoblet",
 	"opp2_broker_stopped": "Innebygd OpenPiste-broker er stoppet.",
+	"opp2_end_save": "Lagring ikke bekreftet. Kontroller resultatet før du trykker på END igjen.",
+	"opp2_end_send": "Svaret ble ikke sendt. Trykk på END igjen hvis apparatet fortsatt viser Ending.",
 	"opp2_send_failed": "Kunne ikke sende kampen.",
 	"opp2_unconfirmed": "Venter på at apparatet bekrefter kampen.",
 	"opp2_resend": "Send kampen på nytt",

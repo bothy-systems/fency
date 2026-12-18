@@ -50,7 +50,13 @@ export function monitor(
 		const delivery = c.connected && !c.conflict ? feed.deliveries?.[name] : undefined;
 		const scheduled = feed.logBoard.find((p) => key(p.piste) === name);
 
-		const machine = c.active ? source?.machine : undefined;
+		// After END the draw may already show the next pair. Keep an outstanding
+		// reply with the apparatus bout on the desk only, away from public screens.
+		const machine = c.active
+			? source?.machine
+			: !c.conflict && c.connected
+				? feed.endingBouts?.[name]
+				: undefined;
 		const current =
 			machine && machine.state !== 'W' && machine.right.name && machine.left.name
 				? machine
@@ -65,7 +71,7 @@ export function monitor(
 				delivery && (delivery.failed || now - delivery.sentAt >= 3000) ? delivery : undefined,
 			protocol: source?.protocol,
 			current,
-			scheduled,
+			scheduled: c.warning ? undefined : scheduled,
 			unknown,
 			destinations,
 			available

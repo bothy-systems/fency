@@ -1725,6 +1725,8 @@
 	"opp2_mode_client": "Broker externe",
 	"opp2_broker_clients": "{value1} connecté(s)",
 	"opp2_broker_stopped": "Le broker OpenPiste intégré est arrêté.",
+	"opp2_end_save": "Enregistrement du score non confirmé. Vérifiez le résultat avant de rappuyer sur END.",
+	"opp2_end_send": "Échec de la réponse. Si l’appareil attend encore, rappuyez sur END.",
 	"opp2_send_failed": "Impossible d’envoyer le match.",
 	"opp2_unconfirmed": "En attente de confirmation du match par l’appareil.",
 	"opp2_resend": "Renvoyer le match",

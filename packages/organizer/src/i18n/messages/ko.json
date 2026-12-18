@@ -1698,6 +1698,8 @@
 	"opp2_mode_client": "외부 브로커",
 	"opp2_broker_clients": "{value1}개 연결됨",
 	"opp2_broker_stopped": "내장 OpenPiste 브로커가 중지되었습니다.",
+	"opp2_end_save": "저장 여부를 확인할 수 없습니다. 결과를 확인한 후 END를 다시 누르세요.",
+	"opp2_end_send": "응답 전송에 실패했습니다. 심판기가 아직 Ending 상태이면 END를 다시 누르세요.",
 	"opp2_send_failed": "경기를 전송하지 못했습니다.",
 	"opp2_unconfirmed": "심판기의 경기 확인을 기다리는 중입니다.",
 	"opp2_resend": "경기 다시 보내기",

@@ -1772,6 +1772,8 @@
 	"opp2_mode_client": "Zewnętrzny broker",
 	"opp2_broker_clients": "Połączono: {value1}",
 	"opp2_broker_stopped": "Wbudowany broker OpenPiste jest zatrzymany.",
+	"opp2_end_save": "Nie potwierdzono zapisu. Sprawdź wynik przed ponownym naciśnięciem END.",
+	"opp2_end_send": "Nie wysłano odpowiedzi. Jeśli aparat nadal jest w stanie Ending, naciśnij ponownie END.",
 	"opp2_send_failed": "Nie udało się wysłać walki.",
 	"opp2_unconfirmed": "Oczekiwanie na potwierdzenie walki przez aparat.",
 	"opp2_resend": "Wyślij walkę ponownie",

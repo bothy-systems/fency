@@ -1725,6 +1725,8 @@
 	"opp2_mode_client": "Extern broker",
 	"opp2_broker_clients": "{value1} anslutna",
 	"opp2_broker_stopped": "Den inbyggda OpenPiste-brokern är stoppad.",
+	"opp2_end_save": "Det gick inte att bekräfta att resultatet sparats. Kontrollera det innan du trycker på END igen.",
+	"opp2_end_send": "Svaret kunde inte skickas. Tryck på END igen om apparaten fortfarande visar Ending.",
 	"opp2_send_failed": "Det gick inte att skicka matchen.",
 	"opp2_unconfirmed": "Väntar på att apparaten ska bekräfta matchen.",
 	"opp2_resend": "Skicka matchen igen",

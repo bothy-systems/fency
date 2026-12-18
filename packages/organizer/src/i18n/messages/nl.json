@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Externe broker",
 	"opp2_broker_clients": "{value1} verbonden",
 	"opp2_broker_stopped": "Ingebouwde OpenPiste-broker is gestopt.",
+	"opp2_end_save": "Opslaan van de score niet bevestigd. Controleer de uitslag voordat je opnieuw op END drukt.",
+	"opp2_end_send": "Antwoord mislukt. Druk opnieuw op END als het toestel nog in Ending staat.",
 	"opp2_send_failed": "Partij versturen mislukt.",
 	"opp2_unconfirmed": "Wachten op bevestiging van de partij door het toestel.",
 	"opp2_resend": "Partij opnieuw versturen",

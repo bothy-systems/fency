@@ -1699,6 +1699,8 @@
 	"opp2_mode_client": "外部代理",
 	"opp2_broker_clients": "已连接 {value1} 台",
 	"opp2_broker_stopped": "内置 OpenPiste 代理已停止。",
+	"opp2_end_save": "无法确认比分是否已保存。请先核对结果，再次按下 END。",
+	"opp2_end_send": "回复失败。如果裁判器仍处于 Ending 状态，请再次按下 END。",
 	"opp2_send_failed": "未能发送比赛。",
 	"opp2_unconfirmed": "正在等待裁判器确认比赛。",
 	"opp2_resend": "重新发送比赛",

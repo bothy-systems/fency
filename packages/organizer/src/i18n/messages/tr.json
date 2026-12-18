@@ -1724,6 +1724,8 @@
 	"opp2_mode_client": "Harici aracı sunucu",
 	"opp2_broker_clients": "{value1} bağlı",
 	"opp2_broker_stopped": "Yerleşik OpenPiste aracı sunucusu durduruldu.",
+	"opp2_end_save": "Kaydetme doğrulanamadı. END tuşuna tekrar basmadan önce sonucu kontrol edin.",
+	"opp2_end_send": "Yanıt gönderilemedi. Cihaz hâlâ Ending durumundaysa END tuşuna tekrar basın.",
 	"opp2_send_failed": "Maç gönderilemedi.",
 	"opp2_unconfirmed": "Cihazın maçı onaylaması bekleniyor.",
 	"opp2_resend": "Maçı tekrar gönder",

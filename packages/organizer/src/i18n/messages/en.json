@@ -1732,6 +1732,8 @@
 	"opp2_mode_client": "External broker",
 	"opp2_broker_clients": "{value1} connected",
 	"opp2_broker_stopped": "Built-in OpenPiste broker is stopped.",
+	"opp2_end_save": "Couldn’t confirm the saved score. Check the result before pressing END again.",
+	"opp2_end_send": "Reply failed. If the machine is still in Ending, press END again.",
 	"opp2_send_failed": "Couldn’t send the bout.",
 	"opp2_unconfirmed": "Waiting for the machine to confirm the bout.",
 	"opp2_resend": "Resend bout",

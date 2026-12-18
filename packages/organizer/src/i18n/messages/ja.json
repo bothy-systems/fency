@@ -1701,6 +1701,8 @@
 	"opp2_mode_client": "外部ブローカー",
 	"opp2_broker_clients": "{value1} 台接続中",
 	"opp2_broker_stopped": "内蔵OpenPisteブローカーは停止しています。",
+	"opp2_end_save": "保存を確認できませんでした。結果を確認してからもう一度 END を押してください。",
+	"opp2_end_send": "返信に失敗しました。審判器がまだ Ending の場合はもう一度 END を押してください。",
 	"opp2_send_failed": "試合を送信できませんでした。",
 	"opp2_unconfirmed": "審判器からの試合の確認を待っています。",
 	"opp2_resend": "試合を再送",
