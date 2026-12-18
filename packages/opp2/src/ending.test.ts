@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Bout } from '@fency/piste/bout';
-import { Opp2Session } from './opp2.ts';
+import { Opp2Session, softwareMatch, softwareRecord, softwareScore } from './opp2.ts';
 
 const fencer = (id: string) => ({ id, given: id, family: 'Test', name: id, nation: 'GBR' });
 
@@ -59,7 +59,7 @@ function piste(leg?: 1 | 9) {
 	};
 	online();
 	send('control', 2, { command: 'NEXT' });
-	return { send, online, end };
+	return { send, online, end, bout, session };
 }
 
 test('a tied END needs priority consistent with the declared winner', () => {
@@ -87,8 +87,10 @@ test('a red card cannot take both teams above the relay target', () => {
 	const { send, end } = piste(1);
 	send('score', 3, { right: { score: 6, red_cards: 1 }, left: { score: 6 } });
 	assert.deepEqual(end(4), { replies: ['NAK'], record: [] });
-	send('score', 5, { right: { score: 5, red_cards: 1 }, left: { score: 6 } });
-	assert.deepEqual(end(6).replies, ['ACK']);
+	send('score', 5, { right: { score: 5 }, left: { score: 6 } });
+	assert.deepEqual(end(6), { replies: ['NAK'], record: [] });
+	send('score', 7, { right: { score: 5, red_cards: 1 }, left: { score: 6 } });
+	assert.deepEqual(end(8).replies, ['ACK']);
 });
 
 for (const retained of [false, true]) {
@@ -108,3 +110,108 @@ for (const retained of [false, true]) {
 		assert.deepEqual(end(4), { replies: [], record: [] });
 	});
 }
+
+test('§17 transfer keeps the slot and removes the old piste’s authority to score', () => {
+	const { bout } = piste();
+	let slots = 0;
+	const session = new Opp2Session({ makeSlotId: () => String(++slots) });
+	const control = (id: string, seq: number, command: string, bouts: Bout[]) =>
+		session.onMessage(
+			'openpiste/' + id + '/apparatus/control',
+			JSON.stringify({ protocol: 'OPP2', version: '1.0', seq, command }),
+			bouts
+		);
+	control('1', 1, 'NEXT', [bout]);
+	session.onMessage(
+		'openpiste/1/apparatus/score',
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			seq: 2,
+			right: { score: 15 },
+			left: { score: 11 }
+		}),
+		[bout]
+	);
+	control('2', 1, 'NEXT', [bout]);
+	assert.equal(session.getPiste('2')?.slotId, '1');
+	const stale = control('1', 3, 'END', []);
+	assert.deepEqual(stale.record, []);
+	assert.equal(JSON.parse(stale.publish[0]!.payload).command, 'NAK');
+	session.resetCompetition();
+	control('2', 2, 'NEXT', [bout]);
+	assert.equal(session.getPiste('2')?.slotId, '2');
+});
+
+test('§25.8 fresh END retries get ACK without another write and cannot change the result', () => {
+	const { send, end } = piste();
+	send('score', 3, { right: { score: 15 }, left: { score: 11 } });
+	assert.equal(end(4).record.length, 1);
+	assert.deepEqual(end(5), { replies: ['ACK'], record: [] });
+	send('fencers', 6, { right: { fencer: fencer('Alice') }, left: { fencer: fencer('Bob') } });
+	send('score', 7, { right: { score: 11 }, left: { score: 15 } });
+	assert.deepEqual(end(8), { replies: ['NAK'], record: [] });
+});
+
+test('§§13, 15 and 17 preserve priority and sides on PREV even without an apparatus echo', () => {
+	for (const hits of [
+		[14, 14],
+		[15, 12]
+	] as const) {
+		const { send, bout, session } = piste();
+		send('fencers', 3, { right: { fencer: fencer('Bob') }, left: { fencer: fencer('Alice') } });
+		send('score', 4, { right: { score: hits[0] }, left: { score: hits[1] }, priority: 'R' });
+		const result = send('control', 5, { command: 'END' });
+		const record = JSON.parse(result.publish.find((m) => m.topic.endsWith('/record'))!.payload);
+		assert.equal(record.bouts[0].right.id, 'Bob');
+		const finished: Bout = { ...bout, hits: [hits[1], hits[0]], winner: 'left' };
+		assert.equal(
+			JSON.parse(softwareScore('1', finished, 1, 1).payload).priority,
+			hits[0] === hits[1] ? 'L' : 'N'
+		);
+		const hear = (type: string, seq: number, body: object) =>
+			session.onMessage(
+				'openpiste/1/apparatus/' + type,
+				JSON.stringify({ ...body, protocol: 'OPP2', version: '1.0', seq }),
+				[finished]
+			);
+		const prev = hear('control', 6, { command: 'PREV' });
+		const seed = JSON.parse(prev.publish.find((m) => m.topic.endsWith('/score'))!.payload);
+		hear('score', 7, seed);
+		assert.deepEqual(hear('control', 8, { command: 'END' }).record, [
+			['result', { hits: finished.hits, winner: 'left' }]
+		]);
+	}
+});
+
+test('§§16–17 distinguish pool 3 from bronze and identify every relay leg', () => {
+	const { bout } = piste();
+	for (const isPool of [true, false]) {
+		const third = { ...bout, poultab: '3', isPool };
+		const match = JSON.parse(softwareMatch('1', third, 1, 1).payload);
+		const record = JSON.parse(softwareRecord('1', 'slot', [third], 1, 2, 2).payload);
+		assert.equal(match.phase_type, isPool ? 'pool' : 'DE');
+		assert.equal(record.label, isPool ? 'Pool 3' : '3rd Place');
+	}
+	const first = piste(1).bout;
+	for (const totalLegs of [4, 6, 8, 9] as const) {
+		const legs = ([1, 2] as const).map((leg) => ({
+			...first,
+			round: String(leg),
+			team: { ...first.team!, leg, totalLegs }
+		}));
+		const match = JSON.parse(softwareMatch('1', legs[1]!, 1, 1).payload);
+		const record = JSON.parse(softwareRecord('1', 'slot', legs, match.match, 2, 2).payload);
+		assert.equal(match.periods, totalLegs);
+		assert.equal(record.active_bout, record.bouts[1].id);
+		assert.notEqual(record.bouts[0].id, record.bouts[1].id);
+	}
+});
+
+test('FIE t.41.5 a final leg starting 40–38 cannot go to overtime at 39–39', () => {
+	const { send, end } = piste(9);
+	send('score', 3, { right: { score: 40 }, left: { score: 39 }, priority: 'L' });
+	assert.deepEqual(end(4), { replies: ['NAK'], record: [] });
+	send('score', 5, { right: { score: 40 }, left: { score: 39 }, priority: 'N' });
+	assert.deepEqual(end(6).replies, ['ACK']);
+});

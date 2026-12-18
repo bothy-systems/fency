@@ -206,6 +206,14 @@ describe('Team Events Formal Invariants (I1–I18)', () => {
 
 	it('I1–I5 edge cases: rejects score drops, over-target, 45-45, missing legs; allows 0-0 -> 10-hit comeback & épée 5-5', () => {
 		// 0-0 leg 1 followed by 10-hit jump in leg 2 is LEGAL (I2).
+		assert.ok(
+			checkRelayLeg(9, { cumulative: [40, 39], endedBy: 'overtime_hit', priority: 0 }, [40, 38])
+				.length
+		);
+		assert.deepEqual(
+			checkRelayLeg(9, { cumulative: [41, 40], endedBy: 'overtime_hit', priority: 0 }, [40, 38]),
+			[]
+		);
 		assert.deepEqual(checkRelayLeg(1, { cumulative: [0, 0], endedBy: 'time' }, [0, 0]), []);
 		assert.deepEqual(checkRelayLeg(2, { cumulative: [10, 0], endedBy: 'target' }, [0, 0]), []);
 
@@ -596,6 +604,8 @@ describe('Team Events Formal Invariants (I1–I18)', () => {
 			const ids = Array.from({ length: n }, (_, i) => `t${i + 1}`);
 			for (const meetings of [1, 2] as const) {
 				const fixtures = scheduleLeague(ids, meetings);
+				const home = ids.map((id) => fixtures.filter((f) => f.home === id).length);
+				assert.ok(Math.max(...home) - Math.min(...home) <= 1);
 				const expectedMatches = ((n * (n - 1)) / 2) * meetings;
 				assert.equal(fixtures.length, expectedMatches, `n=${n}, meetings=${meetings}`);
 

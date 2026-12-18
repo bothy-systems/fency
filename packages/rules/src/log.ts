@@ -79,8 +79,10 @@ export class Log {
 
 	/** Adds another laptop's entries, or this one's from its store. Returns those that were new. */
 	merge(entries: Entry[]): Entry[] {
-		const added = entries.filter((entry) => !this.#entries.has(entry.id));
-		for (const entry of added) {
+		const added: Entry[] = [];
+		for (const entry of entries) {
+			if (this.#entries.has(entry.id)) continue;
+			added.push(entry);
 			this.#index(entry);
 			const [device, count] = entry.id.split('/');
 			if (device === this.device) this.#written = Math.max(this.#written, Number(count));

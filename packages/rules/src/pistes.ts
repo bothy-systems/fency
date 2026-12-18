@@ -26,7 +26,8 @@ export function readPistes(text: string) {
 	return [...kept.values()].slice(0, MAX_PISTES);
 }
 
-const number = (piste: string | undefined) => (/^\d+$/.test(piste ?? '') ? Number(piste) : NaN);
+const number = (piste: string | undefined) =>
+	/^(?:0|[1-9]\d{0,2})$/.test(piste ?? '') ? Number(piste) : NaN;
 
 export type VenueScreen = {
 	id: string;

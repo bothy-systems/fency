@@ -119,6 +119,8 @@ export type Opp2PisteState = {
 	announced: boolean;
 	/** Deduplication guard so an END control isn't processed twice. */
 	lastEndedSeq: number | null;
+	/** Last ACK input. A lost ACK can be repeated without writing the result again. */
+	confirmed?: string;
 	updatedAt: number;
 };
 
@@ -241,7 +243,8 @@ export const iocNation = (nation: string) =>
 const fencerName = (fencer: Bout['right']) =>
 	fencer.given && fencer.family ? `${fencer.given[0]}. ${fencer.family}` : fencer.name;
 
-const phaseTypeOf = (poultab: string): 'pool' | 'DE' | 'repechage' | 'classification' => {
+const phaseTypeOf = ({ poultab, isPool }: Bout): 'pool' | 'DE' | 'repechage' | 'classification' => {
+	if (isPool) return 'pool';
 	if (poultab.startsWith('R')) return 'repechage';
 	if (poultab.startsWith('P')) return 'classification';
 	if (poultab.startsWith('A') || poultab.startsWith('F') || poultab === '3') return 'DE';
@@ -253,13 +256,15 @@ const slotLabelOf = (bout: Bout): string => {
 	if (bout.poultab.startsWith('R')) return `Repechage ${bout.poultab.slice(1)}`;
 	if (bout.poultab.startsWith('F')) return `Finals ${bout.poultab.slice(1)}`;
 	if (bout.poultab.startsWith('P')) return `Classification ${bout.poultab.slice(1)}`;
-	if (bout.poultab === '3') return '3rd Place';
+	if (!bout.isPool && bout.poultab === '3') return '3rd Place';
 	return `Pool ${bout.poultab}`;
 };
 
 const matchNumberOf = (bout: Bout): number => {
 	const parsed = Number.parseInt(bout.match, 10);
-	return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+	const match = Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+	// Each leg is a separate scoresheet row. Keep its ID stable as more legs arrive.
+	return bout.team ? (match - 1) * bout.team.totalLegs + bout.team.leg : match;
 };
 
 /** Extract UTC milliseconds from an OPP2 64-bit timestamp (OPP2 §28.6), or identify session-relative time. */
@@ -359,10 +364,11 @@ export function softwareMatch(piste: string, bout: Bout, seq: number, ts: number
 			weapon: bout.weapon || 'E',
 			type: bout.type === 'E' ? 'T' : 'I',
 			competition: bout.eventId ?? bout.compe,
-			phase_type: phaseTypeOf(bout.poultab),
+			phase_type: phaseTypeOf(bout),
 			phase: bout.phase,
 			poule: bout.poultab,
 			match: matchNumberOf(bout),
+			...(bout.team ? { periods: bout.team.totalLegs } : {}),
 			round: Number.isInteger(round) && round > 0 ? round : 1
 		}),
 		qos: 1,
@@ -415,7 +421,8 @@ export function softwareScore(
 				status: statusOf('left'),
 				...cardsOf('left')
 			},
-			priority: 'N'
+			priority:
+				rightScore === leftScore && bout.winner ? (statusOf('right') === 'V' ? 'R' : 'L') : 'N'
 		}),
 		qos: 1,
 		retain: false
@@ -496,7 +503,7 @@ export function softwareRecord(
 	activeBoutId: number | null,
 	seq: number,
 	ts: number,
-	swappedBoutKey?: string | null
+	swappedBoutKey?: string | ReadonlySet<string> | null
 ): Opp2Publish {
 	const first = slotBouts[0];
 	const refName = first && !first.referee.includes('@') ? first.referee.trim() : '';
@@ -508,7 +515,7 @@ export function softwareRecord(
 		ts,
 		slot_id: slotId,
 		competition: first?.eventId ?? first?.compe ?? '',
-		phase_type: first ? phaseTypeOf(first.poultab) : 'pool',
+		phase_type: first ? phaseTypeOf(first) : 'pool',
 		...(first ? { label: slotLabelOf(first) } : {}),
 		...(activeBoutId !== null ? { active_bout: activeBoutId } : {}),
 		...(refName
@@ -522,7 +529,10 @@ export function softwareRecord(
 			: {}),
 		bouts: slotBouts.map((bout, index) => {
 			const id = matchNumberOf(bout) || index + 1;
-			const isSwapped = swappedBoutKey === boutKey(bout);
+			const isSwapped =
+				typeof swappedBoutKey === 'string'
+					? swappedBoutKey === boutKey(bout)
+					: (swappedBoutKey?.has(boutKey(bout)) ?? false);
 			const left = isSwapped ? bout.right : bout.left;
 			const right = isSwapped ? bout.left : bout.right;
 			const result =
@@ -610,17 +620,16 @@ function parseFencerIdentity(raw: unknown): Opp2FencerIdentity | undefined {
 
 const pCardFromOrdinal = (count: number | undefined): PCardColour | null => {
 	if (!count || count <= 0) return null;
-	if (count === 1) return 'p-yellow';
-	if (count === 2) return 'p-red';
+	// §19 carries ordinals. Under FIE t.124 (2026–27) the first sanction is red.
+	if (count === 1) return 'p-red';
 	return 'p-black';
 };
 
-const pCardDisplay = (count: number | undefined): string => {
-	if (!count || count <= 0) return '';
-	if (count === 1) return '1';
-	if (count === 2) return '2';
-	return '3';
-};
+/** LiveSide also serves Cyrano, whose numeric codes are colours rather than ordinals. */
+export function pCardDisplay(count: number | undefined): string {
+	const card = pCardFromOrdinal(count);
+	return card === 'p-red' ? 'R' : card === 'p-black' ? 'B' : '';
+}
 
 const endingSideOf = (
 	id: string,
@@ -643,11 +652,13 @@ function toEndingInput(pisteState: Opp2PisteState, bout: Bout): EndingInput {
 	const expectedLeft = pisteState.swapped ? bout.right : bout.left;
 	const rightId = pisteState.apparatusFencers?.right?.fencer?.id || expectedRight.id;
 	const leftId = pisteState.apparatusFencers?.left?.fencer?.id || expectedLeft.id;
+	// A team retains its P-red on the machine between legs. Only log a new sanction.
+	const sanction = (count?: number) => (count === 1 && bout.team?.priorPCards ? 0 : count);
 	const rawPriority = pisteState.score?.priority;
 	const priority = rawPriority === 'R' ? 'right' : rawPriority === 'L' ? 'left' : null;
 	return {
-		right: endingSideOf(rightId, pisteState.score?.right, pisteState.uw2f?.right.p_card),
-		left: endingSideOf(leftId, pisteState.score?.left, pisteState.uw2f?.left.p_card),
+		right: endingSideOf(rightId, pisteState.score?.right, sanction(pisteState.uw2f?.right.p_card)),
+		left: endingSideOf(leftId, pisteState.score?.left, sanction(pisteState.uw2f?.left.p_card)),
 		priority
 	};
 }
@@ -691,7 +702,7 @@ export function opp2ToLivePiste(pisteState: Opp2PisteState, bout?: Bout | null):
 	const context = active
 		? active.poultab.startsWith('A')
 			? `T${active.poultab.slice(1)}`
-			: active.poultab === '3'
+			: !active.isPool && active.poultab === '3'
 				? '3rd'
 				: `Pool ${active.poultab}${active.match ? ` · #${active.match}` : ''}`
 		: '';
@@ -744,6 +755,7 @@ type SeenSeqWindow = {
 export class Opp2Session {
 	private seq = 0;
 	private readonly pistes = new Map<string, Opp2PisteState>();
+	private readonly slots = new Map<string, { slotId: string; swaps: Set<string> }>();
 	private readonly seenSeq = new Map<string, SeenSeqWindow>();
 	private swVersion: string;
 	private readonly makeSlotId: () => string;
@@ -771,6 +783,7 @@ export class Opp2Session {
 
 	/** Reset competition-bound state (shown bouts, slots, swaps) when switching competitions. */
 	resetCompetition() {
+		this.slots.clear();
 		for (const piste of this.pistes.values()) {
 			piste.shown = null;
 			piste.activeBout = null;
@@ -779,6 +792,10 @@ export class Opp2Session {
 			piste.slotId = null;
 			piste.slotGroup = null;
 			piste.lastEndedSeq = null;
+			piste.confirmed = undefined;
+			piste.apparatusFencers = undefined;
+			piste.score = undefined;
+			piste.uw2f = undefined;
 		}
 	}
 
@@ -910,19 +927,21 @@ export class Opp2Session {
 		return false;
 	}
 
-	private slotFor(
-		pisteState: Opp2PisteState,
-		bouts: Bout[],
-		target: Bout
-	): { slotId: string; slotBouts: Bout[] } {
+	private slotFor(pisteState: Opp2PisteState, bouts: Bout[], target: Bout) {
 		const targetGroup = boutGroup(target);
-		let slotId = pisteState.slotId;
-		if (pisteState.slotGroup !== targetGroup || !slotId) {
-			pisteState.slotGroup = targetGroup;
-			slotId = this.makeSlotId();
-			pisteState.slotId = slotId;
-		}
-		return { slotId, slotBouts: bouts.filter((b) => boutGroup(b) === targetGroup) };
+		const slotBouts = bouts.filter(
+			(b) =>
+				b.eventId === target.eventId && b.drawId === target.drawId && boutGroup(b) === targetGroup
+		);
+		// A slot follows its draw and match range across pistes (§17). A split pool
+		// has different match numbers on each piste. New relay legs share a match.
+		const matches = [...new Set(slotBouts.map((b) => b.match))].toSorted();
+		const key = JSON.stringify([target.eventId, target.drawId, targetGroup, matches]);
+		const slot = this.slots.get(key) ?? { slotId: this.makeSlotId(), swaps: new Set<string>() };
+		this.slots.set(key, slot);
+		pisteState.slotGroup = targetGroup;
+		pisteState.slotId = slot.slotId;
+		return { ...slot, slotBouts };
 	}
 
 	private publishBoutAssignment(
@@ -935,27 +954,45 @@ export class Opp2Session {
 		const publish: Opp2Publish[] = [];
 		pisteState.shown = boutKey(bout);
 		pisteState.activeBout = bout;
-		pisteState.swapped = false;
+		// §15 allows the apparatus to omit an identity echo on a fresh assignment.
+		pisteState.apparatusFencers = undefined;
+		pisteState.confirmed = undefined;
+		const { slotId, slotBouts, swaps } = this.slotFor(pisteState, bouts, bout);
+		const swapped = swaps.has(boutKey(bout));
+		pisteState.swapped = swapped;
 		pisteState.fencerMismatch = false;
 		pisteState.lastEndedSeq = null;
 		pisteState.score = undefined;
 
 		publish.push(
-			softwareFencers(pisteState.piste, bout, this.nextSeq(), now, false),
+			softwareFencers(pisteState.piste, bout, this.nextSeq(), now, swapped),
 			softwareMatch(pisteState.piste, bout, this.nextSeq(), now),
-			softwareScore(pisteState.piste, bout, this.nextSeq(), now, false)
+			softwareScore(pisteState.piste, bout, this.nextSeq(), now, swapped)
 		);
-		if (!bout.hits) {
-			publish.push(softwareClock(pisteState.piste, this.nextSeq(), now, 180_000));
-			if (!bout.team || bout.team.leg === 1) {
-				pisteState.uw2f = undefined;
-				publish.push(softwareUw2f(pisteState.piste, this.nextSeq(), now, 0, 0, 0));
-			}
-		}
-		const { slotId, slotBouts } = this.slotFor(pisteState, bouts, bout);
+		if (!bout.hits) publish.push(softwareClock(pisteState.piste, this.nextSeq(), now, 180_000));
+		const ordinal = (id: string) => {
+			if (bout.team)
+				return bout.team.pCard === 'p-black'
+					? 2
+					: bout.team.pCard === 'p-red' || bout.team.priorPCards
+						? 1
+						: 0;
+			const cards = bout.cards?.filter((c) => c.fencer === id);
+			return cards?.some((c) => c.colour === 'p-black')
+				? 2
+				: cards?.some((c) => c.colour === 'p-red')
+					? 1
+					: 0;
+		};
+		const right = ordinal(swapped ? bout.left.id : bout.right.id),
+			left = ordinal(swapped ? bout.right.id : bout.left.id);
+		pisteState.uw2f =
+			right || left ? { right: { p_card: right }, left: { p_card: left } } : undefined;
+		publish.push(softwareUw2f(pisteState.piste, this.nextSeq(), now, 0, right, left));
+
 		const activeId = includeActiveBout ? matchNumberOf(bout) : null;
 		publish.push(
-			softwareRecord(pisteState.piste, slotId, slotBouts, activeId, this.nextSeq(), now, null)
+			softwareRecord(pisteState.piste, slotId, slotBouts, activeId, this.nextSeq(), now, swaps)
 		);
 		return publish;
 	}
@@ -1156,11 +1193,10 @@ export class Opp2Session {
 					};
 					if (!leftObj && !rightObj) break;
 
-					let active =
-						(pisteState.shown ? bouts.find((b) => boutKey(b) === pisteState.shown) : null) ??
-						pisteState.activeBout;
-					// Restarted mid-bout, the software has forgotten the bout and the machine still says who
-					// is on it: the piste's bout between those two is taken back up, the unfinished one first.
+					// Identities cannot reopen an acknowledged bout. PREV is explicit.
+					if (pisteState.confirmed) break;
+					let active = this.assigned(pisteState, bouts) ?? null;
+					// After a software restart recover only an unfinished bout.
 					if (!active && leftObj?.id && rightObj?.id) {
 						const theirs = bouts.filter(
 							(b) =>
@@ -1169,8 +1205,9 @@ export class Opp2Session {
 								(matchesFencerId(leftObj.id, b.right, b.team?.rightReserve) &&
 									matchesFencerId(rightObj.id, b.left, b.team?.leftReserve))
 						);
-						active = theirs.find((b) => !isBoutDone(b)) ?? theirs[0] ?? null;
+						active = theirs.find((b) => !isBoutDone(b)) ?? null;
 						if (active) {
+							pisteState.confirmed = undefined;
 							pisteState.shown = boutKey(active);
 							pisteState.activeBout = active;
 						}
@@ -1195,13 +1232,15 @@ export class Opp2Session {
 					if (matchesOriginal && matchesSwapped) {
 						pisteState.fencerMismatch = true;
 						mismatchWarning = `Piste ${pisteState.piste}: ambiguous apparatus fencer IDs (${gotLeft}/${gotRight})`;
-					} else if (matchesOriginal) {
+					} else if (matchesOriginal || matchesSwapped) {
 						pisteState.fencerMismatch = false;
-						if (pisteState.swapped) {
-							pisteState.swapped = false;
-							const { slotId, slotBouts } = this.slotFor(pisteState, bouts, active);
+						if (pisteState.swapped !== matchesSwapped) {
+							pisteState.swapped = matchesSwapped;
+							const { slotId, slotBouts, swaps } = this.slotFor(pisteState, bouts, active);
+							if (matchesSwapped) swaps.add(boutKey(active));
+							else swaps.delete(boutKey(active));
 							publish.push(
-								softwareFencers(pisteState.piste, active, this.nextSeq(), now, false),
+								softwareFencers(pisteState.piste, active, this.nextSeq(), now, matchesSwapped),
 								softwareRecord(
 									pisteState.piste,
 									slotId,
@@ -1209,25 +1248,7 @@ export class Opp2Session {
 									matchNumberOf(active),
 									this.nextSeq(),
 									now,
-									null
-								)
-							);
-						}
-					} else if (matchesSwapped) {
-						pisteState.fencerMismatch = false;
-						if (!pisteState.swapped) {
-							pisteState.swapped = true;
-							const { slotId, slotBouts } = this.slotFor(pisteState, bouts, active);
-							publish.push(
-								softwareFencers(pisteState.piste, active, this.nextSeq(), now, true),
-								softwareRecord(
-									pisteState.piste,
-									slotId,
-									slotBouts,
-									matchNumberOf(active),
-									this.nextSeq(),
-									now,
-									boutKey(active)
+									swaps
 								)
 							);
 						}
@@ -1270,6 +1291,21 @@ export class Opp2Session {
 		};
 	}
 
+	/** Cached bouts are for display. Only the current draw on this piste may receive writes. */
+	private assigned(state: Opp2PisteState, bouts: Bout[]) {
+		const active = state.activeBout;
+		if (!active || !state.shown) return undefined;
+		return bouts.find(
+			(b) =>
+				boutKey(b) === state.shown &&
+				b.eventId === active.eventId &&
+				b.drawId === active.drawId &&
+				b.right.id === active.right.id &&
+				b.left.id === active.left.id &&
+				isBoutDone(b) === isBoutDone(active)
+		);
+	}
+
 	private handleControl(
 		pisteState: Opp2PisteState,
 		command: string,
@@ -1309,14 +1345,27 @@ export class Opp2Session {
 				if (seq !== null && pisteState.lastEndedSeq === seq) break;
 				pisteState.lastEndedSeq = seq;
 
-				const bout =
-					(pisteState.shown ? bouts.find((b) => boutKey(b) === pisteState.shown) : null) ??
-					pisteState.activeBout;
+				const bout = this.assigned(pisteState, bouts);
 				if (!bout || pisteState.fencerMismatch) {
-					publish.push(softwareControl(pisteState.piste, 'NAK', this.nextSeq(), now));
+					const last = pisteState.activeBout;
+					const retry =
+						!pisteState.shown &&
+						!pisteState.fencerMismatch &&
+						last &&
+						pisteState.confirmed === JSON.stringify(toEndingInput(pisteState, last)) &&
+						bouts.some(
+							(b) =>
+								boutKey(b) === boutKey(last) &&
+								b.eventId === last.eventId &&
+								b.drawId === last.drawId
+						);
+					publish.push(
+						softwareControl(pisteState.piste, retry ? 'ACK' : 'NAK', this.nextSeq(), now)
+					);
 					break;
 				}
-				const result = validateEnding(toEndingInput(pisteState, bout), bout);
+				const input = toEndingInput(pisteState, bout);
+				const result = validateEnding(input, bout);
 				if (!result) {
 					publish.push(softwareControl(pisteState.piste, 'NAK', this.nextSeq(), now));
 					break;
@@ -1343,10 +1392,19 @@ export class Opp2Session {
 					boutKey(b) === boutKey(bout) ? updatedBout : b
 				);
 				publish.push(
-					softwareRecord(pisteState.piste, slot.slotId, slotBouts, null, this.nextSeq(), now, null)
+					softwareRecord(
+						pisteState.piste,
+						slot.slotId,
+						slotBouts,
+						null,
+						this.nextSeq(),
+						now,
+						slot.swaps
+					)
 				);
 				pisteState.shown = null;
-				pisteState.swapped = false;
+				pisteState.confirmed = JSON.stringify(input);
+				pisteState.activeBout = updatedBout;
 				pisteState.fencerMismatch = false;
 				break;
 			}
@@ -1367,9 +1425,7 @@ export class Opp2Session {
 		publish: Opp2Publish[],
 		record: [string, unknown][]
 	) {
-		const bout =
-			(pisteState.shown ? bouts.find((b) => boutKey(b) === pisteState.shown) : null) ??
-			pisteState.activeBout;
+		const bout = this.assigned(pisteState, bouts);
 		if (!bout?.team || isBoutDone(bout)) return;
 		const logicalSide: 'left' | 'right' = pisteState.swapped
 			? side === 'left'

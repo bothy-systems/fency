@@ -102,3 +102,13 @@ test('hall screen presets validate names, parse piste runs, and format TV query 
 	assert.equal(screenQuery(wall!, true), '?pistes=1%2C2%2C3%2C4&mirror=1&kiosk=1');
 	assert.equal(screenQuery({ pistes: [] }), '');
 });
+
+test('editing the displayed piste list preserves padded and long identifiers', () => {
+	for (const ids of [
+		['01', '02', '03'],
+		['998', '999', '1000'],
+		['1', '2', '03']
+	]) {
+		assert.deepEqual(readPistes(writePistes(ids)), ids);
+	}
+});

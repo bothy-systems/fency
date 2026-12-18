@@ -19,6 +19,8 @@ import {
 	type TeamLineup
 } from '@fency/rules/kept';
 import {
+	checkRelayLeg,
+	relaySpecForHits,
 	legFencers,
 	relayMetaForMatch,
 	legSlots,
@@ -51,6 +53,9 @@ export type TeamBoutInfo = {
 	step: number;
 	/** Cumulative score entering this leg, so machines resume from prior hits rather than 0-0. */
 	priorHits: [number, number];
+	/** P-red sanctions in earlier legs, excluding the leg being corrected. */
+	priorPCards?: number;
+	pCard?: RelayLegRecord['pCard'];
 	rightTeam: string;
 	leftTeam: string;
 	pBlackAdvantage: 'right' | 'left' | null;
@@ -65,6 +70,9 @@ export type Bout = {
 	/** Event short id (Cyrano 8-char prefix), full eventId (OPP2/OPP3 §19), phase, pool/table code, and match number. */
 	compe: string;
 	eventId?: string;
+	drawId?: string;
+	/** Numeric pool 3 and the bronze bout share a Cyrano code. */
+	isPool?: boolean;
 	phase: string;
 	poultab: string;
 	match: string;
@@ -246,6 +254,8 @@ type TeamMatchContext = {
 	state: State;
 	eventId: string;
 	matchId: string;
+	drawId: string;
+	isPool: boolean;
 	compe: string;
 	phase: string;
 	poultab: string;
@@ -262,6 +272,36 @@ type TeamMatchContext = {
 	matchWinner: 'right' | 'left' | null;
 	syncScore: (hits: [number, number], winner: 'right' | 'left', out?: Out) => [string, unknown][];
 };
+
+// Build the same relay record for rules validation and for the competition log.
+function machineLeg(
+	hits: [number, number],
+	legTarget: number,
+	isFinal: boolean,
+	extra?: EndingExtra
+): RelayLegRecord {
+	const maxHits = Math.max(hits[0], hits[1]);
+
+	let endedBy: RelayLegRecord['endedBy'];
+	if (extra?.pCard === 'p-black') {
+		endedBy = 'p_black';
+	} else if (isFinal) {
+		if (hits[0] === hits[1]) endedBy = 'overtime_priority';
+		else if (maxHits >= legTarget) endedBy = 'target';
+		else if (extra?.priority && Math.abs(hits[0] - hits[1]) === 1) endedBy = 'overtime_hit';
+		else endedBy = 'time';
+	} else {
+		endedBy = maxHits >= legTarget ? 'target' : 'time';
+	}
+
+	return {
+		cumulative: hits,
+		endedBy,
+		...(extra?.priority ? { priority: extra.priority === 'right' ? 0 : 1 } : {}),
+		...(extra?.pCard ? { pCard: extra.pCard } : {}),
+		...(maxHits > legTarget ? { penaltyOverTarget: true } : {})
+	};
+}
 
 function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 	const spec = relaySpecForMatch(ctx.state, ctx.eventId, ctx.matchId, ctx.stageHits);
@@ -356,6 +396,8 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 		out.push({
 			compe: ctx.compe,
 			eventId: ctx.eventId,
+			drawId: ctx.drawId,
+			isPool: ctx.isPool,
 			phase: ctx.phase,
 			poultab: ctx.poultab,
 			match: ctx.match,
@@ -377,6 +419,9 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 				totalLegs: spec.legs,
 				step: spec.step,
 				priorHits,
+				priorPCards: evaluated.legs.filter((l) => l.leg < leg && (l.pCard === 'p-red' || l.pRedAt))
+					.length,
+				pCard: rec?.pCard,
 				rightTeam: ctx.rightTeam.name,
 				leftTeam: ctx.leftTeam.name,
 				pBlackAdvantage:
@@ -430,27 +475,8 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 				}
 				if (metaDirty) writes.push(put('matchMeta', ctx.eventId, ctx.matchId, updatedMeta));
 
-				const maxHits = Math.max(hits[0], hits[1]);
 				const isFinal = leg === spec.legs;
-				let endedBy: RelayLegRecord['endedBy'];
-				if (extra?.pCard === 'p-black') {
-					endedBy = 'p_black';
-				} else if (isFinal) {
-					if (hits[0] === hits[1]) endedBy = 'overtime_priority';
-					else if (maxHits >= legTarget) endedBy = 'target';
-					else if (extra?.priority && Math.abs(hits[0] - hits[1]) === 1) endedBy = 'overtime_hit';
-					else endedBy = 'time';
-				} else {
-					endedBy = maxHits >= legTarget ? 'target' : 'time';
-				}
-
-				const legRec: RelayLegRecord = {
-					cumulative: hits,
-					endedBy,
-					...(extra?.priority ? { priority: extra.priority === 'right' ? 0 : 1 } : {}),
-					...(extra?.pCard ? { pCard: extra.pCard } : {}),
-					...(maxHits > legTarget ? { penaltyOverTarget: true } : {})
-				};
+				const legRec = machineLeg(hits, legTarget, isFinal, extra);
 				writes.push(put('leg', ctx.eventId, ctx.matchId, leg, legRec));
 
 				if ((isFinal || extra?.pCard === 'p-black') && winner) {
@@ -583,6 +609,8 @@ export function onPiste(
 										matchId: bout.key,
 										compe: shortId(event.id),
 										phase: String(stage.stage),
+										drawId: drawn.draw,
+										isPool: true,
 										poultab: String(index + 1),
 										match: String(order + 1),
 										weapon,
@@ -612,6 +640,8 @@ export function onPiste(
 								compe: shortId(event.id),
 								eventId: event.id,
 								phase: String(stage.stage),
+								drawId: drawn.draw,
+								isPool: true,
 								poultab: String(index + 1),
 								match: String(order + 1),
 								weapon,
@@ -674,6 +704,8 @@ export function onPiste(
 							matchId: `${table.id}/${bout.key}`,
 							compe: shortId(event.id),
 							phase: String(stage.stage),
+							drawId: table.id,
+							isPool: false,
 							poultab,
 							match: String(bout.number),
 							weapon,
@@ -703,6 +735,8 @@ export function onPiste(
 					compe: shortId(event.id),
 					eventId: event.id,
 					phase: String(stage.stage),
+					drawId: table.id,
+					isPool: false,
 					poultab,
 					match: String(bout.number),
 					weapon,
@@ -808,12 +842,11 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 	// Team relay leg rules (FIE t.41, t.124, o.99):
 	if (bout.type === 'E' && bout.team) {
 		const { leg, totalLegs, priorHits, pBlackAdvantage } = bout.team;
-		// Invariant I1: cumulative scores never decrease.
-		if (hits[0] < priorHits[0] || hits[1] < priorHits[1]) return null;
-		const maxHits = Math.max(hits[0], hits[1]);
-		// Invariant I2: cap at leg target (or +1 if a red card penalty touch pushed past target).
-		const hasRed = right.red > 0 || left.red > 0;
-		if (Math.min(...hits) > bout.target || maxHits > bout.target + (hasRed ? 1 : 0)) return null;
+		const record = machineLeg(hits, bout.target, leg === totalLegs, { priority: ahead, pCard });
+		// The excess alone is not evidence of a penalty touch.
+		if (record.penaltyOverTarget && !right.red && !left.red) return null;
+		const spec = relaySpecForHits(bout.team.step * totalLegs);
+		if (checkRelayLeg(leg, record, priorHits, spec, bout.team.priorPCards).length) return null;
 
 		if (pCard === 'p-black') {
 			const winner = hits[0] !== hits[1] ? (hits[0] > hits[1] ? 'right' : 'left') : pBlackAdvantage;

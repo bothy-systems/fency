@@ -449,15 +449,16 @@ export function cloudPrefixString(prefix: CloudBridgePrefix): string | null {
 export function toCloudTopic(localTopic: string, prefix: CloudBridgePrefix): string | null {
 	const base = cloudPrefixString(prefix);
 	if (!base) return null;
+	// The piste may have the same name as the tournament. Preserve both segments.
+	if (parseTopic(localTopic)) {
+		return `${base}/${localTopic.slice('openpiste/'.length)}`;
+	}
 	const tid = prefix.tournamentId.trim();
 	const l3Head = `openpiste/${tid}/`;
 	if (localTopic.startsWith(l3Head)) {
 		const suffix = localTopic.slice(l3Head.length);
 		if (!suffix) return null;
 		return `${base}/${suffix}`;
-	}
-	if (parseTopic(localTopic)) {
-		return `${base}/${localTopic.slice('openpiste/'.length)}`;
 	}
 	return null;
 }

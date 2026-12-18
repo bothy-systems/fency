@@ -136,3 +136,11 @@ test('a long competition reads quickly', () => {
 	const used = process.cpuUsage(start);
 	assert.ok((used.user + used.system) / 1000 < 500);
 });
+
+test('a repeated entry in one sync batch produces one live value and one addition', () => {
+	const entry = new Log('A').write('score', 5);
+	const peer = new Log('B');
+	assert.deepEqual(peer.merge([entry, entry]), [entry]);
+	assert.deepEqual(values(peer, 'score'), [5]);
+	assert.deepEqual(peer.write('score', 4).replaces, [entry.id]);
+});

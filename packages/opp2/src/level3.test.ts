@@ -372,6 +372,8 @@ test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topic
 	assert.equal(toCloudTopic('openpiste/', cloud), null);
 
 	// Level 2 piste topics rewrite under the same cloud prefix (§20 / Level 2 §31.2)
+	const sameId = toCloudTopic('openpiste/4/apparatus/score', { ...cloud, tournamentId: '4' });
+	assert.equal(fromCloudTopic(sameId!)?.localLevel2Topic, 'openpiste/4/apparatus/score');
 	const cloudL2 = toCloudTopic('openpiste/4/apparatus/score', cloud);
 	assert.equal(cloudL2, 'openpiste/FRA/2026/01/16/paris2026/4/apparatus/score');
 	const strippedL2 = fromCloudTopic(cloudL2!);

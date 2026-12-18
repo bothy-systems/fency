@@ -382,6 +382,9 @@ test('[Cyrano EFP1.1 Team Type=E] 8-piste concurrent FIE 45-touch team relay sim
 				nextL = nextR;
 				priority = 'R';
 				priorityFinishes++;
+			} else if (p === 3 && leg === 2) {
+				// FIE t.124 requires P-red before the next sanction can end the match.
+				rPcard = 'R';
 			} else if (p === 3 && leg === 3) {
 				// Piste 3: P-black ends match early at leg 3 (12-10 -> right wins on score).
 				nextR = Math.max(prevR + 2, 12);

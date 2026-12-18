@@ -207,7 +207,7 @@ test('OPP2 full pool bout lifecycle: connection, NEXT, UTF-8 fencers, lights/clo
 	assert.equal(live.left.score, '3');
 	assert.equal(live.left.white, true);
 	assert.equal(live.left.red, true);
-	assert.equal(live.left.pcard, '1');
+	assert.equal(live.left.pcard, 'R');
 
 	// 4. Duplicate QoS 1 seq is discarded (§27.3).
 	const dupRes = session.onMessage(
@@ -248,7 +248,7 @@ test('OPP2 full pool bout lifecycle: connection, NEXT, UTF-8 fencers, lights/clo
 	const recordedCards = cards(desk.read(), event);
 	assert.ok(recordedCards.some((c) => c.fencer === bouts1[0]!.right.id && c.colour === 'yellow'));
 	assert.ok(recordedCards.some((c) => c.fencer === bouts1[0]!.left.id && c.colour === 'red'));
-	assert.ok(recordedCards.some((c) => c.fencer === bouts1[0]!.left.id && c.colour === 'p-yellow'));
+	assert.ok(recordedCards.some((c) => c.fencer === bouts1[0]!.left.id && c.colour === 'p-red'));
 
 	// 6. Minimal LWT offline payload (§4.6) marks apparatus offline.
 	const lwtRes = session.onMessage(
@@ -504,6 +504,13 @@ test('OPP2 team relay legs seed software/score with priorHits and support RESERV
 	assert.equal(match1.type, 'T');
 	assert.equal(match1.round, 1);
 
+	// FIE t.124 (2026–27) and OPP2 §19: the first ordinal is P-red, the second P-black.
+	session.onMessage(
+		'openpiste/1/apparatus/uw2f',
+		envelope(++seq, now + 500, { time_ms: 0, right: { p_card: 1 }, left: { p_card: 1 } }),
+		leg1Bouts,
+		now + 500
+	);
 	// Leg 1 ends 5-3
 	session.onMessage(
 		'openpiste/1/apparatus/score',
@@ -526,6 +533,11 @@ test('OPP2 team relay legs seed software/score with priorHits and support RESERV
 			.command,
 		'ACK'
 	);
+	assert.deepEqual(end1.record.find(([k]) => k.includes('/leg/'))?.[1], {
+		cumulative: [5, 3],
+		endedBy: 'target',
+		pCard: 'p-red'
+	});
 	for (const [k, v] of end1.record) desk.write(k, v);
 
 	// Leg 2: NEXT seeds software/score with 5-3 priorHits!
@@ -559,6 +571,25 @@ test('OPP2 team relay legs seed software/score with priorHits and support RESERV
 	);
 	assert.equal(updatedFencers.right.fencer.id, 'bel4');
 	assert.equal(updatedFencers.right.fencer.name, 'T. Reserve');
+	for (const [k, v] of resv.record) desk.write(k, v);
+	const afterReserve = onPiste(desk.read(), events, '1');
+	const hear = (type: string, data: Record<string, unknown>) =>
+		session.onMessage(
+			'openpiste/1/apparatus/' + type,
+			envelope(++seq, now + 5000, data),
+			afterReserve,
+			now + 5000
+		);
+	hear('score', { right: { score: 7 }, left: { score: 5 }, priority: 'N' });
+	hear('uw2f', { time_ms: 0, right: { p_card: 2 }, left: { p_card: 2 } });
+	const finished = hear('control', { command: 'END' });
+	assert.deepEqual(finished.record.find(([k]) => k.includes('/leg/'))?.[1], {
+		cumulative: [7, 5],
+		endedBy: 'p_black',
+		pCard: 'p-black'
+	});
+	for (const [k, v] of finished.record) desk.write(k, v);
+	assert.ok(onPiste(desk.read(), events, '1').every((b) => b.finished));
 });
 
 test('OPP2 6-fencer pool runs cleanly to completion across pistes and produces exact standings', () => {
@@ -699,7 +730,7 @@ test('OPP2 retained broker burst in topic order and cross-topic out-of-order END
 	assert.equal(idleLive.weapon, 'S');
 	assert.equal(idleLive.state, 'H');
 	assert.equal(idleLive.right.score, '4');
-	assert.equal(idleLive.right.pcard, '1');
+	assert.equal(idleLive.right.pcard, 'R');
 
 	// NEXT on fresh bout publishes software/score (0-0), software/clock (3:00 stopped), software/uw2f (0-0).
 	const nextRes = session.onMessage(

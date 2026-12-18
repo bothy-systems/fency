@@ -1076,6 +1076,10 @@ export function checkRelayLeg(
 			}
 		} else if (record.endedBy === 'overtime_hit') {
 			// FIE t.41.5: the last pair starts extra time level and fences to one decisive hit.
+			if (Math.min(a, b) < Math.max(pa, pb))
+				errors.push(
+					`Leg ${legNumber}: the tie before overtime cannot be below the previous leg score.`
+				);
 			if (Math.abs(a - b) !== 1 || maxScore > finalTarget) {
 				errors.push(
 					`Leg ${legNumber}: overtime must break a tie by one hit within the match target.`
@@ -1862,6 +1866,7 @@ export function scheduleLeague(
 	meetings: 1 | 2 = 2
 ): ScheduledFixture[] {
 	if (teamIds.length < 2) return [];
+	const positions = new Map(teamIds.map((id, i) => [id, i]));
 	const ring: (string | null)[] = [...teamIds];
 	if (ring.length % 2 === 1) ring.push(null); // bye slot
 	const n = ring.length;
@@ -1874,8 +1879,16 @@ export function scheduleLeague(
 			const a = rotated[i];
 			const b = rotated[n - 1 - i];
 			if (!a || !b) continue;
-			// Alternate home/away for the fixed team (i === 0) and across rounds for balance.
-			const swap = i === 0 ? r % 2 === 1 : (r + i) % 2 === 1;
+			// In a single round robin each team hosts the next half of the field cyclically.
+			// Opposite teams in an even field split the extra home date by seed.
+			// Preserve the existing mirrored home/away fixtures for two meetings.
+			const distance = sure(positions.get(b)) - sure(positions.get(a));
+			const swap =
+				meetings === 2
+					? i === 0
+						? r % 2 === 1
+						: (r + i) % 2 === 1
+					: distance > teamIds.length / 2 || (distance < 0 && distance >= -teamIds.length / 2);
 			firstHalf.push({
 				round: r + 1,
 				home: swap ? b : a,

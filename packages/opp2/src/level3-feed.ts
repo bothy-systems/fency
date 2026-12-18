@@ -22,6 +22,7 @@ import {
 import {
 	OPP2_PROTOCOL,
 	formatOpp2Time,
+	pCardDisplay,
 	iocNation,
 	parseAnyLevel2Topic,
 	type Opp2ClockPayload,
@@ -316,13 +317,6 @@ function parseFencersMessage(json: Record<string, unknown>): Level2FencerSnapsho
 		...(rightTeam ? { rightTeam } : {}),
 		...(ref ? { referee: ref } : {})
 	};
-}
-
-function pCardDisplay(level: number | undefined): string {
-	if (!level || level <= 0) return '';
-	if (level === 1) return '1';
-	if (level === 2) return '2';
-	return '3';
 }
 
 /** Remaining milliseconds on an OPP2 clock given monotonic `receivedAt` and `nowMs`. */
