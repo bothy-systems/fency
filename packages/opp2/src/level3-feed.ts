@@ -496,7 +496,6 @@ export function joinMatchWithLivePiste(
 			? indexes.referees.get(match.referee_id)
 			: tournament.referees.find((r) => r.id === match.referee_id)?.name
 		: undefined;
-	const refereeName = refNameFromMap || effectiveFencers?.referee?.name || null;
 
 	// Determine whether telemetry belongs to this running match and whether physical sides are swapped.
 	let useLive = Boolean(match.status === 'R' && telemetry && telemetry.online);
@@ -553,6 +552,10 @@ export function joinMatchWithLivePiste(
 		}
 	}
 
+	const liveTelemetry = useLive ? telemetry : undefined;
+	const liveFencers = useLive ? effectiveFencers : undefined;
+	const refereeName = refNameFromMap || liveFencers?.referee?.name || null;
+
 	const physLeftFallback = swapped ? rightEntry : leftEntry;
 	const physRightFallback = swapped ? leftEntry : rightEntry;
 	const matchScoreLeft = match.score_left ?? null;
@@ -568,57 +571,48 @@ export function joinMatchWithLivePiste(
 		match.winner_id !== undefined &&
 		match.winner_id === (swapped ? match.athlete_left_id : match.athlete_right_id);
 
-	const scoreLeft =
-		useLive && telemetry?.score
-			? swapped
-				? telemetry.score.right.score
-				: telemetry.score.left.score
-			: matchScoreLeft;
-	const scoreRight =
-		useLive && telemetry?.score
-			? swapped
-				? telemetry.score.left.score
-				: telemetry.score.right.score
-			: matchScoreRight;
+	const scoreLeft = liveTelemetry?.score
+		? swapped
+			? liveTelemetry.score.right.score
+			: liveTelemetry.score.left.score
+		: matchScoreLeft;
+	const scoreRight = liveTelemetry?.score
+		? swapped
+			? liveTelemetry.score.left.score
+			: liveTelemetry.score.right.score
+		: matchScoreRight;
 
-	const clockText = useLive
-		? formatInterpolatedClock(telemetry?.clock, telemetry?.clockReceivedAt, nowMs)
+	const clockText = liveTelemetry
+		? formatInterpolatedClock(liveTelemetry.clock, liveTelemetry.clockReceivedAt, nowMs)
 		: '';
 	const clockRunning = Boolean(
-		useLive &&
-		telemetry?.clock?.running &&
-		remainingClockMs(telemetry.clock, telemetry.clockReceivedAt, nowMs) > 0
+		liveTelemetry?.clock?.running &&
+		remainingClockMs(liveTelemetry.clock, liveTelemetry.clockReceivedAt, nowMs) > 0
 	);
 
 	const competitionTitle = comp?.meta?.title || match.competition_id;
 	const phaseTitle = phase?.meta?.title ?? '';
 	const poolId = match.pool_id ?? null;
-	const context = phaseTitle || telemetry?.match?.slotLabel || '';
+	const context = phaseTitle || liveTelemetry?.match?.slotLabel || '';
 
-	const legNum = telemetry?.match?.round ?? match.round;
+	const legNum = liveTelemetry?.match?.round ?? match.round;
 	const team: LiveTeam | undefined =
 		isTeam && (physLeftFallback?.teamName || physRightFallback?.teamName || legNum !== undefined)
 			? {
 					leg: legNum ?? 1,
-					totalLegs: telemetry?.match?.totalRounds ?? 9,
-					target: telemetry?.match?.target ?? (legNum ? legNum * 5 : 45),
+					totalLegs: liveTelemetry?.match?.totalRounds ?? 9,
+					target: liveTelemetry?.match?.target ?? (legNum ? legNum * 5 : 45),
 					leftTeam:
-						effectiveFencers?.leftTeam ||
-						physLeftFallback?.teamName ||
-						physLeftFallback?.name ||
-						'',
+						liveFencers?.leftTeam || physLeftFallback?.teamName || physLeftFallback?.name || '',
 					rightTeam:
-						effectiveFencers?.rightTeam ||
-						physRightFallback?.teamName ||
-						physRightFallback?.name ||
-						''
+						liveFencers?.rightTeam || physRightFallback?.teamName || physRightFallback?.name || ''
 				}
 			: undefined;
 
-	const pisteState: LivePiste['state'] = useLive
+	const pisteState: LivePiste['state'] = liveTelemetry
 		? clockRunning
 			? 'F'
-			: (telemetry?.state ?? 'H')
+			: (liveTelemetry.state ?? 'H')
 		: match.status === 'R'
 			? 'H'
 			: match.status === 'F'
@@ -626,35 +620,35 @@ export function joinMatchWithLivePiste(
 				: 'W';
 
 	const piste: LivePiste = {
-		piste: match.piste ?? telemetry?.piste ?? '',
+		piste: match.piste ?? liveTelemetry?.piste ?? '',
 		state: pisteState,
-		weapon: comp?.meta?.weapon ?? telemetry?.weapon ?? '',
+		weapon: comp?.meta?.weapon ?? liveTelemetry?.weapon ?? '',
 		stopwatch: clockText,
-		priority: useLive ? (telemetry?.score?.priority ?? 'N') : 'N',
+		priority: liveTelemetry?.score?.priority ?? 'N',
 		context,
 		left: liveSideFromTelemetry(
 			physLeftFallback,
-			useLive ? effectiveFencers?.left : undefined,
-			useLive ? telemetry?.score?.left : undefined,
+			liveFencers?.left,
+			liveTelemetry?.score?.left,
 			physLeftScoreFallback,
-			useLive ? (telemetry?.lights?.left.red ?? false) : false,
-			useLive ? (telemetry?.lights?.left.white ?? false) : false,
-			useLive ? telemetry?.uw2f?.left.p_card : undefined,
+			liveTelemetry?.lights?.left.red ?? false,
+			liveTelemetry?.lights?.left.white ?? false,
+			liveTelemetry?.uw2f?.left.p_card,
 			physLeftWinner
 		),
 		right: liveSideFromTelemetry(
 			physRightFallback,
-			useLive ? effectiveFencers?.right : undefined,
-			useLive ? telemetry?.score?.right : undefined,
+			liveFencers?.right,
+			liveTelemetry?.score?.right,
 			physRightScoreFallback,
-			useLive ? (telemetry?.lights?.right.green ?? false) : false,
-			useLive ? (telemetry?.lights?.right.white ?? false) : false,
-			useLive ? telemetry?.uw2f?.right.p_card : undefined,
+			liveTelemetry?.lights?.right.green ?? false,
+			liveTelemetry?.lights?.right.white ?? false,
+			liveTelemetry?.uw2f?.right.p_card,
 			physRightWinner
 		),
 		...(team ? { team } : {}),
 		source: useLive ? 'machine' : 'log',
-		updatedAt: telemetry?.updatedAt ?? nowMs
+		updatedAt: liveTelemetry?.updatedAt ?? nowMs
 	};
 
 	return {
@@ -750,9 +744,13 @@ export type Level3LiveFeedOptions = {
 	watchAllPistes?: boolean;
 	/** Always subscribe to a specific piste ID at Level 2 (for OBS single-piste overlay). */
 	pinnedPiste?: string | null;
+	/** Settle window (ms) after reconnect before falling back tournament selection or pruning pistes. */
+	reconnectSettleMs?: number;
 	clientId?: string;
 	createSocket?: (url: string, protocol: string) => WebSocketLike;
 };
+
+const DEFAULT_RECONNECT_SETTLE_MS = 1500;
 
 /**
  * Stateful OpenPiste Level 3 + Level 2 MQTT-over-WebSockets consumer.
@@ -765,9 +763,12 @@ export class Level3LiveFeed {
 	private readonly listeners = new Set<() => void>();
 	private readonly client: MqttWsClient;
 	private readonly explicitPrefix: ParsedPrefix | null;
+	private readonly reconnectSettleMs: number;
 
 	private state: MqttWsState = 'disconnected';
 	private hadConnectedOnce = false;
+	private reconnectSettling = false;
+	private reconnectSettleTimer: ReturnType<typeof setTimeout> | null = null;
 	private lastError: string | null = null;
 	private selectedTournamentKey: string | null = null;
 	private watchAllPistes: boolean;
@@ -782,6 +783,7 @@ export class Level3LiveFeed {
 		this.watchAllPistes = Boolean(options.watchAllPistes);
 		const rawPin = options.pinnedPiste?.trim() || null;
 		this.pinnedPiste = isValidPisteId(rawPin) ? rawPin : null;
+		this.reconnectSettleMs = Math.max(0, options.reconnectSettleMs ?? DEFAULT_RECONNECT_SETTLE_MS);
 
 		const clientOpts: MqttWsClientOptions = {
 			url: options.url,
@@ -795,14 +797,17 @@ export class Level3LiveFeed {
 		this.client.onState((nextState, err) => {
 			if (nextState === 'connected') {
 				if (this.hadConnectedOnce) {
-					// Broker re-delivers all current retained topics on reconnect; clear stale deleted topics.
+					// Broker re-delivers all current retained topics on reconnect; clear stale deleted topics
+					// while holding tournament selection & Level 2 subscriptions briefly until retained burst lands.
 					this.store.reset();
 					this.pisteState.clear();
+					this.startReconnectSettle();
 				}
 				this.hadConnectedOnce = true;
 				this.lastError = null;
-			} else if (err) {
-				this.lastError = err;
+			} else {
+				this.clearReconnectSettle();
+				if (err) this.lastError = err;
 			}
 			this.state = nextState;
 			this.notify();
@@ -812,6 +817,49 @@ export class Level3LiveFeed {
 			const text = decoder.decode(msg.payload);
 			this.ingestMessage(msg.topic, text, monotonicNow(), msg.retain);
 		});
+	}
+
+	private clearReconnectSettle(): void {
+		if (this.reconnectSettleTimer !== null) {
+			clearTimeout(this.reconnectSettleTimer);
+			this.reconnectSettleTimer = null;
+		}
+		this.reconnectSettling = false;
+	}
+
+	private startReconnectSettle(): void {
+		this.clearReconnectSettle();
+		if (this.reconnectSettleMs <= 0) return;
+		this.reconnectSettling = true;
+		const timer = setTimeout(() => {
+			this.reconnectSettleTimer = null;
+			this.reconnectSettling = false;
+			this.ensureSelectedTournament();
+			this.syncLevel2Subscriptions();
+			this.notify();
+		}, this.reconnectSettleMs);
+		const rawTimer: unknown = timer;
+		if (typeof rawTimer === 'object' && rawTimer !== null) {
+			const unref: unknown = Reflect.get(rawTimer, 'unref');
+			if (typeof unref === 'function') Reflect.apply(unref, rawTimer, []);
+		}
+		this.reconnectSettleTimer = timer;
+	}
+
+	private ensureSelectedTournament(): void {
+		if (this.selectedTournamentKey && this.store.tournaments.has(this.selectedTournamentKey)) {
+			return;
+		}
+		// During reconnect retained-burst settle, keep the user's prior selection while subscribed to it.
+		if (this.reconnectSettling && this.selectedTournamentKey && this.subscribedTournamentRoot) {
+			return;
+		}
+		const firstKey = this.store.tournaments.keys().next().value;
+		if (typeof firstKey === 'string') {
+			this.selectedTournamentKey = firstKey;
+			const view = this.store.tournaments.get(firstKey);
+			if (view) this.subscribeTournamentRoot(tournamentTopicRoot(view));
+		}
 	}
 
 	getState(): MqttWsState {
@@ -828,6 +876,9 @@ export class Level3LiveFeed {
 
 	getSelectedTournamentKey(): string | null {
 		if (this.selectedTournamentKey && this.store.tournaments.has(this.selectedTournamentKey)) {
+			return this.selectedTournamentKey;
+		}
+		if (this.reconnectSettling && this.selectedTournamentKey) {
 			return this.selectedTournamentKey;
 		}
 		const first = this.store.tournaments.keys().next().value;
@@ -897,26 +948,21 @@ export class Level3LiveFeed {
 	}
 
 	close(): void {
+		this.clearReconnectSettle();
 		this.client.close();
 	}
 
 	setTournament(key: string): void {
 		if (this.selectedTournamentKey === key) return;
+		this.clearReconnectSettle();
 		const prevKey = this.selectedTournamentKey;
 		this.selectedTournamentKey = key;
 		const view = this.store.tournaments.get(key);
 		if (view) {
 			const nextRoot = tournamentTopicRoot(view);
-			// Clear old detail cache for the previously active tournament (keeping discovery meta).
+			// Clear old detail cache + detail sequence watermarks (keeping discovery meta).
 			if (prevKey && prevKey !== key) {
-				const prevView = this.store.tournaments.get(prevKey);
-				if (prevView) {
-					prevView.competitions.clear();
-					prevView.matches.clear();
-					prevView.pistes = [];
-					prevView.officials = [];
-					prevView.referees = [];
-				}
+				this.store.clearTournamentDetails(prevKey);
 			}
 			this.subscribeTournamentRoot(nextRoot);
 		}
@@ -926,6 +972,7 @@ export class Level3LiveFeed {
 
 	setWatchAllPistes(watch: boolean): void {
 		if (this.watchAllPistes === watch) return;
+		this.clearReconnectSettle();
 		this.watchAllPistes = watch;
 		this.syncLevel2Subscriptions();
 	}
@@ -934,6 +981,7 @@ export class Level3LiveFeed {
 		const raw = piste?.trim() || null;
 		const next = isValidPisteId(raw) ? raw : null;
 		if (this.pinnedPiste === next) return;
+		this.clearReconnectSettle();
 		this.pinnedPiste = next;
 		this.syncLevel2Subscriptions();
 	}
@@ -990,6 +1038,7 @@ export class Level3LiveFeed {
 				}
 			}
 		}
+		if (this.reconnectSettling) return;
 		for (const [pisteRoot, stateKey] of this.subscribedPisteKeys) {
 			if (!desired.has(pisteRoot)) {
 				this.subscribedPisteKeys.delete(pisteRoot);
@@ -1035,14 +1084,7 @@ export class Level3LiveFeed {
 
 		// 1. Try Level 3 first.
 		if (this.store.ingest(topic, rawPayload)) {
-			if (!this.selectedTournamentKey || !this.store.tournaments.has(this.selectedTournamentKey)) {
-				const firstKey = this.store.tournaments.keys().next().value;
-				if (typeof firstKey === 'string') {
-					this.selectedTournamentKey = firstKey;
-					const view = this.store.tournaments.get(firstKey);
-					if (view) this.subscribeTournamentRoot(tournamentTopicRoot(view));
-				}
-			}
+			this.ensureSelectedTournament();
 			this.syncLevel2Subscriptions();
 			this.notify();
 			return true;
@@ -1225,7 +1267,7 @@ export class Level3LiveFeed {
 			switch (l2.type) {
 				case 'fencers': {
 					const nextFencers = parseFencersMessage(json);
-					const prevPair = fencerPairKey(entry.fencers);
+					const prevPair = fencerPairKey(entry.apparatusFencers ?? entry.fencers);
 					const nextPair = fencerPairKey(nextFencers);
 					if (prevPair && nextPair && prevPair !== nextPair) {
 						entry.score = undefined;

@@ -1844,6 +1844,24 @@ export class Level3Store {
 		}
 	}
 
+	/** Drop one tournament's detail cache and detail sequence watermarks, keeping discovery meta. */
+	clearTournamentDetails(key: string): void {
+		const view = this.tournaments.get(key);
+		if (!view) return;
+		view.competitions.clear();
+		view.matches.clear();
+		view.pistes = [];
+		view.officials = [];
+		view.referees = [];
+		const prefix = view.cloud
+			? `openpiste/${view.cloud.country}/${view.cloud.startDate.replaceAll('-', '/')}/${view.tournamentId}/`
+			: `openpiste/${view.tournamentId}/`;
+		const metaTopic = `${prefix}meta`;
+		for (const topic of this.topicSeq.keys()) {
+			if (topic.startsWith(prefix) && topic !== metaTopic) this.topicSeq.delete(topic);
+		}
+	}
+
 	private keyFor(tournamentId: string, cloud?: CloudBridgePrefix): string {
 		return cloud ? `${cloud.country}/${cloud.startDate}/${tournamentId}` : tournamentId;
 	}

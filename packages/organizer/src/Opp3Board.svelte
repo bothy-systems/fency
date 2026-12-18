@@ -129,17 +129,6 @@
 						? t('opp3_status_locked')
 						: t('opp3_status_pending');
 
-	const overlayShareUrl = $derived.by(() => {
-		if (typeof window === 'undefined' || !ctrl.activeBroker) return '';
-		const u = new URL(window.location.pathname, window.location.origin);
-		u.searchParams.set('broker', ctrl.activeBroker);
-		if (ctrl.activePrefix) u.searchParams.set('prefix', ctrl.activePrefix);
-		if (ctrl.pickedPiste) u.searchParams.set('piste', ctrl.pickedPiste);
-		if (ctrl.mirror) u.searchParams.set('mirror', '');
-		u.searchParams.set('overlay', '');
-		return u.href;
-	});
-
 	const pinnedOptionMissing = $derived(
 		Boolean(ctrl.pickedPiste && !ctrl.livePisteCards.some((c) => c.piste === ctrl.pickedPiste))
 	);
@@ -317,9 +306,9 @@
 						>
 							{t('opp3_mirror')}
 						</button>
-						{#if overlayShareUrl && !kiosk}
+						{#if ctrl.overlayShareUrl && !kiosk}
 							<CopyButton
-								value={overlayShareUrl}
+								value={ctrl.overlayShareUrl}
 								compact
 								label={t('opp3_copy_obs')}
 								copiedLabel={t('opp2_copied')}

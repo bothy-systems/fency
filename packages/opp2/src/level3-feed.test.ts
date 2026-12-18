@@ -463,3 +463,332 @@ test('URL, prefix, piste-injection, and clock validators enforce security & prot
 		'2:00'
 	);
 });
+
+test('Level3LiveFeed tournament switch A -> B -> A accepts re-delivered retained detail topics with same seq', () => {
+	const fake = fakeSocketFactory();
+	const feed = new Level3LiveFeed({
+		url: 'ws://openpiste.local:9001',
+		createSocket: fake.create
+	});
+	const pubA = new Level3Publisher();
+	const pubB = new Level3Publisher();
+
+	const snapA = sampleSnapshot('R');
+	const snapB: Level3TournamentSnapshot = {
+		...sampleSnapshot('P'),
+		meta: {
+			tournament_id: 'london2026',
+			name: 'London Grand Prix 2026',
+			year: 2026,
+			nation: 'GBR'
+		},
+		pistes: ['2'],
+		competitions: [
+			{
+				meta: {
+					competition_id: 'swf',
+					tournament_id: 'london2026',
+					weapon: 'F',
+					type: 'I',
+					title: "Senior Women's Foil",
+					status: 'P'
+				},
+				roster: { athletes: [] },
+				phases: []
+			}
+		],
+		matches: []
+	};
+
+	const msgsA = pubA.publish(snapA, 1000);
+	const msgsB = pubB.publish(snapB, 1000);
+
+	for (const msg of msgsA) feed.ingestMessage(msg.topic, msg.payload, 1000, true);
+	for (const msg of msgsB) {
+		if (msg.topic.endsWith('/meta')) feed.ingestMessage(msg.topic, msg.payload, 1000, true);
+	}
+	assert.equal(feed.getSelectedTournamentKey(), 'paris2026');
+	assert.equal(feed.getSelectedTournament()?.competitions.size, 1);
+	assert.equal(feed.getSelectedTournament()?.matches.size, 1);
+
+	// Switch A -> B: A's detail cache and detail topicSeq watermarks are cleared while meta remains.
+	feed.setTournament('london2026');
+	for (const msg of msgsB) feed.ingestMessage(msg.topic, msg.payload, 2000, true);
+	assert.equal(feed.getSelectedTournamentKey(), 'london2026');
+	assert.equal(feed.getSelectedTournament()?.competitions.size, 1);
+
+	// Switch B -> A and replay the exact same retained messages (identical seq numbers) from the broker.
+	feed.setTournament('paris2026');
+	for (const msg of msgsA) feed.ingestMessage(msg.topic, msg.payload, 3000, true);
+	const restoredA = feed.getSelectedTournament();
+	assert.equal(restoredA?.tournamentId, 'paris2026');
+	assert.equal(restoredA?.competitions.size, 1);
+	assert.equal(restoredA?.matches.size, 1);
+	assert.deepEqual(restoredA?.pistes, ['1', '4', 'Podium']);
+	assert.equal(restoredA?.referees.length, 1);
+	feed.close();
+});
+
+test('Level3LiveFeed preserves selected tournament and Level 2 pistes across reconnect and falls back after settle', async () => {
+	type Listener = (ev: { data: unknown }) => void;
+	const sockets: {
+		emit: (type: string, ev?: { data: unknown }) => void;
+	}[] = [];
+
+	const createInteractiveSocket = (): WebSocketLike => {
+		const listeners = new Map<string, Listener[]>();
+		const handle = {
+			emit(type: string, ev: { data: unknown } = { data: undefined }) {
+				for (const fn of listeners.get(type) ?? []) fn(ev);
+			}
+		};
+		sockets.push(handle);
+		const addEventListener: WebSocketLike['addEventListener'] = (
+			type: string,
+			fn: (ev: { data: unknown }) => void
+		) => {
+			const list = listeners.get(type) ?? [];
+			list.push(fn);
+			listeners.set(type, list);
+		};
+		return {
+			readyState: 1,
+			binaryType: 'arraybuffer',
+			send() {},
+			close() {},
+			addEventListener
+		};
+	};
+
+	const feed = new Level3LiveFeed({
+		url: 'ws://openpiste.local:9001',
+		reconnectSettleMs: 30,
+		createSocket: createInteractiveSocket
+	});
+
+	const pubA = new Level3Publisher();
+	const pubB = new Level3Publisher();
+	const msgsA = pubA.publish(sampleSnapshot('P'), 1000);
+	const msgsB = pubB.publish(
+		{
+			...sampleSnapshot('R'),
+			meta: {
+				tournament_id: 'london2026',
+				name: 'London Cup',
+				year: 2026,
+				nation: 'GBR'
+			},
+			competitions: [
+				{
+					...sampleSnapshot('R').competitions[0]!,
+					meta: {
+						...sampleSnapshot('R').competitions[0]!.meta,
+						tournament_id: 'london2026'
+					}
+				}
+			]
+		},
+		1000
+	);
+
+	// Initial connection & CONNACK.
+	feed.connect();
+	const connack = new Uint8Array([0x20, 0x02, 0x00, 0x00]).buffer;
+	sockets[0]!.emit('open');
+	sockets[0]!.emit('message', { data: connack });
+
+	for (const msg of msgsA) {
+		if (msg.topic.endsWith('/meta')) feed.ingestMessage(msg.topic, msg.payload, 1000, true);
+	}
+	for (const msg of msgsB) {
+		if (msg.topic.endsWith('/meta')) feed.ingestMessage(msg.topic, msg.payload, 1000, true);
+	}
+	feed.setTournament('london2026');
+	for (const msg of msgsB) feed.ingestMessage(msg.topic, msg.payload, 1000, true);
+	assert.equal(feed.getSelectedTournamentKey(), 'london2026');
+	assert.deepEqual(feed.getSubscribedPistes(), ['openpiste/4']);
+
+	// Drop and reconnect immediately.
+	sockets[0]!.emit('close');
+	feed.connect();
+	sockets[1]!.emit('open');
+	sockets[1]!.emit('message', { data: connack });
+
+	// Retained burst delivers tourA meta BEFORE tourB -> must NOT hijack selection or drop piste 4.
+	const metaA = msgsA.find((m) => m.topic.endsWith('/meta'))!;
+	feed.ingestMessage(metaA.topic, metaA.payload, 2000, true);
+	assert.equal(feed.getSelectedTournamentKey(), 'london2026');
+	assert.deepEqual(feed.getSubscribedPistes(), ['openpiste/4']);
+
+	// Now tourB's retained messages arrive before settle expires.
+	for (const msg of msgsB) feed.ingestMessage(msg.topic, msg.payload, 2010, true);
+	assert.equal(feed.getSelectedTournamentKey(), 'london2026');
+	assert.deepEqual(feed.getSubscribedPistes(), ['openpiste/4']);
+
+	// Second reconnect where london2026 no longer exists on broker -> falls back to paris2026 after settle.
+	sockets[1]!.emit('close');
+	feed.connect();
+	sockets[2]!.emit('open');
+	sockets[2]!.emit('message', { data: connack });
+	feed.ingestMessage(metaA.topic, metaA.payload, 3000, true);
+	assert.equal(feed.getSelectedTournamentKey(), 'london2026');
+
+	await new Promise((resolve) => setTimeout(resolve, 60));
+	assert.equal(feed.getSelectedTournamentKey(), 'paris2026');
+	assert.deepEqual(feed.getSubscribedPistes(), []);
+	feed.close();
+});
+
+test('joinMatchWithLivePiste rejects all stale team/referee/context/weapon telemetry when useLive is false', () => {
+	const fake = fakeSocketFactory();
+	const feed = new Level3LiveFeed({
+		url: 'ws://openpiste.local:9001',
+		createSocket: fake.create
+	});
+	const pub = new Level3Publisher();
+	const snap: Level3TournamentSnapshot = {
+		meta: { tournament_id: 'cup', name: 'Cup', year: 2026 },
+		pistes: ['4'],
+		officials: [],
+		referees: [],
+		competitions: [
+			{
+				meta: {
+					competition_id: 'team-x',
+					tournament_id: 'cup',
+					weapon: 'E',
+					type: 'T',
+					title: 'Team Event',
+					status: 'R'
+				},
+				roster: {
+					teams: [
+						{ id: 'team-fra', name: 'FRANCE', nation: 'FRA', members: [] },
+						{ id: 'team-ita', name: 'ITALY', nation: 'ITA', members: [] }
+					]
+				},
+				phases: []
+			}
+		],
+		matches: [
+			{
+				match_id: 'tm-1',
+				competition_id: 'team-x',
+				phase_id: 'de',
+				phase_type: 'DE',
+				piste: '4',
+				status: 'R',
+				athlete_left_id: 'team-fra',
+				athlete_right_id: 'team-ita',
+				round: 2,
+				score_left: 8,
+				score_right: 6,
+				winner_id: null
+			}
+		]
+	};
+	for (const msg of pub.publish(snap, 1000)) feed.ingestMessage(msg.topic, msg.payload, 1000, true);
+
+	// Stale telemetry from a completely different team bout on piste 4.
+	feed.ingestMessage(
+		'openpiste/4/apparatus/fencers',
+		JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq: 1,
+			common: { referee: { id: 'ref-wrong', name: 'Wrong Ref' } },
+			left: { fencer: { id: 'esp-1', name: 'Garcia' }, team: { name: 'SPAIN' } },
+			right: { fencer: { id: 'ger-1', name: 'Weber' }, team: { name: 'GERMANY' } }
+		}),
+		1200
+	);
+	feed.ingestMessage(
+		'openpiste/4/software/match',
+		JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq: 2,
+			weapon: 'S',
+			slot_label: 'Wrong Slot',
+			round: 7,
+			total_rounds: 9,
+			target: 35
+		}),
+		1200
+	);
+
+	const tournament = feed.getSelectedTournament()!;
+	const match = tournament.matches.get('tm-1')!;
+	const tel = feed.getPisteTelemetry('4');
+	const joined = joinMatchWithLivePiste(match, tournament, tel, 1500);
+	assert.equal(joined.live, false);
+	assert.equal(joined.refereeName, null);
+	assert.equal(joined.piste.context, '');
+	assert.equal(joined.piste.weapon, 'E');
+	assert.equal(joined.piste.team?.leftTeam, 'FRANCE');
+	assert.equal(joined.piste.team?.rightTeam, 'ITALY');
+	assert.equal(joined.piste.team?.leg, 2);
+	assert.equal(joined.piste.team?.target, 10);
+
+	// When competition meta has not arrived yet, stale telemetry weapon must not leak either.
+	const unknownCompMatch = { ...match, competition_id: 'unknown-comp' };
+	const joinedNoComp = joinMatchWithLivePiste(unknownCompMatch, tournament, tel, 1500);
+	assert.equal(joinedNoComp.live, false);
+	assert.equal(joinedNoComp.piste.weapon, '');
+	feed.close();
+});
+
+test('software/fencers bout transition clears stale apparatusFencers and score even when joining mid-bout', () => {
+	const fake = fakeSocketFactory();
+	const feed = new Level3LiveFeed({
+		url: 'ws://openpiste.local:9001',
+		createSocket: fake.create
+	});
+
+	// Join mid-bout: only apparatus/fencers + apparatus/score arrived (no prior software/fencers).
+	feed.ingestMessage(
+		'openpiste/4/apparatus/fencers',
+		JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq: 1,
+			left: { fencer: { id: 'ath-1', name: 'Dupont' } },
+			right: { fencer: { id: 'ath-2', name: 'Rossi' } }
+		}),
+		1000,
+		true
+	);
+	feed.ingestMessage(
+		'openpiste/4/apparatus/score',
+		JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq: 2,
+			left: { score: 7 },
+			right: { score: 5 },
+			priority: 'N'
+		}),
+		1000,
+		true
+	);
+	assert.equal(feed.getPisteTelemetry('4')?.apparatusFencers?.left?.id, 'ath-1');
+	assert.equal(feed.getPisteTelemetry('4')?.score?.left.score, 7);
+
+	// New bout starts via software/fencers with different fencers -> clears stale apparatusFencers & score.
+	feed.ingestMessage(
+		'openpiste/4/software/fencers',
+		JSON.stringify({
+			protocol: OPP2_PROTOCOL,
+			version: OPP2_VERSION,
+			seq: 3,
+			left: { fencer: { id: 'ath-3', name: 'Sato' } },
+			right: { fencer: { id: 'ath-4', name: 'Smith' } }
+		}),
+		2000
+	);
+	const tel = feed.getPisteTelemetry('4')!;
+	assert.equal(tel.apparatusFencers, undefined);
+	assert.equal(tel.score, undefined);
+	assert.equal(tel.fencers?.left?.id, 'ath-3');
+	feed.close();
+});

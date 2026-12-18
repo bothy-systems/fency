@@ -117,14 +117,14 @@
 						{#each matches as entry (entry.match_id)}
 							{@const detail = tournament.matches.get(entry.match_id)}
 							{@const joined = joinedByMatchId.get(entry.match_id)}
-							{@const rightId = entry.athlete_right_id ?? detail?.athlete_right_id ?? null}
-							{@const leftId = entry.athlete_left_id ?? detail?.athlete_left_id ?? null}
+							{@const rightId = detail?.athlete_right_id ?? entry.athlete_right_id ?? null}
+							{@const leftId = detail?.athlete_left_id ?? entry.athlete_left_id ?? null}
 							{@const rightWho = rightId ? rosterById.get(rightId) : null}
 							{@const leftWho = leftId ? rosterById.get(leftId) : null}
 							{@const scoreRight =
-								joined?.scoreRight ?? entry.score_right ?? detail?.score_right ?? null}
+								joined?.scoreRight ?? detail?.score_right ?? entry.score_right ?? null}
 							{@const scoreLeft =
-								joined?.scoreLeft ?? entry.score_left ?? detail?.score_left ?? null}
+								joined?.scoreLeft ?? detail?.score_left ?? entry.score_left ?? null}
 							{@const winnerId = detail?.winner_id ?? entry.winner_id ?? null}
 							{@const effStatus = detail?.status ?? entry.status}
 							{@const isLive = effStatus === 'R'}

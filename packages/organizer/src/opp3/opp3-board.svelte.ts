@@ -52,13 +52,18 @@ function saveStoredBroker(url: string): void {
 	}
 }
 
+function isVenueLanOrigin(): boolean {
+	if (typeof window === 'undefined') return false;
+	const { protocol, hostname } = window.location;
+	return protocol === 'http:' && Boolean(hostname) && hostname !== 'tauri.localhost';
+}
+
 export function resolveInitialBrokerUrl(initialBroker: string): string {
 	if (initialBroker.trim()) return initialBroker.trim();
 	// On an HTTP venue LAN origin (fency.local / laptop IP), always prefer the current host's :9001
 	// broker over a potentially stale localStorage entry from a previous venue.
-	if (typeof window !== 'undefined') {
-		const { protocol, hostname } = window.location;
-		if (protocol === 'http:' && hostname) return `ws://${hostname}:9001`;
+	if (isVenueLanOrigin()) {
+		return `ws://${window.location.hostname}:9001`;
 	}
 	const stored = readStoredBroker();
 	if (stored && isValidWsBrokerUrl(stored)) return stored;
@@ -119,8 +124,8 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 
 	function syncUrl() {
 		untrack(getOptions).onurlchange?.({
-			broker: activeBroker || brokerInput.trim(),
-			prefix: activePrefix || prefixInput.trim(),
+			broker: activeBroker,
+			prefix: activePrefix,
 			competition: pickedCompetitionId,
 			view,
 			piste: pickedPiste,
@@ -180,9 +185,7 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 	function mount(): () => void {
 		untrack(() => {
 			const opts = getOptions();
-			const shouldAuto =
-				Boolean(opts.initialBroker.trim()) ||
-				(typeof window !== 'undefined' && window.location.protocol === 'http:');
+			const shouldAuto = Boolean(opts.initialBroker.trim()) || isVenueLanOrigin();
 			if (shouldAuto && isValidWsBrokerUrl(brokerInput)) {
 				// Do not invoke replaceState synchronously during initial mount before router hydration.
 				connect(false);
@@ -203,46 +206,48 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		mirror: boolean;
 		overlay: boolean;
 	}) {
-		let reconnectNeeded = false;
-		if (next.broker !== lastPropBroker) {
-			lastPropBroker = next.broker;
-			if (next.broker.trim() && next.broker.trim() !== activeBroker) {
-				brokerInput = next.broker.trim();
-				reconnectNeeded = true;
+		untrack(() => {
+			let reconnectNeeded = false;
+			if (next.broker !== lastPropBroker) {
+				lastPropBroker = next.broker;
+				if (next.broker.trim() && next.broker.trim() !== activeBroker) {
+					brokerInput = next.broker.trim();
+					reconnectNeeded = true;
+				}
 			}
-		}
-		if (next.prefix !== lastPropPrefix) {
-			lastPropPrefix = next.prefix;
-			if (next.prefix.trim() !== activePrefix) {
-				prefixInput = next.prefix.trim();
-				reconnectNeeded = true;
+			if (next.prefix !== lastPropPrefix) {
+				lastPropPrefix = next.prefix;
+				if (next.prefix.trim() !== activePrefix) {
+					prefixInput = next.prefix.trim();
+					reconnectNeeded = true;
+				}
 			}
-		}
-		if (next.competition !== lastPropComp) {
-			lastPropComp = next.competition;
-			pickedCompetitionId = next.competition;
-		}
-		if (next.view !== lastPropView) {
-			lastPropView = next.view;
-			view = next.view;
-		}
-		if (next.piste !== lastPropPiste) {
-			lastPropPiste = next.piste;
-			pickedPiste = next.piste;
-		}
-		if (next.mirror !== lastPropMirror) {
-			lastPropMirror = next.mirror;
-			mirror = next.mirror;
-		}
-		if (next.overlay !== lastPropOverlay) {
-			lastPropOverlay = next.overlay;
-		}
-		if (reconnectNeeded && isValidWsBrokerUrl(brokerInput)) {
-			connect(false);
-		} else {
-			feed?.setWatchAllPistes(view === 'live' && !next.overlay);
-			feed?.setPinnedPiste(pickedPiste || null);
-		}
+			if (next.competition !== lastPropComp) {
+				lastPropComp = next.competition;
+				pickedCompetitionId = next.competition;
+			}
+			if (next.view !== lastPropView) {
+				lastPropView = next.view;
+				view = next.view;
+			}
+			if (next.piste !== lastPropPiste) {
+				lastPropPiste = next.piste;
+				pickedPiste = next.piste;
+			}
+			if (next.mirror !== lastPropMirror) {
+				lastPropMirror = next.mirror;
+				mirror = next.mirror;
+			}
+			if (next.overlay !== lastPropOverlay) {
+				lastPropOverlay = next.overlay;
+			}
+			if (reconnectNeeded && isValidWsBrokerUrl(brokerInput)) {
+				connect(false);
+			} else {
+				feed?.setWatchAllPistes(view === 'live' && !next.overlay);
+				feed?.setPinnedPiste(pickedPiste || null);
+			}
+		});
 	}
 
 	const activeFeed = () => (version >= 0 ? feed : null);
@@ -480,6 +485,20 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		},
 		get clockTickMs() {
 			return clockTickMs;
+		},
+		get overlayShareUrl() {
+			if (typeof window === 'undefined' || !activeBroker) return '';
+			const { protocol, hostname, origin, pathname } = window.location;
+			if ((protocol !== 'http:' && protocol !== 'https:') || hostname === 'tauri.localhost') {
+				return '';
+			}
+			const u = new URL(pathname, origin);
+			u.searchParams.set('broker', activeBroker);
+			if (activePrefix) u.searchParams.set('prefix', activePrefix);
+			if (pickedPiste) u.searchParams.set('piste', pickedPiste);
+			if (mirror) u.searchParams.set('mirror', '');
+			u.searchParams.set('overlay', '');
+			return u.href;
 		},
 		tickClock() {
 			nowMs = monotonicNow();
