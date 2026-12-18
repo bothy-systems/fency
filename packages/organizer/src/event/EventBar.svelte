@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Sticky top navigation, sync status, and save warnings for EventPage.
+	import { revealTab } from '../navigation.ts';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { useOrganizer } from '../organizer.ts';
@@ -79,29 +80,15 @@
 	const eventWarning = $derived(warning && !coveredByShell);
 	const routine = $derived(ready && !unsaved && !warning && !editingChecks);
 	const pending = $derived(shownSaving || (signedIn && shownWaiting > 0));
-	let tabs: HTMLElement;
-	$effect(() => {
-		const current = tabs.querySelector<HTMLElement>('a[href="#' + CSS.escape(showing) + '"]');
-		if (!current) return;
-		function reveal() {
-			if (!current) return;
-			const item = current.getBoundingClientRect();
-			const view = tabs.getBoundingClientRect();
-			if (item.left < view.left || item.right > view.right - 12)
-				tabs.scrollBy({ left: item.left - view.left - (view.width - item.width) / 2 });
-		}
-		const resize = new ResizeObserver(reveal);
-		resize.observe(tabs);
-		return () => resize.disconnect();
-	});
 </script>
 
 <div class="bar" bind:offsetHeight={height}>
 	<div class="tabs" class:withUndo={!!undo}>
-		<nav bind:this={tabs} class="browse-tabs" aria-label={t('parts_of_this_827921')}>
+		<nav class="browse-tabs" aria-label={t('parts_of_this_827921')}>
 			{#each parts as [name, label] (name)}
 				<a
 					href="#{name}"
+					use:revealTab={showing === name}
 					class:medical={medicalActive && name === 'cards'}
 					title={medicalActive && name === 'cards' ? t('incident_medical') : undefined}
 					aria-current={showing === name ? 'page' : undefined}

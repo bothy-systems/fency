@@ -2,6 +2,28 @@ import type { Readiness } from './event/readiness.ts';
 import type { State } from '@fency/rules/kept';
 import { createContext, flushSync } from 'svelte';
 
+/** Keep the selected tab in view after navigation or rotation without scrolling the page. */
+export function revealTab(link: HTMLAnchorElement, active: boolean) {
+	const tabs = link.parentElement;
+	if (!tabs) return;
+	const resize = new ResizeObserver(() => {
+		const item = link.getBoundingClientRect();
+		const view = tabs.getBoundingClientRect();
+		if (item.left < view.left || item.right > view.right - 12) {
+			tabs.scrollBy({ left: item.left - view.left - (view.width - item.width) / 2 });
+		}
+	});
+	const update = (selected: boolean) => {
+		resize.disconnect();
+		if (selected) {
+			resize.observe(tabs);
+			resize.observe(link);
+		}
+	};
+	update(active);
+	return { update, destroy: () => resize.disconnect() };
+}
+
 /** Opening a shell dialog can itself trigger a score correction on blur.
  * Let that confirmation take precedence and leave keyboard focus with it. */
 export function canOpenShellDialog() {

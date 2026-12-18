@@ -3,7 +3,7 @@
 	// (Events, Online entries, Registrations, Staff, Venue, Settings) so each concern stays focused
 	// and balanced.
 	import { eventTasks, phase } from './event/event-list.ts';
-	import { useEventProgress } from './navigation.ts';
+	import { revealTab, useEventProgress } from './navigation.ts';
 
 	import VenueStatus from './VenueStatus.svelte';
 	import { tick } from 'svelte';
@@ -184,6 +184,7 @@
 				{#each ctrl.tabs as item (item.id)}
 					<a
 						href="#{item.id}"
+						use:revealTab={ctrl.tab === item.id}
 						aria-current={ctrl.tab === item.id ? 'page' : undefined}
 						onclick={(event) => {
 							event.preventDefault();

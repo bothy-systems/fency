@@ -316,11 +316,15 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 		align-items: start;
 		gap: var(--space-2);
 	}
 	.grid :global(.field) {
+		grid-template-columns: minmax(0, 1fr);
+		min-width: 0;
+	}
+	.grid input[type='datetime-local'] {
 		min-width: 0;
 	}
 	@media (max-width: 40rem) {
