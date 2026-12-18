@@ -36,7 +36,7 @@
 		min-height: var(--target);
 		font-size: var(--text-sm);
 	}
-	@media (max-width: 40rem) {
+	@container roster (max-width: 40rem) {
 		.scope {
 			width: 100%;
 			min-width: 0;

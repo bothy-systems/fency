@@ -380,8 +380,7 @@
 		text-transform: uppercase;
 	}
 	h2,
-	.who-head,
-	.list-controls {
+	.who-head {
 		display: flex;
 		flex-wrap: wrap;
 	}
@@ -492,8 +491,6 @@
 	}
 	.list-controls {
 		margin: 0;
-		width: 100%;
-		align-items: center;
 		gap: var(--space-1);
 		padding-block: var(--space-1);
 	}
@@ -502,7 +499,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		font-size: var(--text-sm);
 		font-weight: 700;
 	}
 	.finding {
@@ -515,7 +511,6 @@
 	}
 	.sorting select {
 		width: auto;
-		min-height: var(--target);
 	}
 	fieldset.concealed {
 		display: none;
@@ -543,11 +538,13 @@
 		font-size: var(--text-sm);
 	}
 
-	@media (max-width: 40rem) {
+	.entries-list {
+		container: roster / inline-size;
+	}
+	@container roster (max-width: 40rem) {
 		.list-controls {
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			gap: var(--space-1);
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 		.finding {
 			grid-column: 1/-1;
@@ -565,6 +562,14 @@
 		}
 		.entries th.rank {
 			width: auto;
+		}
+	}
+	@container roster (26rem < width <= 40rem) {
+		.list-controls:has(.sorting) {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.list-controls:has(.sorting) .finding {
+			grid-column: span 2;
 		}
 	}
 	@media print {

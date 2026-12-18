@@ -34,7 +34,18 @@
 </div>
 
 <style>
+	.rename {
+		display: flex;
+		align-items: end;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-2);
+	}
+	.rename .link-button {
+		min-height: var(--target);
+	}
 	.rename form {
+		flex: 1 1 20rem;
+		min-width: 0;
 		max-width: 26rem;
 		margin: var(--space-1) 0 0;
 	}

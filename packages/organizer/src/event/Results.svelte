@@ -282,6 +282,7 @@
 <style>
 	[data-part='results'] {
 		max-width: 68rem;
+		container-type: inline-size;
 	}
 	header {
 		margin-block: 0 var(--space-2);
@@ -314,7 +315,7 @@
 		min-height: var(--target);
 		font-size: inherit;
 	}
-	@media (max-width: 40rem) {
+	@container (max-width: 34rem) {
 		.result-tools {
 			width: 100%;
 		}
@@ -391,7 +392,7 @@
 		font-weight: 700;
 		text-align: center;
 	}
-	@media (max-width: 40rem) {
+	@container (max-width: 34rem) {
 		table {
 			table-layout: auto;
 		}

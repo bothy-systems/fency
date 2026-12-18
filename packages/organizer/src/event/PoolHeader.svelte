@@ -159,13 +159,6 @@
 	header h3 {
 		margin: 0;
 	}
-	@container (max-width: 32rem) {
-		.where {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: var(--space-0);
-		}
-	}
 	.where-slots {
 		display: flex;
 		flex-wrap: wrap;
@@ -200,6 +193,26 @@
 		}
 		.identity {
 			flex-basis: 100%;
+		}
+	}
+	@container (max-width: 32rem) {
+		header,
+		.where-slot {
+			align-items: end;
+		}
+		.where {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--space-0);
+		}
+		.where:has(:global(.ac-wrap)) {
+			flex: 1 1 7rem;
+			min-width: 0;
+		}
+		.where :global(.ac-wrap),
+		.where-slots,
+		.where-slot {
+			width: 100%;
 		}
 	}
 	@media print {
