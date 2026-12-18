@@ -214,10 +214,6 @@
 	:global(html) {
 		scroll-padding-top: 8rem;
 	}
-	:global(html:has(.shell.organizer)) {
-		/* A short tab must not reclaim the scrollbar width from a long one. */
-		scrollbar-gutter: stable;
-	}
 	.pane :global(:is(section, h2, .ranked, .round, .question)) {
 		scroll-margin-top: 10rem;
 	}
