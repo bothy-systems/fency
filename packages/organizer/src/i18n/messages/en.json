@@ -2019,5 +2019,7 @@
 	"opp3_roster_search": "Filter by name, nation, or club",
 	"opp3_round_pending": "Matches pending draw.",
 	"opp3_team_round": "Leg {value1}",
-	"opp3_bye": "Bye"
+	"opp3_bye": "Bye",
+	"opp3_prefix_invalid": "Enter a tournament ID (e.g. paris2026) or cloud prefix (CCC/YYYY/MM/DD/id).",
+	"opp3_col_team": "Team"
 }

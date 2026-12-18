@@ -1,11 +1,18 @@
 // Reactive Svelte 5 controller for Opp3Board: manages the MQTT-over-WebSockets Level 3 + Level 2
-// feed, 200ms interpolated clock ticks while any clock is running, and §19 live piste joins.
+// feed, monotonic interpolated clock ticks only while an online clock is running, and §19 live piste joins.
+import { untrack } from 'svelte';
 import type { Level3CompetitionView, Level3TournamentView } from '@fency/opp2/level3';
 import {
 	Level3LiveFeed,
+	buildRefereeIndex,
+	buildRosterIndex,
 	isValidWsBrokerUrl,
 	joinMatchWithLivePiste,
+	parsePrefixInput,
+	remainingClockMs,
+	stripBrokerUrlQuery,
 	telemetryToLivePiste,
+	type CompetitionRosterIndex,
 	type JoinedLiveMatch
 } from '@fency/opp2/level3-feed';
 import type { MqttWsState } from '@fency/opp2/mqtt-ws';
@@ -22,6 +29,11 @@ export type Opp3LiveCard = {
 
 const BROKER_STORAGE_KEY = 'fency-opp3-broker';
 
+const monotonicNow = (): number =>
+	typeof performance !== 'undefined' && typeof performance.now === 'function'
+		? performance.now()
+		: Date.now();
+
 function readStoredBroker(): string {
 	try {
 		return globalThis.localStorage?.getItem(BROKER_STORAGE_KEY) ?? '';
@@ -31,8 +43,10 @@ function readStoredBroker(): string {
 }
 
 function saveStoredBroker(url: string): void {
+	const clean = stripBrokerUrlQuery(url);
+	if (!clean) return;
 	try {
-		globalThis.localStorage?.setItem(BROKER_STORAGE_KEY, url);
+		globalThis.localStorage?.setItem(BROKER_STORAGE_KEY, clean);
 	} catch {
 		// Storage unavailable (private mode / iframe).
 	}
@@ -40,12 +54,14 @@ function saveStoredBroker(url: string): void {
 
 export function resolveInitialBrokerUrl(initialBroker: string): string {
 	if (initialBroker.trim()) return initialBroker.trim();
-	const stored = readStoredBroker();
-	if (stored && isValidWsBrokerUrl(stored)) return stored;
+	// On an HTTP venue LAN origin (fency.local / laptop IP), always prefer the current host's :9001
+	// broker over a potentially stale localStorage entry from a previous venue.
 	if (typeof window !== 'undefined') {
 		const { protocol, hostname } = window.location;
 		if (protocol === 'http:' && hostname) return `ws://${hostname}:9001`;
 	}
+	const stored = readStoredBroker();
+	if (stored && isValidWsBrokerUrl(stored)) return stored;
 	return 'ws://openpiste.local:9001';
 }
 
@@ -67,11 +83,12 @@ export type Opp3BoardOptions = {
 	initialMirror: boolean;
 	overlay: boolean;
 	invalidBrokerMessage: () => string;
+	invalidPrefixMessage: () => string;
 	onurlchange?: (params: Opp3UrlParams) => void;
 };
 
 export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
-	const init = getOptions();
+	const init = untrack(getOptions);
 	let brokerInput = $state(resolveInitialBrokerUrl(init.initialBroker));
 	let prefixInput = $state(init.initialPrefix);
 	let username = $state('');
@@ -89,10 +106,19 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 	let connError = $state<string | null>(null);
 	let formError = $state('');
 	let version = $state(0);
-	let nowMs = $state(Date.now());
+	let nowMs = $state(monotonicNow());
+
+	// Track last applied URL props so client-side navigation updates state without clobbering edits.
+	let lastPropBroker = init.initialBroker;
+	let lastPropPrefix = init.initialPrefix;
+	let lastPropComp = init.initialCompetition;
+	let lastPropView = init.initialView;
+	let lastPropPiste = init.initialPiste;
+	let lastPropMirror = init.initialMirror;
+	let lastPropOverlay = init.overlay;
 
 	function syncUrl() {
-		getOptions().onurlchange?.({
+		untrack(getOptions).onurlchange?.({
 			broker: activeBroker || brokerInput.trim(),
 			prefix: activePrefix || prefixInput.trim(),
 			competition: pickedCompetitionId,
@@ -102,17 +128,22 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		});
 	}
 
-	function connect() {
-		const opts = getOptions();
+	function connect(sync = true) {
+		const opts = untrack(getOptions);
 		const trimmed = brokerInput.trim();
 		if (!isValidWsBrokerUrl(trimmed)) {
 			formError = opts.invalidBrokerMessage();
 			return;
 		}
+		const rawPrefix = prefixInput.trim();
+		if (rawPrefix && !parsePrefixInput(rawPrefix)) {
+			formError = opts.invalidPrefixMessage();
+			return;
+		}
 		formError = '';
 		feed?.close();
 		activeBroker = trimmed;
-		activePrefix = prefixInput.trim();
+		activePrefix = rawPrefix;
 		saveStoredBroker(trimmed);
 
 		const nextFeed = new Level3LiveFeed({
@@ -128,13 +159,14 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 			if (feed !== nextFeed) return;
 			connState = nextFeed.getState();
 			connError = nextFeed.getError();
+			nowMs = monotonicNow();
 			version += 1;
 		});
 		connState = 'connecting';
 		connError = null;
 		version += 1;
 		nextFeed.connect();
-		syncUrl();
+		if (sync) syncUrl();
 	}
 
 	function disconnect() {
@@ -146,17 +178,71 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 	}
 
 	function mount(): () => void {
-		const opts = getOptions();
-		const shouldAuto =
-			Boolean(opts.initialBroker.trim()) ||
-			(typeof window !== 'undefined' && window.location.protocol === 'http:');
-		if (shouldAuto && isValidWsBrokerUrl(brokerInput)) {
-			connect();
-		}
+		untrack(() => {
+			const opts = getOptions();
+			const shouldAuto =
+				Boolean(opts.initialBroker.trim()) ||
+				(typeof window !== 'undefined' && window.location.protocol === 'http:');
+			if (shouldAuto && isValidWsBrokerUrl(brokerInput)) {
+				// Do not invoke replaceState synchronously during initial mount before router hydration.
+				connect(false);
+			}
+		});
 		return () => {
 			feed?.close();
 			feed = null;
 		};
+	}
+
+	function syncFromProps(next: {
+		broker: string;
+		prefix: string;
+		competition: string;
+		view: Opp3ViewTab;
+		piste: string;
+		mirror: boolean;
+		overlay: boolean;
+	}) {
+		let reconnectNeeded = false;
+		if (next.broker !== lastPropBroker) {
+			lastPropBroker = next.broker;
+			if (next.broker.trim() && next.broker.trim() !== activeBroker) {
+				brokerInput = next.broker.trim();
+				reconnectNeeded = true;
+			}
+		}
+		if (next.prefix !== lastPropPrefix) {
+			lastPropPrefix = next.prefix;
+			if (next.prefix.trim() !== activePrefix) {
+				prefixInput = next.prefix.trim();
+				reconnectNeeded = true;
+			}
+		}
+		if (next.competition !== lastPropComp) {
+			lastPropComp = next.competition;
+			pickedCompetitionId = next.competition;
+		}
+		if (next.view !== lastPropView) {
+			lastPropView = next.view;
+			view = next.view;
+		}
+		if (next.piste !== lastPropPiste) {
+			lastPropPiste = next.piste;
+			pickedPiste = next.piste;
+		}
+		if (next.mirror !== lastPropMirror) {
+			lastPropMirror = next.mirror;
+			mirror = next.mirror;
+		}
+		if (next.overlay !== lastPropOverlay) {
+			lastPropOverlay = next.overlay;
+		}
+		if (reconnectNeeded && isValidWsBrokerUrl(brokerInput)) {
+			connect(false);
+		} else {
+			feed?.setWatchAllPistes(view === 'live' && !next.overlay);
+			feed?.setPinnedPiste(pickedPiste || null);
+		}
 	}
 
 	const activeFeed = () => (version >= 0 ? feed : null);
@@ -194,13 +280,48 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		activeCompetitionId ? (tournament?.competitions.get(activeCompetitionId) ?? null) : null
 	);
 
+	// Pre-index roster & referees only when MQTT state changes (never on clock ticks).
+	const lookupIndexes = $derived.by(() => {
+		const rosterByComp = new Map<string, CompetitionRosterIndex>();
+		if (!activeFeed() || !tournament) {
+			return { rosterByComp, referees: new Map<string, string>() };
+		}
+		for (const [id, comp] of tournament.competitions.entries()) {
+			rosterByComp.set(id, buildRosterIndex(comp));
+		}
+		return { rosterByComp, referees: buildRefereeIndex(tournament) };
+	});
+
+	// Deterministically select the authoritative running match per piste using (ts, seq) tie-breaking.
+	const runningByPiste = $derived.by(() => {
+		const f = activeFeed();
+		if (!f || !selectedTournamentKey) return new Map<string, string>();
+		const winners = f.store.runningMatchesByPiste(selectedTournamentKey);
+		const map = new Map<string, string>();
+		for (const [piste, match] of winners.entries()) map.set(piste, match.match_id);
+		return map;
+	});
+
+	// Only running matches depend on `nowMs` clock ticks -> O(runningMatches) instead of O(M * A).
 	const joinedByMatchId = $derived.by(() => {
 		const f = activeFeed();
 		const map = new Map<string, JoinedLiveMatch>();
 		if (!tournament || !f) return map;
+		const { rosterByComp, referees } = lookupIndexes;
 		for (const match of tournament.matches.values()) {
-			const tele = match.piste ? f.getPisteTelemetry(match.piste, tournament.cloud) : undefined;
-			map.set(match.match_id, joinMatchWithLivePiste(match, tournament, tele, nowMs));
+			if (match.status !== 'R') continue;
+			const isPisteOwner = match.piste ? runningByPiste.get(match.piste) === match.match_id : false;
+			const tele =
+				isPisteOwner && match.piste
+					? f.getPisteTelemetry(match.piste, tournament.cloud)
+					: undefined;
+			map.set(
+				match.match_id,
+				joinMatchWithLivePiste(match, tournament, tele, nowMs, {
+					roster: rosterByComp.get(match.competition_id),
+					referees
+				})
+			);
 		}
 		return map;
 	});
@@ -208,22 +329,24 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 	const livePisteCards = $derived.by((): Opp3LiveCard[] => {
 		const f = activeFeed();
 		const byPiste = new Map<string, Opp3LiveCard>();
-		for (const joined of joinedByMatchId.values()) {
-			if (joined.match.status !== 'R' || !joined.match.piste) continue;
-			byPiste.set(joined.match.piste, {
-				piste: joined.match.piste,
+		for (const [piste, matchId] of runningByPiste.entries()) {
+			const joined = joinedByMatchId.get(matchId);
+			if (!joined) continue;
+			byPiste.set(piste, {
+				piste,
 				strip: joined.piste,
 				refereeName: joined.refereeName,
 				competitionTitle: joined.competitionTitle
 			});
 		}
 		if (f) {
-			for (const tele of f.getAllPisteTelemetry(tournament?.cloud)) {
-				if (!byPiste.has(tele.piste) && (tele.online || tele.score || tele.fencers)) {
+			for (const tele of f.getAllPisteTelemetry(f.getActiveCloud())) {
+				if (!byPiste.has(tele.piste) && tele.online) {
 					byPiste.set(tele.piste, {
 						piste: tele.piste,
 						strip: telemetryToLivePiste(tele, nowMs),
-						refereeName: tele.fencers?.referee?.name ?? null,
+						refereeName:
+							tele.apparatusFencers?.referee?.name ?? tele.fencers?.referee?.name ?? null,
 						competitionTitle: tele.match?.competition ?? ''
 					});
 				}
@@ -245,10 +368,18 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		return counts;
 	});
 
-	const anyClockRunning = $derived.by(() => {
+	// Dynamic tick interval: 0ms when disconnected/offline/at 0:00, 50ms under 10s (m.51.8 hundredths), else 200ms.
+	const clockTickMs = $derived.by((): number => {
 		const f = activeFeed();
-		if (!f) return false;
-		return f.getAllPisteTelemetry(tournament?.cloud).some((p) => Boolean(p.clock?.running));
+		if (!f || connState !== 'connected') return 0;
+		let minRemaining = Number.POSITIVE_INFINITY;
+		for (const tele of f.getAllPisteTelemetry(f.getActiveCloud())) {
+			if (!tele.online || !tele.clock?.running) continue;
+			const rem = remainingClockMs(tele.clock, tele.clockReceivedAt, nowMs);
+			if (rem > 0 && rem < minRemaining) minRemaining = rem;
+		}
+		if (!Number.isFinite(minRemaining)) return 0;
+		return minRemaining < 10_000 ? 50 : 200;
 	});
 
 	return {
@@ -287,7 +418,7 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		},
 		set view(v: Opp3ViewTab) {
 			view = v;
-			feed?.setWatchAllPistes(v === 'live' && !getOptions().overlay);
+			feed?.setWatchAllPistes(v === 'live' && !untrack(getOptions).overlay);
 			syncUrl();
 		},
 		get pickedPiste() {
@@ -347,14 +478,15 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		get runningCountByComp() {
 			return runningCountByComp;
 		},
-		get anyClockRunning() {
-			return anyClockRunning;
+		get clockTickMs() {
+			return clockTickMs;
 		},
 		tickClock() {
-			nowMs = Date.now();
+			nowMs = monotonicNow();
 		},
-		connect,
+		connect: () => connect(true),
 		disconnect,
-		mount
+		mount,
+		syncFromProps
 	};
 }

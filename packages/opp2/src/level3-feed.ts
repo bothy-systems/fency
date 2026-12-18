@@ -5,11 +5,12 @@
 import type { LivePiste, LiveSide, LiveTeam } from '@fency/piste/live';
 import {
 	Level3Store,
+	isValidCalendarDate,
+	isValidTopicSegment,
 	type CloudBridgePrefix,
 	type Level3Athlete,
 	type Level3CompetitionView,
 	type Level3MatchPayload,
-	type Level3Team,
 	type Level3TournamentView
 } from './level3.ts';
 import {
@@ -33,6 +34,10 @@ import {
 
 const decoder = new TextDecoder();
 
+const MAX_SUBSCRIBED_PISTES = 64;
+const MAX_PISTE_STATES = 128;
+const COUNTRY_CODE_RE = /^[A-Z]{3}$/;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -41,6 +46,11 @@ const asNumber = (value: unknown, fallback = 0) =>
 	typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const asBool = (value: unknown, fallback = false) =>
 	typeof value === 'boolean' ? value : fallback;
+
+const monotonicNow = (): number =>
+	typeof performance !== 'undefined' && typeof performance.now === 'function'
+		? performance.now()
+		: Date.now();
 
 /** Parse a safe `http:` or `https:` URL (blocks `javascript:`, `data:`, etc.). */
 export function sanitizeHttpUrl(raw: string | null | undefined): string | null {
@@ -55,22 +65,104 @@ export function sanitizeHttpUrl(raw: string | null | undefined): string | null {
 	}
 }
 
-/** Validate a WebSocket MQTT broker URL (`ws://` or `wss://`). */
+/** Validate a WebSocket MQTT broker URL (`ws://` or `wss://`), rejecting embedded credentials. */
 export function isValidWsBrokerUrl(raw: string | null | undefined): boolean {
 	const trimmed = (raw ?? '').trim();
 	if (!trimmed) return false;
 	try {
 		const parsed = new URL(trimmed);
+		if (parsed.username || parsed.password) return false;
 		return (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') && Boolean(parsed.hostname);
 	} catch {
 		return false;
 	}
 }
 
+/** Strip query string and hash from a WebSocket broker URL before persisting to storage. */
+export function stripBrokerUrlQuery(raw: string): string {
+	try {
+		const parsed = new URL(raw.trim());
+		parsed.search = '';
+		parsed.hash = '';
+		parsed.username = '';
+		parsed.password = '';
+		return parsed.href.replace(/\/$/, '');
+	} catch {
+		return '';
+	}
+}
+
+export type ParsedPrefix = {
+	root: string;
+	tournamentId: string;
+	cloud?: CloudBridgePrefix;
+};
+
+/**
+ * Strictly parse a user-supplied tournament or §20 cloud prefix into an MQTT root:
+ * - Local: `{tid}` or `openpiste/{tid}` (2 segments)
+ * - Cloud (§20): `{CCC}/{YYYY}/{MM}/{DD}/{tid}` or `openpiste/{CCC}/{YYYY}/{MM}/{DD}/{tid}` (6 segments)
+ * Returns `null` if malformed (wildcards, whitespace, `_provision`, invalid date/country, wrong depth).
+ */
+export function parsePrefixInput(raw: string | null | undefined): ParsedPrefix | null {
+	const cleaned = (raw ?? '')
+		.trim()
+		.replace(/^\/+|\/+$/g, '')
+		.replace(/\/#$/, '');
+	if (!cleaned) return null;
+	const parts = cleaned.split('/');
+	const stripped = parts[0] === 'openpiste' ? parts.slice(1) : parts;
+	if (stripped.length === 1) {
+		const tid = stripped[0] ?? '';
+		if (!isValidTopicSegment(tid) || tid === '_provision' || tid === 'openpiste') return null;
+		return { root: `openpiste/${tid}`, tournamentId: tid };
+	}
+	if (stripped.length === 5) {
+		const [rawCountry, year, month, day, tid] = stripped;
+		const country = (rawCountry ?? '').toUpperCase();
+		if (
+			!COUNTRY_CODE_RE.test(country) ||
+			!year ||
+			!month ||
+			!day ||
+			!isValidCalendarDate(year, month, day) ||
+			!tid ||
+			!isValidTopicSegment(tid) ||
+			tid === '_provision'
+		) {
+			return null;
+		}
+		return {
+			root: `openpiste/${country}/${year}/${month}/${day}/${tid}`,
+			tournamentId: tid,
+			cloud: { country, startDate: `${year}-${month}-${day}`, tournamentId: tid }
+		};
+	}
+	return null;
+}
+
+/** Normalize a Level 3 / cloud prefix into a clean topic root, or `""` if invalid/empty. */
+export function normalizePrefix(raw: string | null | undefined): string {
+	return parsePrefixInput(raw)?.root ?? '';
+}
+
+export function isValidPisteId(piste: string | null | undefined): piste is string {
+	if (!piste) return false;
+	return isValidTopicSegment(piste) && piste !== '_provision';
+}
+
+export type Level2FencerSnapshot = {
+	left?: Opp2FencerIdentity;
+	right?: Opp2FencerIdentity;
+	leftTeam?: string;
+	rightTeam?: string;
+	referee?: { id?: string; name?: string; nation?: string };
+};
+
 export type Level2PisteMatchMeta = {
 	competition?: string;
 	phase?: string;
-	poultab?: string;
+	poule?: string;
 	slotLabel?: string;
 	match?: number;
 	target?: number;
@@ -83,6 +175,7 @@ export type Level2PisteMatchMeta = {
 export type Level2PisteLive = {
 	piste: string;
 	online: boolean;
+	connectionExplicitOffline?: boolean;
 	state: 'F' | 'H' | 'P' | 'E' | 'W';
 	weapon?: 'F' | 'E' | 'S';
 	score?: Opp2ScorePayload;
@@ -90,13 +183,10 @@ export type Level2PisteLive = {
 	clockReceivedAt?: number;
 	lights?: Opp2LightsPayload;
 	uw2f?: Opp2Uw2fPayload;
-	fencers?: {
-		left?: Opp2FencerIdentity;
-		right?: Opp2FencerIdentity;
-		leftTeam?: string;
-		rightTeam?: string;
-		referee?: { id?: string; name?: string; nation?: string };
-	};
+	/** Retained `apparatus/fencers` (authoritative physical left/right sides on the box). */
+	apparatusFencers?: Level2FencerSnapshot;
+	/** `software/fencers` assignment from CMS. */
+	fencers?: Level2FencerSnapshot;
 	match?: Level2PisteMatchMeta;
 	updatedAt: number;
 };
@@ -109,14 +199,29 @@ export type JoinedLiveMatch = {
 	competitionId: string;
 	competitionTitle: string;
 	phaseTitle: string;
+	poolId: string | null;
 	scoreLeft: number | null;
 	scoreRight: number | null;
 	clockText: string;
 	clockRunning: boolean;
 };
 
+export type RosterEntry = {
+	name: string;
+	nation: string;
+	teamId?: string;
+	teamName?: string;
+};
+
+export type CompetitionRosterIndex = {
+	byId: Map<string, RosterEntry>;
+	memberToTeamId: Map<string, string>;
+};
+
 const LEVEL2_PISTE_SUFFIXES = [
 	'apparatus/connection',
+	'apparatus/state',
+	'apparatus/fencers',
 	'apparatus/score',
 	'apparatus/clock',
 	'apparatus/lights',
@@ -126,19 +231,9 @@ const LEVEL2_PISTE_SUFFIXES = [
 	'software/fencers',
 	'software/match',
 	'software/score',
-	'software/clock'
+	'software/clock',
+	'software/uw2f'
 ] as const;
-
-/** Normalize a Level 3 / cloud prefix into a clean topic root (e.g. `openpiste/paris2026`). */
-export function normalizePrefix(raw: string | null | undefined): string {
-	const cleaned = (raw ?? '')
-		.trim()
-		.replace(/^\/+|\/+$/g, '')
-		.replace(/\/#$/, '');
-	if (!cleaned) return '';
-	if (cleaned.includes('+') || cleaned.includes('#') || cleaned.includes('\0')) return '';
-	return cleaned.startsWith('openpiste/') ? cleaned : `openpiste/${cleaned}`;
-}
 
 export function tournamentTopicRoot(tournament: Level3TournamentView): string {
 	if (tournament.cloud) {
@@ -148,10 +243,14 @@ export function tournamentTopicRoot(tournament: Level3TournamentView): string {
 	return `openpiste/${tournament.tournamentId}`;
 }
 
-export function level2PistePrefix(tournament: Level3TournamentView | null): string {
-	if (tournament?.cloud) {
-		const [year, month, day] = tournament.cloud.startDate.split('-');
-		return `openpiste/${tournament.cloud.country}/${year}/${month}/${day}/${tournament.tournamentId}`;
+export function level2PistePrefix(
+	tournament: Level3TournamentView | null,
+	explicitCloud?: CloudBridgePrefix
+): string {
+	const cloud = tournament?.cloud ?? explicitCloud;
+	if (cloud) {
+		const [year, month, day] = cloud.startDate.split('-');
+		return `openpiste/${cloud.country}/${year}/${month}/${day}/${cloud.tournamentId}`;
 	}
 	return 'openpiste';
 }
@@ -190,11 +289,52 @@ function parseFencerIdentity(raw: unknown): Opp2FencerIdentity | undefined {
 	};
 }
 
+function parseFencersMessage(json: Record<string, unknown>): Level2FencerSnapshot {
+	const leftF = parseFencerIdentity(json.left);
+	const rightF = parseFencerIdentity(json.right);
+	const leftTeam =
+		isRecord(json.left) && isRecord(json.left.team) ? asString(json.left.team.name).trim() : '';
+	const rightTeam =
+		isRecord(json.right) && isRecord(json.right.team) ? asString(json.right.team.name).trim() : '';
+	const rawRef =
+		isRecord(json.common) && isRecord(json.common.referee)
+			? json.common.referee
+			: isRecord(json.referee)
+				? json.referee
+				: null;
+	const ref = rawRef
+		? {
+				...(asString(rawRef.id).trim() ? { id: asString(rawRef.id).trim() } : {}),
+				...(asString(rawRef.name).trim() ? { name: asString(rawRef.name).trim() } : {}),
+				...(asString(rawRef.nation).trim() ? { nation: iocNation(asString(rawRef.nation)) } : {})
+			}
+		: undefined;
+	return {
+		...(leftF ? { left: leftF } : {}),
+		...(rightF ? { right: rightF } : {}),
+		...(leftTeam ? { leftTeam } : {}),
+		...(rightTeam ? { rightTeam } : {}),
+		...(ref ? { referee: ref } : {})
+	};
+}
+
 function pCardDisplay(level: number | undefined): string {
 	if (!level || level <= 0) return '';
 	if (level === 1) return '1';
 	if (level === 2) return '2';
 	return '3';
+}
+
+/** Remaining milliseconds on an OPP2 clock given monotonic `receivedAt` and `nowMs`. */
+export function remainingClockMs(
+	clock: Opp2ClockPayload | undefined,
+	receivedAt: number | undefined,
+	nowMs: number
+): number {
+	if (!clock) return 0;
+	if (!clock.running) return Math.max(0, clock.time_ms);
+	const elapsed = receivedAt !== undefined ? Math.max(0, nowMs - receivedAt) : 0;
+	return Math.max(0, clock.time_ms - elapsed);
 }
 
 /** Compute live interpolated clock display text from the last received OPP2 clock packet. */
@@ -205,9 +345,7 @@ export function formatInterpolatedClock(
 ): string {
 	if (!clock) return '';
 	if (!clock.running) return clock.time || formatOpp2Time(clock.time_ms);
-	const elapsed = receivedAt !== undefined ? Math.max(0, nowMs - receivedAt) : 0;
-	const remaining = Math.max(0, clock.time_ms - elapsed);
-	return formatOpp2Time(remaining);
+	return formatOpp2Time(remainingClockMs(clock, receivedAt, nowMs));
 }
 
 /** Display name for a Level 3 athlete ("F. Dupont" or "Dupont"). */
@@ -226,32 +364,42 @@ export function formatAthleteFullName(athlete: Pick<Level3Athlete, 'name' | 'fir
 	return family || first;
 }
 
-function lookupCompetitor(
-	comp: Level3CompetitionView | undefined,
-	id: string | null | undefined
-): { name: string; nation: string; teamName?: string } | null {
-	if (!id || !comp?.roster) return null;
-	if (comp.roster.athletes) {
-		const found = comp.roster.athletes.find((a) => a.id === id);
-		if (found) return { name: formatAthleteName(found), nation: found.nation };
-	}
-	if (comp.roster.teams) {
-		const foundTeam: Level3Team | undefined = comp.roster.teams.find((t) => t.id === id);
-		if (foundTeam) {
-			return { name: foundTeam.name, nation: foundTeam.nation, teamName: foundTeam.name };
+/** Pre-index a competition's roster (athletes + teams + team members) for O(1) join lookups. */
+export function buildRosterIndex(comp: Level3CompetitionView | undefined): CompetitionRosterIndex {
+	const byId = new Map<string, RosterEntry>();
+	const memberToTeamId = new Map<string, string>();
+	if (!comp?.roster) return { byId, memberToTeamId };
+	for (const a of comp.roster.athletes ?? []) {
+		if (!byId.has(a.id)) {
+			byId.set(a.id, { name: formatAthleteName(a), nation: a.nation });
 		}
-		for (const team of comp.roster.teams) {
-			const member = team.members.find((m) => m.id === id);
-			if (member) {
-				return {
-					name: formatAthleteName(member),
-					nation: team.nation,
-					teamName: team.name
-				};
+	}
+	for (const tm of comp.roster.teams ?? []) {
+		if (!byId.has(tm.id)) {
+			byId.set(tm.id, { name: tm.name, nation: tm.nation, teamId: tm.id, teamName: tm.name });
+		}
+		for (const m of tm.members) {
+			memberToTeamId.set(m.id.trim().toLowerCase(), tm.id);
+			if (!byId.has(m.id)) {
+				byId.set(m.id, {
+					name: formatAthleteName(m),
+					nation: tm.nation,
+					teamId: tm.id,
+					teamName: tm.name
+				});
 			}
 		}
 	}
-	return null;
+	return { byId, memberToTeamId };
+}
+
+/** Pre-index a tournament's referee names by ID for O(1) lookup. */
+export function buildRefereeIndex(tournament: Level3TournamentView): Map<string, string> {
+	const map = new Map<string, string>();
+	for (const ref of tournament.referees) {
+		if (!map.has(ref.id)) map.set(ref.id, ref.name);
+	}
+	return map;
 }
 
 function liveSideFromTelemetry(
@@ -284,48 +432,125 @@ function liveSideFromTelemetry(
 	};
 }
 
-function matchesFencerId(liveId: string | undefined, level3Id: string | null | undefined): boolean {
-	if (!liveId || !level3Id) return false;
-	return liveId.trim().toLowerCase() === level3Id.trim().toLowerCase();
+function sameId(a: string | undefined, b: string | null | undefined): boolean {
+	if (!a || !b) return false;
+	return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+function sameName(a: string | undefined, b: string | undefined): boolean {
+	if (!a || !b) return false;
+	return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+function resolveLiveTeamId(
+	side: Opp2FencerIdentity | undefined,
+	sideTeamName: string | undefined,
+	index: CompetitionRosterIndex,
+	leftId: string | null | undefined,
+	rightId: string | null | undefined,
+	leftEntry: RosterEntry | null,
+	rightEntry: RosterEntry | null
+): string | null {
+	if (side?.id) {
+		if (sameId(side.id, leftId) && leftId) return leftId;
+		if (sameId(side.id, rightId) && rightId) return rightId;
+		const mapped = index.memberToTeamId.get(side.id.trim().toLowerCase());
+		if (mapped) return mapped;
+	}
+	if (sideTeamName) {
+		if (leftId && sameName(sideTeamName, leftEntry?.teamName ?? leftEntry?.name)) return leftId;
+		if (rightId && sameName(sideTeamName, rightEntry?.teamName ?? rightEntry?.name)) return rightId;
+	}
+	return null;
 }
 
 /**
  * Join a Level 3 match with its Level 2 live piste telemetry (§19).
- * Handles fencer side swaps cleanly so Level 3 match scores stay mapped to `athlete_left_id` /
- * `athlete_right_id` while the `<PisteStrip>` reflects the physical red (left) / green (right)
- * apparatus sides.
+ * Verifies bout identity when live fencers are present so stale telemetry from a previous bout
+ * never contaminates a new bout, and handles physical side swaps for both individual and team matches.
  */
 export function joinMatchWithLivePiste(
 	match: Level3MatchPayload,
 	tournament: Level3TournamentView,
 	telemetry: Level2PisteLive | undefined,
-	nowMs = Date.now()
+	nowMs = monotonicNow(),
+	indexes?: {
+		roster?: CompetitionRosterIndex;
+		referees?: ReadonlyMap<string, string>;
+	}
 ): JoinedLiveMatch {
 	const comp = tournament.competitions.get(match.competition_id);
 	const phase = comp?.phases.get(match.phase_id);
 	const isTeam = comp?.meta?.type === 'T';
-	const leftEntry = lookupCompetitor(comp, match.athlete_left_id);
-	const rightEntry = lookupCompetitor(comp, match.athlete_right_id);
+	const rosterIdx = indexes?.roster ?? buildRosterIndex(comp);
+	const leftEntry = match.athlete_left_id
+		? (rosterIdx.byId.get(match.athlete_left_id) ?? null)
+		: null;
+	const rightEntry = match.athlete_right_id
+		? (rosterIdx.byId.get(match.athlete_right_id) ?? null)
+		: null;
 
-	const refObj = match.referee_id
-		? tournament.referees.find((r) => r.id === match.referee_id)
+	const effectiveFencers = telemetry?.apparatusFencers ?? telemetry?.fencers;
+	const refNameFromMap = match.referee_id
+		? indexes?.referees
+			? indexes.referees.get(match.referee_id)
+			: tournament.referees.find((r) => r.id === match.referee_id)?.name
 		: undefined;
-	const refereeName = refObj?.name || telemetry?.fencers?.referee?.name || null;
+	const refereeName = refNameFromMap || effectiveFencers?.referee?.name || null;
 
-	const useLive = Boolean(match.status === 'R' && telemetry && telemetry.online);
-
-	// Detect if physical apparatus sides are swapped relative to Level 3 left/right.
+	// Determine whether telemetry belongs to this running match and whether physical sides are swapped.
+	let useLive = Boolean(match.status === 'R' && telemetry && telemetry.online);
 	let swapped = false;
-	if (useLive && telemetry?.fencers) {
-		const liveLeftId = telemetry.fencers.left?.id;
-		const liveRightId = telemetry.fencers.right?.id;
-		const direct =
-			matchesFencerId(liveLeftId, match.athlete_left_id) &&
-			matchesFencerId(liveRightId, match.athlete_right_id);
-		const flipped =
-			matchesFencerId(liveLeftId, match.athlete_right_id) &&
-			matchesFencerId(liveRightId, match.athlete_left_id);
-		if (flipped && !direct) swapped = true;
+
+	if (useLive && effectiveFencers) {
+		if (isTeam) {
+			const teamLeft = resolveLiveTeamId(
+				effectiveFencers.left,
+				effectiveFencers.leftTeam,
+				rosterIdx,
+				match.athlete_left_id,
+				match.athlete_right_id,
+				leftEntry,
+				rightEntry
+			);
+			const teamRight = resolveLiveTeamId(
+				effectiveFencers.right,
+				effectiveFencers.rightTeam,
+				rosterIdx,
+				match.athlete_left_id,
+				match.athlete_right_id,
+				leftEntry,
+				rightEntry
+			);
+			const hasIdentities = Boolean(
+				effectiveFencers.left?.id ||
+				effectiveFencers.right?.id ||
+				effectiveFencers.leftTeam ||
+				effectiveFencers.rightTeam
+			);
+			if (teamLeft && teamRight) {
+				const direct =
+					sameId(teamLeft, match.athlete_left_id) && sameId(teamRight, match.athlete_right_id);
+				const flipped =
+					sameId(teamLeft, match.athlete_right_id) && sameId(teamRight, match.athlete_left_id);
+				if (flipped && !direct) swapped = true;
+				else if (!direct && !flipped) useLive = false;
+			} else if (hasIdentities && match.athlete_left_id && match.athlete_right_id) {
+				// Telemetry explicitly names different fencers/teams than this match.
+				useLive = false;
+			}
+		} else {
+			const liveLeftId = effectiveFencers.left?.id;
+			const liveRightId = effectiveFencers.right?.id;
+			if (liveLeftId && liveRightId && match.athlete_left_id && match.athlete_right_id) {
+				const direct =
+					sameId(liveLeftId, match.athlete_left_id) && sameId(liveRightId, match.athlete_right_id);
+				const flipped =
+					sameId(liveLeftId, match.athlete_right_id) && sameId(liveRightId, match.athlete_left_id);
+				if (flipped && !direct) swapped = true;
+				else if (!direct && !flipped) useLive = false;
+			}
+		}
 	}
 
 	const physLeftFallback = swapped ? rightEntry : leftEntry;
@@ -359,13 +584,16 @@ export function joinMatchWithLivePiste(
 	const clockText = useLive
 		? formatInterpolatedClock(telemetry?.clock, telemetry?.clockReceivedAt, nowMs)
 		: '';
-	const clockRunning = Boolean(useLive && telemetry?.clock?.running);
+	const clockRunning = Boolean(
+		useLive &&
+		telemetry?.clock?.running &&
+		remainingClockMs(telemetry.clock, telemetry.clockReceivedAt, nowMs) > 0
+	);
 
 	const competitionTitle = comp?.meta?.title || match.competition_id;
-	const phaseTitle =
-		phase?.meta?.title ||
-		(match.pool_id ? `Pool ${match.pool_id}` : match.phase_type === 'DE' ? 'DE' : match.phase_id);
-	const context = match.pool_id ? `${phaseTitle} · Pool ${match.pool_id}` : phaseTitle;
+	const phaseTitle = phase?.meta?.title ?? '';
+	const poolId = match.pool_id ?? null;
+	const context = phaseTitle || telemetry?.match?.slotLabel || '';
 
 	const legNum = telemetry?.match?.round ?? match.round;
 	const team: LiveTeam | undefined =
@@ -375,12 +603,12 @@ export function joinMatchWithLivePiste(
 					totalLegs: telemetry?.match?.totalRounds ?? 9,
 					target: telemetry?.match?.target ?? (legNum ? legNum * 5 : 45),
 					leftTeam:
-						telemetry?.fencers?.leftTeam ||
+						effectiveFencers?.leftTeam ||
 						physLeftFallback?.teamName ||
 						physLeftFallback?.name ||
 						'',
 					rightTeam:
-						telemetry?.fencers?.rightTeam ||
+						effectiveFencers?.rightTeam ||
 						physRightFallback?.teamName ||
 						physRightFallback?.name ||
 						''
@@ -388,7 +616,7 @@ export function joinMatchWithLivePiste(
 			: undefined;
 
 	const pisteState: LivePiste['state'] = useLive
-		? telemetry?.clock?.running
+		? clockRunning
 			? 'F'
 			: (telemetry?.state ?? 'H')
 		: match.status === 'R'
@@ -406,7 +634,7 @@ export function joinMatchWithLivePiste(
 		context,
 		left: liveSideFromTelemetry(
 			physLeftFallback,
-			useLive ? telemetry?.fencers?.left : undefined,
+			useLive ? effectiveFencers?.left : undefined,
 			useLive ? telemetry?.score?.left : undefined,
 			physLeftScoreFallback,
 			useLive ? (telemetry?.lights?.left.red ?? false) : false,
@@ -416,7 +644,7 @@ export function joinMatchWithLivePiste(
 		),
 		right: liveSideFromTelemetry(
 			physRightFallback,
-			useLive ? telemetry?.fencers?.right : undefined,
+			useLive ? effectiveFencers?.right : undefined,
 			useLive ? telemetry?.score?.right : undefined,
 			physRightScoreFallback,
 			useLive ? (telemetry?.lights?.right.green ?? false) : false,
@@ -437,6 +665,7 @@ export function joinMatchWithLivePiste(
 		competitionId: match.competition_id,
 		competitionTitle,
 		phaseTitle,
+		poolId,
 		scoreLeft,
 		scoreRight,
 		clockText,
@@ -445,30 +674,38 @@ export function joinMatchWithLivePiste(
 }
 
 /** Build a display-ready `LivePiste` directly from standalone Level 2 telemetry (no Level 3 match yet). */
-export function telemetryToLivePiste(telemetry: Level2PisteLive, nowMs = Date.now()): LivePiste {
+export function telemetryToLivePiste(
+	telemetry: Level2PisteLive,
+	nowMs = monotonicNow()
+): LivePiste {
+	const effectiveFencers = telemetry.apparatusFencers ?? telemetry.fencers;
 	const clockText = formatInterpolatedClock(telemetry.clock, telemetry.clockReceivedAt, nowMs);
+	const running = Boolean(
+		telemetry.clock?.running &&
+		remainingClockMs(telemetry.clock, telemetry.clockReceivedAt, nowMs) > 0
+	);
 	const isTeam = telemetry.match?.type === 'T';
 	const team: LiveTeam | undefined =
-		isTeam && (telemetry.fencers?.leftTeam || telemetry.fencers?.rightTeam)
+		isTeam && (effectiveFencers?.leftTeam || effectiveFencers?.rightTeam)
 			? {
 					leg: telemetry.match?.round ?? 1,
 					totalLegs: telemetry.match?.totalRounds ?? 9,
 					target: telemetry.match?.target ?? 45,
-					leftTeam: telemetry.fencers?.leftTeam ?? '',
-					rightTeam: telemetry.fencers?.rightTeam ?? ''
+					leftTeam: effectiveFencers?.leftTeam ?? '',
+					rightTeam: effectiveFencers?.rightTeam ?? ''
 				}
 			: undefined;
 
 	return {
 		piste: telemetry.piste,
-		state: telemetry.clock?.running ? 'F' : telemetry.state,
+		state: running ? 'F' : telemetry.state,
 		weapon: telemetry.weapon ?? telemetry.match?.weapon ?? '',
 		stopwatch: clockText,
 		priority: telemetry.score?.priority ?? 'N',
 		context: telemetry.match?.slotLabel ?? '',
 		left: liveSideFromTelemetry(
 			null,
-			telemetry.fencers?.left,
+			effectiveFencers?.left,
 			telemetry.score?.left,
 			null,
 			telemetry.lights?.left.red ?? false,
@@ -478,7 +715,7 @@ export function telemetryToLivePiste(telemetry: Level2PisteLive, nowMs = Date.no
 		),
 		right: liveSideFromTelemetry(
 			null,
-			telemetry.fencers?.right,
+			effectiveFencers?.right,
 			telemetry.score?.right,
 			null,
 			telemetry.lights?.right.green ?? false,
@@ -490,6 +727,17 @@ export function telemetryToLivePiste(telemetry: Level2PisteLive, nowMs = Date.no
 		source: 'machine',
 		updatedAt: telemetry.updatedAt
 	};
+}
+
+function fencerPairKey(snap: Level2FencerSnapshot | undefined): string {
+	if (!snap) return '';
+	const ids = [
+		snap.left?.id?.trim().toLowerCase() ?? '',
+		snap.right?.id?.trim().toLowerCase() ?? ''
+	]
+		.filter(Boolean)
+		.toSorted();
+	return ids.join('\0');
 }
 
 export type Level3LiveFeedOptions = {
@@ -509,16 +757,17 @@ export type Level3LiveFeedOptions = {
 /**
  * Stateful OpenPiste Level 3 + Level 2 MQTT-over-WebSockets consumer.
  * Discovers tournaments, subscribes to all 11 Level 3 topics for the active tournament,
- * and dynamically manages Level 2 piste subscriptions for running matches (§19).
+ * and dynamically manages bounded, validated Level 2 piste subscriptions for running matches (§19).
  */
 export class Level3LiveFeed {
 	readonly store = new Level3Store();
 	private readonly pisteState = new Map<string, Level2PisteLive>();
 	private readonly listeners = new Set<() => void>();
 	private readonly client: MqttWsClient;
-	private readonly explicitPrefix: string;
+	private readonly explicitPrefix: ParsedPrefix | null;
 
 	private state: MqttWsState = 'disconnected';
+	private hadConnectedOnce = false;
 	private lastError: string | null = null;
 	private selectedTournamentKey: string | null = null;
 	private watchAllPistes: boolean;
@@ -526,12 +775,13 @@ export class Level3LiveFeed {
 	private messageCount = 0;
 
 	private subscribedTournamentRoot: string | null = null;
-	private readonly subscribedPisteKeys = new Set<string>();
+	private readonly subscribedPisteKeys = new Map<string, string>(); // pisteRoot -> pisteState key
 
 	constructor(options: Level3LiveFeedOptions) {
-		this.explicitPrefix = normalizePrefix(options.prefix);
+		this.explicitPrefix = parsePrefixInput(options.prefix);
 		this.watchAllPistes = Boolean(options.watchAllPistes);
-		this.pinnedPiste = options.pinnedPiste?.trim() || null;
+		const rawPin = options.pinnedPiste?.trim() || null;
+		this.pinnedPiste = isValidPisteId(rawPin) ? rawPin : null;
 
 		const clientOpts: MqttWsClientOptions = {
 			url: options.url,
@@ -543,15 +793,24 @@ export class Level3LiveFeed {
 		this.client = new MqttWsClient(clientOpts);
 
 		this.client.onState((nextState, err) => {
+			if (nextState === 'connected') {
+				if (this.hadConnectedOnce) {
+					// Broker re-delivers all current retained topics on reconnect; clear stale deleted topics.
+					this.store.reset();
+					this.pisteState.clear();
+				}
+				this.hadConnectedOnce = true;
+				this.lastError = null;
+			} else if (err) {
+				this.lastError = err;
+			}
 			this.state = nextState;
-			if (err) this.lastError = err;
-			else if (nextState === 'connected') this.lastError = null;
 			this.notify();
 		});
 
 		this.client.onMessage((msg) => {
 			const text = decoder.decode(msg.payload);
-			this.ingestMessage(msg.topic, text, Date.now());
+			this.ingestMessage(msg.topic, text, monotonicNow(), msg.retain);
 		});
 	}
 
@@ -580,19 +839,23 @@ export class Level3LiveFeed {
 		return key ? (this.store.tournaments.get(key) ?? null) : null;
 	}
 
+	/** Active cloud prefix from the selected tournament or an explicit 6-segment prefix. */
+	getActiveCloud(): CloudBridgePrefix | undefined {
+		return this.getSelectedTournament()?.cloud ?? this.explicitPrefix?.cloud;
+	}
+
 	getTournaments(): { key: string; view: Level3TournamentView }[] {
 		return [...this.store.tournaments.entries()].map(([key, view]) => ({ key, view }));
 	}
 
-	/** Look up Level 2 live telemetry for a piste within the active tournament's namespace. */
+	/** Look up Level 2 live telemetry strictly within the given tournament namespace (no cross-namespace leak). */
 	getPisteTelemetry(piste: string, cloud?: CloudBridgePrefix): Level2PisteLive | undefined {
-		const cKey = cloudKeyFor(cloud);
-		return this.pisteState.get(`${cKey}\0${piste}`) ?? this.pisteState.get(`\0${piste}`);
+		return this.pisteState.get(`${cloudKeyFor(cloud)}\0${piste}`);
 	}
 
 	/** All Level 2 pistes heard in the active tournament's namespace. */
 	getAllPisteTelemetry(cloud?: CloudBridgePrefix): Level2PisteLive[] {
-		const cKey = cloudKeyFor(cloud);
+		const cKey = cloudKeyFor(cloud ?? this.getActiveCloud());
 		const prefix = `${cKey}\0`;
 		const out: Level2PisteLive[] = [];
 		for (const [k, v] of this.pisteState.entries()) {
@@ -603,7 +866,7 @@ export class Level3LiveFeed {
 
 	/** Currently active Level 2 piste subscription prefixes (for diagnostics & tests). */
 	getSubscribedPistes(): string[] {
-		return [...this.subscribedPisteKeys];
+		return [...this.subscribedPisteKeys.keys()];
 	}
 
 	onChange(listener: () => void): () => void {
@@ -623,7 +886,7 @@ export class Level3LiveFeed {
 
 	connect(): void {
 		if (this.explicitPrefix) {
-			this.subscribeTournamentRoot(this.explicitPrefix);
+			this.subscribeTournamentRoot(this.explicitPrefix.root);
 		} else {
 			// Lightweight discovery across both local and §20 cloud-bridged brokers.
 			this.client.subscribe('openpiste/+/meta', 1);
@@ -639,10 +902,23 @@ export class Level3LiveFeed {
 
 	setTournament(key: string): void {
 		if (this.selectedTournamentKey === key) return;
+		const prevKey = this.selectedTournamentKey;
 		this.selectedTournamentKey = key;
 		const view = this.store.tournaments.get(key);
 		if (view) {
-			this.subscribeTournamentRoot(tournamentTopicRoot(view));
+			const nextRoot = tournamentTopicRoot(view);
+			// Clear old detail cache for the previously active tournament (keeping discovery meta).
+			if (prevKey && prevKey !== key) {
+				const prevView = this.store.tournaments.get(prevKey);
+				if (prevView) {
+					prevView.competitions.clear();
+					prevView.matches.clear();
+					prevView.pistes = [];
+					prevView.officials = [];
+					prevView.referees = [];
+				}
+			}
+			this.subscribeTournamentRoot(nextRoot);
 		}
 		this.syncLevel2Subscriptions();
 		this.notify();
@@ -655,7 +931,8 @@ export class Level3LiveFeed {
 	}
 
 	setPinnedPiste(piste: string | null): void {
-		const next = piste?.trim() || null;
+		const raw = piste?.trim() || null;
+		const next = isValidPisteId(raw) ? raw : null;
 		if (this.pinnedPiste === next) return;
 		this.pinnedPiste = next;
 		this.syncLevel2Subscriptions();
@@ -679,43 +956,44 @@ export class Level3LiveFeed {
 		this.client.subscribe(`${root}/match/+`, 1);
 	}
 
-	/** Synchronize dynamic Level 2 subscriptions with running matches + pinned/watched pistes (§19). */
+	/** Synchronize bounded, validated dynamic Level 2 subscriptions with running matches + pinned/watched pistes (§19). */
 	private syncLevel2Subscriptions(): void {
 		const activeTournament = this.getSelectedTournament();
-		const basePrefix = activeTournament
-			? level2PistePrefix(activeTournament)
-			: this.explicitPrefix.split('/').length === 6
-				? this.explicitPrefix
-				: 'openpiste';
+		const activeCloud = activeTournament?.cloud ?? this.explicitPrefix?.cloud;
+		const basePrefix = level2PistePrefix(activeTournament, this.explicitPrefix?.cloud);
+		const cKey = cloudKeyFor(activeCloud);
 
-		const desired = new Set<string>();
+		const desired = new Map<string, string>(); // pisteRoot -> pisteState key
+		const addPiste = (raw: string | null | undefined) => {
+			if (desired.size >= MAX_SUBSCRIBED_PISTES) return;
+			const trimmed = raw?.trim();
+			if (!isValidPisteId(trimmed)) return;
+			desired.set(`${basePrefix}/${trimmed}`, `${cKey}\0${trimmed}`);
+		};
+
+		// Prioritize pinned piste first, then running matches, then known tournament pistes.
+		addPiste(this.pinnedPiste);
 		if (activeTournament) {
 			for (const match of activeTournament.matches.values()) {
-				if (match.status === 'R' && match.piste?.trim()) {
-					desired.add(`${basePrefix}/${match.piste.trim()}`);
-				}
+				if (match.status === 'R') addPiste(match.piste);
 			}
 			if (this.watchAllPistes) {
-				for (const p of activeTournament.pistes) {
-					if (p.trim()) desired.add(`${basePrefix}/${p.trim()}`);
-				}
+				for (const p of activeTournament.pistes) addPiste(p);
 			}
 		}
-		if (this.pinnedPiste) {
-			desired.add(`${basePrefix}/${this.pinnedPiste}`);
-		}
 
-		for (const pisteRoot of desired) {
+		for (const [pisteRoot, stateKey] of desired) {
 			if (!this.subscribedPisteKeys.has(pisteRoot)) {
-				this.subscribedPisteKeys.add(pisteRoot);
+				this.subscribedPisteKeys.set(pisteRoot, stateKey);
 				for (const suffix of LEVEL2_PISTE_SUFFIXES) {
 					this.client.subscribe(`${pisteRoot}/${suffix}`, 0);
 				}
 			}
 		}
-		for (const pisteRoot of this.subscribedPisteKeys) {
+		for (const [pisteRoot, stateKey] of this.subscribedPisteKeys) {
 			if (!desired.has(pisteRoot)) {
 				this.subscribedPisteKeys.delete(pisteRoot);
+				this.pisteState.delete(stateKey);
 				for (const suffix of LEVEL2_PISTE_SUFFIXES) {
 					this.client.unsubscribe(`${pisteRoot}/${suffix}`);
 				}
@@ -723,8 +1001,36 @@ export class Level3LiveFeed {
 		}
 	}
 
+	private ensurePisteEntry(key: string, piste: string, nowMs: number): Level2PisteLive {
+		let entry = this.pisteState.get(key);
+		if (entry) {
+			// Refresh LRU position.
+			this.pisteState.delete(key);
+			this.pisteState.set(key, entry);
+			return entry;
+		}
+		while (this.pisteState.size >= MAX_PISTE_STATES) {
+			const oldest = this.pisteState.keys().next().value;
+			if (typeof oldest === 'string') this.pisteState.delete(oldest);
+			else break;
+		}
+		entry = {
+			piste,
+			online: true,
+			state: 'W',
+			updatedAt: nowMs
+		};
+		this.pisteState.set(key, entry);
+		return entry;
+	}
+
 	/** Ingest one MQTT message (either Level 3 or Level 2, local or §20 cloud-bridged). */
-	ingestMessage(topic: string, rawPayload: string, nowMs = Date.now()): boolean {
+	ingestMessage(
+		topic: string,
+		rawPayload: string,
+		nowMs = monotonicNow(),
+		retained = false
+	): boolean {
 		this.messageCount += 1;
 
 		// 1. Try Level 3 first.
@@ -744,8 +1050,45 @@ export class Level3LiveFeed {
 
 		// 2. Try Level 2 (local or §20 cloud-bridged).
 		const l2 = parseAnyLevel2Topic(topic);
-		if (!l2) return false;
-		if (rawPayload.trim().length === 0) return false;
+		if (!l2 || !isValidPisteId(l2.piste)) return false;
+
+		const key = `${cloudKeyFor(l2.cloud)}\0${l2.piste}`;
+
+		// Handle empty retained payload clears cleanly.
+		if (rawPayload.trim().length === 0) {
+			const existing = this.pisteState.get(key);
+			if (!existing) return false;
+			let cleared = false;
+			if (l2.publisher === 'apparatus') {
+				if (l2.type === 'score' && existing.score) {
+					existing.score = undefined;
+					cleared = true;
+				} else if (l2.type === 'clock' && existing.clock) {
+					existing.clock = undefined;
+					existing.clockReceivedAt = undefined;
+					cleared = true;
+				} else if (l2.type === 'lights' && existing.lights) {
+					existing.lights = undefined;
+					cleared = true;
+				} else if (l2.type === 'uw2f' && existing.uw2f) {
+					existing.uw2f = undefined;
+					cleared = true;
+				} else if (l2.type === 'fencers' && existing.apparatusFencers) {
+					existing.apparatusFencers = undefined;
+					cleared = true;
+				}
+			} else if (l2.publisher === 'software') {
+				if (l2.type === 'fencers' && existing.fencers) {
+					existing.fencers = undefined;
+					cleared = true;
+				} else if (l2.type === 'match' && existing.match) {
+					existing.match = undefined;
+					cleared = true;
+				}
+			}
+			if (cleared) this.notify();
+			return cleared;
+		}
 
 		let json: unknown;
 		try {
@@ -759,42 +1102,67 @@ export class Level3LiveFeed {
 			l2.type === 'connection' && json.online === false && json.protocol === undefined;
 		if (!isMinimalOffline && json.protocol !== OPP2_PROTOCOL) return false;
 
-		const key = `${cloudKeyFor(l2.cloud)}\0${l2.piste}`;
-		let entry = this.pisteState.get(key);
-		if (!entry) {
-			entry = {
-				piste: l2.piste,
-				online: true,
-				state: 'W',
-				updatedAt: nowMs
-			};
-			this.pisteState.set(key, entry);
-		}
+		const entry = this.ensurePisteEntry(key, l2.piste, nowMs);
 		entry.updatedAt = nowMs;
+
+		const markApparatusActivity = () => {
+			if (!retained || !entry.connectionExplicitOffline) {
+				entry.online = true;
+				entry.connectionExplicitOffline = false;
+			}
+		};
 
 		let changed = false;
 		if (l2.publisher === 'apparatus') {
 			switch (l2.type) {
 				case 'connection': {
-					entry.online = asBool(json.online, false);
-					if (!entry.online) entry.state = 'W';
+					const online = asBool(json.online, false);
+					entry.online = online;
+					entry.connectionExplicitOffline = !online;
+					if (!online) {
+						entry.state = 'W';
+						if (entry.clock) entry.clock = { ...entry.clock, running: false };
+					}
+					changed = true;
+					break;
+				}
+				case 'state': {
+					markApparatusActivity();
+					const st = asString(json.state).toUpperCase();
+					if (st === 'F' || st === 'H' || st === 'P' || st === 'E' || st === 'W') {
+						entry.state = st;
+						changed = true;
+					}
+					break;
+				}
+				case 'fencers': {
+					markApparatusActivity();
+					const nextFencers = parseFencersMessage(json);
+					const prevPair = fencerPairKey(entry.apparatusFencers ?? entry.fencers);
+					const nextPair = fencerPairKey(nextFencers);
+					if (prevPair && nextPair && prevPair !== nextPair) {
+						entry.score = undefined;
+						entry.lights = undefined;
+						entry.uw2f = undefined;
+					}
+					entry.apparatusFencers = nextFencers;
 					changed = true;
 					break;
 				}
 				case 'score': {
-					entry.online = true;
+					markApparatusActivity();
 					entry.score = {
 						right: parseScoreSide(json.right),
 						left: parseScoreSide(json.left),
 						priority: asString(json.priority, 'N').toUpperCase() || 'N'
 					};
-					if (entry.state === 'W') entry.state = 'H';
+					if (entry.state === 'W' && entry.online) entry.state = 'H';
 					changed = true;
 					break;
 				}
 				case 'clock': {
-					entry.online = true;
-					const running = asBool(json.running);
+					markApparatusActivity();
+					const running = entry.online ? asBool(json.running) : false;
 					const timeMs = asNumber(json.time_ms);
 					entry.clock = {
 						running,
@@ -808,7 +1176,7 @@ export class Level3LiveFeed {
 					break;
 				}
 				case 'lights': {
-					entry.online = true;
+					markApparatusActivity();
 					const right = isRecord(json.right) ? json.right : {};
 					const left = isRecord(json.left) ? json.left : {};
 					entry.lights = {
@@ -820,7 +1188,7 @@ export class Level3LiveFeed {
 					break;
 				}
 				case 'uw2f': {
-					entry.online = true;
+					markApparatusActivity();
 					const right = isRecord(json.right) ? json.right : {};
 					const left = isRecord(json.left) ? json.left : {};
 					entry.uw2f = {
@@ -833,7 +1201,7 @@ export class Level3LiveFeed {
 					break;
 				}
 				case 'match': {
-					entry.online = true;
+					markApparatusActivity();
 					const w = asString(json.weapon).toUpperCase();
 					if (w === 'F' || w === 'E' || w === 'S') {
 						entry.weapon = w;
@@ -842,11 +1210,12 @@ export class Level3LiveFeed {
 					break;
 				}
 				case 'control': {
-					entry.online = true;
+					markApparatusActivity();
+					const cmd = asString(json.command).toUpperCase();
 					const ev = asString(json.event).toLowerCase();
-					if (ev === 'start' || ev === 'resume') entry.state = 'F';
+					if (cmd === 'END' || ev === 'end' || ev === 'bout_end') entry.state = 'E';
+					else if (ev === 'start' || ev === 'resume') entry.state = 'F';
 					else if (ev === 'pause' || ev === 'halt') entry.state = 'H';
-					else if (ev === 'end' || ev === 'bout_end') entry.state = 'E';
 					else if (ev === 'reset') entry.state = 'W';
 					changed = true;
 					break;
@@ -855,36 +1224,16 @@ export class Level3LiveFeed {
 		} else if (l2.publisher === 'software') {
 			switch (l2.type) {
 				case 'fencers': {
-					const leftF = parseFencerIdentity(json.left);
-					const rightF = parseFencerIdentity(json.right);
-					const leftTeam =
-						isRecord(json.left) && isRecord(json.left.team)
-							? asString(json.left.team.name).trim()
-							: '';
-					const rightTeam =
-						isRecord(json.right) && isRecord(json.right.team)
-							? asString(json.right.team.name).trim()
-							: '';
-					const ref = isRecord(json.referee)
-						? {
-								...(asString(json.referee.id).trim()
-									? { id: asString(json.referee.id).trim() }
-									: {}),
-								...(asString(json.referee.name).trim()
-									? { name: asString(json.referee.name).trim() }
-									: {}),
-								...(asString(json.referee.nation).trim()
-									? { nation: iocNation(asString(json.referee.nation)) }
-									: {})
-							}
-						: undefined;
-					entry.fencers = {
-						...(leftF ? { left: leftF } : {}),
-						...(rightF ? { right: rightF } : {}),
-						...(leftTeam ? { leftTeam } : {}),
-						...(rightTeam ? { rightTeam } : {}),
-						...(ref ? { referee: ref } : {})
-					};
+					const nextFencers = parseFencersMessage(json);
+					const prevPair = fencerPairKey(entry.fencers);
+					const nextPair = fencerPairKey(nextFencers);
+					if (prevPair && nextPair && prevPair !== nextPair) {
+						entry.score = undefined;
+						entry.lights = undefined;
+						entry.uw2f = undefined;
+						entry.apparatusFencers = undefined;
+					}
+					entry.fencers = nextFencers;
 					changed = true;
 					break;
 				}
@@ -893,12 +1242,13 @@ export class Level3LiveFeed {
 					const weapon = w === 'F' || w === 'E' || w === 'S' ? w : undefined;
 					const rawType = asString(json.type).toUpperCase();
 					const type = rawType === 'T' ? 'T' : rawType === 'I' ? 'I' : undefined;
+					const poule = asString(json.poule).trim() || asString(json.poultab).trim();
 					entry.match = {
 						...(asString(json.competition).trim()
 							? { competition: asString(json.competition).trim() }
 							: {}),
 						...(asString(json.phase).trim() ? { phase: asString(json.phase).trim() } : {}),
-						...(asString(json.poultab).trim() ? { poultab: asString(json.poultab).trim() } : {}),
+						...(poule ? { poule } : {}),
 						...(asString(json.slot_label).trim()
 							? { slotLabel: asString(json.slot_label).trim() }
 							: {}),
@@ -914,27 +1264,35 @@ export class Level3LiveFeed {
 					break;
 				}
 				case 'score': {
-					if (!entry.score) {
-						entry.score = {
-							right: parseScoreSide(json.right),
-							left: parseScoreSide(json.left),
-							priority: asString(json.priority, 'N').toUpperCase() || 'N'
-						};
-						changed = true;
-					}
+					entry.score = {
+						right: parseScoreSide(json.right),
+						left: parseScoreSide(json.left),
+						priority: asString(json.priority, 'N').toUpperCase() || 'N'
+					};
+					changed = true;
 					break;
 				}
 				case 'clock': {
-					if (!entry.clock) {
-						const timeMs = asNumber(json.time_ms);
-						entry.clock = {
-							running: asBool(json.running),
-							time_ms: timeMs,
-							time: asString(json.time) || formatOpp2Time(timeMs)
-						};
-						entry.clockReceivedAt = nowMs;
-						changed = true;
-					}
+					const timeMs = asNumber(json.time_ms);
+					entry.clock = {
+						running: asBool(json.running),
+						time_ms: timeMs,
+						time: asString(json.time) || formatOpp2Time(timeMs)
+					};
+					entry.clockReceivedAt = nowMs;
+					changed = true;
+					break;
+				}
+				case 'uw2f': {
+					const right = isRecord(json.right) ? json.right : {};
+					const left = isRecord(json.left) ? json.left : {};
+					entry.uw2f = {
+						...(typeof json.time_ms === 'number' ? { time_ms: json.time_ms } : {}),
+						...(typeof json.time === 'string' ? { time: json.time } : {}),
+						right: { p_card: Math.max(0, Math.trunc(asNumber(right.p_card, 0))) },
+						left: { p_card: Math.max(0, Math.trunc(asNumber(left.p_card, 0))) }
+					};
+					changed = true;
 					break;
 				}
 			}

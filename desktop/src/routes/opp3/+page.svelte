@@ -1,11 +1,25 @@
 <script lang="ts">
 	// Desktop & venue LAN (fency.local/opp3) OpenPiste Level 3 + Level 2 scoreboard.
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import Opp3Board from '@fency/organizer/Opp3Board.svelte';
-	import { applyOpp3Query, readOpp3Query } from '@fency/organizer/opp3-query';
+	import { applyOpp3Query, readOpp3Query, type Opp3UrlParams } from '@fency/organizer/opp3-query';
+
+	let hydrated = false;
+	afterNavigate(() => {
+		hydrated = true;
+	});
 
 	const query = $derived(readOpp3Query(page.url));
+
+	function syncDesktopUrl(next: Opp3UrlParams) {
+		if (!hydrated) return;
+		try {
+			replaceState(applyOpp3Query(page.url.href, next), page.state);
+		} catch {
+			// Router not ready yet.
+		}
+	}
 </script>
 
 <Opp3Board
@@ -17,5 +31,5 @@
 	kiosk={query.kiosk}
 	overlay={query.overlay}
 	initialMirror={query.mirror}
-	onurlchange={(next) => replaceState(applyOpp3Query(page.url.href, next), page.state)}
+	onurlchange={syncDesktopUrl}
 />

@@ -2017,5 +2017,7 @@
 	"opp3_roster_search": "Filtrer par nom, nation ou club",
 	"opp3_round_pending": "Matchs en attente de tirage.",
 	"opp3_team_round": "Relais {value1}",
-	"opp3_bye": "Exempt"
+	"opp3_bye": "Exempt",
+	"opp3_prefix_invalid": "Saisissez un identifiant de tournoi (ex. paris2026) ou un préfixe cloud (CCC/AAAA/MM/JJ/id).",
+	"opp3_col_team": "Équipe"
 }

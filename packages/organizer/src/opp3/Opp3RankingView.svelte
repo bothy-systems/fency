@@ -2,16 +2,24 @@
 	// Rankings and athlete/team roster view reconstructed purely from OpenPiste Level 3 topics
 	// (`phase/ranking` and `competition/athletes`).
 	import { Flag, Medal } from '@fency/design/ui';
-	import type { Level3CompetitionView, Level3ResultStatus } from '@fency/opp2/level3';
+	import type {
+		Level3Athlete,
+		Level3CompetitionView,
+		Level3PhaseView,
+		Level3ResultStatus,
+		Level3Team
+	} from '@fency/opp2/level3';
 	import { formatAthleteFullName } from '@fency/opp2/level3-feed';
 	import { useI18n } from '../i18n/index.ts';
 
 	const { t } = useI18n();
 
 	let {
+		competitionId,
 		competition,
 		mode = 'ranking'
 	}: {
+		competitionId: string;
 		competition: Level3CompetitionView;
 		mode?: 'ranking' | 'roster';
 	} = $props();
@@ -19,21 +27,70 @@
 	let filter = $state('');
 	let selectedPhaseId = $state('');
 
-	const rankedPhases = $derived.by(() => {
-		const out: { id: string; title: string }[] = [];
-		for (const [id, phase] of competition.phases.entries()) {
-			if (phase.ranking?.ranking.length) {
-				out.push({ id, title: phase.meta?.title || phase.tableau?.title || id });
-			}
+	let lastCompetitionId = '';
+	// Reset local phase selection & search filter whenever switching competitions.
+	$effect(() => {
+		if (competitionId !== lastCompetitionId) {
+			lastCompetitionId = competitionId;
+			filter = '';
+			selectedPhaseId = '';
+		}
+	});
+
+	const isTeam = $derived(
+		competition.meta?.type === 'T' || Boolean(competition.roster?.teams?.length)
+	);
+
+	function dedupeById<T extends { id: string }>(items: readonly T[]): T[] {
+		const seen = new Set<string>();
+		const out: T[] = [];
+		for (const item of items) {
+			if (!item.id || seen.has(item.id)) continue;
+			seen.add(item.id);
+			out.push(item);
 		}
 		return out;
+	}
+
+	const phaseStageNumber = (phaseId: string): number => {
+		const m = /^(?:p|s)(\d+)/i.exec(phaseId);
+		return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+	};
+
+	const phaseProgressionRank = (phase: Level3PhaseView): number => {
+		const pt = phase.meta?.phase_type ?? (phase.tableau ? 'DE' : phase.pools.size ? 'pool' : 'DE');
+		if (pt === 'pool') return 0;
+		if (pt === 'repechage') return 1;
+		if (pt === 'DE') return 2;
+		return 3;
+	};
+
+	const rankedPhases = $derived.by(() => {
+		const out: { id: string; title: string; phase: Level3PhaseView }[] = [];
+		for (const [id, phase] of competition.phases.entries()) {
+			if (phase.ranking?.ranking.length) {
+				out.push({ id, title: phase.meta?.title || phase.tableau?.title || id, phase });
+			}
+		}
+		// Deterministic chronological progression so the latest/final phase is always last.
+		return out.toSorted((a, b) => {
+			const sa = phaseStageNumber(a.id);
+			const sb = phaseStageNumber(b.id);
+			if (sa !== sb) return sa - sb;
+			const pa = phaseProgressionRank(a.phase);
+			const pb = phaseProgressionRank(b.phase);
+			if (pa !== pb) return pa - pb;
+			const sizeA = a.phase.tableau?.size ?? Number.MAX_SAFE_INTEGER;
+			const sizeB = b.phase.tableau?.size ?? Number.MAX_SAFE_INTEGER;
+			if (sizeA !== sizeB) return sizeB - sizeA;
+			return a.id.localeCompare(b.id, undefined, { numeric: true });
+		});
 	});
 
 	const activeRankingPhaseId = $derived.by(() => {
 		if (selectedPhaseId && rankedPhases.some((p) => p.id === selectedPhaseId)) {
 			return selectedPhaseId;
 		}
-		// Default to the final/latest phase that has a ranking.
 		return rankedPhases.at(-1)?.id ?? '';
 	});
 
@@ -43,47 +100,68 @@
 			{ name: string; nation: string; club?: string; seed?: number; finalRank?: number | null }
 		>();
 		for (const a of competition.roster?.athletes ?? []) {
-			map.set(a.id, {
-				name: formatAthleteFullName(a),
-				nation: a.nation,
-				club: a.club,
-				seed: a.initial_rank,
-				finalRank: a.final_rank
-			});
+			if (!map.has(a.id)) {
+				map.set(a.id, {
+					name: formatAthleteFullName(a),
+					nation: a.nation,
+					club: a.club,
+					seed: a.initial_rank,
+					finalRank: a.final_rank
+				});
+			}
 		}
 		for (const tm of competition.roster?.teams ?? []) {
-			map.set(tm.id, {
-				name: tm.name,
-				nation: tm.nation,
-				seed: tm.initial_rank,
-				finalRank: tm.final_rank
-			});
+			if (!map.has(tm.id)) {
+				map.set(tm.id, {
+					name: tm.name,
+					nation: tm.nation,
+					seed: tm.initial_rank,
+					finalRank: tm.final_rank
+				});
+			}
 		}
 		return map;
 	});
 
-	const rankingRows = $derived.by(() => {
+	type RankingRow = {
+		id: string;
+		rank: number | null;
+		name: string;
+		nation: string;
+		club: string;
+		status: Level3ResultStatus | null;
+	};
+
+	const rankingRows = $derived.by((): RankingRow[] => {
 		const phase = activeRankingPhaseId ? competition.phases.get(activeRankingPhaseId) : undefined;
 		if (phase?.ranking?.ranking.length) {
-			return phase.ranking.ranking.map((entry) => {
+			const seen = new Set<string>();
+			const rows: RankingRow[] = [];
+			for (const entry of phase.ranking.ranking) {
+				if (!entry.athlete_id || seen.has(entry.athlete_id)) continue;
+				seen.add(entry.athlete_id);
 				const who = rosterById.get(entry.athlete_id);
-				return {
+				rows.push({
 					id: entry.athlete_id,
 					rank: entry.rank ?? null,
 					name: who?.name ?? entry.athlete_id,
 					nation: who?.nation ?? '',
 					club: who?.club ?? '',
 					status: entry.status ?? null
-				};
-			});
+				});
+			}
+			return rows.toSorted(
+				(a, b) => (a.rank ?? Number.POSITIVE_INFINITY) - (b.rank ?? Number.POSITIVE_INFINITY)
+			);
 		}
-		// Fall back to competition roster final_rank / initial_rank.
-		const athletes = competition.roster?.athletes ?? [];
-		if (athletes.length) {
+
+		// Fall back to competition roster ONLY when final_rank has actually been populated.
+		const athletes = dedupeById<Level3Athlete>(competition.roster?.athletes ?? []);
+		if (athletes.some((a) => a.final_rank !== null && a.final_rank !== undefined)) {
 			return athletes
 				.toSorted(
 					(a, b) =>
-						(a.final_rank ?? a.initial_rank ?? 99999) - (b.final_rank ?? b.initial_rank ?? 99999)
+						(a.final_rank ?? Number.POSITIVE_INFINITY) - (b.final_rank ?? Number.POSITIVE_INFINITY)
 				)
 				.map((a) => ({
 					id: a.id,
@@ -94,26 +172,29 @@
 					status: a.status ?? null
 				}));
 		}
-		const teams = competition.roster?.teams ?? [];
-		return teams
-			.toSorted(
-				(a, b) =>
-					(a.final_rank ?? a.initial_rank ?? 99999) - (b.final_rank ?? b.initial_rank ?? 99999)
-			)
-			.map((tm) => ({
-				id: tm.id,
-				rank: tm.final_rank ?? null,
-				name: tm.name,
-				nation: tm.nation,
-				club: '',
-				status: tm.status ?? null
-			}));
+		const teams = dedupeById<Level3Team>(competition.roster?.teams ?? []);
+		if (teams.some((tm) => tm.final_rank !== null && tm.final_rank !== undefined)) {
+			return teams
+				.toSorted(
+					(a, b) =>
+						(a.final_rank ?? Number.POSITIVE_INFINITY) - (b.final_rank ?? Number.POSITIVE_INFINITY)
+				)
+				.map((tm) => ({
+					id: tm.id,
+					rank: tm.final_rank ?? null,
+					name: tm.name,
+					nation: tm.nation,
+					club: '',
+					status: tm.status ?? null
+				}));
+		}
+		return [];
 	});
 
 	const needle = $derived(filter.trim().toLowerCase());
 
 	const filteredAthletes = $derived.by(() => {
-		const list = competition.roster?.athletes ?? [];
+		const list = dedupeById<Level3Athlete>(competition.roster?.athletes ?? []);
 		if (!needle) return list;
 		return list.filter(
 			(a) =>
@@ -124,7 +205,7 @@
 	});
 
 	const filteredTeams = $derived.by(() => {
-		const list = competition.roster?.teams ?? [];
+		const list = dedupeById<Level3Team>(competition.roster?.teams ?? []);
 		if (!needle) return list;
 		return list.filter(
 			(tm) =>
@@ -172,9 +253,9 @@
 				<thead>
 					<tr>
 						<th class="col-rank">{t('opp3_col_rank')}</th>
-						<th>{t('opp3_col_athlete')}</th>
+						<th>{isTeam ? t('opp3_col_team') : t('opp3_col_athlete')}</th>
 						<th>{t('opp3_col_nation')}</th>
-						<th>{t('opp3_col_club')}</th>
+						{#if !isTeam}<th>{t('opp3_col_club')}</th>{/if}
 						<th>{t('opp3_col_status')}</th>
 					</tr>
 				</thead>
@@ -196,7 +277,7 @@
 									–
 								{/if}
 							</td>
-							<td>{row.club || '–'}</td>
+							{#if !isTeam}<td>{row.club || '–'}</td>{/if}
 							<td>
 								{#if row.status}
 									<span class="res-badge {statusTone(row.status)}">{row.status}</span>
@@ -225,6 +306,7 @@
 		{:else}
 			<div class="teams-grid">
 				{#each filteredTeams as team (team.id)}
+					{@const members = dedupeById(team.members)}
 					<article class="team-card">
 						<header class="team-head">
 							<span class="nation-cell">
@@ -235,9 +317,9 @@
 								<span class="seed-tag">#{team.initial_rank}</span>
 							{/if}
 						</header>
-						{#if team.members.length}
+						{#if members.length}
 							<ul class="member-list">
-								{#each team.members as m (m.id)}
+								{#each members as m (m.id)}
 									<li>
 										<span>{formatAthleteFullName(m)}</span>
 										{#if m.laterality}
@@ -381,7 +463,7 @@
 	}
 	.teams-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
 		gap: 0.75rem;
 	}
 	.team-card {

@@ -417,7 +417,7 @@ export const level3Topics = {
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const COUNTRY_RE = /^[A-Z]{3}$/;
 
-function isValidCalendarDate(yearStr: string, monthStr: string, dayStr: string): boolean {
+export function isValidCalendarDate(yearStr: string, monthStr: string, dayStr: string): boolean {
 	if (!/^\d{4}$/.test(yearStr) || !/^\d{2}$/.test(monthStr) || !/^\d{2}$/.test(dayStr)) {
 		return false;
 	}
@@ -1818,18 +1818,44 @@ function isTournamentEmpty(t: Level3TournamentView): boolean {
  * MQTT messages (both local and cloud-prefixed), enforcing per-topic `seq` ordering with
  * publisher-reboot detection and pruning cleared entries.
  */
+const MAX_STORE_TOURNAMENTS = 64;
+const MAX_STORE_TOPIC_SEQ = 32_768;
+
 export class Level3Store {
 	readonly tournaments = new Map<string, Level3TournamentView>();
 	private readonly topicSeq = new Map<string, { seq: number; ts?: number }>();
+
+	/** Clear all stored tournaments and per-topic sequence watermarks (e.g. on reconnect). */
+	reset(): void {
+		this.tournaments.clear();
+		this.topicSeq.clear();
+	}
+
+	/** Drop one tournament's cached state and sequence entries (e.g. before re-subscribing). */
+	deleteTournament(key: string): void {
+		const view = this.tournaments.get(key);
+		if (!view) return;
+		this.tournaments.delete(key);
+		const prefix = view.cloud
+			? `openpiste/${view.cloud.country}/${view.cloud.startDate.replaceAll('-', '/')}/${view.tournamentId}/`
+			: `openpiste/${view.tournamentId}/`;
+		for (const topic of this.topicSeq.keys()) {
+			if (topic.startsWith(prefix)) this.topicSeq.delete(topic);
+		}
+	}
 
 	private keyFor(tournamentId: string, cloud?: CloudBridgePrefix): string {
 		return cloud ? `${cloud.country}/${cloud.startDate}/${tournamentId}` : tournamentId;
 	}
 
-	private ensureTournament(tournamentId: string, cloud?: CloudBridgePrefix): Level3TournamentView {
+	private ensureTournament(
+		tournamentId: string,
+		cloud?: CloudBridgePrefix
+	): Level3TournamentView | null {
 		const key = this.keyFor(tournamentId, cloud);
 		let view = this.tournaments.get(key);
 		if (!view) {
+			if (this.tournaments.size >= MAX_STORE_TOURNAMENTS) return null;
 			view = {
 				tournamentId,
 				...(cloud ? { cloud } : {}),
@@ -1874,6 +1900,9 @@ export class Level3Store {
 				const rebootReset = seq <= 5 && (ts === undefined || prev.ts === undefined || ts > prev.ts);
 				if (!uint32Wrap && !rebootReset) return false;
 			}
+		} else if (this.topicSeq.size >= MAX_STORE_TOPIC_SEQ) {
+			const oldest = this.topicSeq.keys().next().value;
+			if (typeof oldest === 'string') this.topicSeq.delete(oldest);
 		}
 		this.topicSeq.set(topic, { seq, ...(ts !== undefined ? { ts } : {}) });
 		return true;
@@ -2020,9 +2049,13 @@ export class Level3Store {
 			}
 		}
 
+		if (!this.tournaments.has(key) && this.tournaments.size >= MAX_STORE_TOURNAMENTS) {
+			return false;
+		}
 		if (!this.acceptSeq(topic, msg.payload.seq, msg.payload.ts)) return false;
 
 		const tournament = this.ensureTournament(msg.route.tournamentId, msg.route.cloud);
+		if (!tournament) return false;
 		switch (msg.kind) {
 			case 'tournament_meta':
 				tournament.meta = msg.payload;

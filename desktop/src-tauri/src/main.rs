@@ -248,8 +248,11 @@ impl StripViewCache {
 #[tauri::command]
 fn desktop_open_strip_window(app: AppHandle, url: String, title: String) -> Result<(), String> {
     let trimmed = url.trim();
-    if !trimmed.starts_with("/pistes/") || trimmed.contains("..") {
-        return Err("StripView URL must be a /pistes/ app path".into());
+    let allowed = trimmed.starts_with("/pistes/")
+        || trimmed == "/opp3"
+        || trimmed.starts_with("/opp3?");
+    if !allowed || trimmed.contains("..") || trimmed.starts_with("//") {
+        return Err("Display window URL must be a /pistes/ or /opp3 app path".into());
     }
     let clean_title = if title.trim().is_empty() {
         "Live Pistes · fency.events".to_string()

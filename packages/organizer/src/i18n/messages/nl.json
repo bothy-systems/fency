@@ -2016,5 +2016,7 @@
 	"opp3_roster_search": "Filter op naam, land of club",
 	"opp3_round_pending": "Partijen wachten op loting.",
 	"opp3_team_round": "Ronde {value1}",
-	"opp3_bye": "Vrij"
+	"opp3_bye": "Vrij",
+	"opp3_prefix_invalid": "Voer een toernooi-ID (bijv. paris2026) of cloudprefix (CCC/JJJJ/MM/DD/id) in.",
+	"opp3_col_team": "Team"
 }

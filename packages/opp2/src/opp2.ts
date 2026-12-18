@@ -158,28 +158,45 @@ export type Opp2CloudLevel2Topic = Opp2Topic & {
 	};
 };
 
+const INVALID_LEVEL2_SEGMENT_RE = /[/+#\0\s]/;
+
+function isValidLevel2Date(yearStr: string, monthStr: string, dayStr: string): boolean {
+	if (!/^\d{4}$/.test(yearStr) || !/^\d{2}$/.test(monthStr) || !/^\d{2}$/.test(dayStr)) {
+		return false;
+	}
+	const year = Number(yearStr);
+	const month = Number(monthStr);
+	const day = Number(dayStr);
+	if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+	const dt = new Date(Date.UTC(year, month - 1, day));
+	return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
 /**
  * Parse either a local Level 2 topic (`openpiste/{piste}/{publisher}/{type}`) or a §20
  * cloud-bridged Level 2 topic (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tid}/{piste}/{publisher}/{type}`).
  */
 export function parseAnyLevel2Topic(topic: string): Opp2CloudLevel2Topic | null {
 	const local = parseTopic(topic);
-	if (local) return local;
+	if (local) {
+		return INVALID_LEVEL2_SEGMENT_RE.test(local.piste) ? null : local;
+	}
 	const parts = topic.split('/');
 	if (parts.length !== 9 || parts[0] !== 'openpiste') return null;
 	const [, country, year, month, day, tournamentId, piste, rawPublisher, type] = parts;
 	if (
 		!country ||
-		!/^[A-Za-z]{3}$/.test(country) ||
+		!/^[A-Z]{3}$/.test(country) ||
 		!year ||
-		!/^\d{4}$/.test(year) ||
 		!month ||
-		!/^\d{2}$/.test(month) ||
 		!day ||
-		!/^\d{2}$/.test(day) ||
+		!isValidLevel2Date(year, month, day) ||
 		!tournamentId ||
+		tournamentId === '_provision' ||
+		INVALID_LEVEL2_SEGMENT_RE.test(tournamentId) ||
 		!piste ||
 		piste === '_provision' ||
+		INVALID_LEVEL2_SEGMENT_RE.test(piste) ||
 		!rawPublisher ||
 		!type
 	) {
@@ -192,7 +209,7 @@ export function parseAnyLevel2Topic(topic: string): Opp2CloudLevel2Topic | null 
 		publisher,
 		type,
 		cloud: {
-			country: country.toUpperCase(),
+			country,
 			startDate: `${year}-${month}-${day}`,
 			tournamentId
 		}

@@ -2016,5 +2016,7 @@
 	"opp3_roster_search": "Nach Name, Nation oder Verein filtern",
 	"opp3_round_pending": "Gefechte noch nicht ausgelost.",
 	"opp3_team_round": "Gefecht {value1}",
-	"opp3_bye": "Freilos"
+	"opp3_bye": "Freilos",
+	"opp3_prefix_invalid": "Geben Sie eine Turnier-ID (z. B. paris2026) oder ein Cloud-Präfix (CCC/JJJJ/MM/TT/id) ein.",
+	"opp3_col_team": "Team"
 }

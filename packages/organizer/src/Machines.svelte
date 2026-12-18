@@ -326,6 +326,7 @@
 								ctrl.opp2Status?.mdnsHost ||
 								ctrl.addresses[0]?.ip ||
 								''}
+							onOpenBoard={ctrl.openOpp3Board}
 							{endpoint}
 						/>
 					{/if}

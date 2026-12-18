@@ -2,6 +2,7 @@
 	// Standalone OpenPiste Level 3 + Level 2 live browser scoreboard & OBS broadcast overlay.
 	// Connects directly via MQTT-over-WebSockets (`@fency/opp2/mqtt-ws`) with zero REST calls,
 	// works against Fency Desktop (:9001), Mosquitto (:9001), or §20 federation cloud brokers.
+	import { onMount } from 'svelte';
 	import {
 		CopyButton,
 		Flag,
@@ -57,10 +58,31 @@
 		initialMirror,
 		overlay,
 		invalidBrokerMessage: () => t('opp3_broker_invalid'),
+		invalidPrefixMessage: () => t('opp3_prefix_invalid'),
 		onurlchange
 	}));
 
-	$effect(() => ctrl.mount());
+	onMount(() => ctrl.mount());
+
+	$effect(() => {
+		ctrl.syncFromProps({
+			broker: initialBroker,
+			prefix: initialPrefix,
+			competition: initialCompetition,
+			view: initialView,
+			piste: initialPiste,
+			mirror: initialMirror,
+			overlay
+		});
+	});
+
+	$effect(() => {
+		if (!overlay || typeof document === 'undefined') return;
+		document.documentElement.dataset.opp3Overlay = 'true';
+		return () => {
+			delete document.documentElement.dataset.opp3Overlay;
+		};
+	});
 
 	$effect(() => {
 		if (!kiosk && !overlay) return;
@@ -68,9 +90,9 @@
 	});
 
 	$effect(() => {
-		if (!ctrl.anyClockRunning) return;
-		ctrl.tickClock();
-		const timer = setInterval(() => ctrl.tickClock(), 200);
+		const ms = ctrl.clockTickMs;
+		if (ms <= 0) return;
+		const timer = setInterval(() => ctrl.tickClock(), ms);
 		return () => clearInterval(timer);
 	});
 
@@ -117,6 +139,10 @@
 		u.searchParams.set('overlay', '');
 		return u.href;
 	});
+
+	const pinnedOptionMissing = $derived(
+		Boolean(ctrl.pickedPiste && !ctrl.livePisteCards.some((c) => c.piste === ctrl.pickedPiste))
+	);
 </script>
 
 <svelte:head>
@@ -127,16 +153,42 @@
 	</title>
 </svelte:head>
 
+{#snippet livePistesGrid(showSub: boolean)}
+	<div class="pistes-grid" class:single={visiblePisteCards.length === 1}>
+		{#each visiblePisteCards as card (card.piste)}
+			<div class="piste-card-wrap">
+				<div class="tv-strip-frame" class:single={visiblePisteCards.length === 1}>
+					<PisteStrip
+						item={card.strip}
+						mirrored={ctrl.mirror}
+						single={visiblePisteCards.length === 1}
+					/>
+				</div>
+				{#if showSub && (card.competitionTitle || card.refereeName)}
+					<div class="piste-sub">
+						{#if card.competitionTitle}<span>{card.competitionTitle}</span>{/if}
+						{#if card.refereeName}<span>{card.refereeName}</span>{/if}
+					</div>
+				{/if}
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
 {#if overlay}
 	<main class="opp3-overlay">
 		{#if visiblePisteCards.length}
 			{@const first = visiblePisteCards[0]!}
-			<div class="overlay-strip">
+			<div class="overlay-strip tv-strip-frame single">
 				<PisteStrip item={first.strip} mirrored={ctrl.mirror} single />
 			</div>
 		{:else}
 			<div class="overlay-waiting" role="status">
-				{ctrl.connState === 'connected' ? t('opp3_overlay_waiting') : t('opp3_state_connecting')}
+				{ctrl.connState === 'connected'
+					? t('opp3_overlay_waiting')
+					: ctrl.connState === 'connecting'
+						? t('opp3_state_connecting')
+						: t('opp3_state_disconnected')}
 			</div>
 		{/if}
 	</main>
@@ -245,6 +297,11 @@
 								onchange={(ev) => (ctrl.pickedPiste = ev.currentTarget.value)}
 							>
 								<option value="">{t('opp3_all_pistes')}</option>
+								{#if pinnedOptionMissing}
+									<option value={ctrl.pickedPiste}>
+										{t('piste_value1_53dc37', { value1: ctrl.pickedPiste })}
+									</option>
+								{/if}
 								{#each ctrl.livePisteCards as card (card.piste)}
 									<option value={card.piste}>
 										{t('piste_value1_53dc37', { value1: card.piste })}
@@ -277,23 +334,7 @@
 					{#if !visiblePisteCards.length}
 						<p class="empty-note">{t('opp3_no_live_pistes')}</p>
 					{:else}
-						<div class="pistes-grid" class:single={visiblePisteCards.length === 1}>
-							{#each visiblePisteCards as card (card.piste)}
-								<div class="piste-card-wrap">
-									<PisteStrip
-										item={card.strip}
-										mirrored={ctrl.mirror}
-										single={visiblePisteCards.length === 1}
-									/>
-									{#if card.competitionTitle || card.refereeName}
-										<div class="piste-sub">
-											{#if card.competitionTitle}<span>{card.competitionTitle}</span>{/if}
-											{#if card.refereeName}<span>{card.refereeName}</span>{/if}
-										</div>
-									{/if}
-								</div>
-							{/each}
-						</div>
+						{@render livePistesGrid(true)}
 					{/if}
 				{:else if ctrl.activeCompetition}
 					{#if ctrl.view === 'pools'}
@@ -310,13 +351,25 @@
 							joinedByMatchId={ctrl.joinedByMatchId}
 						/>
 					{:else if ctrl.view === 'ranking'}
-						<Opp3RankingView competition={ctrl.activeCompetition} mode="ranking" />
+						<Opp3RankingView
+							competitionId={ctrl.activeCompetitionId}
+							competition={ctrl.activeCompetition}
+							mode="ranking"
+						/>
 					{:else}
-						<Opp3RankingView competition={ctrl.activeCompetition} mode="roster" />
+						<Opp3RankingView
+							competitionId={ctrl.activeCompetitionId}
+							competition={ctrl.activeCompetition}
+							mode="roster"
+						/>
 					{/if}
 				{:else}
 					<p class="empty-note">{t('opp3_waiting_competitions')}</p>
 				{/if}
+			</section>
+		{:else if visiblePisteCards.length}
+			<section class="board-content">
+				{@render livePistesGrid(false)}
 			</section>
 		{:else}
 			<section class="waiting-card">
@@ -336,8 +389,31 @@
 {/if}
 
 <style>
+	:global(html[data-opp3-overlay]),
+	:global(html[data-opp3-overlay] body) {
+		background: transparent !important;
+	}
+	.tv-strip-frame {
+		--bg: var(--tv-bg);
+		--card: var(--tv-surface);
+		--card-border: var(--tv-border);
+		--fg: var(--tv-fg);
+		--muted: var(--tv-muted);
+		--red: var(--tv-red);
+		--green: var(--tv-green);
+		--gold: var(--tv-gold);
+		color: var(--fg);
+		display: grid;
+		grid-template-rows: minmax(0, 1fr);
+		height: clamp(14rem, 28vw, 19rem);
+		min-height: 14rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.tv-strip-frame.single {
+		height: clamp(18rem, 48dvh, 30rem);
+	}
 	.opp3-overlay {
-		min-height: 100vh;
+		min-height: 100dvh;
 		padding: 1rem;
 		background: transparent;
 		display: flex;
@@ -346,6 +422,7 @@
 	}
 	.overlay-strip {
 		width: min(56rem, 100%);
+		height: clamp(13rem, 34dvh, 22rem);
 	}
 	.overlay-waiting {
 		padding: 0.5rem 0.9rem;
@@ -474,7 +551,7 @@
 	}
 	.pistes-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 		gap: 1rem;
 	}
 	.pistes-grid.single {
@@ -484,6 +561,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+		min-width: 0;
 	}
 	.piste-sub {
 		display: flex;

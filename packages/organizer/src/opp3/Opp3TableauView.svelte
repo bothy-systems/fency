@@ -6,7 +6,8 @@
 		Level3CompetitionView,
 		Level3PhaseView,
 		Level3Status,
-		Level3TournamentView
+		Level3TournamentView,
+		TableauMatchEntry
 	} from '@fency/opp2/level3';
 	import { formatAthleteName, type JoinedLiveMatch } from '@fency/opp2/level3-feed';
 	import { useI18n } from '../i18n/index.ts';
@@ -28,18 +29,29 @@
 	const rosterById = $derived.by(() => {
 		const map = new Map<string, RosterLookup>();
 		for (const a of competition.roster?.athletes ?? []) {
-			map.set(a.id, { name: formatAthleteName(a), nation: a.nation, seed: a.initial_rank });
+			if (!map.has(a.id)) {
+				map.set(a.id, { name: formatAthleteName(a), nation: a.nation, seed: a.initial_rank });
+			}
 		}
 		for (const tm of competition.roster?.teams ?? []) {
-			map.set(tm.id, { name: tm.name, nation: tm.nation, seed: tm.initial_rank });
+			if (!map.has(tm.id)) {
+				map.set(tm.id, { name: tm.name, nation: tm.nation, seed: tm.initial_rank });
+			}
 		}
 		return map;
 	});
 
 	const refById = $derived(new Map(tournament.referees.map((r) => [r.id, r.name])));
 
-	const typeRank = (pt: string | undefined) =>
-		pt === 'DE' ? 0 : pt === 'repechage' ? 1 : pt === 'classification' ? 2 : 3;
+	const stageNumberOf = (phaseId: string): number => {
+		const match = /^s(\d+)-/i.exec(phaseId);
+		return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+	};
+
+	const typeRank = (phase: Level3PhaseView) => {
+		const pt = phase.meta?.phase_type ?? (phase.tableau ? 'DE' : undefined);
+		return pt === 'DE' ? 0 : pt === 'repechage' ? 1 : pt === 'classification' ? 2 : 3;
+	};
 
 	const tableauPhases = $derived.by((): { id: string; phase: Level3PhaseView }[] => {
 		const list: { id: string; phase: Level3PhaseView }[] = [];
@@ -48,9 +60,12 @@
 				list.push({ id, phase });
 			}
 		}
-		// Order main DE rounds from largest bracket down to Final (size 2), then repechage/classification.
+		// Order by stage number first (never interleave preliminary & main DE stages), then type, then bracket size desc.
 		return list.toSorted((a, b) => {
-			const tr = typeRank(a.phase.meta?.phase_type) - typeRank(b.phase.meta?.phase_type);
+			const sa = stageNumberOf(a.id);
+			const sb = stageNumberOf(b.id);
+			if (sa !== sb) return sa - sb;
+			const tr = typeRank(a.phase) - typeRank(b.phase);
 			if (tr !== 0) return tr;
 			const sizeA = a.phase.tableau?.size ?? 0;
 			const sizeB = b.phase.tableau?.size ?? 0;
@@ -58,6 +73,18 @@
 			return a.id.localeCompare(b.id, undefined, { numeric: true });
 		});
 	});
+
+	function uniqueMatches(list: TableauMatchEntry[] | undefined): TableauMatchEntry[] {
+		if (!list?.length) return [];
+		const seen = new Set<string>();
+		const out: TableauMatchEntry[] = [];
+		for (const m of list.toSorted((a, b) => a.position - b.position)) {
+			if (!m.match_id || seen.has(m.match_id)) continue;
+			seen.add(m.match_id);
+			out.push(m);
+		}
+		return out;
+	}
 
 	function statusLabel(status: Level3Status | undefined): string {
 		if (status === 'R') return t('opp3_status_running');
@@ -74,7 +101,7 @@
 	<div class="tableau-scroll">
 		{#each tableauPhases as { id: phaseId, phase } (phaseId)}
 			{@const tab = phase.tableau}
-			{@const matches = (tab?.matches ?? []).toSorted((a, b) => a.position - b.position)}
+			{@const matches = uniqueMatches(tab?.matches)}
 			<section class="round-col">
 				<header class="round-head">
 					<h3>{tab?.title || phase.meta?.title || phaseId}</h3>
@@ -98,9 +125,10 @@
 								joined?.scoreRight ?? entry.score_right ?? detail?.score_right ?? null}
 							{@const scoreLeft =
 								joined?.scoreLeft ?? entry.score_left ?? detail?.score_left ?? null}
-							{@const isLive = entry.status === 'R' || detail?.status === 'R'}
-							{@const isBye =
-								Boolean(entry.winner_id) && ((rightId && !leftId) || (leftId && !rightId))}
+							{@const winnerId = detail?.winner_id ?? entry.winner_id ?? null}
+							{@const effStatus = detail?.status ?? entry.status}
+							{@const isLive = effStatus === 'R'}
+							{@const isBye = Boolean(winnerId) && ((rightId && !leftId) || (leftId && !rightId))}
 							{@const piste = detail?.piste}
 							{@const refName =
 								joined?.refereeName ?? (detail?.referee_id ? refById.get(detail.referee_id) : null)}
@@ -122,10 +150,7 @@
 									{/if}
 								</div>
 
-								<div
-									class="bout-row"
-									class:winner={Boolean(rightId && entry.winner_id === rightId)}
-								>
+								<div class="bout-row" class:winner={Boolean(rightId && winnerId === rightId)}>
 									<span class="side-name">
 										{#if rightWho?.seed}<span class="seed">{rightWho.seed}</span>{/if}
 										{#if rightWho?.nation}<Flag code={rightWho.nation} />{/if}
@@ -134,7 +159,7 @@
 									<strong class="side-score">{scoreRight !== null ? scoreRight : ''}</strong>
 								</div>
 
-								<div class="bout-row" class:winner={Boolean(leftId && entry.winner_id === leftId)}>
+								<div class="bout-row" class:winner={Boolean(leftId && winnerId === leftId)}>
 									<span class="side-name">
 										{#if leftWho?.seed}<span class="seed">{leftWho.seed}</span>{/if}
 										{#if leftWho?.nation}<Flag code={leftWho.nation} />{/if}

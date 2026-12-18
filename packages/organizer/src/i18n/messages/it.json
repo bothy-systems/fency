@@ -2016,5 +2016,7 @@
 	"opp3_roster_search": "Filtra per nome, nazione o società",
 	"opp3_round_pending": "Assalti in attesa di sorteggio.",
 	"opp3_team_round": "Frazione {value1}",
-	"opp3_bye": "Esente"
+	"opp3_bye": "Esente",
+	"opp3_prefix_invalid": "Inserisci un ID torneo (es. paris2026) o un prefisso cloud (CCC/AAAA/MM/GG/id).",
+	"opp3_col_team": "Squadra"
 }

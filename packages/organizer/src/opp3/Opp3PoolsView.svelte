@@ -5,6 +5,7 @@
 	import type {
 		Level3CompetitionView,
 		Level3PhaseView,
+		Level3ResultStatus,
 		Level3Status,
 		Level3TournamentView
 	} from '@fency/opp2/level3';
@@ -30,10 +31,11 @@
 	const rosterById = $derived.by(() => {
 		const map = new Map<string, RosterLookup>();
 		for (const a of competition.roster?.athletes ?? []) {
-			map.set(a.id, { name: formatAthleteName(a), nation: a.nation, club: a.club });
+			if (!map.has(a.id))
+				map.set(a.id, { name: formatAthleteName(a), nation: a.nation, club: a.club });
 		}
 		for (const tm of competition.roster?.teams ?? []) {
-			map.set(tm.id, { name: tm.name, nation: tm.nation });
+			if (!map.has(tm.id)) map.set(tm.id, { name: tm.name, nation: tm.nation });
 		}
 		return map;
 	});
@@ -56,16 +58,37 @@
 		return t('opp3_status_pending');
 	}
 
+	function resultTone(status: Level3ResultStatus | null | undefined): 'good' | 'bad' | 'neutral' {
+		if (status === 'Q' || status === 'V') return 'good';
+		if (
+			status === 'EXC' ||
+			status === 'DNS' ||
+			status === 'DNF' ||
+			status === 'MED' ||
+			status === 'X'
+		)
+			return 'bad';
+		return 'neutral';
+	}
+
+	function matchPriority(status: Level3Status): number {
+		if (status === 'R') return 3;
+		if (status === 'O' || status === 'L' || status === 'F') return 2;
+		return 1;
+	}
+
 	type CellInfo = {
 		text: string;
 		win: boolean;
 		loss: boolean;
 		live: boolean;
+		priority: number;
 	};
 
 	function poolBoutMap(phaseId: string, poolId: string) {
 		const cells = new Map<string, CellInfo>();
 		const running: JoinedLiveMatch[] = [];
+		const seenRunning = new Set<string>();
 		for (const match of tournament.matches.values()) {
 			if (
 				match.competition_id !== competitionId ||
@@ -79,31 +102,53 @@
 			if (!leftId || !rightId) continue;
 
 			const joined = joinedByMatchId.get(match.match_id);
-			if (match.status === 'R' && joined) running.push(joined);
+			if (match.status === 'R' && joined && !seenRunning.has(match.match_id)) {
+				seenRunning.add(match.match_id);
+				running.push(joined);
+			}
 
-			const scoreL = joined?.scoreLeft ?? match.score_left;
-			const scoreR = joined?.scoreRight ?? match.score_right;
+			const prio = matchPriority(match.status);
+			const keyLR = `${leftId}\0${rightId}`;
+			const existing = cells.get(keyLR);
+			if (existing && existing.priority > prio) continue;
+
+			const scoreL = joined?.scoreLeft ?? match.score_left ?? null;
+			const scoreR = joined?.scoreRight ?? match.score_right ?? null;
 			const isLive = match.status === 'R';
 			const isDone = match.status === 'F' || match.status === 'O' || match.status === 'L';
 
-			if (scoreL !== null && scoreL !== undefined && scoreR !== null && scoreR !== undefined) {
-				const leftWon = isDone && match.winner_id === leftId;
-				const rightWon = isDone && match.winner_id === rightId;
-				cells.set(`${leftId}\0${rightId}`, {
-					text: isLive ? String(scoreL) : `${leftWon ? 'V' : 'D'}${scoreL}`,
+			if (isDone && scoreL !== null && scoreR !== null) {
+				const leftWon = match.winner_id === leftId;
+				const rightWon = match.winner_id === rightId;
+				cells.set(keyLR, {
+					text: `${leftWon ? 'V' : 'D'}${scoreL}`,
 					win: leftWon,
-					loss: isDone && !leftWon,
-					live: isLive
+					loss: !leftWon,
+					live: false,
+					priority: prio
 				});
 				cells.set(`${rightId}\0${leftId}`, {
-					text: isLive ? String(scoreR) : `${rightWon ? 'V' : 'D'}${scoreR}`,
+					text: `${rightWon ? 'V' : 'D'}${scoreR}`,
 					win: rightWon,
-					loss: isDone && !rightWon,
-					live: isLive
+					loss: !rightWon,
+					live: false,
+					priority: prio
 				});
 			} else if (isLive) {
-				cells.set(`${leftId}\0${rightId}`, { text: '·', win: false, loss: false, live: true });
-				cells.set(`${rightId}\0${leftId}`, { text: '·', win: false, loss: false, live: true });
+				cells.set(keyLR, {
+					text: scoreL !== null ? String(scoreL) : '·',
+					win: false,
+					loss: false,
+					live: true,
+					priority: prio
+				});
+				cells.set(`${rightId}\0${leftId}`, {
+					text: scoreR !== null ? String(scoreR) : '·',
+					win: false,
+					loss: false,
+					live: true,
+					priority: prio
+				});
 			}
 		}
 		return { cells, running };
@@ -113,6 +158,18 @@
 		return [...phase.pools.keys()].toSorted((a, b) =>
 			a.localeCompare(b, undefined, { numeric: true })
 		);
+	}
+
+	function uniqueAthletes(compAthletes: string[] | undefined, resultIds: string[]): string[] {
+		const raw = compAthletes?.length ? compAthletes : resultIds;
+		const seen = new Set<string>();
+		const out: string[] = [];
+		for (const id of raw) {
+			if (!id || seen.has(id)) continue;
+			seen.add(id);
+			out.push(id);
+		}
+		return out;
 	}
 </script>
 
@@ -132,10 +189,12 @@
 				<div class="pools-grid">
 					{#each orderedPoolIds(phase) as poolId (poolId)}
 						{@const pool = phase.pools.get(poolId)}
-						{@const athletes = pool?.composition?.athletes ?? []}
-						{@const resultsById = new Map(
-							(pool?.results?.results ?? []).map((r) => [r.athlete_id, r])
+						{@const resultsList = pool?.results?.results ?? []}
+						{@const athletes = uniqueAthletes(
+							pool?.composition?.athletes,
+							resultsList.map((r) => r.athlete_id)
 						)}
+						{@const resultsById = new Map(resultsList.map((r) => [r.athlete_id, r]))}
 						{@const { cells, running } = poolBoutMap(phaseId, poolId)}
 						{@const poolStatus = pool?.results?.status ?? pool?.composition?.status}
 						<article class="pool-card">
@@ -143,9 +202,9 @@
 								<strong>{t('opp3_pool_label', { value1: poolId })}</strong>
 								<div class="pool-meta">
 									{#if pool?.composition?.piste}
-										<span class="meta-tag"
-											>{t('piste_value1_53dc37', { value1: pool.composition.piste })}</span
-										>
+										<span class="meta-tag">
+											{t('piste_value1_53dc37', { value1: pool.composition.piste })}
+										</span>
 									{/if}
 									<span class="status-pill compact" class:live={poolStatus === 'R'}>
 										{statusLabel(poolStatus)}
@@ -159,15 +218,15 @@
 										<div class="pool-live-pill">
 											<span class="live-dot" aria-hidden="true"></span>
 											{#if item.match.piste}
-												<span class="piste-chip"
-													>{t('piste_value1_53dc37', { value1: item.match.piste })}</span
-												>
+												<span class="piste-chip">
+													{t('piste_value1_53dc37', { value1: item.match.piste })}
+												</span>
 											{/if}
-											<span>{item.piste.left.name}</span>
-											<strong class="live-score"
-												>{item.piste.left.score || '0'}–{item.piste.right.score || '0'}</strong
-											>
-											<span>{item.piste.right.name}</span>
+											<span>{item.piste.team?.leftTeam || item.piste.left.name}</span>
+											<strong class="live-score">
+												{item.piste.left.score || '0'}–{item.piste.right.score || '0'}
+											</strong>
+											<span>{item.piste.team?.rightTeam || item.piste.right.name}</span>
 											{#if item.clockText}
 												<span class="live-clock">{item.clockText}</span>
 											{/if}
@@ -181,7 +240,11 @@
 									<thead>
 										<tr>
 											<th class="col-num">#</th>
-											<th class="col-name">{t('opp3_col_athlete')}</th>
+											<th class="col-name">
+												{competition.meta?.type === 'T'
+													? t('opp3_col_team')
+													: t('opp3_col_athlete')}
+											</th>
 											{#each athletes as _, colIdx (colIdx)}
 												<th class="col-cell">{colIdx + 1}</th>
 											{/each}
@@ -197,16 +260,15 @@
 											{@const who = rosterById.get(athleteId)}
 											{@const res = resultsById.get(athleteId)}
 											{@const ind = res ? res.touches_scored - res.touches_received : null}
-											<tr
-												class:out={Boolean(res?.status && res.status !== 'Q' && res.status !== 'V')}
-											>
+											{@const tone = resultTone(res?.status)}
+											<tr class:out={tone === 'bad'}>
 												<td class="col-num">{rowIdx + 1}</td>
 												<td class="col-name">
 													<span class="athlete-inline">
 														{#if who?.nation}<Flag code={who.nation} />{/if}
 														<span class="athlete-label">{who?.name || athleteId}</span>
 														{#if res?.status}
-															<span class="out-badge">{res.status}</span>
+															<span class="res-badge {tone}">{res.status}</span>
 														{/if}
 													</span>
 												</td>
@@ -270,7 +332,7 @@
 	}
 	.pools-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 		gap: 1rem;
 	}
 	.pool-card {
@@ -386,13 +448,23 @@
 	.athlete-label {
 		font-weight: 500;
 	}
-	.out-badge {
+	.res-badge {
 		font-size: 0.7rem;
 		font-weight: 700;
 		padding: 0.05rem 0.3rem;
+		border: 1px solid var(--rule);
+		background: var(--surface);
+		color: var(--ink-soft);
+	}
+	.res-badge.good {
+		background: var(--accent-soft);
+		border-color: var(--accent-border);
+		color: var(--accent);
+	}
+	.res-badge.bad {
 		background: var(--bad-soft);
 		color: var(--bad);
-		border: 1px solid var(--bad-border);
+		border-color: var(--bad-border);
 	}
 	.col-cell {
 		min-width: 2.1rem;

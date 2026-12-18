@@ -99,7 +99,12 @@
 				if (Array.isArray(payload.pistes)) directPistes = payload.pistes as LivePiste[];
 			},
 			onNavigate: (url) => {
-				if (url.startsWith('/pistes/') && !url.includes('..')) void goto(url);
+				if (
+					(url.startsWith('/pistes/') || url === '/opp3' || url.startsWith('/opp3?')) &&
+					!url.includes('..')
+				) {
+					void goto(url);
+				}
 			}
 		})
 	);

@@ -12,7 +12,7 @@ import type { VenueScreen } from '@fency/rules/pistes';
 import { mergeLive } from '@fency/piste/live';
 import { primaryLocalServerOrigin, type LocalServerStatus } from '../lan.ts';
 import type { MachinesBridge, MachinesCompetition, MachinesSnapshot } from '../machines.ts';
-import type { Provided, Venue } from '../organizer.ts';
+import { openOutside, type Provided, type Venue } from '../organizer.ts';
 
 export type MachinesInput = {
 	id: string;
@@ -230,6 +230,18 @@ export function createMachinesController(
 			.catch(() => {});
 	};
 
+	const openOpp3Board = async (wsEndpoint: string): Promise<void> => {
+		const path = `/opp3?broker=${encodeURIComponent(wsEndpoint)}`;
+		if (localServer?.running) {
+			const origin = primaryLocalServerOrigin(localServer);
+			if (origin) {
+				await openOutside(`${origin}${path}`);
+				return;
+			}
+		}
+		await desktop.display.openStripWindow(path, t('opp3_board_title')).catch(() => {});
+	};
+
 	return {
 		get protocolTabs() {
 			return protocolTabs.map((item) =>
@@ -312,7 +324,8 @@ export function createMachinesController(
 		connectBridge,
 		connectLocalServer,
 		toggleSetup,
-		openDisplayWindow
+		openDisplayWindow,
+		openOpp3Board
 	};
 }
 

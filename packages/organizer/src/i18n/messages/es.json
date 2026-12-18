@@ -2016,5 +2016,7 @@
 	"opp3_roster_search": "Filtrar por nombre, país o club",
 	"opp3_round_pending": "Asaltos pendientes de sorteo.",
 	"opp3_team_round": "Relevo {value1}",
-	"opp3_bye": "Exento"
+	"opp3_bye": "Exento",
+	"opp3_prefix_invalid": "Introduce un ID de torneo (p. ej. paris2026) o un prefijo cloud (CCC/AAAA/MM/DD/id).",
+	"opp3_col_team": "Equipo"
 }
