@@ -384,8 +384,7 @@
 	.meta-bar {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		min-block-size: 2rem;
+		align-items: baseline;
 		gap: var(--space-1) var(--space-3);
 	}
 	.intro {
