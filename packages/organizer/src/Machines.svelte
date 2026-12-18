@@ -316,7 +316,14 @@
 							displayPistes={ctrl.displayPistes}
 						/>
 					{:else}
-						<Opp2Panel bridge={ctrl.bridge} status={ctrl.opp2Status} {endpoint} />
+						<Opp2Panel
+							bridge={ctrl.bridge}
+							status={ctrl.opp2Status}
+							bridgeStatus={ctrl.opp2BridgeStatus}
+							opp3TopicCount={ctrl.opp3TopicCount}
+							competition={ctrl.data?.competition}
+							{endpoint}
+						/>
 					{/if}
 				</div>
 			{/if}

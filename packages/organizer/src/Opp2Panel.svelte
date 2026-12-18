@@ -10,9 +10,12 @@
 	import {
 		loadOpp2Settings,
 		type MachinesBridge,
+		type Opp2BridgeStatus,
 		type Opp2Mode,
 		type Opp2Status
 	} from './machines.ts';
+	import Opp2BridgeSection from './Opp2BridgeSection.svelte';
+	import type { Competition } from './organizer.ts';
 
 	const DEFAULT_HOST = OPP2_DEFAULT_HOST;
 	const DEFAULT_PORT = String(OPP2_DEFAULT_PORT);
@@ -20,10 +23,16 @@
 	let {
 		bridge,
 		endpoint,
-		status
+		status,
+		bridgeStatus = undefined,
+		opp3TopicCount = 0,
+		competition = undefined
 	}: {
 		bridge: MachinesBridge | null;
 		status: Opp2Status | undefined;
+		bridgeStatus?: Opp2BridgeStatus | undefined;
+		opp3TopicCount?: number;
+		competition?: Competition | undefined;
 		endpoint: Snippet<[number, string]>;
 	} = $props();
 
@@ -81,6 +90,11 @@
 		)
 	);
 	const connectedClients = $derived(status?.clients ?? []);
+	const wsEndpoint = $derived.by(() => {
+		if (!brokerRunning || !status?.wsPort) return '';
+		const hostName = status.addresses?.[0]?.ip || status.mdnsHost || DEFAULT_HOST;
+		return `ws://${hostName}:${status.wsPort}`;
+	});
 
 	function formatSeen(ms: number): string {
 		const secs = Math.max(0, Math.floor((now - ms) / 1000));
@@ -169,8 +183,26 @@
 						{t('machines_listening_protocol', { protocol: 'MQTT' })}
 						{#if !connectedClients.length}
 							· {t('opp2_broker_clients', { value1: status.clientCount })}{/if}
+						{#if opp3TopicCount > 0}
+							· {t('opp2_level3_topics', { value1: opp3TopicCount })}{/if}
 					</p>
 					{@render endpoint(status.port, status.mdnsHost || DEFAULT_HOST)}
+					{#if wsEndpoint}
+						<div class="ws-endpoint">
+							<code>{wsEndpoint}</code>
+							<small>{t('opp2_ws_label')}</small>
+							{#key wsEndpoint}
+								<CopyButton
+									value={wsEndpoint}
+									compact
+									label={t('opp2_copy')}
+									copiedLabel={t('opp2_copied')}
+								/>
+							{/key}
+						</div>
+					{:else if status.wsProblem}
+						<p class="error" role="alert">{status.wsProblem}</p>
+					{/if}
 				{:else if status?.mode === 'broker' && status.problem}
 					<p class="error">
 						<span role="alert">{status.problem}</span>
@@ -242,11 +274,17 @@
 				</ul>
 			</details>
 		{/if}
+
+		{#if brokerRunning}
+			<Opp2BridgeSection {bridge} status={bridgeStatus} {competition} />
+		{/if}
 	{:else}
 		{#if status?.mode === 'client' && status.state === 'connected'}
 			<div class="client-endpoint">
 				<p class="opp2-state ok" role="status">
 					{t('opp2_connected', { value1: status.host, value2: status.port })}
+					{#if opp3TopicCount > 0}
+						· {t('opp2_level3_topics', { value1: opp3TopicCount })}{/if}
 				</p>
 				<CopyButton
 					value={status.host + ':' + status.port}
@@ -358,9 +396,14 @@
 		gap: 0.4rem;
 	}
 	.client-endpoint,
+	.ws-endpoint,
 	.opp2-form {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.opp2-form {
 		align-items: flex-end;
 		gap: var(--space-2);
 	}

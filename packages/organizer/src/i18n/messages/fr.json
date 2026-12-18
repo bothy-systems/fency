@@ -1954,5 +1954,16 @@
 	"local_server_help": "Aide à la connexion",
 	"machines_listening_protocol": "{protocol} · En écoute",
 	"format_stage_before": "Ajouter un tour avant {value1}",
-	"format_stage_after": "Ajouter un tour après {value1}"
+	"format_stage_after": "Ajouter un tour après {value1}",
+	"opp2_ws_label": "WebSocket (navigateurs)",
+	"opp2_level3_topics": "Niveau 3 · {value1} sujets",
+	"opp2_bridge_heading": "Pont cloud fédération",
+	"opp2_bridge_url": "URL du broker cloud",
+	"opp2_bridge_country": "Code pays",
+	"opp2_bridge_prefix": "Préfixe de sujet",
+	"opp2_bridge_forward_l2": "Relayer les pistes en direct (Niveau 2)",
+	"opp2_bridge_connected": "Relais actif · {value1} envoyés",
+	"opp2_bridge_connecting": "Connexion au broker cloud…",
+	"opp2_bridge_start": "Démarrer le relais",
+	"opp2_bridge_stop": "Arrêter le relais"
 }

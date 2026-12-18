@@ -2011,5 +2011,16 @@
 	"local_server_help": "Pomoc z połączeniem",
 	"machines_listening_protocol": "{protocol} · Nasłuchuje",
 	"format_stage_before": "Dodaj etap przed {value1}",
-	"format_stage_after": "Dodaj etap po {value1}"
+	"format_stage_after": "Dodaj etap po {value1}",
+	"opp2_ws_label": "WebSocket (przeglądarki)",
+	"opp2_level3_topics": "Poziom 3 · {value1} tematów",
+	"opp2_bridge_heading": "Most chmurowy federacji",
+	"opp2_bridge_url": "URL brokera w chmurze",
+	"opp2_bridge_country": "Kod kraju",
+	"opp2_bridge_prefix": "Prefiks tematu",
+	"opp2_bridge_forward_l2": "Przekazuj plansze na żywo (Poziom 2)",
+	"opp2_bridge_connected": "Przekazywanie · wysłano {value1}",
+	"opp2_bridge_connecting": "Łączenie z brokerem w chmurze…",
+	"opp2_bridge_start": "Uruchom przekazywanie",
+	"opp2_bridge_stop": "Zatrzymaj przekazywanie"
 }

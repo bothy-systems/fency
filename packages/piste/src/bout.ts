@@ -62,8 +62,9 @@ export type TeamBoutInfo = {
 
 /** A bout a piste's scoring machine can show: its fencers as the sheet names them, right then left. */
 export type Bout = {
-	/** Event short id, phase, pool/table code, and match number. */
+	/** Event short id (Cyrano 8-char prefix), full eventId (OPP2/OPP3 §19), phase, pool/table code, and match number. */
 	compe: string;
+	eventId?: string;
 	phase: string;
 	poultab: string;
 	match: string;
@@ -338,6 +339,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 
 		out.push({
 			compe: ctx.compe,
+			eventId: ctx.eventId,
 			phase: ctx.phase,
 			poultab: ctx.poultab,
 			match: ctx.match,
@@ -581,6 +583,7 @@ export function onPiste(
 							);
 							bouts.push({
 								compe: shortId(event.id),
+								eventId: event.id,
 								phase: String(stage.stage),
 								poultab: String(index + 1),
 								match: String(order + 1),
@@ -671,6 +674,7 @@ export function onPiste(
 				);
 				bouts.push({
 					compe: shortId(event.id),
+					eventId: event.id,
 					phase: String(stage.stage),
 					poultab,
 					match: String(bout.number),

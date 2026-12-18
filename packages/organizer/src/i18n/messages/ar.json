@@ -1957,5 +1957,16 @@
 	"local_server_help": "مساعدة الاتصال",
 	"machines_listening_protocol": "{protocol} · جارٍ الاستماع",
 	"format_stage_before": "إضافة مرحلة قبل {value1}",
-	"format_stage_after": "إضافة مرحلة بعد {value1}"
+	"format_stage_after": "إضافة مرحلة بعد {value1}",
+	"opp2_ws_label": "WebSocket (المتصفحات)",
+	"opp2_level3_topics": "المستوى 3 · {value1} موضوعاً",
+	"opp2_bridge_heading": "جسر سحابة الاتحاد",
+	"opp2_bridge_url": "عنوان الوسيط السحابي",
+	"opp2_bridge_country": "رمز الدولة",
+	"opp2_bridge_prefix": "بادئة الموضوع",
+	"opp2_bridge_forward_l2": "إعادة توجيه الملاعب المباشرة (المستوى 2)",
+	"opp2_bridge_connected": "جارٍ الترحيل · تم إرسال {value1}",
+	"opp2_bridge_connecting": "جارٍ الاتصال بالوسيط السحابي…",
+	"opp2_bridge_start": "بدء الترحيل",
+	"opp2_bridge_stop": "إيقاف الترحيل"
 }

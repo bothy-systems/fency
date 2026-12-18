@@ -1953,5 +1953,16 @@
 	"local_server_help": "Tilkoblingshjelp",
 	"machines_listening_protocol": "{protocol} · Lytter",
 	"format_stage_before": "Legg til stadium før {value1}",
-	"format_stage_after": "Legg til stadium etter {value1}"
+	"format_stage_after": "Legg til stadium etter {value1}",
+	"opp2_ws_label": "WebSocket (nettlesere)",
+	"opp2_level3_topics": "Nivå 3 · {value1} emner",
+	"opp2_bridge_heading": "Forbundets skybro",
+	"opp2_bridge_url": "Skybroker-URL",
+	"opp2_bridge_country": "Landskode",
+	"opp2_bridge_prefix": "Emneprefiks",
+	"opp2_bridge_forward_l2": "Videresend livepister (Nivå 2)",
+	"opp2_bridge_connected": "Videresender · {value1} sendt",
+	"opp2_bridge_connecting": "Kobler til skybroker…",
+	"opp2_bridge_start": "Start videresending",
+	"opp2_bridge_stop": "Stopp videresending"
 }

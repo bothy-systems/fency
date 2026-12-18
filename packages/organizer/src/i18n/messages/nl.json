@@ -1953,5 +1953,16 @@
 	"local_server_help": "Hulp bij verbinden",
 	"machines_listening_protocol": "{protocol} · Luistert",
 	"format_stage_before": "Fase toevoegen vóór {value1}",
-	"format_stage_after": "Fase toevoegen na {value1}"
+	"format_stage_after": "Fase toevoegen na {value1}",
+	"opp2_ws_label": "WebSocket (browsers)",
+	"opp2_level3_topics": "Niveau 3 · {value1} topics",
+	"opp2_bridge_heading": "Bond-cloudbrug",
+	"opp2_bridge_url": "Cloudbroker-URL",
+	"opp2_bridge_country": "Landcode",
+	"opp2_bridge_prefix": "Topic-voorvoegsel",
+	"opp2_bridge_forward_l2": "Live lopers doorsturen (Niveau 2)",
+	"opp2_bridge_connected": "Actief · {value1} verzonden",
+	"opp2_bridge_connecting": "Verbinden met cloudbroker…",
+	"opp2_bridge_start": "Doorsturen starten",
+	"opp2_bridge_stop": "Doorsturen stoppen"
 }

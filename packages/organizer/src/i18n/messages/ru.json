@@ -2011,5 +2011,16 @@
 	"local_server_help": "Помощь с подключением",
 	"machines_listening_protocol": "{protocol} · Слушает",
 	"format_stage_before": "Добавить этап перед {value1}",
-	"format_stage_after": "Добавить этап после {value1}"
+	"format_stage_after": "Добавить этап после {value1}",
+	"opp2_ws_label": "WebSocket (браузеры)",
+	"opp2_level3_topics": "Уровень 3 · {value1} тем",
+	"opp2_bridge_heading": "Облачный мост федерации",
+	"opp2_bridge_url": "URL облачного брокера",
+	"opp2_bridge_country": "Код страны",
+	"opp2_bridge_prefix": "Префикс темы",
+	"opp2_bridge_forward_l2": "Передавать дорожки в реальном времени (Уровень 2)",
+	"opp2_bridge_connected": "Передача · отправлено {value1}",
+	"opp2_bridge_connecting": "Подключение к облачному брокеру…",
+	"opp2_bridge_start": "Запустить передачу",
+	"opp2_bridge_stop": "Остановить передачу"
 }

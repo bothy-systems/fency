@@ -1941,5 +1941,16 @@
 	"local_server_help": "Kapcsolódási súgó",
 	"machines_listening_protocol": "{protocol} · Figyel",
 	"format_stage_before": "Szakasz hozzáadása a(z) {value1} elé",
-	"format_stage_after": "Szakasz hozzáadása a(z) {value1} után"
+	"format_stage_after": "Szakasz hozzáadása a(z) {value1} után",
+	"opp2_ws_label": "WebSocket (böngészők)",
+	"opp2_level3_topics": "3. szint · {value1} téma",
+	"opp2_bridge_heading": "Szövetségi felhőhíd",
+	"opp2_bridge_url": "Felhő bróker URL",
+	"opp2_bridge_country": "Országkód",
+	"opp2_bridge_prefix": "Téma előtag",
+	"opp2_bridge_forward_l2": "Élő pástok továbbítása (2. szint)",
+	"opp2_bridge_connected": "Továbbítás · {value1} elküldve",
+	"opp2_bridge_connecting": "Csatlakozás a felhő brókerhez…",
+	"opp2_bridge_start": "Továbbítás indítása",
+	"opp2_bridge_stop": "Továbbítás leállítása"
 }

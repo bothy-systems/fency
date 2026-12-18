@@ -1953,5 +1953,16 @@
 	"local_server_help": "Bağlantı yardımı",
 	"machines_listening_protocol": "{protocol} · Dinleniyor",
 	"format_stage_before": "{value1} öncesine aşama ekle",
-	"format_stage_after": "{value1} sonrasına aşama ekle"
+	"format_stage_after": "{value1} sonrasına aşama ekle",
+	"opp2_ws_label": "WebSocket (tarayıcılar)",
+	"opp2_level3_topics": "Seviye 3 · {value1} konu",
+	"opp2_bridge_heading": "Federasyon bulut köprüsü",
+	"opp2_bridge_url": "Bulut broker URL",
+	"opp2_bridge_country": "Ülke kodu",
+	"opp2_bridge_prefix": "Konu ön eki",
+	"opp2_bridge_forward_l2": "Canlı pist akışlarını ilet (Seviye 2)",
+	"opp2_bridge_connected": "İletiliyor · {value1} gönderildi",
+	"opp2_bridge_connecting": "Bulut brokera bağlanılıyor…",
+	"opp2_bridge_start": "İletimi başlat",
+	"opp2_bridge_stop": "İletimi durdur"
 }

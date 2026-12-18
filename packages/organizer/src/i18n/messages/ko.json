@@ -1922,5 +1922,16 @@
 	"local_server_help": "연결 도움말",
 	"machines_listening_protocol": "{protocol} · 수신 대기 중",
 	"format_stage_before": "{value1} 앞에 단계 추가",
-	"format_stage_after": "{value1} 뒤에 단계 추가"
+	"format_stage_after": "{value1} 뒤에 단계 추가",
+	"opp2_ws_label": "WebSocket (브라우저)",
+	"opp2_level3_topics": "레벨 3 · 토픽 {value1}개",
+	"opp2_bridge_heading": "연맹 클라우드 브리지",
+	"opp2_bridge_url": "클라우드 브로커 URL",
+	"opp2_bridge_country": "국가 코드",
+	"opp2_bridge_prefix": "토픽 접두사",
+	"opp2_bridge_forward_l2": "실시간 피스트 피드 전달 (레벨 2)",
+	"opp2_bridge_connected": "중계 중 · {value1}건 전송",
+	"opp2_bridge_connecting": "클라우드 브로커에 연결 중…",
+	"opp2_bridge_start": "중계 시작",
+	"opp2_bridge_stop": "중계 중지"
 }

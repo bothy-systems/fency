@@ -1956,5 +1956,16 @@
 	"local_server_help": "Connection help",
 	"machines_listening_protocol": "{protocol} · Listening",
 	"format_stage_before": "Add stage before {value1}",
-	"format_stage_after": "Add stage after {value1}"
+	"format_stage_after": "Add stage after {value1}",
+	"opp2_ws_label": "WebSocket (browsers)",
+	"opp2_level3_topics": "Level 3 · {value1} topics",
+	"opp2_bridge_heading": "Federation cloud bridge",
+	"opp2_bridge_url": "Cloud broker URL",
+	"opp2_bridge_country": "Country code",
+	"opp2_bridge_prefix": "Topic prefix",
+	"opp2_bridge_forward_l2": "Forward live piste feeds (Level 2)",
+	"opp2_bridge_connected": "Relaying · {value1} sent",
+	"opp2_bridge_connecting": "Connecting to cloud broker…",
+	"opp2_bridge_start": "Start relay",
+	"opp2_bridge_stop": "Stop relay"
 }

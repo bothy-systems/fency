@@ -13,9 +13,9 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{mpsc, watch};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinHandle;
 
 use crate::diag;
@@ -23,11 +23,13 @@ use crate::opp2::{
     MAX_PACKET_BYTES, Opp2Incoming, encode_puback, encode_publish, encode_remaining_length,
     read_packet, try_take_packet,
 };
+use crate::opp2_ws::accept_ws_mqtt;
 
-const MAX_RETAINED_TOPICS: usize = 2048;
+const MAX_RETAINED_TOPICS: usize = 16_384;
 const MAX_CLIENTS: usize = 128;
 const MAX_OPEN_SOCKETS: usize = 256;
-const CLIENT_OUTBOUND_CAPACITY: usize = 256;
+const CLIENT_OUTBOUND_CAPACITY: usize = 1_024;
+const BRIDGE_TAP_CAPACITY: usize = 2_048;
 const CONNECT_TIMEOUT_SECS: u64 = 5;
 const WRITE_TIMEOUT_SECS: u64 = 5;
 const SHUTDOWN_FLUSH_MS: u64 = 200;
@@ -40,20 +42,24 @@ pub struct Opp2MdnsHandle {
 }
 
 impl Opp2MdnsHandle {
-    pub fn advertise(port: u16) -> Option<Self> {
+    pub fn advertise(port: u16, ws_port: Option<u16>) -> Option<Self> {
         let daemon = ServiceDaemon::new().ok()?;
         // Match the IPv4-only TCP listener so IPv6-preferring clients don't hit ECONNREFUSED on AAAA.
         let _ = daemon.disable_interface(IfKind::IPv6);
         let hostname = "openpiste.local.";
         let instance = "openpiste";
-        let props = [("app", "fency.events"), ("protocol", "OPP2")];
+        let ws_str = ws_port.map(|p| p.to_string());
+        let mut props: Vec<(&str, &str)> = vec![("app", "fency.events"), ("protocol", "OPP2")];
+        if let Some(ws) = ws_str.as_deref() {
+            props.push(("ws_port", ws));
+        }
         let info = ServiceInfo::new(
             "_mqtt._tcp.local.",
             instance,
             hostname,
             "",
             port,
-            &props[..],
+            props.as_slice(),
         )
         .ok()?
         .enable_addr_auto();
@@ -140,6 +146,14 @@ impl BrokerClient {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct BrokerTapEvent {
+    pub topic: String,
+    pub payload: Vec<u8>,
+    pub qos: u8,
+    pub retain: bool,
+}
+
 type RegisteredClient = (u64, mpsc::Receiver<Vec<u8>>, watch::Receiver<bool>);
 
 pub struct BrokerRouter {
@@ -147,6 +161,7 @@ pub struct BrokerRouter {
     // Lock ordering invariant: whenever both mutexes are held, ALWAYS lock `clients` before `retained`.
     clients: Mutex<HashMap<u64, BrokerClient>>,
     retained: Mutex<HashMap<String, Vec<u8>>>,
+    bridge_tap: broadcast::Sender<BrokerTapEvent>,
     credentials: Option<(String, String)>,
     on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
     on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
@@ -158,14 +173,32 @@ impl BrokerRouter {
         on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
         on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
     ) -> Arc<Self> {
+        let (bridge_tap, _) = broadcast::channel(BRIDGE_TAP_CAPACITY);
         Arc::new(Self {
             next_conn_id: AtomicU64::new(1),
             clients: Mutex::new(HashMap::new()),
             retained: Mutex::new(HashMap::new()),
+            bridge_tap,
             credentials,
             on_local_message,
             on_client_count_changed,
         })
+    }
+
+    pub fn subscribe_tap(&self) -> broadcast::Receiver<BrokerTapEvent> {
+        self.bridge_tap.subscribe()
+    }
+
+    pub fn retained_count(&self) -> usize {
+        self.retained.lock().len()
+    }
+
+    pub fn retained_snapshot(&self) -> Vec<(String, Vec<u8>)> {
+        self.retained
+            .lock()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
     }
 
     /// Snapshot of currently connected MQTT clients sorted by piste then connection time.
@@ -208,7 +241,8 @@ impl BrokerRouter {
                 return;
             };
             client.last_seen_ms = now;
-            let mut changed = now.saturating_sub(client.last_emitted_ms) >= ACTIVITY_EMIT_INTERVAL_MS;
+            let mut changed =
+                now.saturating_sub(client.last_emitted_ms) >= ACTIVITY_EMIT_INTERVAL_MS;
             if let Some(topic) = topic {
                 let mut parts = topic.split('/');
                 if parts.next() == Some("openpiste")
@@ -350,10 +384,15 @@ impl BrokerRouter {
         (self.on_client_count_changed)();
     }
 
-    /// Atomically updates subscriptions and enqueues `SUBACK` followed by matching retained
-    /// messages into the client's outbound queue (consistent `clients -> retained` lock order,
-    /// unified packet-ID allocator, and strict FIFO ordering with live `fan_out`).
-    fn subscribe(&self, conn_id: u64, sub_pid: u16, filters: &[(String, u8)]) -> Result<(), ()> {
+    /// Atomically updates subscriptions and returns `SUBACK` plus any matching retained messages
+    /// for the caller's connection task to stream asynchronously without overflowing the bounded
+    /// live-publish channel or holding broker locks during socket I/O.
+    fn subscribe(
+        &self,
+        conn_id: u64,
+        sub_pid: u16,
+        filters: &[(String, u8)],
+    ) -> Result<(Vec<u8>, Vec<Vec<u8>>), ()> {
         let mut clients = self.clients.lock();
         let Some(client) = clients.get_mut(&conn_id) else {
             return Err(());
@@ -372,9 +411,7 @@ impl BrokerRouter {
         }
 
         let suback = encode_suback(sub_pid, &granted);
-        if client.tx.try_send(suback).is_err() {
-            return Err(());
-        }
+        let mut retained_packets = Vec::new();
 
         if !accepted_filters.is_empty() {
             let retained = self.retained.lock();
@@ -390,14 +427,11 @@ impl BrokerRouter {
                     && seen.insert(topic.clone())
                 {
                     let pid = if q > 0 { client.next_packet_id() } else { 0 };
-                    let pkt = encode_publish(topic, payload, q, true, pid);
-                    if client.tx.try_send(pkt).is_err() {
-                        return Err(());
-                    }
+                    retained_packets.push(encode_publish(topic, payload, q, true, pid));
                 }
             }
         }
-        Ok(())
+        Ok((suback, retained_packets))
     }
 
     fn unsubscribe(&self, conn_id: u64, unsub_pid: u16, filters: &[String]) -> Result<(), ()> {
@@ -444,31 +478,41 @@ impl BrokerRouter {
     fn fan_out(&self, topic: &str, payload: &[u8], pub_qos: u8, retain: bool) {
         // Hold `clients` before `retained` (matching `subscribe` lock order) so live publishes
         // and retained replays never interleave or duplicate across a lock gap.
-        let clients = self.clients.lock();
-        if retain {
-            self.store_retained(topic, payload);
-        }
-        for client in clients.values() {
-            let mut matched_qos: Option<u8> = None;
-            for (filter, &sub_qos) in &client.subscriptions {
-                if match_topic_filter(filter, topic) {
-                    matched_qos = Some(matched_qos.map_or(sub_qos, |prev| prev.max(sub_qos)));
+        {
+            let clients = self.clients.lock();
+            if retain {
+                self.store_retained(topic, payload);
+            }
+            for client in clients.values() {
+                let mut matched_qos: Option<u8> = None;
+                for (filter, &sub_qos) in &client.subscriptions {
+                    if match_topic_filter(filter, topic) {
+                        matched_qos = Some(matched_qos.map_or(sub_qos, |prev| prev.max(sub_qos)));
+                    }
+                }
+                let Some(sub_qos) = matched_qos else {
+                    continue;
+                };
+                let eff_qos = pub_qos.min(sub_qos).min(1);
+                let pid = if eff_qos > 0 {
+                    client.next_packet_id()
+                } else {
+                    0
+                };
+                // Live forwarded messages always have retain=false per MQTT 3.1.1 §3.3.1.3.
+                let pkt = encode_publish(topic, payload, eff_qos, false, pid);
+                if let Err(mpsc::error::TrySendError::Full(_)) = client.tx.try_send(pkt) {
+                    // Slow or wedged peer: drop packet so healthy pistes are never stalled.
                 }
             }
-            let Some(sub_qos) = matched_qos else {
-                continue;
-            };
-            let eff_qos = pub_qos.min(sub_qos).min(1);
-            let pid = if eff_qos > 0 {
-                client.next_packet_id()
-            } else {
-                0
-            };
-            // Live forwarded messages always have retain=false per MQTT 3.1.1 §3.3.1.3.
-            let pkt = encode_publish(topic, payload, eff_qos, false, pid);
-            if let Err(mpsc::error::TrySendError::Full(_)) = client.tx.try_send(pkt) {
-                // Slow or wedged peer: drop packet so healthy pistes are never stalled.
-            }
+        }
+        if self.bridge_tap.receiver_count() > 0 {
+            let _ = self.bridge_tap.send(BrokerTapEvent {
+                topic: topic.to_string(),
+                payload: payload.to_vec(),
+                qos: pub_qos.min(1),
+                retain,
+            });
         }
     }
 
@@ -499,8 +543,11 @@ pub struct EmbeddedBrokerHandle {
     pub router: Arc<BrokerRouter>,
     shutdown: watch::Sender<bool>,
     accept_handle: JoinHandle<()>,
+    ws_accept_handle: Option<JoinHandle<()>>,
     mdns: Option<Opp2MdnsHandle>,
     pub port: u16,
+    pub ws_port: Option<u16>,
+    pub ws_problem: Option<String>,
     pub mdns_host: Option<String>,
 }
 
@@ -511,6 +558,9 @@ impl EmbeddedBrokerHandle {
     pub async fn shutdown_async(self) {
         let _ = self.shutdown.send(true);
         let _ = tokio::time::timeout(Duration::from_secs(2), self.accept_handle).await;
+        if let Some(ws_handle) = self.ws_accept_handle {
+            let _ = tokio::time::timeout(Duration::from_secs(2), ws_handle).await;
+        }
         if let Some(mdns) = self.mdns {
             let _ = tokio::task::spawn_blocking(move || mdns.shutdown()).await;
         }
@@ -520,6 +570,9 @@ impl EmbeddedBrokerHandle {
     pub fn shutdown_sync(self) {
         let _ = self.shutdown.send(true);
         self.accept_handle.abort();
+        if let Some(ws_handle) = self.ws_accept_handle {
+            ws_handle.abort();
+        }
         if let Some(mdns) = self.mdns {
             let _ = std::thread::Builder::new()
                 .name("opp2-mdns-stop".to_string())
@@ -572,20 +625,88 @@ impl Drop for OpenSocketGuard {
 
 pub async fn start_embedded_broker(
     port: u16,
+    ws_port: Option<u16>,
     credentials: Option<(String, String)>,
     on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
     on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
 ) -> Result<EmbeddedBrokerHandle, String> {
     let listener = bind_reusable_tcp(port)?;
     let actual_port = listener.local_addr().map(|a| a.port()).unwrap_or(port);
-    let mdns = tokio::task::spawn_blocking(move || Opp2MdnsHandle::advertise(actual_port))
-        .await
-        .ok()
-        .flatten();
+
+    let (ws_listener, actual_ws_port, ws_problem) = match ws_port {
+        Some(wp) => match bind_reusable_tcp(wp) {
+            Ok(l) => {
+                let bound = l.local_addr().map(|a| a.port()).unwrap_or(wp);
+                (Some(l), Some(bound), None)
+            }
+            Err(err) => {
+                diag::log_warn(
+                    "opp2_broker_ws_bind_failed",
+                    serde_json::json!({ "port": wp, "error": err }),
+                );
+                (None, None, Some(err))
+            }
+        },
+        None => (None, None, None),
+    };
+
+    let mdns =
+        tokio::task::spawn_blocking(move || Opp2MdnsHandle::advertise(actual_port, actual_ws_port))
+            .await
+            .ok()
+            .flatten();
     let mdns_host = mdns.as_ref().map(|m| m.hostname.clone());
     let router = BrokerRouter::new(credentials, on_local_message, on_client_count_changed);
     let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
     let open_sockets = Arc::new(AtomicUsize::new(0));
+
+    let ws_accept_handle = ws_listener.map(|ws_l| {
+        let ws_router = router.clone();
+        let mut ws_shutdown = shutdown_rx.clone();
+        let ws_sockets = open_sockets.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = ws_shutdown.changed() => {
+                        if *ws_shutdown.borrow() {
+                            break;
+                        }
+                    }
+                    accepted = ws_l.accept() => {
+                        match accepted {
+                            Ok((stream, peer)) => {
+                                let prev = ws_sockets.fetch_add(1, Ordering::Relaxed);
+                                if prev >= MAX_OPEN_SOCKETS {
+                                    ws_sockets.fetch_sub(1, Ordering::Relaxed);
+                                    drop(stream);
+                                    continue;
+                                }
+                                let _ = stream.set_nodelay(true);
+                                let client_router = ws_router.clone();
+                                let client_shutdown = ws_shutdown.clone();
+                                let peer_ip = peer.ip().to_string();
+                                let guard = OpenSocketGuard(ws_sockets.clone());
+                                tokio::spawn(async move {
+                                    let _guard = guard;
+                                    if let Ok(duplex) = accept_ws_mqtt(stream).await {
+                                        handle_client(duplex, peer_ip, client_router, client_shutdown).await;
+                                    }
+                                });
+                            }
+                            Err(err) => {
+                                diag::log_warn(
+                                    "opp2_broker_ws_accept_failed",
+                                    serde_json::json!({ "error": err.to_string() }),
+                                );
+                                tokio::time::sleep(Duration::from_millis(50)).await;
+                            }
+                        }
+                    }
+                }
+            }
+            drop(ws_l);
+        })
+    });
 
     let accept_router = router.clone();
     let accept_handle = tokio::spawn(async move {
@@ -634,8 +755,11 @@ pub async fn start_embedded_broker(
         router,
         shutdown: shutdown_tx,
         accept_handle,
+        ws_accept_handle,
         mdns,
         port: actual_port,
+        ws_port: actual_ws_port,
+        ws_problem,
         mdns_host,
     })
 }
@@ -947,8 +1071,8 @@ async fn write_bounded<W: AsyncWriteExt + Unpin>(writer: &mut W, bytes: &[u8]) -
     .map_err(|_| ())
 }
 
-async fn handle_client(
-    mut stream: TcpStream,
+async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
     peer_ip: String,
     router: Arc<BrokerRouter>,
     mut broker_shutdown: watch::Receiver<bool>,
@@ -1001,7 +1125,7 @@ async fn handle_client(
         None
     };
 
-    let (mut reader, mut writer) = stream.split();
+    let (mut reader, mut writer) = tokio::io::split(stream);
     let mut read_buf: Vec<u8> = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
     let mut qos2_inflight: HashSet<u16> = HashSet::new();
@@ -1118,8 +1242,28 @@ async fn handle_client(
                                 fatal = true;
                                 break;
                             };
-                            if router.subscribe(conn_id, pid, &filters).is_err() {
+                            let Ok((suback, retained_pkts)) =
+                                router.subscribe(conn_id, pid, &filters)
+                            else {
                                 fatal = true;
+                                break;
+                            };
+                            if write_bounded(&mut writer, &suback).await.is_err() {
+                                fatal = true;
+                                break;
+                            }
+                            for pkt in retained_pkts {
+                                if *broker_shutdown.borrow() || *kick_rx.borrow() {
+                                    graceful = true;
+                                    fatal = true;
+                                    break;
+                                }
+                                if write_bounded(&mut writer, &pkt).await.is_err() {
+                                    fatal = true;
+                                    break;
+                                }
+                            }
+                            if fatal {
                                 break;
                             }
                         }
@@ -1207,6 +1351,7 @@ async fn handle_client(
 mod tests {
     use super::*;
     use crate::opp2::{decode_publish, encode_connect, encode_subscribe};
+    use tokio::net::TcpStream;
 
     #[test]
     fn topic_filter_matching_follows_mqtt_311_rules() {
@@ -1266,6 +1411,7 @@ mod tests {
 
         let broker = start_embedded_broker(
             0,
+            None,
             None,
             Arc::new(move |msg| local_rx.lock().push(msg)),
             Arc::new(|| {}),
@@ -1437,6 +1583,7 @@ mod tests {
         let local_rx = local_received.clone();
         let broker = start_embedded_broker(
             0,
+            None,
             Some(("fency".to_string(), "secret".to_string())),
             Arc::new(move |msg| local_rx.lock().push(msg)),
             Arc::new(|| {}),
@@ -1491,6 +1638,157 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(30)).await;
         assert!(local_received.lock().is_empty());
 
+        broker.shutdown_async().await;
+    }
+
+    #[tokio::test]
+    async fn broker_streams_500_plus_level3_retained_topics_without_kicking_subscriber() {
+        let broker = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+
+        // Populate 520 retained Level 3 match topics (well above legacy 256 channel capacity).
+        for i in 0..520 {
+            let topic = format!("openpiste/paris2026/match/m-{i}");
+            let payload = format!(
+                r#"{{"protocol":"OPP2","version":"1.0","seq":{},"match_id":"m-{i}"}}"#,
+                i + 1
+            );
+            broker
+                .router
+                .publish_local(&topic, payload.as_bytes(), 1, true);
+        }
+        assert_eq!(broker.router.retained_count(), 520);
+
+        let mut display = TcpStream::connect(("127.0.0.1", broker.port))
+            .await
+            .unwrap();
+        display
+            .write_all(&encode_connect("l3-display", None, None))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut display).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        display
+            .write_all(&encode_subscribe(1, &[("openpiste/paris2026/#", 1)]))
+            .await
+            .unwrap();
+        let (hdr, _) = read_packet(&mut display).await.unwrap();
+        assert_eq!(hdr >> 4, 9); // SUBACK
+
+        let mut seen = HashSet::new();
+        for _ in 0..520 {
+            let (hdr, body) =
+                tokio::time::timeout(Duration::from_secs(5), read_packet(&mut display))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            assert_eq!(hdr >> 4, 3);
+            let (msg, _) = decode_publish(hdr, &body).unwrap();
+            assert!(msg.retained);
+            seen.insert(msg.topic);
+        }
+        assert_eq!(seen.len(), 520);
+        broker.shutdown_async().await;
+    }
+
+    #[tokio::test]
+    async fn broker_serves_mqtt_over_websockets_and_delivers_retained_level3_topics() {
+        let broker = start_embedded_broker(0, Some(0), None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+        let ws_port = broker.ws_port.expect("ws port bound");
+
+        broker.router.publish_local(
+            "openpiste/paris2026/meta",
+            br#"{"protocol":"OPP2","version":"1.0","seq":1,"tournament_id":"paris2026","name":"Paris","year":2026}"#,
+            1,
+            true,
+        );
+
+        let mut ws = TcpStream::connect(("127.0.0.1", ws_port)).await.unwrap();
+        ws.write_all(
+            b"GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: mqtt\r\n\r\n",
+        )
+        .await
+        .unwrap();
+        let mut resp = vec![0u8; 512];
+        let n = ws.read(&mut resp).await.unwrap();
+        assert!(
+            std::str::from_utf8(&resp[..n])
+                .unwrap()
+                .contains("101 Switching Protocols")
+        );
+
+        fn mask_ws_binary(payload: &[u8]) -> Vec<u8> {
+            let mask = [0x12, 0x34, 0x56, 0x78];
+            let mut out = vec![0x82];
+            if payload.len() < 126 {
+                out.push(0x80 | (payload.len() as u8));
+            } else {
+                out.push(0x80 | 126);
+                out.extend_from_slice(&(payload.len() as u16).to_be_bytes());
+            }
+            out.extend_from_slice(&mask);
+            for (i, &b) in payload.iter().enumerate() {
+                out.push(b ^ mask[i & 3]);
+            }
+            out
+        }
+
+        async fn read_ws_binary(stream: &mut TcpStream) -> Vec<u8> {
+            let mut hdr = [0u8; 2];
+            stream.read_exact(&mut hdr).await.unwrap();
+            assert_eq!(hdr[0] & 0x0F, 0x02);
+            let len_b = hdr[1] & 0x7F;
+            let len = if len_b < 126 {
+                usize::from(len_b)
+            } else {
+                let mut ext = [0u8; 2];
+                stream.read_exact(&mut ext).await.unwrap();
+                usize::from(u16::from_be_bytes(ext))
+            };
+            let mut payload = vec![0u8; len];
+            stream.read_exact(&mut payload).await.unwrap();
+            payload
+        }
+
+        // Send MQTT CONNECT over WS
+        ws.write_all(&mask_ws_binary(&encode_connect("ws-board", None, None)))
+            .await
+            .unwrap();
+        let connack = read_ws_binary(&mut ws).await;
+        assert_eq!(connack, vec![0x20, 0x02, 0x00, 0x00]);
+
+        // Send MQTT SUBSCRIBE over WS
+        ws.write_all(&mask_ws_binary(&encode_subscribe(
+            1,
+            &[("openpiste/paris2026/#", 1)],
+        )))
+        .await
+        .unwrap();
+
+        // Receive SUBACK + retained meta packet across one or more WS binary frames
+        let mut mqtt_buf = Vec::new();
+        let mut got_suback = false;
+        let mut got_meta = false;
+        while !(got_suback && got_meta) {
+            let chunk = tokio::time::timeout(Duration::from_secs(2), read_ws_binary(&mut ws))
+                .await
+                .unwrap();
+            mqtt_buf.extend_from_slice(&chunk);
+            while let Ok(Some((hdr, body))) = try_take_packet(&mut mqtt_buf) {
+                if (hdr >> 4) == 9 {
+                    got_suback = true;
+                } else if (hdr >> 4) == 3 {
+                    let (msg, _) = decode_publish(hdr, &body).unwrap();
+                    assert_eq!(msg.topic, "openpiste/paris2026/meta");
+                    assert!(msg.retained);
+                    got_meta = true;
+                }
+            }
+        }
         broker.shutdown_async().await;
     }
 }

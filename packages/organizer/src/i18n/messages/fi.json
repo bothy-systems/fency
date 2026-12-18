@@ -1953,5 +1953,16 @@
 	"local_server_help": "Yhteysohjeet",
 	"machines_listening_protocol": "{protocol} · Kuunnellaan",
 	"format_stage_before": "Lisää vaihe ennen vaihetta {value1}",
-	"format_stage_after": "Lisää vaihe vaiheen {value1} jälkeen"
+	"format_stage_after": "Lisää vaihe vaiheen {value1} jälkeen",
+	"opp2_ws_label": "WebSocket (selaimet)",
+	"opp2_level3_topics": "Taso 3 · {value1} aihetta",
+	"opp2_bridge_heading": "Liiton pilvisilta",
+	"opp2_bridge_url": "Pilvivälittäjän URL",
+	"opp2_bridge_country": "Maakoodi",
+	"opp2_bridge_prefix": "Aiheen etuliite",
+	"opp2_bridge_forward_l2": "Välitä live-alueet (Taso 2)",
+	"opp2_bridge_connected": "Välitetään · {value1} lähetetty",
+	"opp2_bridge_connecting": "Yhdistetään pilvivälittäjään…",
+	"opp2_bridge_start": "Aloita välitys",
+	"opp2_bridge_stop": "Lopeta välitys"
 }

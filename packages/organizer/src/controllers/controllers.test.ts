@@ -555,6 +555,8 @@ describe('createMachinesController', () => {
 			hostOpp2: vi.fn(async () => undefined),
 			connectOpp2: vi.fn(async () => undefined),
 			disconnectOpp2: vi.fn(async () => undefined),
+			startOpp2Bridge: vi.fn(async () => undefined),
+			stopOpp2Bridge: vi.fn(async () => undefined),
 			stop: vi.fn(),
 			subscribe: (cb) => {
 				cb(snapshot);

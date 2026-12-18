@@ -5,7 +5,7 @@
 // QoS 0/1 and retain flags. Zero external MQTT crate dependencies for clean Mac/Windows/Linux builds.
 
 use parking_lot::Mutex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,8 +16,9 @@ use tokio::sync::{mpsc, watch};
 
 use crate::net::{Address, local_addresses};
 use crate::opp2_broker::{
-    EmbeddedBrokerHandle, Opp2ClientInfo, Opp2MdnsHandle, start_embedded_broker,
+    BrokerRouter, EmbeddedBrokerHandle, Opp2ClientInfo, Opp2MdnsHandle, start_embedded_broker,
 };
+use crate::opp2_ws::DEFAULT_WS_PORT;
 use crate::wakelock::WakeLockManager;
 
 pub const DEFAULT_HOST: &str = "openpiste.local";
@@ -25,7 +26,7 @@ pub const DEFAULT_PORT: u16 = 1883;
 const KEEP_ALIVE_SECS: u16 = 30;
 const PING_INTERVAL_SECS: u64 = 15;
 pub(crate) const MAX_PACKET_BYTES: usize = 256 * 1024;
-const OUTBOUND_QUEUE_CAPACITY: usize = 256;
+const OUTBOUND_QUEUE_CAPACITY: usize = 2_048;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +37,9 @@ pub struct Opp2Status {
     pub state: String,
     pub host: String,
     pub port: u16,
+    pub ws_port: Option<u16>,
+    pub ws_problem: Option<String>,
+    pub retained_count: usize,
     pub addresses: Vec<Address>,
     pub mdns_host: Option<String>,
     pub client_count: usize,
@@ -51,12 +55,19 @@ pub struct Opp2Incoming {
     pub retained: bool,
 }
 
-#[derive(Clone, Debug)]
-struct OutboundPublish {
-    topic: String,
-    payload: String,
-    qos: u8,
-    retain: bool,
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutboundPublish {
+    pub topic: String,
+    pub payload: String,
+    #[serde(default = "default_pub_qos")]
+    pub qos: u8,
+    #[serde(default)]
+    pub retain: bool,
+}
+
+fn default_pub_qos() -> u8 {
+    1
 }
 
 struct ActiveClient {
@@ -91,6 +102,9 @@ impl Opp2Manager {
                     state: "disconnected".to_string(),
                     host: DEFAULT_HOST.to_string(),
                     port: DEFAULT_PORT,
+                    ws_port: None,
+                    ws_problem: None,
+                    retained_count: 0,
                     addresses: Vec::new(),
                     mdns_host: None,
                     client_count: 0,
@@ -103,6 +117,14 @@ impl Opp2Manager {
         }
     }
 
+    pub fn broker_router(&self) -> Option<Arc<BrokerRouter>> {
+        let guard = self.inner.lock();
+        match &guard.active {
+            ActiveMode::Broker(b) => Some(b.router.clone()),
+            ActiveMode::Client(_) | ActiveMode::None => None,
+        }
+    }
+
     pub fn status(&self) -> Opp2Status {
         let mut status = {
             let guard = self.inner.lock();
@@ -110,6 +132,7 @@ impl Opp2Manager {
             if let ActiveMode::Broker(b) = &guard.active {
                 s.clients = b.router.clients_snapshot();
                 s.client_count = s.clients.len();
+                s.retained_count = b.router.retained_count();
             }
             s
         };
@@ -157,7 +180,7 @@ impl Opp2Manager {
             let mut guard = self.inner.lock();
             let generation = guard.generation;
             match &mut guard.active {
-                ActiveMode::Broker(b) => Some((generation, b.port, b.take_mdns())),
+                ActiveMode::Broker(b) => Some((generation, b.port, b.ws_port, b.take_mdns())),
                 _ => None,
             }
         };
@@ -166,12 +189,12 @@ impl Opp2Manager {
             .await
             .unwrap_or_default();
 
-        if let Some((generation, port, old_mdns)) = maybe_broker {
+        if let Some((generation, port, ws_port, old_mdns)) = maybe_broker {
             let new_mdns = tokio::task::spawn_blocking(move || {
                 if let Some(old) = old_mdns {
                     old.shutdown();
                 }
-                Opp2MdnsHandle::advertise(port)
+                Opp2MdnsHandle::advertise(port, ws_port)
             })
             .await
             .ok()
@@ -186,6 +209,7 @@ impl Opp2Manager {
                     let mdns_host = broker.mdns_host.clone();
                     let clients = broker.router.clients_snapshot();
                     let client_count = clients.len();
+                    let retained_count = broker.router.retained_count();
                     guard.status.addresses = addresses;
                     guard.status.mdns_host = mdns_host.clone();
                     if let Some(h) = mdns_host {
@@ -193,6 +217,7 @@ impl Opp2Manager {
                     }
                     guard.status.clients = clients;
                     guard.status.client_count = client_count;
+                    guard.status.retained_count = retained_count;
                     Some(guard.status.clone())
                 } else {
                     if let Some(extra) = new_mdns {
@@ -265,6 +290,9 @@ impl Opp2Manager {
                 state: "disconnected".to_string(),
                 host: guard.status.host.clone(),
                 port: guard.status.port,
+                ws_port: None,
+                ws_problem: None,
+                retained_count: 0,
                 addresses: Vec::new(),
                 mdns_host: None,
                 client_count: 0,
@@ -296,6 +324,7 @@ pub async fn opp2_status(manager: State<'_, Opp2Manager>) -> Result<Opp2Status, 
         if let ActiveMode::Broker(b) = &guard.active {
             s.clients = b.router.clients_snapshot();
             s.client_count = s.clients.len();
+            s.retained_count = b.router.retained_count();
         }
         s
     };
@@ -326,10 +355,17 @@ pub async fn opp2_host(
     manager: State<'_, Opp2Manager>,
     wakelock: State<'_, Arc<WakeLockManager>>,
     port: Option<u16>,
+    ws_port: Option<u16>,
     username: Option<String>,
     password: Option<String>,
 ) -> Result<Opp2Status, String> {
     let port = port.filter(|&p| p > 0).unwrap_or(DEFAULT_PORT);
+    // Default to 9001 for MQTT-over-WebSockets; pass wsPort: 0 to disable WebSockets explicitly.
+    let resolved_ws_port = match ws_port {
+        Some(0) => None,
+        Some(p) => Some(p),
+        None => Some(DEFAULT_WS_PORT),
+    };
     let credentials = username
         .map(|u| u.trim().to_string())
         .filter(|u| !u.is_empty())
@@ -353,6 +389,7 @@ pub async fn opp2_host(
 
     let started = start_embedded_broker(
         port,
+        resolved_ws_port,
         credentials,
         Arc::new(move |incoming| {
             let _ = app_for_msg.emit("opp2", incoming);
@@ -363,16 +400,22 @@ pub async fn opp2_host(
                 if guard.generation != generation {
                     return;
                 }
-                let clients = match &guard.active {
-                    ActiveMode::Broker(b) => b.router.clients_snapshot(),
+                let (clients, retained_count) = match &guard.active {
+                    ActiveMode::Broker(b) => {
+                        (b.router.clients_snapshot(), b.router.retained_count())
+                    }
                     _ => return,
                 };
                 let count = clients.len();
-                if guard.status.client_count == count && guard.status.clients == clients {
+                if guard.status.client_count == count
+                    && guard.status.clients == clients
+                    && guard.status.retained_count == retained_count
+                {
                     return;
                 }
                 guard.status.client_count = count;
                 guard.status.clients = clients;
+                guard.status.retained_count = retained_count;
                 (guard.status.clone(), count > 0)
             };
             set_wakelock_async(wakelock_for_count.clone(), active_clients);
@@ -388,6 +431,8 @@ pub async fn opp2_host(
     let (next_status, should_emit, active_clients, superseded_broker) = match started {
         Ok(broker) => {
             let actual_port = broker.port;
+            let actual_ws_port = broker.ws_port;
+            let ws_problem = broker.ws_problem.clone();
             let mdns_host = broker.mdns_host.clone();
             let mut guard = manager.inner.lock();
             if guard.generation != generation {
@@ -395,6 +440,7 @@ pub async fn opp2_host(
             } else {
                 let clients = broker.router.clients_snapshot();
                 let count = clients.len();
+                let retained_count = broker.router.retained_count();
                 let next = Opp2Status {
                     mode: "broker".to_string(),
                     state: "listening".to_string(),
@@ -402,6 +448,9 @@ pub async fn opp2_host(
                         .clone()
                         .unwrap_or_else(|| DEFAULT_HOST.to_string()),
                     port: actual_port,
+                    ws_port: actual_ws_port,
+                    ws_problem,
+                    retained_count,
                     addresses,
                     mdns_host,
                     client_count: count,
@@ -423,6 +472,9 @@ pub async fn opp2_host(
                     state: "disconnected".to_string(),
                     host: DEFAULT_HOST.to_string(),
                     port,
+                    ws_port: None,
+                    ws_problem: None,
+                    retained_count: 0,
                     addresses,
                     mdns_host: None,
                     client_count: 0,
@@ -485,6 +537,9 @@ pub async fn opp2_connect(
             state: "connecting".to_string(),
             host: host.clone(),
             port,
+            ws_port: None,
+            ws_problem: None,
+            retained_count: 0,
             addresses: Vec::new(),
             mdns_host: None,
             client_count: 0,
@@ -537,6 +592,9 @@ pub async fn opp2_disconnect(
             state: "disconnected".to_string(),
             host: guard.status.host.clone(),
             port: guard.status.port,
+            ws_port: None,
+            ws_problem: None,
+            retained_count: 0,
             addresses: Vec::new(),
             mdns_host: None,
             client_count: 0,
@@ -560,34 +618,26 @@ pub async fn opp2_disconnect(
     Ok(final_status)
 }
 
-#[tauri::command]
-pub fn opp2_publish(
-    manager: State<Opp2Manager>,
-    topic: String,
-    payload: String,
-    qos: Option<u8>,
-    retain: Option<bool>,
-) -> Result<(), String> {
-    let mut guard = manager.inner.lock();
-    let qos = qos.unwrap_or(1).min(1);
-    let retain = retain.unwrap_or(false);
-    let is_conn_topic = topic.ends_with("/software/connection");
+fn dispatch_publish(guard: &mut Opp2Inner, msg: OutboundPublish) -> Result<(), String> {
+    let qos = msg.qos.min(1);
+    let retain = msg.retain;
+    let is_conn_topic = msg.topic.ends_with("/software/connection");
     let is_online = is_conn_topic
-        && (payload.contains("\"online\":true") || payload.contains("\"online\": true"));
+        && (msg.payload.contains("\"online\":true") || msg.payload.contains("\"online\": true"));
 
     let dispatched = match &guard.active {
         ActiveMode::None => Err("OpenPiste broker is not running or connected".to_string()),
         ActiveMode::Broker(broker) => {
             broker
                 .router
-                .publish_local(&topic, payload.as_bytes(), qos, retain);
+                .publish_local(&msg.topic, msg.payload.as_bytes(), qos, retain);
             Ok(())
         }
         ActiveMode::Client(active) => active
             .tx
             .try_send(OutboundPublish {
-                topic: topic.clone(),
-                payload,
+                topic: msg.topic.clone(),
+                payload: msg.payload,
                 qos,
                 retain,
             })
@@ -603,12 +653,47 @@ pub fn opp2_publish(
 
     if dispatched.is_ok() && is_conn_topic {
         if is_online {
-            guard.announced_topics.insert(topic);
+            guard.announced_topics.insert(msg.topic);
         } else {
-            guard.announced_topics.remove(&topic);
+            guard.announced_topics.remove(&msg.topic);
         }
     }
     dispatched
+}
+
+#[tauri::command]
+pub fn opp2_publish(
+    manager: State<Opp2Manager>,
+    topic: String,
+    payload: String,
+    qos: Option<u8>,
+    retain: Option<bool>,
+) -> Result<(), String> {
+    let mut guard = manager.inner.lock();
+    dispatch_publish(
+        &mut guard,
+        OutboundPublish {
+            topic,
+            payload,
+            qos: qos.unwrap_or(1),
+            retain: retain.unwrap_or(false),
+        },
+    )
+}
+
+/// Publishes a batch of OpenPiste Level 2/3 messages in a single Tauri IPC call.
+#[tauri::command]
+pub fn opp2_publish_batch(
+    manager: State<Opp2Manager>,
+    messages: Vec<OutboundPublish>,
+) -> Result<usize, String> {
+    let mut guard = manager.inner.lock();
+    let mut sent = 0usize;
+    for msg in messages {
+        dispatch_publish(&mut guard, msg)?;
+        sent += 1;
+    }
+    Ok(sent)
 }
 
 fn update_status(
@@ -625,6 +710,9 @@ fn update_status(
         state: state.to_string(),
         host: host.to_string(),
         port,
+        ws_port: None,
+        ws_problem: None,
+        retained_count: 0,
         addresses: Vec::new(),
         mdns_host: None,
         client_count: 0,
@@ -942,7 +1030,7 @@ pub(crate) fn decode_publish(
     ))
 }
 
-fn connack_error(code: u8) -> String {
+pub(crate) fn connack_error(code: u8) -> String {
     match code {
         1 => "Broker refused protocol version".to_string(),
         2 => "Broker rejected client identifier".to_string(),

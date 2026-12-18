@@ -15,7 +15,9 @@ mod diag;
 mod local_server;
 mod net;
 mod opp2;
+mod opp2_bridge;
 mod opp2_broker;
+mod opp2_ws;
 mod single_instance;
 mod time;
 mod vault;
@@ -48,8 +50,11 @@ use crate::local_server::{
     local_server_toggle_display_public,
 };
 use crate::opp2::{
-    Opp2Manager, opp2_connect, opp2_disconnect, opp2_host, opp2_publish, opp2_replay_retained,
-    opp2_status,
+    Opp2Manager, opp2_connect, opp2_disconnect, opp2_host, opp2_publish, opp2_publish_batch,
+    opp2_replay_retained, opp2_status,
+};
+use crate::opp2_bridge::{
+    Opp2BridgeManager, opp2_bridge_start, opp2_bridge_status, opp2_bridge_stop,
 };
 use crate::single_instance::{AcquireResult, SingleInstanceGuard};
 use crate::vault::{
@@ -547,12 +552,14 @@ fn perform_clean_shutdown(app: &AppHandle) {
     let wakelock = app.state::<Arc<WakeLockManager>>();
     let cyrano = app.state::<Arc<CyranoManager>>();
     let opp2 = app.state::<Opp2Manager>();
+    let opp2_bridge = app.state::<Opp2BridgeManager>();
     let local_server = app.state::<LocalServerManager>();
 
     vault.snapshot_all_open("shutdown", true);
     local_server.stop_gracefully(&wakelock);
     vault.set_active_local_server(None);
     cyrano.stop();
+    opp2_bridge.stop(app);
     opp2.stop(app, &wakelock);
     wakelock.release_all();
     if let Some(strip) = app.get_webview_window("stripview") {
@@ -649,6 +656,7 @@ fn main() {
         .manage(wakelock_mgr.clone())
         .manage(LocalServerManager::new())
         .manage(Opp2Manager::new())
+        .manage(Opp2BridgeManager::new())
         .invoke_handler(tauri::generate_handler![
             skip_update,
             desktop_check_for_update,
@@ -670,7 +678,11 @@ fn main() {
             opp2_connect,
             opp2_disconnect,
             opp2_publish,
+            opp2_publish_batch,
             opp2_replay_retained,
+            opp2_bridge_status,
+            opp2_bridge_start,
+            opp2_bridge_stop,
             local_server_start,
             local_server_stop,
             local_server_status,

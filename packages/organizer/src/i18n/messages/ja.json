@@ -1929,5 +1929,16 @@
 	"local_server_help": "接続のヘルプ",
 	"machines_listening_protocol": "{protocol} · 待機中",
 	"format_stage_before": "{value1} の前にステージを追加",
-	"format_stage_after": "{value1} の後にステージを追加"
+	"format_stage_after": "{value1} の後にステージを追加",
+	"opp2_ws_label": "WebSocket（ブラウザ）",
+	"opp2_level3_topics": "レベル3 · {value1} トピック",
+	"opp2_bridge_heading": "連盟クラウドブリッジ",
+	"opp2_bridge_url": "クラウドブローカーURL",
+	"opp2_bridge_country": "国コード",
+	"opp2_bridge_prefix": "トピックプレフィックス",
+	"opp2_bridge_forward_l2": "ライブピスト情報を転送（レベル2）",
+	"opp2_bridge_connected": "中継中 · {value1}件送信",
+	"opp2_bridge_connecting": "クラウドブローカーへ接続中…",
+	"opp2_bridge_start": "中継を開始",
+	"opp2_bridge_stop": "中継を停止"
 }

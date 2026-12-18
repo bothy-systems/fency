@@ -822,3 +822,176 @@ test('Level3Store enforces per-topic seq ordering with reboot reset, prunes clea
 	}
 	assert.equal(store.tournaments.has('paris2026'), false);
 });
+
+test('§19 cross-layer join: real Opp2Session Level 2 fencers & match align 1:1 with Level 3 snapshot & store', async () => {
+	const { keys, pools, put } = await import('@fency/rules/competition');
+	const { Log } = await import('@fency/rules/log');
+	const { onPiste } = await import('@fency/piste/bout');
+	const { Opp2Session } = await import('./opp2.ts');
+
+	const eventId = 'senior-men-epee-individual-2026';
+	const desk = new Log('desk');
+	desk.write(keys.fencer(eventId, 'athlete-dupont-1001'), {
+		given: 'Francois',
+		family: 'Dupont',
+		nation: 'FRA',
+		club: 'CEP',
+		rank: 1
+	});
+	desk.write(keys.fencer(eventId, 'athlete-kowalski-1002'), {
+		given: 'Lukasz',
+		family: 'Kowalski',
+		nation: 'POL',
+		club: 'AWF',
+		rank: 2
+	});
+	desk.write(keys.fencer(eventId, 'athlete-rossi-1003'), {
+		given: 'Marco',
+		family: 'Rossi',
+		nation: 'ITA',
+		club: 'RM',
+		rank: 3
+	});
+	for (const id of ['athlete-dupont-1001', 'athlete-kowalski-1002', 'athlete-rossi-1003']) {
+		desk.write(keys.present(eventId, id), true);
+	}
+	desk.write(keys.rounds(eventId), [{ kind: 'pools', hits: 5 }]);
+	desk.write(keys.pools(eventId, 1), {
+		id: 'p1',
+		sizes: [3],
+		order: ['athlete-dupont-1001', 'athlete-kowalski-1002', 'athlete-rossi-1003']
+	});
+	const drawn = pools(desk.read(), eventId, 1)!;
+	desk.write(...put('where', eventId, drawn.pools[0]!.place, { piste: '7', referee: 'J. Smith' }));
+
+	const bouts = onPiste(desk.read(), [{ id: eventId, weapon: 'epee' }], '7');
+	const session = new Opp2Session();
+	const ts = 1_768_554_000_000;
+	// Apparatus connects & requests NEXT bout -> Level 2 emits software/fencers and software/match with FULL IDs
+	session.onMessage(
+		'openpiste/7/apparatus/connection',
+		JSON.stringify({ protocol: 'OPP2', version: '1.0', seq: 1, ts, online: true }),
+		bouts,
+		ts
+	);
+	const nextRes = session.onMessage(
+		'openpiste/7/apparatus/control',
+		JSON.stringify({ protocol: 'OPP2', version: '1.0', seq: 2, ts: ts + 100, command: 'NEXT' }),
+		bouts,
+		ts + 100
+	);
+
+	const fencersMsg = nextRes.publish.find((m) => m.topic === 'openpiste/7/software/fencers');
+	const matchMsg = nextRes.publish.find((m) => m.topic === 'openpiste/7/software/match');
+	assert.ok(fencersMsg && matchMsg);
+
+	const parsedFencers: unknown = JSON.parse(fencersMsg.payload);
+	const parsedMatch: unknown = JSON.parse(matchMsg.payload);
+	assert.ok(typeof parsedFencers === 'object' && parsedFencers !== null);
+	assert.ok(typeof parsedMatch === 'object' && parsedMatch !== null);
+	const leftObj = 'left' in parsedFencers ? parsedFencers.left : undefined;
+	const rightObj = 'right' in parsedFencers ? parsedFencers.right : undefined;
+	const leftFencer =
+		typeof leftObj === 'object' && leftObj !== null && 'fencer' in leftObj
+			? leftObj.fencer
+			: undefined;
+	const rightFencer =
+		typeof rightObj === 'object' && rightObj !== null && 'fencer' in rightObj
+			? rightObj.fencer
+			: undefined;
+	const leftId =
+		typeof leftFencer === 'object' &&
+		leftFencer !== null &&
+		'id' in leftFencer &&
+		typeof leftFencer.id === 'string'
+			? leftFencer.id
+			: '';
+	const rightId =
+		typeof rightFencer === 'object' &&
+		rightFencer !== null &&
+		'id' in rightFencer &&
+		typeof rightFencer.id === 'string'
+			? rightFencer.id
+			: '';
+	const matchCompetition =
+		'competition' in parsedMatch && typeof parsedMatch.competition === 'string'
+			? parsedMatch.competition
+			: '';
+
+	// Verify Level 2 emits full untruncated IDs matching Level 3 roster & competition_id
+	assert.equal(matchCompetition, eventId);
+	assert.equal(leftId, 'athlete-rossi-1003');
+	assert.equal(rightId, 'athlete-kowalski-1002');
+
+	const l3Snap: Level3TournamentSnapshot = {
+		meta: { tournament_id: 'paris2026', name: 'Paris 2026', year: 2026, software: fencySoftware() },
+		pistes: ['7'],
+		officials: [],
+		referees: [],
+		competitions: [
+			{
+				meta: {
+					competition_id: eventId,
+					tournament_id: 'paris2026',
+					weapon: 'E',
+					type: 'I',
+					title: 'Senior Men Epee',
+					status: 'R'
+				},
+				roster: {
+					athletes: [
+						{ id: 'athlete-dupont-1001', name: 'Dupont', first_name: 'Francois', nation: 'FRA' },
+						{ id: 'athlete-kowalski-1002', name: 'Kowalski', first_name: 'Lukasz', nation: 'POL' },
+						{ id: 'athlete-rossi-1003', name: 'Rossi', first_name: 'Marco', nation: 'ITA' }
+					]
+				},
+				phases: [
+					{
+						meta: {
+							phase_id: '1',
+							competition_id: eventId,
+							phase_type: 'pool',
+							status: 'R'
+						}
+					}
+				]
+			}
+		],
+		matches: [
+			{
+				match_id: level3MatchId(eventId, '1', '1', '1'),
+				competition_id: eventId,
+				phase_id: '1',
+				phase_type: 'pool',
+				piste: '7',
+				status: 'R',
+				athlete_left_id: 'athlete-rossi-1003',
+				athlete_right_id: 'athlete-kowalski-1002'
+			}
+		]
+	};
+
+	// §19 cross-layer check passes with 0 problems
+	assert.deepEqual(
+		verifyLevel3Consistency(l3Snap, [
+			{
+				piste: '7',
+				competitionId: matchCompetition,
+				leftId,
+				rightId
+			}
+		]),
+		[]
+	);
+
+	// And Level3Store runningMatchesByPiste resolves piste '7' to the exact running match
+	const pub = new Level3Publisher();
+	const store = new Level3Store();
+	for (const frame of pub.publish(l3Snap, ts)) {
+		store.ingest(frame.topic, frame.payload);
+	}
+	const running = store.runningMatchesByPiste('paris2026').get('7');
+	assert.equal(running?.competition_id, matchCompetition);
+	assert.equal(running?.athlete_left_id, leftId);
+	assert.equal(running?.athlete_right_id, rightId);
+});

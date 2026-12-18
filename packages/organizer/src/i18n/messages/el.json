@@ -1953,5 +1953,16 @@
 	"local_server_help": "Βοήθεια σύνδεσης",
 	"machines_listening_protocol": "{protocol} · Σε ακρόαση",
 	"format_stage_before": "Προσθήκη φάσης πριν από {value1}",
-	"format_stage_after": "Προσθήκη φάσης μετά από {value1}"
+	"format_stage_after": "Προσθήκη φάσης μετά από {value1}",
+	"opp2_ws_label": "WebSocket (προγράμματα περιήγησης)",
+	"opp2_level3_topics": "Επίπεδο 3 · {value1} θέματα",
+	"opp2_bridge_heading": "Γέφυρα cloud ομοσπονδίας",
+	"opp2_bridge_url": "URL broker cloud",
+	"opp2_bridge_country": "Κωδικός χώρας",
+	"opp2_bridge_prefix": "Πρόθεμα θέματος",
+	"opp2_bridge_forward_l2": "Προώθηση ζωντανών πιστών (Επίπεδο 2)",
+	"opp2_bridge_connected": "Προώθηση · {value1} εστάλησαν",
+	"opp2_bridge_connecting": "Σύνδεση στον broker cloud…",
+	"opp2_bridge_start": "Έναρξη προώθησης",
+	"opp2_bridge_stop": "Διακοπή προώθησης"
 }

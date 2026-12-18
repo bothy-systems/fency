@@ -1953,5 +1953,16 @@
 	"local_server_help": "Hjælp til forbindelse",
 	"machines_listening_protocol": "{protocol} · Lytter",
 	"format_stage_before": "Tilføj trin før {value1}",
-	"format_stage_after": "Tilføj trin efter {value1}"
+	"format_stage_after": "Tilføj trin efter {value1}",
+	"opp2_ws_label": "WebSocket (browsere)",
+	"opp2_level3_topics": "Niveau 3 · {value1} emner",
+	"opp2_bridge_heading": "Forbundets cloudbro",
+	"opp2_bridge_url": "Cloudbroker-URL",
+	"opp2_bridge_country": "Landekode",
+	"opp2_bridge_prefix": "Emnepræfiks",
+	"opp2_bridge_forward_l2": "Videresend livebaner (Niveau 2)",
+	"opp2_bridge_connected": "Videresender · {value1} sendt",
+	"opp2_bridge_connecting": "Forbinder til cloudbroker…",
+	"opp2_bridge_start": "Start videresendelse",
+	"opp2_bridge_stop": "Stop videresendelse"
 }

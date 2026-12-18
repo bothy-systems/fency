@@ -1923,5 +1923,16 @@
 	"local_server_help": "连接帮助",
 	"machines_listening_protocol": "{protocol} · 监听中",
 	"format_stage_before": "在{value1}之前添加阶段",
-	"format_stage_after": "在{value1}之后添加阶段"
+	"format_stage_after": "在{value1}之后添加阶段",
+	"opp2_ws_label": "WebSocket（浏览器）",
+	"opp2_level3_topics": "Level 3 · {value1} 个主题",
+	"opp2_bridge_heading": "协会云桥接",
+	"opp2_bridge_url": "云端代理 URL",
+	"opp2_bridge_country": "国家代码",
+	"opp2_bridge_prefix": "主题前缀",
+	"opp2_bridge_forward_l2": "转发实时剑道数据（Level 2）",
+	"opp2_bridge_connected": "正在中继 · 已发送 {value1}",
+	"opp2_bridge_connecting": "正在连接云端代理…",
+	"opp2_bridge_start": "开始中继",
+	"opp2_bridge_stop": "停止中继"
 }

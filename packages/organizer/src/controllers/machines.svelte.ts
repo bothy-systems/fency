@@ -25,6 +25,8 @@ const EMPTY_SNAPSHOT: MachinesSnapshot = {
 	competitionId: '',
 	status: undefined,
 	opp2Status: undefined,
+	opp2BridgeStatus: undefined,
+	opp3TopicCount: 0,
 	data: undefined,
 	pistes: [],
 	idle: {},
@@ -75,6 +77,8 @@ export function createMachinesController(
 	const data = $derived(bridge ? snapshot.data : webData);
 	const status = $derived(snapshot.status);
 	const opp2Status = $derived(snapshot.opp2Status);
+	const opp2BridgeStatus = $derived(snapshot.opp2BridgeStatus);
+	const opp3TopicCount = $derived(snapshot.opp3TopicCount ?? 0);
 	const idle = $derived(snapshot.idle);
 	const displayPistes = $derived(snapshot.pistes.length ? snapshot.pistes : input.venuePistes);
 	const activeCompId = $derived(input.id || snapshot.competitionId || data?.competition.id || '');
@@ -109,7 +113,7 @@ export function createMachinesController(
 	const tvs = $derived(tvContacts(localServer, activeCompId, Math.max(now, Date.now())));
 	const issues = $derived({
 		cyrano: status?.problem || status?.sendProblem,
-		opp2: opp2Status?.problem
+		opp2: opp2Status?.problem || opp2Status?.wsProblem || opp2BridgeStatus?.problem
 	});
 	const needsReview = $derived(Boolean(issues.cyrano || issues.opp2));
 	const setupOpen = $derived(
@@ -252,6 +256,12 @@ export function createMachinesController(
 		},
 		get opp2Status() {
 			return opp2Status;
+		},
+		get opp2BridgeStatus() {
+			return opp2BridgeStatus;
+		},
+		get opp3TopicCount() {
+			return opp3TopicCount;
 		},
 		get idle() {
 			return idle;

@@ -1954,5 +1954,16 @@
 	"local_server_help": "Anslutningshjälp",
 	"machines_listening_protocol": "{protocol} · Lyssnar",
 	"format_stage_before": "Lägg till steg före {value1}",
-	"format_stage_after": "Lägg till steg efter {value1}"
+	"format_stage_after": "Lägg till steg efter {value1}",
+	"opp2_ws_label": "WebSocket (webbläsare)",
+	"opp2_level3_topics": "Nivå 3 · {value1} ämnen",
+	"opp2_bridge_heading": "Förbundets molnbrygga",
+	"opp2_bridge_url": "Molnbroker-URL",
+	"opp2_bridge_country": "Landskod",
+	"opp2_bridge_prefix": "Ämnesprefix",
+	"opp2_bridge_forward_l2": "Vidarebefordra livepister (Nivå 2)",
+	"opp2_bridge_connected": "Vidarebefordrar · {value1} skickade",
+	"opp2_bridge_connecting": "Ansluter till molnbroker…",
+	"opp2_bridge_start": "Starta vidarebefordran",
+	"opp2_bridge_stop": "Stoppa vidarebefordran"
 }

@@ -25,8 +25,18 @@ axum = { version = "0.8", default-features = false, features = [
 	"query",
 	"multipart"
 ] }
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "macros"] }
+tokio = { version = "1", features = [
+	"rt-multi-thread",
+	"sync",
+	"time",
+	"net",
+	"macros",
+	"io-util"
+] }
 tokio-stream = { version = "0.1", features = ["sync"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
 rand = "0.9"
 mdns-sd = "0.13"
 crc32fast = "1"

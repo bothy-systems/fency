@@ -1953,5 +1953,16 @@
 	"local_server_help": "Ayuda con la conexión",
 	"machines_listening_protocol": "{protocol} · Escuchando",
 	"format_stage_before": "Añadir fase antes de {value1}",
-	"format_stage_after": "Añadir fase después de {value1}"
+	"format_stage_after": "Añadir fase después de {value1}",
+	"opp2_ws_label": "WebSocket (navegadores)",
+	"opp2_level3_topics": "Nivel 3 · {value1} temas",
+	"opp2_bridge_heading": "Puente en la nube de federación",
+	"opp2_bridge_url": "URL del broker en la nube",
+	"opp2_bridge_country": "Código de país",
+	"opp2_bridge_prefix": "Prefijo de tema",
+	"opp2_bridge_forward_l2": "Reenviar pistas en directo (Nivel 2)",
+	"opp2_bridge_connected": "Retransmitiendo · {value1} enviados",
+	"opp2_bridge_connecting": "Conectando con el broker en la nube…",
+	"opp2_bridge_start": "Iniciar retransmisión",
+	"opp2_bridge_stop": "Detener retransmisión"
 }

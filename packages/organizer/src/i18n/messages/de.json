@@ -1953,5 +1953,16 @@
 	"local_server_help": "Verbindungshilfe",
 	"machines_listening_protocol": "{protocol} · Empfangsbereit",
 	"format_stage_before": "Phase hinzufügen vor {value1}",
-	"format_stage_after": "Phase hinzufügen nach {value1}"
+	"format_stage_after": "Phase hinzufügen nach {value1}",
+	"opp2_ws_label": "WebSocket (Browser)",
+	"opp2_level3_topics": "Level 3 · {value1} Themen",
+	"opp2_bridge_heading": "Verbands-Cloud-Brücke",
+	"opp2_bridge_url": "Cloud-Broker-URL",
+	"opp2_bridge_country": "Ländercode",
+	"opp2_bridge_prefix": "Themenpräfix",
+	"opp2_bridge_forward_l2": "Live-Bahnen weiterleiten (Level 2)",
+	"opp2_bridge_connected": "Aktiv · {value1} gesendet",
+	"opp2_bridge_connecting": "Verbinde mit Cloud-Broker…",
+	"opp2_bridge_start": "Weiterleitung starten",
+	"opp2_bridge_stop": "Weiterleitung stoppen"
 }

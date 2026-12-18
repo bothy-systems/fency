@@ -6,7 +6,7 @@ import {
 	boutGroup,
 	boutKey,
 	isBoutDone,
-	shortId,
+	matchesFencerId,
 	validateEnding,
 	type Bout,
 	type EndingInput,
@@ -260,14 +260,14 @@ export function softwareFencers(
 			ts,
 			left: {
 				fencer: {
-					id: shortId(leftFencer.id),
+					id: leftFencer.id,
 					name: fencerName(leftFencer),
 					nation: iocNation(leftFencer.nation)
 				}
 			},
 			right: {
 				fencer: {
-					id: shortId(rightFencer.id),
+					id: rightFencer.id,
 					name: fencerName(rightFencer),
 					nation: iocNation(rightFencer.nation)
 				}
@@ -291,7 +291,7 @@ export function softwareMatch(piste: string, bout: Bout, seq: number, ts: number
 			ts,
 			weapon: bout.weapon || 'E',
 			type: bout.type === 'E' ? 'T' : 'I',
-			competition: bout.compe,
+			competition: bout.eventId ?? bout.compe,
 			phase_type: phaseTypeOf(bout.poultab),
 			phase: bout.phase,
 			poule: bout.poultab,
@@ -473,12 +473,12 @@ export function softwareRecord(
 			return {
 				id,
 				left: {
-					id: shortId(left.id),
+					id: left.id,
 					name: fencerName(left),
 					nation: iocNation(left.nation)
 				},
 				right: {
-					id: shortId(right.id),
+					id: right.id,
 					name: fencerName(right),
 					nation: iocNation(right.nation)
 				},
@@ -573,8 +573,8 @@ const endingSideOf = (
 function toEndingInput(pisteState: Opp2PisteState, bout: Bout): EndingInput {
 	const expectedRight = pisteState.swapped ? bout.left : bout.right;
 	const expectedLeft = pisteState.swapped ? bout.right : bout.left;
-	const rightId = pisteState.apparatusFencers?.right?.fencer?.id || shortId(expectedRight.id);
-	const leftId = pisteState.apparatusFencers?.left?.fencer?.id || shortId(expectedLeft.id);
+	const rightId = pisteState.apparatusFencers?.right?.fencer?.id || expectedRight.id;
+	const leftId = pisteState.apparatusFencers?.left?.fencer?.id || expectedLeft.id;
 	const rawPriority = pisteState.score?.priority;
 	const priority = rawPriority === 'R' ? 'right' : rawPriority === 'L' ? 'left' : null;
 	return {
@@ -1086,9 +1086,10 @@ export class Opp2Session {
 					// Restarted mid-bout, the software has forgotten the bout and the machine still says who
 					// is on it: the piste's bout between those two is taken back up, the unfinished one first.
 					if (!active && leftObj?.id && rightObj?.id) {
-						const said = [leftObj.id, rightObj.id].toSorted().join('|');
 						const theirs = bouts.filter(
-							(b) => [shortId(b.left.id), shortId(b.right.id)].toSorted().join('|') === said
+							(b) =>
+								(matchesFencerId(leftObj.id, b.left) && matchesFencerId(rightObj.id, b.right)) ||
+								(matchesFencerId(leftObj.id, b.right) && matchesFencerId(rightObj.id, b.left))
 						);
 						active = theirs.find((b) => !isBoutDone(b)) ?? theirs[0] ?? null;
 						if (active) {
@@ -1104,12 +1105,14 @@ export class Opp2Session {
 						urgent = true;
 						break;
 					}
-					const activeLeft = shortId(active.left.id);
-					const activeRight = shortId(active.right.id);
 					const gotLeft = leftObj?.id ?? '';
 					const gotRight = rightObj?.id ?? '';
-					const matchesOriginal = gotLeft === activeLeft && gotRight === activeRight;
-					const matchesSwapped = gotLeft === activeRight && gotRight === activeLeft;
+					const matchesOriginal =
+						matchesFencerId(gotLeft, active.left, active.team?.leftReserve) &&
+						matchesFencerId(gotRight, active.right, active.team?.rightReserve);
+					const matchesSwapped =
+						matchesFencerId(gotLeft, active.right, active.team?.rightReserve) &&
+						matchesFencerId(gotRight, active.left, active.team?.leftReserve);
 
 					if (matchesOriginal) {
 						pisteState.fencerMismatch = false;

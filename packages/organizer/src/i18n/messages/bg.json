@@ -1953,5 +1953,16 @@
 	"local_server_help": "Помощ за свързване",
 	"machines_listening_protocol": "{protocol} · Слуша",
 	"format_stage_before": "Добавяне на етап преди {value1}",
-	"format_stage_after": "Добавяне на етап след {value1}"
+	"format_stage_after": "Добавяне на етап след {value1}",
+	"opp2_ws_label": "WebSocket (браузъри)",
+	"opp2_level3_topics": "Ниво 3 · {value1} теми",
+	"opp2_bridge_heading": "Облачен мост за федерация",
+	"opp2_bridge_url": "URL на облачен брокер",
+	"opp2_bridge_country": "Код на държава",
+	"opp2_bridge_prefix": "Префикс на темата",
+	"opp2_bridge_forward_l2": "Препращане на пътеки на живо (Ниво 2)",
+	"opp2_bridge_connected": "Препращане · {value1} изпратени",
+	"opp2_bridge_connecting": "Свързване с облачния брокер…",
+	"opp2_bridge_start": "Стартирай препращане",
+	"opp2_bridge_stop": "Спри препращане"
 }
