@@ -1,5 +1,5 @@
 // Reactive Svelte 5 controller for Competition.svelte (/competitions/[id]).
-// Owns competition & venue Resources, lazy CompetitionSessionStore (for Staff/Timetable tabs),
+// Owns competition & venue Resources, the shared competition session,
 // hash-backed tab navigation, and typed form actions backed by OrganizerApi and DesktopGateway.
 import { rememberSetup } from '../event-setup.ts';
 import { tick } from 'svelte';
@@ -116,14 +116,6 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 
 	const connectCompetition = (): (() => void) => competitionResource.connect();
 	const connectVenues = (): (() => void) => venuesResource.connect();
-	// Switching between live views must not tear down the log or briefly empty the timetable.
-	const needsLog = $derived(
-		tab === 'events' ||
-			tab === 'staff' ||
-			tab === 'timetable' ||
-			(tab === 'venue' && organizer.desktop.available)
-	);
-	const connectLogIfNeeded = () => (needsLog ? session.connect() : undefined);
 
 	const retry = (): void => {
 		void competitionResource.refresh();
@@ -263,7 +255,6 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		syncInitialTab,
 		connectCompetition,
 		connectVenues,
-		connectLogIfNeeded,
 		retry,
 		act
 	};

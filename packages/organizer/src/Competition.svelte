@@ -108,7 +108,8 @@
 	$effect(() => ctrl.syncInitialTab());
 	$effect(() => ctrl.connectCompetition());
 	$effect(() => ctrl.connectVenues());
-	$effect(() => ctrl.connectLogIfNeeded());
+	// The scanner and sidebar progress belong to the whole competition, across every tab.
+	$effect(() => ctrl.session.connect());
 	let server = $state<LocalServer>();
 	function join(ref?: string) {
 		ctrl.openTab('venue');
@@ -383,7 +384,8 @@
 	.meta-bar {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
+		min-block-size: 2rem;
 		gap: var(--space-1) var(--space-3);
 	}
 	.intro {

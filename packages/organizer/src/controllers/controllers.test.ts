@@ -110,7 +110,7 @@ describe('createCompetitionController', () => {
 		cleanup();
 	});
 
-	it('attaches CRDT session on events, staff and timetable tabs', () => {
+	it('keeps one competition session attached across all overview tabs', () => {
 		const { organizer } = createStubOrganizer({
 			account: { id: 'u1', email: 'a@example.com', name: 'Alice' }
 		});
@@ -118,20 +118,16 @@ describe('createCompetitionController', () => {
 			createCompetitionController(() => 'c1', organizer)
 		);
 
-		const eventsStop = ctrl.connectLogIfNeeded();
-		expect(eventsStop).toBeTypeOf('function');
-		eventsStop?.();
-		attachCompetitionSpy.mockClear();
-		ctrl.openTab('settings');
-		expect(ctrl.connectLogIfNeeded()).toBeUndefined();
-		expect(attachCompetitionSpy).not.toHaveBeenCalled();
-
-		ctrl.openTab('timetable');
-		const stop = ctrl.connectLogIfNeeded();
-		expect(stop).toBeTypeOf('function');
+		const stop = mountEffect(() => ctrl.session.connect());
+		const detach = attachCompetitionSpy.mock.results[0]?.value;
+		for (const tab of ctrl.tabs) {
+			ctrl.openTab(tab.id);
+			flushSync();
+		}
 		expect(attachCompetitionSpy).toHaveBeenCalledTimes(1);
-		stop?.();
-
+		expect(detach).not.toHaveBeenCalled();
+		stop();
+		expect(detach).toHaveBeenCalledTimes(1);
 		cleanup();
 	});
 
