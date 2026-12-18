@@ -81,6 +81,7 @@
 		page.url.pathname.startsWith('/referee/') ||
 			page.url.pathname.startsWith('/captain/') ||
 			page.url.pathname.startsWith('/pistes/') ||
+			page.url.pathname.startsWith('/opp3') ||
 			(servedFromLocalServer && page.url.pathname.startsWith('/join'))
 	);
 	// Inside the desktop app, /join overlays the mounted Shell so scoring-machine listeners stay alive.

@@ -150,6 +150,55 @@ export function parseTopic(topic: string): Opp2Topic | null {
 	return { piste, publisher, type };
 }
 
+export type Opp2CloudLevel2Topic = Opp2Topic & {
+	cloud?: {
+		country: string;
+		startDate: string;
+		tournamentId: string;
+	};
+};
+
+/**
+ * Parse either a local Level 2 topic (`openpiste/{piste}/{publisher}/{type}`) or a §20
+ * cloud-bridged Level 2 topic (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tid}/{piste}/{publisher}/{type}`).
+ */
+export function parseAnyLevel2Topic(topic: string): Opp2CloudLevel2Topic | null {
+	const local = parseTopic(topic);
+	if (local) return local;
+	const parts = topic.split('/');
+	if (parts.length !== 9 || parts[0] !== 'openpiste') return null;
+	const [, country, year, month, day, tournamentId, piste, rawPublisher, type] = parts;
+	if (
+		!country ||
+		!/^[A-Za-z]{3}$/.test(country) ||
+		!year ||
+		!/^\d{4}$/.test(year) ||
+		!month ||
+		!/^\d{2}$/.test(month) ||
+		!day ||
+		!/^\d{2}$/.test(day) ||
+		!tournamentId ||
+		!piste ||
+		piste === '_provision' ||
+		!rawPublisher ||
+		!type
+	) {
+		return null;
+	}
+	const publisher = PUBLISHERS.get(rawPublisher);
+	if (!publisher) return null;
+	return {
+		piste,
+		publisher,
+		type,
+		cloud: {
+			country: country.toUpperCase(),
+			startDate: `${year}-${month}-${day}`,
+			tournamentId
+		}
+	};
+}
+
 /** Build an OPP2 Level 2 topic path. */
 export const topicFor = (piste: string, publisher: Opp2Publisher, type: string) =>
 	`openpiste/${piste}/${publisher}/${type}`;

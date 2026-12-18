@@ -15,7 +15,7 @@
 		type Opp2Status
 	} from './machines.ts';
 	import Opp2BridgeSection from './Opp2BridgeSection.svelte';
-	import type { Competition } from './organizer.ts';
+	import { openOutside, type Competition } from './organizer.ts';
 
 	const DEFAULT_HOST = OPP2_DEFAULT_HOST;
 	const DEFAULT_PORT = String(OPP2_DEFAULT_PORT);
@@ -215,6 +215,27 @@
 									copiedLabel={t('opp2_copied')}
 								/>
 							{/key}
+							{#if bridge}
+								<button
+									type="button"
+									class="link-button"
+									onclick={() =>
+										openOutside(
+											`https://fency.events/opp3?broker=${encodeURIComponent(`ws://127.0.0.1:${status.wsPort ?? 9001}`)}`
+										)}
+								>
+									{t('opp2_open_board')}
+								</button>
+							{:else}
+								<a
+									class="link-button"
+									href={`/opp3?broker=${encodeURIComponent(wsEndpoint)}`}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{t('opp2_open_board')}
+								</a>
+							{/if}
 						</div>
 					{:else if status.wsProblem}
 						<p class="error" role="alert">{status.wsProblem}</p>
