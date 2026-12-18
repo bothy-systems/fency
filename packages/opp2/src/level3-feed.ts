@@ -904,9 +904,16 @@ export class Level3LiveFeed {
 		return this.pisteState.get(`${cloudKeyFor(cloud)}\0${piste}`);
 	}
 
-	/** All Level 2 pistes heard in the active tournament's namespace. */
-	getAllPisteTelemetry(cloud?: CloudBridgePrefix): Level2PisteLive[] {
-		const cKey = cloudKeyFor(cloud ?? this.getActiveCloud());
+	/** Clear all stored Level 3 and Level 2 state (e.g. on broker reconnect). */
+	reset(): void {
+		this.store.reset();
+		this.pisteState.clear();
+	}
+
+	/** All Level 2 pistes heard in the given (or active) tournament namespace. Pass `null` for local namespace explicitly. */
+	getAllPisteTelemetry(cloud?: CloudBridgePrefix | null): Level2PisteLive[] {
+		const target = cloud === undefined ? this.getActiveCloud() : (cloud ?? undefined);
+		const cKey = cloudKeyFor(target);
 		const prefix = `${cKey}\0`;
 		const out: Level2PisteLive[] = [];
 		for (const [k, v] of this.pisteState.entries()) {
