@@ -53,6 +53,7 @@
 		discard,
 		draw,
 		pistesPerPool = 1,
+		pistesHref,
 		capacity = 0,
 		start = $bindable(),
 		waveMinutes,
@@ -101,6 +102,7 @@
 		discard: (round: number) => Promise<boolean>;
 		draw: (stage: PoolStage, shuffle?: boolean, assign?: boolean) => unknown;
 		pistesPerPool?: 1 | 2;
+		pistesHref: string;
 		capacity?: number;
 		start: string | undefined;
 		waveMinutes: (size: number) => number;
@@ -447,6 +449,7 @@
 				})}
 			</legend>
 			{#if sizes}<PoolPlan
+					{pistesHref}
 					count={going}
 					{round}
 					{options}

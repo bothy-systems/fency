@@ -182,21 +182,7 @@
 		class:is-de={round.kind === 'de'}
 	>
 		<header>
-			<div class="title-group">
-				<span class="step" aria-hidden="true">{step}</span>
-				<span
-					class="badge"
-					class:pools-badge={round.kind === 'pools'}
-					class:de-badge={round.kind === 'de'}
-				>
-					{round.kind === 'pools'
-						? t('format_badge_pools')
-						: round.to
-							? t('format_badge_de')
-							: t('format_badge_final_de')}
-				</span>
-				<h3>{name}</h3>
-			</div>
+			<h3>{name}</h3>
 			{#if showMove || canRemove}
 				<div class="card-actions">
 					{#if showMove}
@@ -252,10 +238,9 @@
 				</label>
 			{:else}
 				<label>
-					{round.kind === 'pools'
-						? t('pools_bouts_to_ee30bb')
-						: t('direct_elimination_bouts_6e8a6a')}
+					{t('format_bouts_to')}
 					<input
+						aria-label={name + ' · ' + t('format_bouts_to') + ' ' + t('hits_62f51d')}
 						type="number"
 						min="1"
 						max="45"
@@ -371,10 +356,10 @@
 		border-inline-start: 3px solid var(--control-border);
 	}
 	.stage-card.is-pools {
-		border-left-color: var(--accent);
+		border-inline-start-color: var(--accent);
 	}
 	.stage-card.is-de {
-		border-left-color: var(--foil);
+		border-inline-start-color: var(--foil);
 	}
 	.stage-card header {
 		display: flex;
@@ -383,32 +368,8 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 	}
-	.title-group {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-1);
-		min-width: 0;
-	}
 	.stage-card h3 {
 		margin: 0;
-	}
-	.stage-card h3::first-letter {
-		text-transform: uppercase;
-	}
-	.step {
-		display: grid;
-		place-items: center;
-		flex-shrink: 0;
-		width: 1.85rem;
-		height: 1.85rem;
-		border-radius: 0;
-		background: var(--paper);
-		border: 1px solid var(--control-border);
-		font-variant-numeric: tabular-nums;
-		font-weight: 700;
-		color: var(--ink);
-		font-size: var(--text-sm);
 	}
 	.badge {
 		display: inline-block;
@@ -419,16 +380,6 @@
 		letter-spacing: 0.03em;
 		text-transform: uppercase;
 		white-space: nowrap;
-	}
-	.pools-badge {
-		background: var(--accent-soft);
-		color: var(--accent);
-		border: 1px solid var(--accent-border);
-	}
-	.de-badge {
-		background: color-mix(in srgb, var(--foil) 10%, var(--card));
-		color: color-mix(in srgb, var(--foil) 75%, var(--ink));
-		border: 1px solid color-mix(in srgb, var(--foil) 30%, transparent);
 	}
 	.cut-badge {
 		background: var(--sun-soft);

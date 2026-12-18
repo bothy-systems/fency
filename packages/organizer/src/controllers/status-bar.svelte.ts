@@ -151,7 +151,7 @@ export function createStatusBarController(
 		Boolean(
 			!machinesErr &&
 			(stalePiste ||
-				Boolean(machines?.status?.problem) ||
+				Boolean(machines?.status?.problem || machines?.status?.sendProblem) ||
 				(machines?.opp2Warnings && Object.keys(machines.opp2Warnings).length > 0) ||
 				Boolean(machines?.opp2Status?.problem))
 		)

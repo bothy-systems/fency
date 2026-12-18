@@ -106,98 +106,82 @@
 	});
 </script>
 
-<div class="presets" role="region" aria-labelledby="format-presets-heading">
-	<div class="presets-head">
-		<h3 id="format-presets-heading" class="subhead work-kicker">{t('format_presets_heading')}</h3>
-		{#if !team && !disabled}
-			<button
-				type="button"
-				class="link-button"
-				aria-expanded={expanded}
-				onclick={() => {
-					expanded = !expanded;
-					query = '';
-				}}>{t('ux_more')} {expanded ? '−' : '+'}</button
-			>
-		{/if}
-		{#if disabled}<span class="hint">{t('format_presets_locked')}</span>{/if}
-	</div>
-	{#if team ? !activeTeamPreset : !activePreset}
-		<p class="hint">
-			<strong>{t('checks_custom')}</strong> · {list
-				.map((r) =>
-					r.kind === 'pools'
-						? t('pools_d46fbd')
-						: r.kind === 'de'
-							? t('direct_elimination_0df0c0')
-							: t('format_badge_cut')
-				)
-				.join(' → ')}
-		</p>
-	{/if}
-	{#if !team && expanded}<input
-			type="search"
-			aria-label={t('ux_search')}
-			placeholder={t('ux_search')}
-			bind:value={query}
-		/>{/if}
-	<div class="preset-grid">
-		{#if team}
-			{#each TEAM_FORMAT_PRESETS as preset (preset.id)}
-				{@const active = activeTeamPreset === preset.id}
+{#if disabled}
+	{@const presetName = team
+		? TEAM_FORMAT_PRESETS.find((preset) => preset.id === activeTeamPreset)?.label
+		: activePreset
+			? COPY[activePreset].name
+			: null}
+	<p class="presets">
+		<strong>{presetName ?? t('checks_custom')}</strong>
+		<span class="hint">· {t('format_presets_locked')}</span>
+	</p>
+{:else}
+	<div class="presets" role="region" aria-labelledby="format-presets-heading">
+		<div class="presets-head">
+			<h3 id="format-presets-heading" class="subhead work-kicker">{t('format_presets_heading')}</h3>
+			{#if !team}
 				<button
 					type="button"
-					class="preset"
-					class:active
-					aria-pressed={active}
-					{disabled}
-					onclick={() =>
-						apply(
-							preset.rounds.map((r) => ({ ...r })),
-							preset.regulations
-						)}
+					class="link-button"
+					aria-expanded={expanded}
+					onclick={() => {
+						expanded = !expanded;
+						query = '';
+					}}>{t('ux_more')} {expanded ? '−' : '+'}</button
 				>
-					<strong>{preset.label}</strong>
-					<span
-						>{preset.rounds
-							.map((r) =>
-								r.kind === 'pools'
-									? `Pools (${r.hits})`
-									: r.kind === 'de'
-										? `DE (${r.hits})`
-										: 'Cut'
-							)
-							.join(' → ')}</span
+			{/if}
+		</div>
+		{#if team ? !activeTeamPreset : !activePreset}
+			<p class="hint">
+				<strong>{t('checks_custom')}</strong> · {list
+					.map((r) =>
+						r.kind === 'pools'
+							? t('pools_d46fbd')
+							: r.kind === 'de'
+								? t('direct_elimination_0df0c0')
+								: t('format_badge_cut')
+					)
+					.join(' → ')}
+			</p>
+		{/if}
+		{#if !team && expanded}<input
+				type="search"
+				aria-label={t('ux_search')}
+				placeholder={t('ux_search')}
+				bind:value={query}
+			/>{/if}
+		<div class="preset-grid">
+			{#if team}
+				{#each TEAM_FORMAT_PRESETS as preset (preset.id)}
+					{@const active = activeTeamPreset === preset.id}
+					<button
+						type="button"
+						class="preset"
+						class:active
+						aria-pressed={active}
+						onclick={() =>
+							apply(
+								preset.rounds.map((r) => ({ ...r })),
+								preset.regulations
+							)}
 					>
-				</button>
-			{/each}
-		{:else}
-			{#each visible as preset (preset.id)}
-				{@const copy = COPY[preset.id]}
-				{@const active = activePreset === preset.id}
-				<button
-					type="button"
-					class="preset"
-					class:active
-					aria-pressed={active}
-					{disabled}
-					onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
-				>
-					<strong>{copy.name}</strong>
-					<span>{copy.flow}</span>
-				</button>
-			{/each}
-		{/if}
-	</div>
-	{#if !team && expanded && !query.trim() && otherNationalPresets.length}
-		<details
-			class="more-presets"
-			open={presetsOpen ?? activeInOther}
-			ontoggle={(event) => (presetsOpen = event.currentTarget.open)}
-		>
-			<summary>{t('format_presets_more')}</summary>
-			<div class="preset-grid">
-				{#each otherNationalPresets as preset (preset.id)}
+						<strong>{preset.label}</strong>
+						<span
+							>{preset.rounds
+								.map((r) =>
+									r.kind === 'pools'
+										? `Pools (${r.hits})`
+										: r.kind === 'de'
+											? `DE (${r.hits})`
+											: 'Cut'
+								)
+								.join(' → ')}</span
+						>
+					</button>
+				{/each}
+			{:else}
+				{#each visible as preset (preset.id)}
 					{@const copy = COPY[preset.id]}
 					{@const active = activePreset === preset.id}
 					<button
@@ -205,17 +189,41 @@
 						class="preset"
 						class:active
 						aria-pressed={active}
-						{disabled}
 						onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
 					>
 						<strong>{copy.name}</strong>
 						<span>{copy.flow}</span>
 					</button>
 				{/each}
-			</div>
-		</details>
-	{/if}
-</div>
+			{/if}
+		</div>
+		{#if !team && expanded && !query.trim() && otherNationalPresets.length}
+			<details
+				class="more-presets"
+				open={presetsOpen ?? activeInOther}
+				ontoggle={(event) => (presetsOpen = event.currentTarget.open)}
+			>
+				<summary>{t('format_presets_more')}</summary>
+				<div class="preset-grid">
+					{#each otherNationalPresets as preset (preset.id)}
+						{@const copy = COPY[preset.id]}
+						{@const active = activePreset === preset.id}
+						<button
+							type="button"
+							class="preset"
+							class:active
+							aria-pressed={active}
+							onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
+						>
+							<strong>{copy.name}</strong>
+							<span>{copy.flow}</span>
+						</button>
+					{/each}
+				</div>
+			</details>
+		{/if}
+	</div>
+{/if}
 
 <style>
 	.presets {
@@ -266,17 +274,13 @@
 			border-color 0.12s ease,
 			background-color 0.12s ease;
 	}
-	.preset:hover:not(:disabled) {
+	.preset:hover {
 		border-color: var(--ink-soft);
 		background: var(--paper);
 	}
 	.preset.active {
 		border-color: var(--accent);
 		background: var(--accent-soft);
-	}
-	.preset:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
 	}
 	.preset strong {
 		font-size: var(--text-sm);

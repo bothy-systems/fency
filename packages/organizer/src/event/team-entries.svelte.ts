@@ -154,6 +154,7 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 				...(editing?.hidden ? { hidden: true } : {})
 			})
 		]);
+		for (const id of Object.keys(expanded)) expanded[id] = false;
 		expanded[targetId] = true;
 		editingTeam = null;
 		return targetId;

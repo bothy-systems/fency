@@ -143,48 +143,20 @@
 		{/if}
 
 		{#if ctrl.hostingHere && ctrl.status}
-			<div class="live-bar">
-				<div class="live-origin">
-					{#if ctrl.origin}
-						<strong>{t('local_server_running_on', { value1: ctrl.origin })}</strong>
-						{#if ctrl.status.mdnsHost}
-							<small
-								>{t('local_server_mdns_alias', {
-									value1: `http://${ctrl.status.mdnsHost}:${ctrl.status.port}`
-								})}</small
-							>
-						{/if}
-					{:else}
-						<span class="warn">{t('local_server_no_network')}</span>
+			<div class="live-origin">
+				{#if ctrl.origin}
+					<strong>{t('local_server_running_on', { value1: ctrl.origin })}</strong>
+					{#if ctrl.status.mdnsHost}
+						<small
+							>{t('local_server_mdns_alias', {
+								value1: `http://${ctrl.status.mdnsHost}:${ctrl.status.port}`
+							})}</small
+						>
 					{/if}
-				</div>
-				{#if ctrl.uplink && organizer.account()}
-					<span
-						class="uplink {ctrl.uplink.status === 'offline' || ctrl.uplink.status === 'auth_expired'
-							? ctrl.uplink.status
-							: ctrl.uplink.syncing
-								? 'syncing'
-								: ctrl.uplink.status}"
-					>
-						{#if ctrl.uplink.status === 'auth_expired'}
-							{t('local_server_uplink_auth_expired', { value1: ctrl.uplink.pending })}
-						{:else if ctrl.uplink.status === 'offline'}
-							{#if ctrl.uplink.pending > 0}
-								{t('local_server_uplink_offline', { value1: ctrl.uplink.pending })}
-							{:else}
-								{t('local_server_uplink_offline_zero')}
-							{/if}
-						{:else if ctrl.uplink.syncing}
-							{t('local_server_uplink_syncing')}
-						{:else if ctrl.uplink.status === 'online'}
-							{t('local_server_uplink_online')}
-						{:else}
-							{t('local_server_uplink_offline_zero')}
-						{/if}
-					</span>
+				{:else}
+					<span class="warn">{t('local_server_no_network')}</span>
 				{/if}
 			</div>
-
 			<SegmentedTabs items={ctrl.roleTabs} bind:value={ctrl.tab} label={t('local_server_title')} />
 
 			<div class="join-box">
@@ -262,17 +234,6 @@
 					{t('venue_joined') + ' · ' + t('venue_recent', { value1: active, value2: peers.length })}
 				</summary>
 				<div class="devices-body">
-					<div class="devices-head">
-						<span class="devices-label">{t('venue_joined')}</span>
-						<button
-							type="button"
-							class="link-button"
-							disabled={ctrl.busy}
-							onclick={() => change('rotate')}
-						>
-							{t('local_server_rotate_codes')}
-						</button>
-					</div>
 					{#if peers.length}
 						<ul>
 							{#each peers as peer (peer.peerId)}
@@ -304,8 +265,19 @@
 					{:else}
 						<p class="hint">{t('local_server_devices_none')}</p>
 					{/if}
-					<p class="tip">{t('local_server_router_tip')}</p>
+					<button
+						type="button"
+						class="link-button"
+						disabled={ctrl.busy}
+						onclick={() => change('rotate')}
+					>
+						{t('local_server_rotate_codes')}
+					</button>
 				</div>
+			</details>
+			<details class="devices">
+				<summary>{t('local_server_help')}</summary>
+				<div class="devices-body"><p class="tip">{t('local_server_router_tip')}</p></div>
 			</details>
 		{/if}
 	</section>
@@ -341,19 +313,8 @@
 	.head-text .hint {
 		margin: 0.15rem 0 0;
 	}
-	.live-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-1) var(--space-3);
-		padding: 0.55rem var(--space-2);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
-		border: 1px solid var(--rule);
-		font-size: var(--text-sm);
-	}
 	.live-origin {
+		font-size: var(--text-sm);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
@@ -361,15 +322,6 @@
 	}
 	.live-origin small {
 		color: var(--ink-soft);
-	}
-	.uplink {
-		font-weight: 600;
-	}
-	.uplink.online {
-		color: var(--good);
-	}
-	.uplink.offline {
-		color: var(--sun-ink);
 	}
 	.join-box {
 		display: grid;
@@ -450,19 +402,8 @@
 		gap: var(--space-2);
 		margin-top: var(--space-2);
 	}
-	.devices-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.devices-label {
-		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		font-weight: 700;
-		color: var(--ink-soft);
+	.devices-body > button {
+		justify-self: start;
 	}
 	.tip {
 		margin: 0;

@@ -2,10 +2,17 @@
 	import type { Snippet } from 'svelte';
 	let {
 		label,
+		ariaLabel,
 		compact = false,
 		children,
 		align = 'start'
-	}: { label: string; compact?: boolean; children: Snippet; align?: 'start' | 'end' } = $props();
+	}: {
+		label: string;
+		ariaLabel?: string;
+		compact?: boolean;
+		children: Snippet;
+		align?: 'start' | 'end';
+	} = $props();
 	let root: HTMLDetailsElement;
 	let trigger: HTMLElement;
 	let list: HTMLDivElement;
@@ -85,7 +92,7 @@
 		}}
 		onclick={toggle}
 		class:compact
-		aria-label={compact ? label : undefined}
+		aria-label={ariaLabel ?? (compact ? label : undefined)}
 		title={compact ? label : undefined}>{compact ? '···' : label}</summary
 	>
 	<div bind:this={list}>{@render children()}</div>

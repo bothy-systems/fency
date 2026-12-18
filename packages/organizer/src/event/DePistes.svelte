@@ -44,6 +44,7 @@
 		onwrites: (writes: [string, unknown][], silent?: boolean) => unknown;
 	} = $props();
 
+	let pisteField = $state<HTMLInputElement>();
 	const review = $derived(open ? crewReview(table, workingRefs, videoFrom) : []);
 	const ctrl = createDePistesController({
 		log: () => log,
@@ -92,7 +93,7 @@
 				<input
 					id="de-pods-pistes-{table.id}"
 					value={ctrl.pistesText}
-					placeholder="1-8"
+					bind:this={pisteField}
 					oninput={(e) => (ctrl.pistesDraft = e.currentTarget.value)}
 				/>
 				{#if ctrl.options.length}
@@ -145,11 +146,11 @@
 					<div class="pod-row">
 						<div class="pod-info">
 							<strong>{label}</strong>
-							{#if row.pod.topSeed}
-								<span class="pod-seed">#{row.pod.topSeed.seed} {row.pod.topSeed.name}</span>
-							{/if}
+							<span class="pod-seed"
+								>{#if row.pod.topSeed}#{row.pod.topSeed.seed} {row.pod.topSeed.name}{/if}</span
+							>
 							<span class="pod-left">
-								{t('de_pod_bouts_left', { value1: row.pod.bouts.length })}
+								{t('shell_remaining')} · {row.pod.bouts.length}
 							</span>
 						</div>
 						<div class="pod-inputs">
@@ -240,6 +241,7 @@
 			{event}
 			{table}
 			pistes={ctrl.parsedPistes.length ? ctrl.parsedPistes : venuePistes}
+			onaddpistes={() => pisteField?.focus()}
 			refs={workingRefs}
 			candidateIds={ctrl.selectedRefs.length
 				? new Set(ctrl.selectedRefs.map((ref) => ref.id))
@@ -307,44 +309,34 @@
 		font-size: var(--text-sm);
 		margin-block: var(--space-2);
 	}
-	:is(
-		.pistes-row .inline,
-		.depth-pills,
-		.autopilot-fields,
-		.pods-actions,
-		.pods-head,
-		.pod-row,
-		.pod-inputs
-	) {
+	:is(.pistes-row .inline, .depth-pills, .autopilot-fields, .pods-actions, .pods-head) {
 		display: flex;
 		flex-wrap: wrap;
 	}
-	:is(.pod-row, .pod-inputs, .pods-actions) {
+	.pods-actions {
 		align-items: center;
 	}
 	:is(.label-text, .pod-info, .autopilot-fields label) {
 		font-size: var(--text-sm);
 	}
-	:is(.pods-head, .pod-row, .autopilot-fields, .pods-actions) {
+	:is(.pods-head, .autopilot-fields, .pods-actions) {
 		gap: var(--space-2);
 	}
-	:is(.pods-head, .pod-row) {
-		justify-content: space-between;
-	}
+
 	.pods-panel {
 		margin-bottom: var(--space-3);
 		display: grid;
 		gap: var(--space-3);
 	}
 	.pods-head {
+		justify-content: space-between;
 		align-items: flex-start;
 	}
 	.pods-head h3 {
 		margin: 0;
 	}
 	.pistes-row .inline,
-	.depth-pills,
-	.pod-grid {
+	.depth-pills {
 		gap: var(--space-1);
 	}
 	.pistes-row input {
@@ -382,46 +374,51 @@
 		color: inherit;
 	}
 	.pod-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+		container-type: inline-size;
+		border-top: 1px solid var(--rule);
 	}
 	.pod-row {
-		padding: 0.5rem 0.65rem;
-		background: var(--paper);
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) 5rem minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-2);
+		padding-block: var(--space-2);
+		border-bottom: 1px solid var(--rule);
 	}
-	.pod-info,
+	.pod-info {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1.5fr);
+		gap: var(--space-2);
+		align-items: baseline;
+		overflow-wrap: anywhere;
+		font-variant-numeric: tabular-nums;
+	}
+	.pod-left {
+		text-align: end;
+	}
+	.pod-inputs {
+		display: contents;
+	}
+	.pod-row :global(.ac-wrap),
+	.piste-input {
+		min-width: 0;
+		width: 100%;
+	}
+
+	@container (max-width: 46rem) {
+		.pod-row {
+			grid-template-columns: 5rem minmax(0, 1fr);
+		}
+		.pod-info {
+			grid-column: 1/-1;
+		}
+	}
 	.autopilot-fields label {
 		display: grid;
 		gap: 0.25rem;
 		min-width: 0;
 	}
-	.pod-info {
-		flex: 1 1 10rem;
-	}
-	.pod-seed,
-	.pod-left {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.pod-inputs {
-		gap: 0.35rem;
-		flex: 1 1 auto;
-		justify-content: flex-end;
-		min-width: 0;
-	}
-	.pod-inputs :global(.ac-wrap) {
-		width: auto;
-		max-width: 100%;
-		min-width: 0;
-		flex: 1 1 8rem;
-	}
-	.piste-input {
-		width: 4.75rem;
-		flex: none;
-	}
+
 	.autopilot-setup {
 		padding-top: var(--space-2);
 		border-top: 1px solid var(--rule);

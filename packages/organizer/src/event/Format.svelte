@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatDefaults, anyStageDrawn } from './entry-context.ts';
-	import { ConfirmChange } from '@fency/design/ui';
+	import { ActionMenu, ConfirmChange } from '@fency/design/ui';
 	import { canonicalJson } from '@fency/rules/backup';
 	// The event's format pipeline: quick presets at top, then a connected top-to-bottom list of
 	// stages where new pools, cuts, and qualifying DEs insert right at the slot you click, and
@@ -75,7 +75,6 @@
 	const totalPools = $derived(eventStages.filter((stage) => stage.kind === 'pools').length);
 	const totalDe = $derived(eventStages.filter((stage) => stage.kind === 'de').length);
 	const anyDrawn = $derived(anyStageDrawn(eventStages));
-	const anyDeDrawn = $derived(eventStages.some((stage) => stage.kind === 'de' && !!stage.table));
 	const lastRound = $derived(list.at(-1));
 	const endsCompleteDe = $derived(lastRound?.kind === 'de' && !lastRound.to);
 	const canAddPools = $derived(totalPools < POOL_ROUNDS && eventStages.length < MAX_STAGES);
@@ -84,11 +83,10 @@
 	const nameOf = (at: number): string => {
 		const round = list[at];
 		if (!round) return '';
-		if (round.kind === 'pools') return t('round_value1_pools_d4da71', { value1: poolsAt(at) });
+		if (round.kind === 'pools')
+			return t('round_value1_e7071d', { value1: poolsAt(at) }) + ' · ' + t('pools_d46fbd');
 		if (round.kind === 'cut') return t('the_cut_after_5ac200', { value1: poolsAt(at) });
-		return totalDe > 1
-			? t('de_round_name', { value1: deAt(at) })
-			: t('the_direct_elimination_466d81');
+		return totalDe > 1 ? t('de_round_name', { value1: deAt(at) }) : t('direct_elimination_0df0c0');
 	};
 
 	/**
@@ -108,6 +106,38 @@
 	/** The nearest playable round before `at`. */
 	const precedingPlayable = (at: number) => list.slice(0, at).findLast((one) => one.kind !== 'cut');
 </script>
+
+{#snippet insertStage(at: number, cut: boolean)}
+	{@const name = nameOf(Math.max(0, at - 1))}
+	<ActionMenu
+		label={t('format_add_stage')}
+		ariaLabel={t(at === 0 ? 'format_stage_before' : 'format_stage_after', { value1: name })}
+	>
+		{#if canAddPools}
+			<button
+				type="button"
+				aria-label={t(at === 0 ? 'format_insert_pools_before' : 'format_insert_pools_after', {
+					value1: name
+				})}
+				onclick={() => reshape(insertRoundAt(list, at, 'pools'))}>{t('pools_d46fbd')}</button
+			>
+		{/if}
+		{#if cut}
+			<button
+				type="button"
+				aria-label={t('add_a_cut_c8a1bb', { value1: poolsAt(at - 1) })}
+				onclick={() => reshape(insertRoundAt(list, at, 'cut'))}>{t('add_a_cut_c5e21c')}</button
+			>
+		{/if}
+		<button
+			type="button"
+			aria-label={t(at === 0 ? 'format_insert_de_before' : 'format_insert_de_after', {
+				value1: name
+			})}
+			onclick={() => reshape(insertRoundAt(list, at, 'de'))}>{t('format_insert_de')}</button
+		>
+	</ActionMenu>
+{/snippet}
 
 <h2 class="tab-heading" id="format">{t('format_2f3436')}</h2>
 
@@ -133,10 +163,10 @@
 	{#if list.length && !settled(0) && canAddStage}
 		{#if team}
 			{#if totalPools === 0}
-				<div class="slot slot-top">
+				<div class="slot-top">
 					<button
 						type="button"
-						class="slot-button"
+						class="link-button"
 						onclick={() => reshape([{ kind: 'pools', hits: 45 }, ...list])}
 					>
 						{t('team_add_seeding_pools')}
@@ -144,26 +174,7 @@
 				</div>
 			{/if}
 		{:else}
-			<div class="slot slot-top">
-				{#if canAddPools}
-					<button
-						type="button"
-						class="slot-button"
-						aria-label={t('format_insert_pools_before', { value1: nameOf(0) })}
-						onclick={() => reshape(insertRoundAt(list, 0, 'pools'))}
-					>
-						{t('format_insert_pools')}
-					</button>
-				{/if}
-				<button
-					type="button"
-					class="slot-button"
-					aria-label={t('format_insert_de_before', { value1: nameOf(0) })}
-					onclick={() => reshape(insertRoundAt(list, 0, 'de'))}
-				>
-					{t('format_insert_de')}
-				</button>
-			</div>
+			<div class="slot-top">{@render insertStage(0, false)}</div>
 		{/if}
 	{/if}
 
@@ -305,40 +316,18 @@
 				</FormatStage>
 
 				{#if next}
-					<div class="connector" class:tight={!showInlineSlot || (team && !canCutHere)}>
-						{#if showInlineSlot && (team ? canCutHere : canAddStage || canCutHere)}
-							<div class="slot">
-								{#if !team && canAddPools}
-									<button
-										type="button"
-										class="slot-button"
-										aria-label={t('format_insert_pools_after', { value1: name })}
-										onclick={() => reshape(insertRoundAt(list, at + 1, 'pools'))}
-									>
-										{t('format_insert_pools')}
-									</button>
-								{/if}
-								{#if canCutHere}
-									<button
-										type="button"
-										class="slot-button"
-										aria-label={t('add_a_cut_c8a1bb', { value1: poolsAt(at) })}
-										onclick={() => reshape(insertRoundAt(list, at + 1, 'cut'))}
-									>
-										+ {t('add_a_cut_c5e21c')}
-									</button>
-								{/if}
-								{#if !team && canAddStage}
-									<button
-										type="button"
-										class="slot-button"
-										aria-label={t('format_insert_de_after', { value1: name })}
-										onclick={() => reshape(insertRoundAt(list, at + 1, 'de'))}
-									>
-										{t('format_insert_de')}
-									</button>
-								{/if}
-							</div>
+					{@const insert = showInlineSlot && !team && canAddStage}
+					<div class="connector" class:tight={!insert && !canCutHere}>
+						{#if insert}
+							{@render insertStage(at + 1, canCutHere)}
+						{:else if canCutHere}
+							<button
+								type="button"
+								class="link-button"
+								aria-label={t('add_a_cut_c8a1bb', { value1: poolsAt(at) })}
+								onclick={() => reshape(insertRoundAt(list, at + 1, 'cut'))}
+								>{t('add_a_cut_c5e21c')}</button
+							>
 						{/if}
 					</div>
 				{/if}
@@ -368,12 +357,6 @@
 		</div>
 	{/if}
 </div>
-
-{#if anyDrawn}
-	<p class="hint">
-		{anyDeDrawn ? t('to_change_the_931b93') : t('to_change_a_badc97')}
-	</p>
-{/if}
 
 <style>
 	label {
@@ -406,59 +389,16 @@
 		min-width: 0;
 	}
 	.connector {
-		position: relative;
 		display: flex;
-		justify-content: center;
-		align-items: center;
-		padding-block: 0.45rem;
-	}
-	.connector::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: 1.55rem;
-		width: 2px;
-		background: var(--rule);
+		padding: var(--space-1) 0;
 	}
 	.connector.tight {
-		min-height: 0.85rem;
-		padding-block: 0;
-	}
-	.slot {
-		position: relative;
-		z-index: 1;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.4rem;
-		width: 100%;
-		padding-inline-start: 2.6rem;
+		padding: 0;
+		min-height: var(--space-2);
 	}
 	.slot-top {
-		padding-inline-start: 0;
+		display: flex;
 		margin-bottom: var(--space-1);
-	}
-	.slot-button {
-		padding: 0.25rem 0.65rem;
-		border: 1px dashed var(--control-border);
-		border-radius: var(--radius-xs);
-		background: var(--card);
-		color: var(--ink-soft);
-		font: inherit;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		cursor: pointer;
-		transition:
-			border-color 0.12s ease,
-			color 0.12s ease,
-			background-color 0.12s ease;
-	}
-	.slot-button:hover {
-		border-style: solid;
-		border-color: var(--accent);
-		color: var(--accent);
-		background: var(--accent-soft);
 	}
 	.append-bar {
 		display: flex;

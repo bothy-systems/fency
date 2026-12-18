@@ -23,7 +23,9 @@
 		{#if ctrl.lan?.mode === 'host' && ctrl.uplink}
 			{#if ctrl.uplink.status === 'auth_expired'}
 				<button type="button" class="pill bad" onclick={() => organizer.signIn?.()}>
-					<span class="dot"></span>{t('sync_auth_expired')}
+					<span class="dot"></span>{t('local_server_uplink_auth_expired', {
+						value1: ctrl.uplink.pending
+					})}
 				</button>
 			{:else if ctrl.uplink.status === 'offline'}
 				<span class="pill warn">

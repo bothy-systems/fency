@@ -56,7 +56,6 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 	);
 	const joinedClient = $derived(organizer.lan?.()?.mode === 'client');
 	const origin = $derived(status ? primaryLocalServerOrigin(status) : null);
-	const uplink = $derived(organizer.uplink?.() ?? null);
 
 	const dtCode = $derived(status?.joinCodes?.organizer ?? '');
 	const deskCode = $derived(status?.joinCodes?.desk ?? '');
@@ -280,9 +279,7 @@ export function createLocalServerController(getInput: () => LocalServerInput, or
 		get origin() {
 			return origin;
 		},
-		get uplink() {
-			return uplink;
-		},
+
 		get activeCode() {
 			return activeCode;
 		},

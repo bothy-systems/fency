@@ -3,7 +3,9 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { useOrganizer } from '../organizer.ts';
+	import { useDeskStatus } from '../controllers/status-bar.svelte.ts';
 	const organizer = useOrganizer();
+	const desk = useDeskStatus();
 
 	let {
 		undo,
@@ -43,9 +45,9 @@
 
 	const signedIn = $derived(!!organizer.account());
 	const hostingThis = $derived(
-		organizer.lan?.()?.mode === 'host' && organizer.lan?.()?.competitionId === competitionId
+		desk.lan?.mode === 'host' && desk.lan?.competitionId === competitionId
 	);
-	const hostUplink = $derived(hostingThis ? (organizer.uplink?.() ?? null) : null);
+	const hostUplink = $derived(hostingThis ? desk.uplink : null);
 	const shownConnected = $derived(
 		hostingThis && signedIn ? hostUplink?.status === 'online' : connected
 	);
@@ -63,6 +65,18 @@
 	);
 	// Keep routine saves out of the layout. Connection and unsaved-work warnings stay visible.
 	const warning = $derived(signedIn && (!shownConnected || shownAuthExpired || unsent > 0));
+	// The desktop shell owns network notices. Keep event-specific failures and waiting counts.
+	const coveredByShell = $derived(
+		organizer.desktop.available &&
+			!unsent &&
+			(hostUplink
+				? hostUplink.status === 'auth_expired' ||
+					(hostUplink.status === 'offline' &&
+						!shownAuthExpired &&
+						shownWaiting <= hostUplink.pending)
+				: !desk.lan && !desk.online && !shownAuthExpired && !shownWaiting)
+	);
+	const eventWarning = $derived(warning && !coveredByShell);
 	const routine = $derived(ready && !unsaved && !warning && !editingChecks);
 	const pending = $derived(shownSaving || (signedIn && shownWaiting > 0));
 	let tabs: HTMLElement;
@@ -105,8 +119,8 @@
 				{pending ? t('saving_23e392') : t('saved_on_this_441d9b')}
 			</span>
 		{/if}
-	{:else}
-		<p class="status" class:unsent={unsaved || warning}>
+	{:else if !ready || unsaved || editingChecks || eventWarning}
+		<p class="status" class:unsent={unsaved || eventWarning}>
 			<span role="status">
 				{#if unsaved}
 					<strong>{t('this_laptop_couldnt_3f25c8')}</strong>
@@ -119,11 +133,11 @@
 					{/if}
 				{:else if !ready}
 					{t('opening_this_laptops_bc820f')}
-				{:else if signedIn && shownAuthExpired}
+				{:else if eventWarning && shownAuthExpired}
 					<strong>{t('sync_auth_expired')}</strong>
 				{:else if signedIn && unsent && shownConnected}
 					<strong>{t('changes_not_accepted')}</strong>
-				{:else if signedIn && !shownConnected}
+				{:else if eventWarning && !shownConnected}
 					<strong>{t('no_connection_82de3a')}</strong>
 					{t('saved_on_this_d0d2b7', {
 						value1: shownWaiting ? t('value1_to_send_b7e26a', { value1: shownWaiting }) : ''

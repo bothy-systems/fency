@@ -141,6 +141,7 @@
 			}
 		}
 		void set(writes);
+		openState = false;
 		notice = t('team_import_done', { value1: plan.newTeams.length, value2: totalNewMembers });
 		clearDraft();
 	}
@@ -158,13 +159,13 @@
 	{#if mode === 'file'}
 		<FileDropzone
 			accept=".xlsx,.xml,.csv,.tsv,.txt,text/xml,application/xml,text/csv,text/plain"
-			fileName={file.text ? file.name : ''}
+			fileName={file.name}
 			regionLabel={t('team_import_heading')}
 			inputLabel={t('import_drop_cta')}
 			buttonLabel={t('import_drop_cta')}
 			orLabel={t('import_drop_or')}
 			hint={t('team_import_formats')}
-			clearLabel={t('card_cancel')}
+			clearLabel={t('team_clear_file')}
 			onfile={readFile}
 			onclear={clearDraft}
 		/>
@@ -251,7 +252,7 @@
 				{:else}
 					<p class="hint">{t('team_import_none')}</p>
 				{/if}
-				{#if mode !== 'event'}
+				{#if mode === 'paste'}
 					<button type="button" class="link-button" onclick={clearDraft}>{t('card_cancel')}</button>
 				{/if}
 			</div>
@@ -259,7 +260,11 @@
 	{/if}
 {/snippet}
 
-<section class="work-section work-rule team-import" aria-labelledby="team-import-heading">
+<section
+	class="work-section team-import"
+	class:work-rule={!teamList.length}
+	aria-labelledby="team-import-heading"
+>
 	{#if !teamList.length}
 		<h3 id="team-import-heading">{t('team_import_heading')}</h3>
 		{@render body()}

@@ -95,6 +95,7 @@
 	});
 	const organizer = useOrganizer();
 	const competitionId = $derived(data.competition.id);
+	const pistesHref = $derived(pagePath('/competitions/' + competitionId) + '#pistes');
 	const visibilityUrl = $derived(
 		pagePath('/competitions/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
 	);
@@ -502,6 +503,7 @@
 					savedPoolScores={ctrl.savedPoolScores}
 					discard={(r) => ctrl.discardPools(r)}
 					draw={ctrl.draw}
+					{pistesHref}
 					capacity={data.competition.pistes?.length ?? 0}
 					waveMinutes={(size) => defaultPoolWaveMinutes(size, data.event.weapon, data.event.format)}
 					pistesPerPool={ctrl.poolPistes(stage)}
@@ -526,6 +528,7 @@
 					{#snippet schedule()}
 						{#if stage.drawn}
 							<PoolSchedule
+								{pistesHref}
 								bind:startTime={starts[stage.ordinal]}
 								{data}
 								drawn={stage.drawn}

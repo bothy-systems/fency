@@ -23,6 +23,7 @@
 		event,
 		table,
 		pistes,
+		onaddpistes,
 		refs,
 		candidateIds,
 		restMinutes,
@@ -35,6 +36,7 @@
 		event: string;
 		table: DrawnTableau;
 		pistes: string[];
+		onaddpistes: () => void;
 		refs: EventRef[];
 		candidateIds?: ReadonlySet<string>;
 		restMinutes: number;
@@ -156,24 +158,30 @@
 <details class="schedule-setup">
 	<summary>{t('de_schedule_heading')}</summary>
 	<div class="schedule-fields aligned-fields dense">
-		<label>
-			<span>{t('de_schedule_start_label')}</span>
-			<input class="clock" type="time" bind:value={scheduleStart} />
-		</label>
-		<label>
-			<span>{t('de_schedule_bout_minutes')}</span>
-			<input
-				class="minutes"
-				type="number"
-				min="5"
-				max="150"
-				value={scheduleBoutMinutes}
-				oninput={(e) => {
-					const n = Number(e.currentTarget.value);
-					boutMinutesDraft = Number.isFinite(n) && n >= 5 ? n : null;
-				}}
-			/>
-		</label>
+		{#if pistes.length}
+			<label>
+				<span>{t('de_schedule_start_label')}</span>
+				<input class="clock" type="time" bind:value={scheduleStart} />
+			</label>
+			<label>
+				<span>{t('de_schedule_bout_minutes')}</span>
+				<input
+					class="minutes"
+					type="number"
+					min="5"
+					max="150"
+					value={scheduleBoutMinutes}
+					oninput={(e) => {
+						const n = Number(e.currentTarget.value);
+						boutMinutesDraft = Number.isFinite(n) && n >= 5 ? n : null;
+					}}
+				/>
+			</label>
+		{:else}
+			<button type="button" class="button quiet field-action" onclick={onaddpistes}
+				>{t('schedule_add_pistes')}</button
+			>
+		{/if}
 		<SchedulePreview
 			{labels}
 			{preview}
@@ -181,20 +189,17 @@
 			total={proposals.length}
 			showKeep={!!refs.length}
 		/>
-		{#if rest.length}<p role="alert" class="error">
-				{t('de_autopilot_rest_label')} · {rest.join(', ')}
-			</p>{/if}<button
-			type="button"
-			class="button quiet field-action"
-			disabled={!preview.changes.length || !!preview.collisions.length || !!rest.length}
-			onclick={scheduleAllBouts}
-		>
-			{t('de_schedule_apply')}
-		</button>
+		{#if pistes.length}{#if rest.length}<p role="alert" class="error">
+					{t('de_autopilot_rest_label')} · {rest.join(', ')}
+				</p>{/if}<button
+				type="button"
+				class="button quiet field-action"
+				disabled={!preview.changes.length || !!preview.collisions.length || !!rest.length}
+				onclick={scheduleAllBouts}
+			>
+				{t('de_schedule_apply')}
+			</button>{/if}
 	</div>
-	{#if !pistes.length}
-		<p class="hint">{t('de_schedule_no_pistes_hint')}</p>
-	{/if}
 	{#if refs.length}
 		<div class="ref-draw-row">
 			<button type="button" class="button quiet" onclick={() => drawRole()}>

@@ -14,6 +14,7 @@
 
 	let {
 		data,
+		pistesHref,
 		drawn,
 		round,
 		refs = [],
@@ -21,6 +22,7 @@
 		onwrites
 	}: {
 		data: EventData;
+		pistesHref: string;
 		drawn: DrawnPools;
 		round: number;
 		refs?: EventRef[];
@@ -30,6 +32,7 @@
 
 	const event = $derived(data.event.id);
 	const pistes = $derived(data.competition.pistes ?? []);
+	const enoughPistes = $derived(pistes.length >= (drawn.pools.some((p) => p.second) ? 2 : 1));
 	const weapon = $derived(data.event.weapon);
 	const format = $derived(data.event.format);
 	const eventDate = $derived(data.competition.starts);
@@ -45,7 +48,7 @@
 	const waveMinutes = $derived(
 		waveMinutesDraft ?? defaultPoolWaveMinutes(maxPoolSize || 6, weapon, format)
 	);
-	let flightsText = $state('');
+	let flightsDraft = $state<number>();
 	let statusMessage = $state('');
 
 	import SchedulePreview from './SchedulePreview.svelte';
@@ -54,12 +57,11 @@
 
 	let keep = $state(true);
 	const proposals = $derived.by(() => {
-		if (!startTime || !pistes.length || (pistes.length < 2 && drawn.pools.some((p) => p.second)))
-			return [];
-		const parsedFlights = flightsText.trim() ? Number(flightsText) : undefined;
+		if (!startTime || !enoughPistes) return [];
+
 		const flights =
-			parsedFlights && Number.isFinite(parsedFlights) && parsedFlights >= 1
-				? Math.floor(parsedFlights)
+			flightsDraft && Number.isFinite(flightsDraft) && flightsDraft >= 1
+				? Math.floor(flightsDraft)
 				: undefined;
 		return schedulePools(drawn, pistes, {
 			startTime,
@@ -153,47 +155,51 @@
 
 <div class="pool-schedule">
 	<div class="schedule-fields aligned-fields dense">
-		<label>
-			<span>{t('pool_schedule_start_label')}</span>
-			<input type="time" bind:value={startTime} />
-		</label>
-		<label>
-			<span>{t('pool_schedule_wave_minutes')}</span>
-			<input
-				type="number"
-				min="15"
-				max={Math.max(240, defaultPoolWaveMinutes(maxPoolSize, weapon, format))}
-				value={waveMinutes}
-				oninput={(e) => {
-					const n = Number(e.currentTarget.value);
-					waveMinutesDraft = Number.isFinite(n) && n >= 15 ? n : null;
-				}}
-			/>
-		</label>
-		<label>
-			<span>{t('pool_schedule_flights_label')}</span>
-			<input
-				type="number"
-				min="1"
-				max={Math.max(1, drawn.pools.length)}
-				placeholder={t('pool_schedule_flights_auto')}
-				bind:value={flightsText}
-			/>
-		</label>
+		{#if enoughPistes}
+			<label>
+				<span>{t('pool_schedule_start_label')}</span>
+				<input type="time" bind:value={startTime} />
+			</label>
+			<label>
+				<span>{t('pool_schedule_wave_minutes')}</span>
+				<input
+					type="number"
+					min="15"
+					max={Math.max(240, defaultPoolWaveMinutes(maxPoolSize, weapon, format))}
+					value={waveMinutes}
+					oninput={(e) => {
+						const n = Number(e.currentTarget.value);
+						waveMinutesDraft = Number.isFinite(n) && n >= 15 ? n : null;
+					}}
+				/>
+			</label>
+			<label>
+				<span>{t('pool_schedule_flights_label')}</span>
+				<input
+					type="number"
+					min="1"
+					max={Math.max(1, drawn.pools.length)}
+					placeholder={t('pool_schedule_flights_auto')}
+					bind:value={flightsDraft}
+				/>
+			</label>
+		{:else}
+			<a class="button quiet field-action" href={pistesHref}>{t('schedule_add_pistes')}</a>
+		{/if}
 		<SchedulePreview
 			showKeep={!!refs.length}
 			{labels}
 			{preview}
 			bind:keep
 			total={proposals.length}
-		/><button
-			type="button"
-			class="button quiet field-action"
-			disabled={!preview.changes.length || !!preview.collisions.length}
-			onclick={applySchedule}
-		>
-			{t('pool_schedule_apply')}
-		</button>
+		/>{#if enoughPistes}<button
+				type="button"
+				class="button quiet field-action"
+				disabled={!preview.changes.length || !!preview.collisions.length}
+				onclick={applySchedule}
+			>
+				{t('pool_schedule_apply')}
+			</button>{/if}
 		{#if refs.length}
 			<button type="button" class="button quiet field-action" onclick={drawRefs}>
 				{t('pool_ref_draw_apply')}
@@ -203,9 +209,6 @@
 			{t('pool_layout_report')}
 		</button>
 	</div>
-	{#if !pistes.length}
-		<p class="hint">{t('schedule_no_pistes_hint')}</p>
-	{/if}
 	{#if statusMessage}
 		<p class="hint" role="status">{statusMessage}</p>
 	{/if}

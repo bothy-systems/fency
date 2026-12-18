@@ -5,6 +5,7 @@
 	import { tick } from 'svelte';
 	import {
 		Badge,
+		SegmentedTabs,
 		Modal,
 		Notice,
 		PrintHeader,
@@ -106,7 +107,12 @@
 
 	let quickA = $state<number>();
 	let quickB = $state<number>();
-	let quickOpen = $state(false);
+	let mode = $state<'legs' | 'final'>('legs');
+	const finalOnly = $derived(mode === 'final' && !hasLegs);
+	const modes = $derived([
+		{ value: 'legs', label: t('team_open_leg_sheet', { value1: spec.legs }) },
+		{ value: 'final', label: t('team_quickfill_button') }
+	] as const);
 	let subMessage = $state('');
 	let medical = $state(false);
 
@@ -222,7 +228,7 @@
 		const winner: 0 | 1 = a > b ? 0 : 1;
 		if (hasLegs || a > maxScore || b > maxScore) return;
 		onsyncscore([a, b], winner);
-		quickOpen = false;
+
 		onclose();
 	}
 	let sheetEl: HTMLElement | undefined;
@@ -254,27 +260,49 @@
 	eyebrow={heading}
 	closeLabel={t('derive_close')}
 	maxWidth="74rem"
+	align="start"
 	zIndex={40}
 	{onclose}
 >
 	{#snippet titleContent()}
 		{pair[0].name}
-		<Badge tone="accent">{evaluation.score[0]} – {evaluation.score[1]}</Badge>
+		{#if !hasLegs}
+			·
+		{:else}<Badge tone="accent">{evaluation.score[0]} – {evaluation.score[1]}</Badge>{/if}
 		{pair[1].name}
 	{/snippet}
 
 	{#snippet headerExtra()}
 		{#if !hasLegs}
-			<button type="button" class="button quiet" onclick={() => (quickOpen = !quickOpen)}>
-				{t('team_quickfill_button')}
-			</button>
+			<SegmentedTabs items={modes} label={heading} bind:value={mode} />
 		{/if}
 		<button type="button" class="button quiet" onclick={printSheet}>
 			{t('team_print_sheet')}
 		</button>
 	{/snippet}
 
-	<div dir="ltr" class="sheet-print" bind:this={sheetEl}>
+	{#if finalOnly}
+		<form class="no-print" onsubmit={applyQuickFill}>
+			<div class="quick-inputs">
+				<label>
+					{pair[0].name}
+					<input type="number" min="0" max={maxScore} bind:value={quickA} required />
+				</label>
+				<label>
+					{pair[1].name}
+					<input type="number" min="0" max={maxScore} bind:value={quickB} required />
+				</label>
+				<div class="quick-actions">
+					<button
+						class="button"
+						disabled={quickA === undefined || quickB === undefined || quickA === quickB}
+						>{t('team_save_match_result')}</button
+					>
+				</div>
+			</div>
+		</form>
+	{/if}
+	<div dir="ltr" class="sheet-print" class:final-only={finalOnly} bind:this={sheetEl}>
 		<PrintHeader
 			eyebrow={eventTitle || heading}
 			title={`${pair[0].name} ${evaluation.score[0]} – ${evaluation.score[1]} ${pair[1].name}`}
@@ -326,29 +354,6 @@
 					...(subMessage ? [subMessage] : [])
 				].join(' · ')}
 			</Notice>
-		{/if}
-
-		{#if quickOpen && !hasLegs}
-			<form class="quick-box" onsubmit={applyQuickFill}>
-				<p class="hint">{t('team_quickfill_help')}</p>
-				<div class="quick-inputs">
-					<label>
-						{pair[0].name}
-						<input type="number" min="0" max={maxScore} bind:value={quickA} required />
-					</label>
-					<label>
-						{pair[1].name}
-						<input type="number" min="0" max={maxScore} bind:value={quickB} required />
-					</label>
-					<div class="quick-actions">
-						<button
-							class="button"
-							disabled={quickA === undefined || quickB === undefined || quickA === quickB}
-							>{t('team_save_match_result')}</button
-						>
-					</div>
-				</div>
-			</form>
 		{/if}
 
 		<section class="setup-bar no-print">
@@ -433,16 +438,10 @@
 		margin: 0;
 		padding-left: 1.1rem;
 	}
-	.quick-box {
-		padding: var(--space-2) var(--space-3);
-		margin-bottom: var(--space-2);
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		background: var(--card);
-	}
-	.quick-box .hint {
-		margin: 0;
-		max-width: none;
+	@media screen {
+		.final-only {
+			display: none;
+		}
 	}
 	.quick-inputs {
 		display: flex;
@@ -453,6 +452,9 @@
 	}
 	.quick-inputs label {
 		display: grid;
+		overflow-wrap: anywhere;
+		min-width: 0;
+		max-width: 100%;
 		gap: 0.2rem;
 		font-size: var(--text-sm);
 	}
@@ -508,7 +510,6 @@
 		padding-block: 0;
 	}
 	@media print {
-		.quick-box,
 		:global(.sheet-notice) {
 			display: none;
 		}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Venue tab content on Competition.svelte: one unified Venue & pistes card with an on-demand
 	// saved-venue switcher. Scoring machines live under Your Venues (/venues/[id]/machines).
+	import { onMount } from 'svelte';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, t } = useI18n();
 	import { writePistes } from '@fency/rules/pistes';
@@ -23,6 +24,12 @@
 	let changingVenue = $state(false);
 	let creating = $state(false);
 	let saving = $state(false);
+	onMount(() => {
+		if (window.location.hash !== '#pistes') return;
+		editingPistes = true;
+		if (!competition.venue.trim() && !venues.length) creating = true;
+	});
+
 	async function createVenue(event: SubmitEvent) {
 		if (saving) {
 			event.preventDefault();

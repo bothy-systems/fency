@@ -5,8 +5,9 @@
 	import { writePistes, type VenueScreen } from '@fency/rules/pistes';
 	import TestDisplay from './TestDisplay.svelte';
 	let testing = $state<VenueScreen | true>();
+	let chosenIp = $state({ cyrano: '', opp2: '' });
 	import type { Snippet } from 'svelte';
-	import { Badge, CopyButton, SegmentedTabs, Modal } from '@fency/design/ui';
+	import { CopyButton, SegmentedTabs, Modal } from '@fency/design/ui';
 	import { createMachinesController } from './controllers/machines.svelte.ts';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
@@ -43,6 +44,47 @@
 	$effect(() => ctrl.connectVenue());
 	$effect(() => ctrl.connectLocalServer());
 </script>
+
+{#snippet endpoint(port: number, host?: string)}
+	{@const address =
+		ctrl.addresses.find((a) => a.ip === chosenIp[ctrl.protocolTab]) ??
+		(!host ? ctrl.addresses[0] : undefined)}
+	{@const ip = address?.ip ?? host}
+	{#if ip}
+		{@const value = ip + ':' + port}
+		<div class="endpoint">
+			{#if (host && ctrl.addresses.length) || ctrl.addresses.length > 1}
+				<select
+					class="compact"
+					aria-label={host ? t('opp2_host') : t('machines_laptop_address')}
+					value={ip}
+					onchange={(event) => (chosenIp[ctrl.protocolTab] = event.currentTarget.value)}
+				>
+					{#if host}<option value={host}>{host}:{port}</option>{/if}
+					{#each ctrl.addresses as one (one.network + one.ip)}
+						<option value={one.ip}
+							>{one.ip}:{port} · {ctrl.by(one.kind)}{one.network ? ', ' + one.network : ''}</option
+						>
+					{/each}
+				</select>
+			{:else}
+				<code>{value}</code>
+				{#if address}<small
+						>{ctrl.by(address.kind)}{address.network ? ', ' + address.network : ''}</small
+					>{/if}
+			{/if}
+			{#key value}<CopyButton
+					{value}
+					compact
+					label={t('opp2_copy')}
+					copiedLabel={t('opp2_copied')}
+				/>{/key}
+		</div>
+	{/if}
+	{#if !ctrl.addresses.length}
+		<span class="warn" role="alert">{t('machines_setup_network')}</span>
+	{/if}
+{/snippet}
 
 <svelte:head>
 	<title>{t('scoring_machines')} · {ctrl.data?.competition.name ?? ''}</title>
@@ -249,7 +291,10 @@
 						aria-controls="setup-body"
 						onclick={ctrl.toggleSetup}
 					>
-						<span>{t('machines_connection_heading')}</span>
+						<span
+							>{t('machines_connection_heading')}{#if !ctrl.setupOpen && ctrl.needsReview}
+								· {t('ux_review')}{/if}</span
+						>
 						<span class="chevron" aria-hidden="true">{ctrl.setupOpen ? '▾' : '▸'}</span>
 					</button>
 				</h2>
@@ -257,65 +302,6 @@
 
 			{#if ctrl.setupOpen}
 				<div class="setup-body" id="setup-body">
-					{#if ctrl.app && (ctrl.status || ctrl.opp2Status)}
-						<div class="protocols">
-							{#if ctrl.status}
-								<Badge tone={ctrl.status.listening ? 'good' : 'bad'} size="xs">
-									{t('readiness_cyrano', { value1: ctrl.status.port })} · {ctrl.status.listening
-										? t('readiness_cyrano_ok')
-										: t('status_bar_machines_err')}
-								</Badge>
-							{/if}
-							{#if ctrl.opp2Status}
-								<Badge
-									tone={ctrl.opp2Status.state === 'listening' ||
-									ctrl.opp2Status.state === 'connected'
-										? 'good'
-										: ctrl.opp2Status.problem
-											? 'bad'
-											: ctrl.opp2Status.state === 'connecting'
-												? 'warn'
-												: 'neutral'}
-									size="xs"
-								>
-									{t('readiness_opp2')} · {ctrl.opp2Status.mode === 'broker' &&
-									ctrl.opp2Status.state === 'listening'
-										? t('readiness_opp2_broker', {
-												value1: ctrl.opp2Status.port,
-												value2: ctrl.opp2Status.clientCount
-											})
-										: ctrl.opp2Status.mode === 'client' && ctrl.opp2Status.state === 'connected'
-											? t('readiness_opp2_client', {
-													value1: ctrl.opp2Status.host,
-													value2: ctrl.opp2Status.port
-												})
-											: t('readiness_opp2_stopped')}
-								</Badge>
-							{/if}
-						</div>
-					{/if}
-					<div class="address-bar">
-						<span class="address-label">{t('machines_laptop_address')}</span>
-						{#if ctrl.addresses.length}
-							<ul class="address-chips">
-								{#each ctrl.addresses as one (one.network + one.ip)}
-									<li>
-										<code class="ip-code">{one.ip}</code>
-										<small>{ctrl.by(one.kind)}{one.network ? `, ${one.network}` : ''}</small>
-										<CopyButton
-											value={one.ip}
-											compact={true}
-											label={t('opp2_copy')}
-											copiedLabel={t('opp2_copied')}
-										/>
-									</li>
-								{/each}
-							</ul>
-						{:else}
-							<span class="warn" role="alert">{t('machines_setup_offline')}</span>
-						{/if}
-					</div>
-
 					<SegmentedTabs
 						items={ctrl.protocolTabs}
 						bind:value={ctrl.protocolTab}
@@ -323,18 +309,14 @@
 					/>
 
 					{#if ctrl.protocolTab === 'cyrano'}
-						<div class="protocol-pane">
-							<CyranoPanel
-								bridge={ctrl.bridge}
-								status={ctrl.status}
-								addresses={ctrl.addresses}
-								displayPistes={ctrl.displayPistes}
-							/>
-						</div>
+						<CyranoPanel
+							bridge={ctrl.bridge}
+							status={ctrl.status}
+							{endpoint}
+							displayPistes={ctrl.displayPistes}
+						/>
 					{:else}
-						<div class="protocol-pane">
-							<Opp2Panel bridge={ctrl.bridge} status={ctrl.opp2Status} />
-						</div>
+						<Opp2Panel bridge={ctrl.bridge} status={ctrl.opp2Status} {endpoint} />
 					{/if}
 				</div>
 			{/if}
@@ -373,8 +355,7 @@
 		color: var(--ink-soft);
 		max-width: 46rem;
 	}
-	.overview,
-	.protocols {
+	.overview {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
@@ -388,8 +369,6 @@
 	.empty-note {
 		margin: 0;
 		max-width: none;
-		padding: var(--space-3);
-		border: 1px dashed var(--rule);
 
 		color: var(--ink-soft);
 		font-size: var(--text-sm);
@@ -435,42 +414,19 @@
 		padding-top: var(--space-2);
 		border-top: 1px solid var(--rule);
 	}
-	.address-bar {
-		display: grid;
-		gap: 0.4rem;
-		padding: 0.6rem var(--space-2);
-		border: 1px solid var(--rule);
-
-		background: var(--surface);
+	.endpoint {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		flex-wrap: wrap;
 		font-size: var(--text-sm);
 	}
-	.address-label {
-		font-size: var(--text-xs);
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--ink-soft);
+	.endpoint select {
+		max-width: 100%;
 	}
-	.address-chips {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem var(--space-3);
-	}
-	.address-chips li {
-		display: inline-flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.ip-code {
+	.endpoint code {
 		font-family: var(--font-mono);
 		font-weight: 700;
-	}
-	.protocol-pane {
-		padding-top: 0.25rem;
 	}
 	.pair {
 		max-width: 15rem;

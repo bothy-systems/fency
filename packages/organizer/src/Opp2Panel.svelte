@@ -1,7 +1,8 @@
 <script lang="ts">
 	// OpenPiste (OPP2 / MQTT) tab content inside Machines.svelte's unified Connection & setup card.
-	// Defaults to the zero-config built-in MQTT broker (openpiste.local:1883); custom port and
-	// external broker settings are tucked behind a single disclosure unless external mode is active.
+	// Defaults to the zero-config built-in MQTT broker (openpiste.local:1883); the external
+	// broker settings stay tucked away until external mode is active.
+	import type { Snippet } from 'svelte';
 	import { CopyButton, SegmentedTabs } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
@@ -18,10 +19,12 @@
 
 	let {
 		bridge,
+		endpoint,
 		status
 	}: {
 		bridge: MachinesBridge | null;
 		status: Opp2Status | undefined;
+		endpoint: Snippet<[number, string]>;
 	} = $props();
 
 	const saved = loadOpp2Settings();
@@ -148,31 +151,26 @@
 </script>
 
 <div class="opp2">
+	<SegmentedTabs
+		variant="tabs"
+		items={modeTabs}
+		value={mode}
+		onchange={(next) => {
+			userPickedMode = true;
+			mode = next;
+		}}
+		label={t('opp2_title')}
+	/>
 	{#if mode === 'broker'}
-		<div class="status-row">
+		<form class="status-row" onsubmit={handleBrokerSubmit}>
 			<div class="status-info">
 				{#if brokerRunning && status}
-					{@const mdnsAddr = `${status.mdnsHost || DEFAULT_HOST}:${status.port}`}
 					<p class="opp2-state ok" role="status">
-						{t('opp2_broker_listening', { value1: status.port })} · {t('opp2_broker_clients', {
-							value1: status.clientCount
-						})}
+						{t('machines_listening_protocol', { protocol: 'MQTT' })}
+						{#if !connectedClients.length}
+							· {t('opp2_broker_clients', { value1: status.clientCount })}{/if}
 					</p>
-					<p class="hint">
-						{t('opp2_broker_setup', {
-							value1: status.mdnsHost || DEFAULT_HOST,
-							value2: status.port
-						})}
-					</p>
-					<div class="endpoint-row">
-						<code class="endpoint">{mdnsAddr}</code>
-						<CopyButton
-							value={mdnsAddr}
-							compact={true}
-							label={t('opp2_copy')}
-							copiedLabel={t('opp2_copied')}
-						/>
-					</div>
+					{@render endpoint(status.port, status.mdnsHost || DEFAULT_HOST)}
 				{:else if status?.mode === 'broker' && status.problem}
 					<p class="error">
 						<span role="alert">{status.problem}</span>
@@ -180,7 +178,7 @@
 							<button
 								type="button"
 								class="link-button"
-								disabled={busy}
+								disabled={busy || !bridge}
 								onclick={() => void connectExistingLocal(status.port)}
 							>
 								{t('opp2_broker_use_existing', {
@@ -194,16 +192,29 @@
 					<p class="opp2-state">{t('opp2_broker_stopped')}</p>
 				{/if}
 			</div>
-			<button
-				type="button"
-				class="button compact"
+			{#if !brokerRunning}
+				<div class="field port-field">
+					<label for="opp2-broker-port">{t('opp2_port')}</label>
+					<input
+						id="opp2-broker-port"
+						type="text"
+						inputmode="numeric"
+						pattern="[0-9]*"
+						bind:value={brokerPort}
+						oninput={() => (userEditedBrokerPort = true)}
+						placeholder={DEFAULT_PORT}
+					/>
+				</div>
+			{/if}<button
+				type="submit"
+				class="button"
+				class:compact={brokerRunning}
 				class:quiet={brokerRunning}
-				disabled={busy}
-				onclick={toggleBroker}
+				disabled={busy || !bridge}
 			>
 				{brokerRunning ? t('opp2_broker_stop') : t('opp2_broker_start')}
 			</button>
-		</div>
+		</form>
 
 		{#if brokerRunning && connectedClients.length}
 			<details class="devices-box">
@@ -231,103 +242,72 @@
 				</ul>
 			</details>
 		{/if}
-	{/if}
-
-	<details class="advanced" open={mode === 'client'}>
-		<summary>{t('opp2_advanced')}</summary>
-		<div class="advanced-body">
-			<SegmentedTabs
-				items={modeTabs}
-				value={mode}
-				onchange={(next) => {
-					userPickedMode = true;
-					mode = next;
-				}}
-				label={t('opp2_title')}
-			/>
-
-			{#if mode === 'broker'}
-				<form class="opp2-form" onsubmit={handleBrokerSubmit}>
-					<div class="field port-field">
-						<label for="opp2-broker-port">{t('opp2_port')}</label>
-						<input
-							id="opp2-broker-port"
-							type="text"
-							inputmode="numeric"
-							pattern="[0-9]*"
-							bind:value={brokerPort}
-							oninput={() => (userEditedBrokerPort = true)}
-							placeholder={DEFAULT_PORT}
-							disabled={brokerRunning}
-						/>
-					</div>
-					<div class="opp2-actions">
-						<button type="submit" class="button" class:quiet={brokerRunning} disabled={busy}>
-							{brokerRunning ? t('opp2_broker_stop') : t('opp2_broker_start')}
-						</button>
-					</div>
-				</form>
-			{:else}
-				{#if status?.mode === 'client' && status.state === 'connected'}
-					<p class="opp2-state ok" role="status">
-						{t('opp2_connected', { value1: status.host, value2: status.port })}
-					</p>
-				{:else if status?.mode === 'client' && status.state === 'connecting'}
-					<p class="opp2-state" role="status">
-						{t('opp2_connecting', { value1: status.host, value2: status.port })}
-						{#if status.problem}<small>({status.problem})</small>{/if}
-					</p>
-				{:else}
-					<p class="opp2-state">{t('opp2_disconnected')}</p>
-				{/if}
-				<form class="opp2-form" onsubmit={handleClientSubmit}>
-					<div class="field">
-						<label for="opp2-host">{t('opp2_host')}</label>
-						<input
-							id="opp2-host"
-							type="text"
-							bind:value={host}
-							oninput={() => (userEditedClient = true)}
-							placeholder={DEFAULT_HOST}
-							disabled={clientActive}
-						/>
-					</div>
-					<div class="field port-field">
-						<label for="opp2-port">{t('opp2_port')}</label>
-						<input
-							id="opp2-port"
-							type="text"
-							inputmode="numeric"
-							pattern="[0-9]*"
-							bind:value={clientPort}
-							oninput={() => (userEditedClient = true)}
-							placeholder={DEFAULT_PORT}
-							disabled={clientActive}
-						/>
-					</div>
-					<div class="field">
-						<label for="opp2-user">{t('opp2_username')}</label>
-						<input
-							id="opp2-user"
-							type="text"
-							bind:value={username}
-							oninput={() => (userEditedClient = true)}
-							disabled={clientActive}
-						/>
-					</div>
-					<div class="field">
-						<label for="opp2-pass">{t('opp2_password')}</label>
-						<input id="opp2-pass" type="password" bind:value={password} disabled={clientActive} />
-					</div>
-					<div class="opp2-actions">
-						<button type="submit" class="button" class:quiet={clientActive} disabled={busy}>
-							{clientActive ? t('opp2_disconnect') : t('opp2_connect')}
-						</button>
-					</div>
-				</form>
+	{:else}
+		{#if status?.mode === 'client' && status.state === 'connected'}
+			<div class="client-endpoint">
+				<p class="opp2-state ok" role="status">
+					{t('opp2_connected', { value1: status.host, value2: status.port })}
+				</p>
+				<CopyButton
+					value={status.host + ':' + status.port}
+					compact
+					label={t('opp2_copy')}
+					copiedLabel={t('opp2_copied')}
+				/>
+			</div>
+		{:else if status?.mode === 'client' && status.state === 'connecting'}
+			<p class="opp2-state" role="status">
+				{t('opp2_connecting', { value1: status.host, value2: status.port })}
+				{#if status.problem}<small>({status.problem})</small>{/if}
+			</p>
+		{:else}
+			<p class="opp2-state">{t('opp2_disconnected')}</p>
+		{/if}
+		<form class="opp2-form" onsubmit={handleClientSubmit}>
+			{#if !clientActive}
+				<div class="field">
+					<label for="opp2-host">{t('opp2_host')}</label>
+					<input
+						id="opp2-host"
+						type="text"
+						bind:value={host}
+						oninput={() => (userEditedClient = true)}
+						placeholder={DEFAULT_HOST}
+					/>
+				</div>
+				<div class="field port-field">
+					<label for="opp2-port">{t('opp2_port')}</label>
+					<input
+						id="opp2-port"
+						type="text"
+						inputmode="numeric"
+						pattern="[0-9]*"
+						bind:value={clientPort}
+						oninput={() => (userEditedClient = true)}
+						placeholder={DEFAULT_PORT}
+					/>
+				</div>
+				<div class="field">
+					<label for="opp2-user">{t('opp2_username')}</label>
+					<input
+						id="opp2-user"
+						type="text"
+						bind:value={username}
+						oninput={() => (userEditedClient = true)}
+					/>
+				</div>
+				<div class="field">
+					<label for="opp2-pass">{t('opp2_password')}</label>
+					<input id="opp2-pass" type="password" bind:value={password} />
+				</div>
 			{/if}
-		</div>
-	</details>
+			<div class="opp2-actions">
+				<button type="submit" class="button" class:quiet={clientActive} disabled={busy || !bridge}>
+					{clientActive ? t('opp2_disconnect') : t('opp2_connect')}
+				</button>
+			</div>
+		</form>
+	{/if}
 </div>
 
 <style>
@@ -338,8 +318,8 @@
 	.status-row {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
+		align-items: flex-end;
+		margin: 0;
 		gap: var(--space-2);
 	}
 	.status-info {
@@ -347,9 +327,6 @@
 		min-width: 0;
 		display: grid;
 		gap: 0.4rem;
-	}
-	.status-info .hint {
-		margin: 0;
 	}
 	.opp2-state {
 		margin: 0;
@@ -360,26 +337,7 @@
 		color: var(--good);
 		font-weight: 700;
 	}
-	.endpoint-row {
-		display: inline-flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.endpoint {
-		padding: 0.2rem 0.5rem;
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-xs);
-		background: var(--surface);
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
 	.devices-box {
-		padding: 0.55rem var(--space-2);
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
 		font-size: var(--text-sm);
 	}
 	.devices-box summary {
@@ -399,21 +357,7 @@
 		align-items: baseline;
 		gap: 0.4rem;
 	}
-	.advanced {
-		padding-top: var(--space-2);
-		border-top: 1px solid var(--rule);
-		font-size: var(--text-sm);
-	}
-	.advanced summary {
-		cursor: pointer;
-		font-weight: 600;
-		color: var(--ink-soft);
-	}
-	.advanced-body {
-		display: grid;
-		gap: var(--space-2);
-		margin-top: var(--space-2);
-	}
+	.client-endpoint,
 	.opp2-form {
 		display: flex;
 		flex-wrap: wrap;
@@ -425,7 +369,10 @@
 		min-width: 0;
 		margin: 0;
 	}
+	.status-row .port-field,
 	.opp2-form .port-field {
+		min-width: 0;
+		margin: 0;
 		flex: 0 1 7rem;
 	}
 	.opp2-actions {

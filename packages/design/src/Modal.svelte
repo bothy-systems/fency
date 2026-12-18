@@ -24,6 +24,7 @@
 		closeLabel,
 		showClose = true,
 		maxWidth = '54rem',
+		align = 'center',
 		zIndex = 50,
 		hideOnPrint = false,
 		fullBleed = false,
@@ -39,6 +40,8 @@
 		closeLabel: string;
 		showClose?: boolean;
 		maxWidth?: string;
+		/** Use start for mode switches where the content height can change significantly. */
+		align?: 'center' | 'start';
 		zIndex?: number;
 		hideOnPrint?: boolean;
 		/** Child provides its own visible title and close button. */
@@ -114,6 +117,7 @@
 	<div
 		bind:this={dialogEl}
 		class="panel modal-dialog"
+		class:anchored={align === 'start'}
 		style:max-width={fullBleed ? 'none' : maxWidth}
 		role="dialog"
 		aria-modal="true"
@@ -175,6 +179,12 @@
 		overflow-y: auto;
 		padding: var(--space-3);
 		background: var(--paper);
+	}
+	@media screen {
+		.modal-dialog.anchored {
+			align-self: start;
+			scrollbar-gutter: stable;
+		}
 	}
 	.modal-backdrop.fullBleed,
 	.fullBleed .modal-dialog {

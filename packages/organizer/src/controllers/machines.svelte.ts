@@ -107,12 +107,15 @@ export function createMachinesController(
 	);
 	const machineRows = $derived(monitor(snapshot, saved, screens, Math.max(now, Date.now())));
 	const tvs = $derived(tvContacts(localServer, activeCompId, Math.max(now, Date.now())));
+	const issues = $derived({
+		cyrano: status?.problem || status?.sendProblem,
+		opp2: opp2Status?.problem
+	});
+	const needsReview = $derived(Boolean(issues.cyrano || issues.opp2));
 	const setupOpen = $derived(
 		userToggledSetup !== null
 			? userToggledSetup
-			: machineRows.length === 0 ||
-					Boolean(status && !status.listening) ||
-					Boolean(opp2Status?.problem)
+			: machineRows.length === 0 || Boolean(status && !status.listening) || needsReview
 	);
 
 	const boardPistes = $derived(
@@ -224,7 +227,14 @@ export function createMachinesController(
 	};
 
 	return {
-		protocolTabs,
+		get protocolTabs() {
+			return protocolTabs.map((item) =>
+				issues[item.value] ? { ...item, label: item.label + ' · ' + t('ux_review') } : item
+			);
+		},
+		get needsReview() {
+			return needsReview;
+		},
 		ago,
 		by,
 		stateLabel,

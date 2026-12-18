@@ -66,13 +66,22 @@
 		target?.focus({ preventScroll: true });
 		target?.scrollIntoView({ block: 'center' });
 	}
-	async function editTeam(teamId: string) {
+	let adding = $state(false);
+	const formOpen = $derived(!ctrl.teamList.length || adding || !!ctrl.editing);
+	async function editTeam(teamId: string | null) {
+		adding = teamId === null;
 		ctrl.editingTeam = teamId;
 		await tick();
 		document.getElementById('team-name')?.focus();
 	}
 
-	function saveTeam(submitted: SubmitEvent) {
+	async function closeForm(teamId?: string) {
+		adding = false;
+		ctrl.editingTeam = null;
+		await tick();
+		document.getElementById(teamId ? 'roster-' + teamId : 'start-team')?.focus();
+	}
+	async function saveTeam(submitted: SubmitEvent) {
 		submitted.preventDefault();
 		const form = submitted.currentTarget as HTMLFormElement;
 		const saved = ctrl.saveTeamData({
@@ -83,7 +92,8 @@
 		});
 		if (!saved) return;
 		form.reset();
-		form.teamName.focus();
+		ctrl.finding = '';
+		await closeForm(saved);
 	}
 </script>
 
@@ -113,121 +123,101 @@
 				</select>
 			</label>
 		{/if}
-		{#if ctrl.checkable.some((one) => !one.present)}
-			<button type="button" class="button quiet" onclick={() => ctrl.setEveryonePresent(true)}>
+		{#if ctrl.checkable.length}
+			<button
+				type="button"
+				class="button quiet"
+				disabled={!ctrl.checkable.some((one) => !one.present)}
+				onclick={() => ctrl.setEveryonePresent(true)}
+			>
 				{t('everyone_is_here_d33f87')}
 			</button>
-		{/if}
-		{#if ctrl.checkable.some((one) => one.present)}
-			<button type="button" class="link-button" onclick={() => ctrl.setEveryonePresent(false)}>
+			<button
+				type="button"
+				class="link-button"
+				disabled={!ctrl.checkable.some((one) => one.present)}
+				onclick={() => ctrl.setEveryonePresent(false)}
+			>
 				{t('team_check_all_out')}
 			</button>
 		{/if}
-		{#if ctrl.teamList.length >= 2 && !drawnIn.size}
-			<button type="button" class="button quiet" onclick={ctrl.seedFromMembers}>
-				{t('team_seed_top3_button')}
-			</button>
-
-			{#if ctrl.individualSources.length > 0}
-				<div class="seed-event-group">
-					<select
-						aria-label={t('team_seed_from_event_placeholder')}
-						bind:value={ctrl.seedSourceEvent}
-					>
-						<option value="">{t('team_seed_from_event_placeholder')}</option>
-						{#each ctrl.individualSources as src (src.event.id)}
-							<option value={src.event.id}>{title(src.event)}</option>
-						{/each}
-					</select>
-					<button
-						type="button"
-						class="button quiet"
-						disabled={!ctrl.seedSourceEvent}
-						onclick={ctrl.seedFromIndividualEvent}
-					>
-						{t('team_seed_from_event_button')}
-					</button>
-					{#if ctrl.canFallback}<button
-							class="button quiet"
-							type="button"
-							onclick={() => ctrl.useFallback()}>{t('team_fallback')}</button
-						>{/if}
-				</div>
-			{/if}
-		{/if}
-		{#if ctrl.teamList.length > 0}
-			<button type="button" class="button quiet" onclick={() => (ctrl.accessOpen = true)}>
-				{t('team_captain_access_button')}
-			</button>
+		{#if !formOpen}
+			<button
+				type="button"
+				class="button quiet"
+				id="start-team"
+				data-add
+				onclick={() => editTeam(null)}>{t('team_add_heading')}</button
+			>
 		{/if}
 	</div>
 </div>
 
-<TeamImport
-	{event}
-	{events}
-	{log}
-	teamList={ctrl.teamList}
-	membersByTeam={ctrl.membersByTeam}
-	{set}
-	{id}
-/>
+{#if formOpen}
+	{#key ctrl.editing?.id}
+		<form
+			class="work-section work-rule add-team"
+			oninput={() => {
+				if (!ctrl.editing) adding = true;
+			}}
+			onsubmit={saveTeam}
+		>
+			<h3>{ctrl.editing ? t('team_edit_heading') : t('team_add_heading')}</h3>
+			<div class="team-fields aligned-fields dense">
+				<label class="field">
+					<span class="work-label">{t('team_name_label')}</span>
+					<input
+						id="team-name"
+						data-add={!ctrl.editing ? true : undefined}
+						name="teamName"
+						required
+						maxlength="80"
+						placeholder={t('team_name_placeholder')}
+						value={ctrl.editing?.name ?? ''}
+					/>
+				</label>
+				<div class="field">
+					<label id="team-club-label" for="team-club">{t('club_72e81f')}</label>
+					<Autocomplete
+						id="team-club"
+						name="club"
+						maxlength={100}
+						ariaLabelledby="team-club-label"
+						value={ctrl.editing?.club ?? ''}
+						options={ctrl.clubOptions}
+					/>
+				</div>
+				<div class="field short">
+					<label id="team-nation-label" for="team-nation">{t('nation_114113')}</label>
+					<Autocomplete
+						id="team-nation"
+						name="nation"
+						maxlength={3}
+						ariaLabelledby="team-nation-label"
+						value={ctrl.editing?.nation ?? ''}
+						options={ctrl.nationOptions}
+					/>
+				</div>
+				<label class="field short">
+					<span class="work-label">{t('ranking_2ef9d5')}</span>
+					<input name="rank" type="number" min="1" max="9999" value={ctrl.editing?.rank ?? ''} />
+				</label>
+				<div class="form-actions">
+					<button class="button field-action"
+						>{ctrl.editing ? t('save_the_change_d4566a') : t('team_add_button')}</button
+					>
+					{#if ctrl.teamList.length}
+						<button type="button" class="link-button" onclick={() => closeForm(ctrl.editing?.id)}>
+							{t('card_cancel')}
+						</button>
+					{/if}
+				</div>
+			</div>
+		</form>
+	{/key}
+{/if}
 
-<form class="work-section work-rule add-team" onsubmit={saveTeam}>
-	<h3>{ctrl.editing ? t('team_edit_heading') : t('team_add_heading')}</h3>
-	<div class="team-fields aligned-fields dense">
-		<label class="field">
-			<span class="work-label">{t('team_name_label')}</span>
-			<input
-				id="team-name"
-				data-add={!ctrl.editing ? true : undefined}
-				name="teamName"
-				required
-				maxlength="80"
-				placeholder={t('team_name_placeholder')}
-				value={ctrl.editing?.name ?? ''}
-			/>
-		</label>
-		<div class="field">
-			<label id="team-club-label" for="team-club">{t('club_72e81f')}</label>
-			<Autocomplete
-				id="team-club"
-				name="club"
-				maxlength={100}
-				ariaLabelledby="team-club-label"
-				value={ctrl.editing?.club ?? ''}
-				options={ctrl.clubOptions}
-			/>
-		</div>
-		<div class="field short">
-			<label id="team-nation-label" for="team-nation">{t('nation_114113')}</label>
-			<Autocomplete
-				id="team-nation"
-				name="nation"
-				maxlength={3}
-				ariaLabelledby="team-nation-label"
-				value={ctrl.editing?.nation ?? ''}
-				options={ctrl.nationOptions}
-			/>
-		</div>
-		<label class="field short">
-			<span class="work-label">{t('ranking_2ef9d5')}</span>
-			<input name="rank" type="number" min="1" max="9999" value={ctrl.editing?.rank ?? ''} />
-		</label>
-		<div class="form-actions">
-			<button class="button field-action"
-				>{ctrl.editing ? t('save_the_change_d4566a') : t('team_add_button')}</button
-			>
-			{#if ctrl.editing}
-				<button type="button" class="link-button" onclick={() => (ctrl.editingTeam = null)}>
-					{t('card_cancel')}
-				</button>
-			{/if}
-		</div>
-	</div>
-</form>
-
-{#if ctrl.teamList.length > 5}
+{#if ctrl.teamList.length > 5 || ctrl.finding}
 	<p class="find-box">
 		<input
 			type="search"
@@ -250,7 +240,7 @@
 			{@const isOpen = !!ctrl.expanded[team.id]}
 			{@const locked = drawnIn.has(team.id)}
 			{@const seed = seeds.get(team.id)}
-			<li class="panel team-card" class:here={team.present}>
+			<li class="team-card" class:here={team.present}>
 				<div class="team-row">
 					<label class="checkin">
 						<input
@@ -288,14 +278,20 @@
 						{/if}
 						<button
 							type="button"
-							class="button quiet"
+							class="button quiet squad-toggle"
 							id={'roster-' + team.id}
 							aria-expanded={isOpen}
 							onclick={() => ctrl.toggleExpanded(team.id)}
 						>
-							{isOpen ? t('team_hide_roster') : t('team_roster_button')}
+							<span class:hidden-label={isOpen}>{t('team_roster_button')}</span>
+							<span class:hidden-label={!isOpen}>{t('team_hide_roster')}</span>
 						</button>
-						<button type="button" class="link-button" onclick={() => editTeam(team.id)}>
+						<button
+							type="button"
+							class="link-button"
+							disabled={formOpen}
+							onclick={() => editTeam(team.id)}
+						>
 							{t('team_edit_button')}
 						</button>
 						{#if !locked}
@@ -306,22 +302,77 @@
 					</div>
 				</div>
 
-				{#if isOpen}
-					<TeamRoster
-						{event}
-						{team}
-						{members}
-						clubOptions={ctrl.clubOptions}
-						nationOptions={ctrl.nationOptions}
-						{set}
-						{id}
-					/>
+				{#if ctrl.expanded[team.id] !== undefined}
+					<div hidden={!isOpen}>
+						<TeamRoster
+							{event}
+							{team}
+							{members}
+							clubOptions={ctrl.clubOptions}
+							nationOptions={ctrl.nationOptions}
+							{set}
+							{id}
+						/>
+					</div>
 				{/if}
 			</li>
 		{/each}
 	</ul>
 {/if}
 
+<TeamImport
+	{event}
+	{events}
+	{log}
+	teamList={ctrl.teamList}
+	membersByTeam={ctrl.membersByTeam}
+	{set}
+	{id}
+/>
+
+<div class="admin">
+	{#if ctrl.teamList.length >= 2 && !drawnIn.size}
+		<details class="work-fold">
+			<summary>{t('sort_by_seeding')}</summary>
+			<div class="seed-event-group">
+				<button type="button" class="button quiet" onclick={ctrl.seedFromMembers}>
+					{t('team_seed_top3_button')}
+				</button>
+
+				{#if ctrl.individualSources.length > 0}
+					<div class="seed-event-group">
+						<select
+							aria-label={t('team_seed_from_event_placeholder')}
+							bind:value={ctrl.seedSourceEvent}
+						>
+							<option value="">{t('team_seed_from_event_placeholder')}</option>
+							{#each ctrl.individualSources as src (src.event.id)}
+								<option value={src.event.id}>{title(src.event)}</option>
+							{/each}
+						</select>
+						<button
+							type="button"
+							class="button quiet"
+							disabled={!ctrl.seedSourceEvent}
+							onclick={ctrl.seedFromIndividualEvent}
+						>
+							{t('team_seed_from_event_button')}
+						</button>
+						{#if ctrl.canFallback}<button
+								class="button quiet"
+								type="button"
+								onclick={() => ctrl.useFallback()}>{t('team_fallback')}</button
+							>{/if}
+					</div>
+				{/if}
+			</div>
+		</details>
+	{/if}{#if ctrl.teamList.length > 0}
+		<button type="button" class="button quiet" onclick={() => (ctrl.accessOpen = true)}>
+			{t('team_captain_access_button')}
+		</button>
+	{/if}
+</div>
 {#if ctrl.accessOpen}
 	<CaptainAccessModal
 		{competitionId}
@@ -337,12 +388,19 @@
 	.team-head,
 	.head-actions,
 	.seed-event-group,
-	.team-row,
-	.team-controls {
+	.admin {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	.admin {
+		justify-content: space-between;
+		margin-top: var(--space-2);
+	}
+	.admin details {
+		min-width: 0;
+		max-width: 100%;
 	}
 	.team-head {
 		justify-content: space-between;
@@ -350,6 +408,7 @@
 	}
 	.count {
 		margin: 0;
+		font-variant-numeric: tabular-nums;
 	}
 	.sorting {
 		display: flex;
@@ -360,16 +419,14 @@
 	}
 	.sorting select,
 	.seed-event-group select,
-	.head-actions .button {
+	.head-actions .button,
+	.seed-event-group .button {
 		height: var(--target);
 		min-height: var(--target);
 	}
 	.sorting select,
 	.seed-event-group select {
 		padding-block: 0;
-	}
-	.sorting select,
-	.seed-event-group select {
 		width: auto;
 		max-width: 100%;
 		min-width: 0;
@@ -426,20 +483,54 @@
 		margin-bottom: var(--space-2);
 	}
 	.teams {
-		display: grid;
-		gap: var(--space-2);
+		border-top: 1px solid var(--rule);
 		padding: 0;
 		margin: 0;
 		list-style: none;
 	}
 	.team-card {
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2);
+		border-inline-start: 3px solid transparent;
+		border-bottom: 1px solid var(--rule);
 	}
 	.team-card.here {
-		border-inline-start: 3px solid var(--accent);
+		border-inline-start-color: var(--accent);
 	}
 	.team-row {
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.team-controls {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+	.team-controls > :first-child {
+		flex: 1 1 7rem;
+	}
+	.team-controls .squad-toggle {
+		display: grid;
+	}
+	.squad-toggle span {
+		grid-area: 1 / 1;
+	}
+	.hidden-label {
+		visibility: hidden;
+	}
+	.team-controls button {
+		min-height: var(--target);
+	}
+	@media (max-width: 72rem) {
+		.team-row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.team-controls {
+			padding-inline-start: calc(1rem + var(--space-2));
+		}
 	}
 	.checkin {
 		display: flex;
@@ -478,14 +569,10 @@
 	}
 	.squad-badge {
 		overflow-wrap: anywhere;
-		padding: 0.15rem 0.5rem;
-		border-radius: var(--radius-xs);
-		background: var(--mint-soft);
 		color: var(--good);
 		font-weight: 600;
 	}
 	.squad-badge.warn {
-		background: var(--sun-soft);
 		color: var(--sun-ink);
 	}
 </style>

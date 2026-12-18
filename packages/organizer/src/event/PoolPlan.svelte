@@ -10,6 +10,7 @@
 		round,
 		options,
 		sizes,
+		pistesHref,
 		capacity,
 		pistesPerPool,
 		waveMinutes,
@@ -20,6 +21,7 @@
 		round: number;
 		options: number[][];
 		sizes: number[];
+		pistesHref: string;
 		capacity: number;
 		pistesPerPool: number;
 		waveMinutes: (size: number) => number;
@@ -100,8 +102,12 @@
 					></span
 				>{/if}
 		</div>
-	{:else if !capacity}<p class="hint">{t('schedule_no_pistes_hint')}</p>
-	{:else}<p class="error">{t('pool_pistes_label')} · {pistesPerPool} / {capacity}</p>{/if}
+	{:else}
+		<div class="line timing">
+			{#if capacity}<span>{t('pool_pistes_label')} · {pistesPerPool} / {capacity}</span>{/if}
+			<a href={pistesHref}>{t('schedule_add_pistes')}</a>
+		</div>
+	{/if}
 </div>
 
 <style>
