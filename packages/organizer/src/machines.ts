@@ -20,7 +20,7 @@ import type { EventFormat, EventParticipants } from '@fency/rules/events';
 import { pistesGiven } from '@fency/rules/pistes';
 import { attachCompetition, type CompetitionSession } from './coordinator.ts';
 import { localServerPushPistes, setLivePisteOwner } from './lan.ts';
-import { buildTournamentSnapshot } from './opp3-publisher.ts';
+import { buildTournamentSnapshot, type ActivePisteBout } from './opp3-publisher.ts';
 import { desktopPushStripPistes, vaultConfigGet } from './vault.ts';
 import {
 	call,
@@ -319,19 +319,48 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	const sendCyrano = (piste: string, text: string) =>
 		app.core.invoke('cyrano_send', { piste, text }).catch(() => {});
 
-	const publishOpp2 = (messages: Opp2Publish[]) => {
-		if (!messages.length) return Promise.resolve();
-		return app.core
-			.invoke('opp2_publish_batch', {
-				messages: messages.map((msg) => ({
-					topic: msg.topic,
-					payload: msg.payload,
-					qos: msg.qos,
-					retain: msg.retain
-				}))
-			})
-			.catch(() => {});
+	const BATCH_CHUNK_SIZE = 256;
+
+	const publishOpp2Strict = async (messages: Opp2Publish[]): Promise<boolean> => {
+		if (!messages.length) return true;
+		const sendChunk = async (offset: number): Promise<boolean> => {
+			if (offset >= messages.length) return true;
+			const chunk = messages.slice(offset, offset + BATCH_CHUNK_SIZE).map((msg) => ({
+				topic: msg.topic,
+				payload: msg.payload,
+				qos: msg.qos,
+				retain: msg.retain
+			}));
+			try {
+				await app.core.invoke('opp2_publish_batch', { messages: chunk });
+			} catch {
+				return false;
+			}
+			return sendChunk(offset + BATCH_CHUNK_SIZE);
+		};
+		return sendChunk(0);
 	};
+
+	const publishOpp2 = (messages: Opp2Publish[]) => publishOpp2Strict(messages).then(() => {});
+
+	function activeOpp2PisteBouts(): ActivePisteBout[] {
+		const out: ActivePisteBout[] = [];
+		for (const piste of Object.keys(opp2Live)) {
+			const st = opp2.getPiste(piste);
+			const bout = st?.activeBout;
+			if (!st?.online || !bout) continue;
+			out.push({
+				piste,
+				...(bout.eventId ? { eventId: bout.eventId } : {}),
+				leftId: bout.left.id,
+				rightId: bout.right.id,
+				...(bout.team?.leftTeam ? { leftTeam: bout.team.leftTeam } : {}),
+				...(bout.team?.rightTeam ? { rightTeam: bout.team.rightTeam } : {}),
+				swapped: st.swapped
+			});
+		}
+		return out;
+	}
 
 	function allMachineSnapshots() {
 		return displaySources(snapshot(), Date.now());
@@ -351,27 +380,68 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	const isOpp2Ready = (s: Opp2Status | undefined) =>
 		s?.state === 'connected' || s?.state === 'listening';
 
+	let opp3Queue: Promise<void> = Promise.resolve();
+	let opp3RetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function clearOpp3Timers() {
+		if (opp3Timer) {
+			clearTimeout(opp3Timer);
+			opp3Timer = undefined;
+		}
+		if (opp3RetryTimer) {
+			clearTimeout(opp3RetryTimer);
+			opp3RetryTimer = undefined;
+		}
+	}
+
 	function flushOpp3() {
 		opp3Timer = undefined;
-		if (stopped || !isOpp2Ready(opp2Status) || !laptop || !data) return;
-		const now = Date.now();
-		const livePistes = mergeLive(allMachineSnapshots(), logBoard, now);
-		const snap = buildTournamentSnapshot({
-			data,
-			state: laptop.log.read(),
-			livePistes,
-			liveBaseUrl: organizer.base || 'https://fency.events',
-			appVersion
+		opp3Queue = opp3Queue.then(async () => {
+			if (stopped || !isOpp2Ready(opp2Status) || !laptop || !data) return;
+			const activeCompId = competitionId;
+			const now = Date.now();
+			const livePistes = mergeLive(allMachineSnapshots(), logBoard, now);
+			const snap = buildTournamentSnapshot({
+				data,
+				state: laptop.log.read(),
+				livePistes,
+				activePisteBouts: activeOpp2PisteBouts(),
+				liveBaseUrl: organizer.base || 'https://fency.events',
+				appVersion
+			});
+			const frames = level3.publish(snap, now);
+			if (!frames.length) {
+				const count = level3.topicCount();
+				if (count !== opp3TopicCount) {
+					opp3TopicCount = count;
+					emit();
+				}
+				return;
+			}
+			const ok = await publishOpp2Strict(frames);
+			if (stopped || competitionId !== activeCompId) return;
+			if (ok) {
+				const nextCount = level3.topicCount();
+				if (nextCount !== opp3TopicCount) {
+					opp3TopicCount = nextCount;
+					emit();
+				}
+			} else {
+				// Publish failed (e.g. external queue full or transient disconnect): reset diff state
+				// so no dropped topics are silently assumed published, and retry once ready.
+				level3.reset();
+				if (opp3TopicCount !== 0) {
+					opp3TopicCount = 0;
+					emit();
+				}
+				if (isOpp2Ready(opp2Status) && !opp3RetryTimer) {
+					opp3RetryTimer = setTimeout(() => {
+						opp3RetryTimer = undefined;
+						scheduleOpp3Publish(true);
+					}, 1_000);
+				}
+			}
 		});
-		const frames = level3.publish(snap, now);
-		const nextCount = level3.topicCount();
-		if (nextCount !== opp3TopicCount) {
-			opp3TopicCount = nextCount;
-			emit();
-		}
-		if (frames.length) {
-			void publishOpp2(frames);
-		}
 	}
 
 	function scheduleOpp3Publish(immediate = false) {
@@ -576,10 +646,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			clearTimeout(pushTimer);
 			pushTimer = undefined;
 		}
-		if (opp3Timer) {
-			clearTimeout(opp3Timer);
-			opp3Timer = undefined;
-		}
+		clearOpp3Timers();
 	}
 
 	function bindCompetition(activeId: string) {
@@ -597,13 +664,24 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		laptop = undefined;
 
 		if (changedCompetition) {
-			if (isOpp2Ready(opp2Status) && level3.topicCount() > 0) {
-				const clears = level3.clearAll();
-				if (clears.length) void publishOpp2(clears);
-			} else {
-				level3.reset();
-			}
+			// Stop any active Cloud Bridge BEFORE clearing old local Level 3 topics so switching
+			// competitions never deletes the previous tournament remotely or leaks pistes into it.
+			const hadBridge = Boolean(opp2BridgeStatus && opp2BridgeStatus.state !== 'disconnected');
+			const hadLevel3 = isOpp2Ready(opp2Status) && level3.topicCount() > 0;
+			const clears = hadLevel3 ? level3.clearAll() : [];
+			if (!hadLevel3) level3.reset();
 			opp3TopicCount = 0;
+			if (hadBridge || clears.length) {
+				const core = app?.core;
+				opp3Queue = opp3Queue.then(async () => {
+					if (hadBridge && core) {
+						await core
+							.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
+							.then(applyOpp2BridgeStatus, () => {});
+					}
+					if (clears.length) await publishOpp2(clears);
+				});
+			}
 			live = {};
 			infoAt = {};
 			opp2Live = {};
@@ -648,14 +726,35 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	};
 	window.addEventListener(CHANGED, onChanged);
 
-	const applyOpp2BridgeStatus = (next: Opp2BridgeStatus) => {
+	const applyOpp2BridgeStatus = (next: Opp2BridgeStatus, fromInvokeReturn = false) => {
 		if (stopped || !next || typeof next !== 'object' || !('state' in next)) return;
+		// Guard against fast LAN/localhost brokers emitting `connected` before `opp2_bridge_start` resolves.
+		if (
+			fromInvokeReturn &&
+			next.state === 'connecting' &&
+			opp2BridgeStatus?.state === 'connected' &&
+			opp2BridgeStatus.url === next.url &&
+			opp2BridgeStatus.prefix === next.prefix
+		) {
+			return;
+		}
 		opp2BridgeStatus = next;
 		emit();
 	};
 
-	const applyOpp2Status = (next: Opp2Status) => {
+	const applyOpp2Status = (next: Opp2Status, fromInvokeReturn = false) => {
 		if (stopped || !next || typeof next !== 'object' || !('state' in next)) return;
+		// Guard against fast LAN/localhost brokers emitting `connected` before `opp2_connect` resolves.
+		if (
+			fromInvokeReturn &&
+			next.state === 'connecting' &&
+			opp2Status?.mode === next.mode &&
+			opp2Status.state === 'connected' &&
+			opp2Status.host === next.host &&
+			opp2Status.port === next.port
+		) {
+			return;
+		}
 		const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(next);
 		opp2Status = next;
 		if (!isOpp2Ready(next) && opp3TopicCount !== 0) {
@@ -725,6 +824,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 				if (!stopped && cfg?.appVersion) {
 					appVersion = cfg.appVersion;
 					opp2.setSwVersion(cfg.appVersion);
+					scheduleOpp3Publish(false);
 				}
 			})
 			.catch(() => {})
@@ -740,9 +840,10 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			() => {}
 		);
 
-		void app.core
-			.invoke<Opp2BridgeStatus>('opp2_bridge_status')
-			.then(applyOpp2BridgeStatus, () => {});
+		void app.core.invoke<Opp2BridgeStatus>('opp2_bridge_status').then(
+			(said) => applyOpp2BridgeStatus(said),
+			() => {}
+		);
 
 		void app.core.invoke<Opp2Status>('opp2_status').then(
 			(said) => {
@@ -757,7 +858,10 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 								username: null,
 								password: null
 							})
-							.then(applyOpp2Status, () => {});
+							.then(
+								(res) => applyOpp2Status(res, true),
+								() => {}
+							);
 					} else if (saved.enabled && saved.mode === 'client') {
 						void app.core
 							.invoke<Opp2Status>('opp2_connect', {
@@ -766,7 +870,10 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 								username: saved.username || null,
 								password: null
 							})
-							.then(applyOpp2Status, () => {});
+							.then(
+								(res) => applyOpp2Status(res, true),
+								() => {}
+							);
 					}
 				}
 			},
@@ -804,16 +911,13 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 				() => {}
 			);
 			void app.core.invoke<Opp2Status>('opp2_status').then(
-				(said) => {
-					if (stopped || !said || typeof said !== 'object' || !('state' in said)) return;
-					opp2Status = said;
-					emit();
-				},
+				(said) => applyOpp2Status(said),
 				() => {}
 			);
-			void app.core
-				.invoke<Opp2BridgeStatus>('opp2_bridge_status')
-				.then(applyOpp2BridgeStatus, () => {});
+			void app.core.invoke<Opp2BridgeStatus>('opp2_bridge_status').then(
+				(said) => applyOpp2BridgeStatus(said),
+				() => {}
+			);
 			if (competitionId) bindCompetition(competitionId);
 			else pushLocalServerPistes();
 		},
@@ -853,10 +957,11 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			if (wasReady) {
 				const offlines = opp2.offlineAnnouncements();
 				if (offlines.length) await publishOpp2(offlines);
-				await app.core
-					.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
-					.then(applyOpp2BridgeStatus, () => {});
 			}
+			await app.core.invoke<Opp2BridgeStatus>('opp2_bridge_stop').then(
+				(said) => applyOpp2BridgeStatus(said),
+				() => {}
+			);
 			const next = await app.core.invoke<Opp2Status>('opp2_host', {
 				port,
 				username: username || null,
@@ -864,10 +969,9 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			});
 			if (!stopped) {
 				const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(next);
-				opp2Status = next;
-				emit();
-				if (becameReady || (wasReady && isOpp2Ready(next))) {
-					announceOpp2Pistes(becameReady);
+				applyOpp2Status(next, true);
+				if (!becameReady && wasReady && isOpp2Ready(next)) {
+					announceOpp2Pistes(false);
 					level3.reset();
 					scheduleOpp3Publish(true);
 					if (next.mode === 'broker' && next.state === 'listening') replayRetainedOpp2();
@@ -893,9 +997,10 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 				const offlines = opp2.offlineAnnouncements();
 				if (offlines.length) await publishOpp2(offlines);
 			}
-			await app.core
-				.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
-				.then(applyOpp2BridgeStatus, () => {});
+			await app.core.invoke<Opp2BridgeStatus>('opp2_bridge_stop').then(
+				(said) => applyOpp2BridgeStatus(said),
+				() => {}
+			);
 			const next = await app.core.invoke<Opp2Status>('opp2_connect', {
 				host,
 				port,
@@ -904,13 +1009,8 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			});
 			if (!stopped) {
 				const becameReady = !isOpp2Ready(opp2Status) && isOpp2Ready(next);
-				opp2Status = next;
-				emit();
-				if (becameReady) {
-					announceOpp2Pistes(true);
-					level3.reset();
-					scheduleOpp3Publish(true);
-				} else if (wasReady && isOpp2Ready(next)) {
+				applyOpp2Status(next, true);
+				if (!becameReady && wasReady && isOpp2Ready(next)) {
 					announceOpp2Pistes(false);
 					level3.reset();
 					scheduleOpp3Publish(true);
@@ -927,17 +1027,17 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 				clientPort: current?.clientPort ?? OPP2_DEFAULT_PORT,
 				username: current?.username ?? ''
 			});
-			await app.core
-				.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
-				.then(applyOpp2BridgeStatus, () => {});
+			await app.core.invoke<Opp2BridgeStatus>('opp2_bridge_stop').then(
+				(said) => applyOpp2BridgeStatus(said),
+				() => {}
+			);
 			const offlines = opp2.offlineAnnouncements();
 			if (offlines.length) await publishOpp2(offlines);
 			const next = await app.core.invoke<Opp2Status>('opp2_disconnect');
 			if (!stopped) {
 				level3.reset();
 				opp3TopicCount = 0;
-				opp2Status = next;
-				emit();
+				applyOpp2Status(next);
 			}
 		},
 		async startOpp2Bridge(config) {
@@ -952,7 +1052,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 					password: config.password || null
 				}
 			});
-			applyOpp2BridgeStatus(next);
+			applyOpp2BridgeStatus(next, true);
 		},
 		async stopOpp2Bridge() {
 			const next = await app.core.invoke<Opp2BridgeStatus>('opp2_bridge_stop');

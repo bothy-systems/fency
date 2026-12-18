@@ -322,6 +322,10 @@
 							bridgeStatus={ctrl.opp2BridgeStatus}
 							opp3TopicCount={ctrl.opp3TopicCount}
 							competition={ctrl.data?.competition}
+							selectedHost={chosenIp.opp2 ||
+								ctrl.opp2Status?.mdnsHost ||
+								ctrl.addresses[0]?.ip ||
+								''}
 							{endpoint}
 						/>
 					{/if}

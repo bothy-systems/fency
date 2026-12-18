@@ -244,9 +244,10 @@ export function softwareFencers(
 	const leftFencer = swapped ? bout.right : bout.left;
 	const refName = bout.referee.includes('@') ? '' : bout.referee.trim();
 	const common: Record<string, unknown> = {};
+	const refId = bout.fullRefId ?? bout.refId;
 	if (refName) {
 		common.referee = {
-			...(bout.refId ? { id: bout.refId } : {}),
+			...(refId ? { id: refId } : {}),
 			name: refName,
 			...(bout.refNat ? { nation: iocNation(bout.refNat) } : {})
 		};
@@ -433,20 +434,21 @@ export function softwareRecord(
 ): Opp2Publish {
 	const first = slotBouts[0];
 	const refName = first && !first.referee.includes('@') ? first.referee.trim() : '';
+	const refId = first?.fullRefId ?? first?.refId;
 	const payload: Record<string, unknown> = {
 		protocol: OPP2_PROTOCOL,
 		version: OPP2_VERSION,
 		seq,
 		ts,
 		slot_id: slotId,
-		competition: first?.compe ?? '',
+		competition: first?.eventId ?? first?.compe ?? '',
 		phase_type: first ? phaseTypeOf(first.poultab) : 'pool',
 		...(first ? { label: slotLabelOf(first) } : {}),
 		...(activeBoutId !== null ? { active_bout: activeBoutId } : {}),
 		...(refName
 			? {
 					referee: {
-						...(first?.refId ? { id: first.refId } : {}),
+						...(refId ? { id: refId } : {}),
 						name: refName,
 						...(first?.refNat ? { nation: iocNation(first.refNat) } : {})
 					}
@@ -1088,8 +1090,10 @@ export class Opp2Session {
 					if (!active && leftObj?.id && rightObj?.id) {
 						const theirs = bouts.filter(
 							(b) =>
-								(matchesFencerId(leftObj.id, b.left) && matchesFencerId(rightObj.id, b.right)) ||
-								(matchesFencerId(leftObj.id, b.right) && matchesFencerId(rightObj.id, b.left))
+								(matchesFencerId(leftObj.id, b.left, b.team?.leftReserve) &&
+									matchesFencerId(rightObj.id, b.right, b.team?.rightReserve)) ||
+								(matchesFencerId(leftObj.id, b.right, b.team?.rightReserve) &&
+									matchesFencerId(rightObj.id, b.left, b.team?.leftReserve))
 						);
 						active = theirs.find((b) => !isBoutDone(b)) ?? theirs[0] ?? null;
 						if (active) {
@@ -1114,7 +1118,10 @@ export class Opp2Session {
 						matchesFencerId(gotLeft, active.right, active.team?.rightReserve) &&
 						matchesFencerId(gotRight, active.left, active.team?.leftReserve);
 
-					if (matchesOriginal) {
+					if (matchesOriginal && matchesSwapped) {
+						pisteState.fencerMismatch = true;
+						mismatchWarning = `Piste ${pisteState.piste}: ambiguous apparatus fencer IDs (${gotLeft}/${gotRight})`;
+					} else if (matchesOriginal) {
 						pisteState.fencerMismatch = false;
 						if (pisteState.swapped) {
 							pisteState.swapped = false;

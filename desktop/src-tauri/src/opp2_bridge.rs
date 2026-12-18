@@ -7,8 +7,9 @@
 use parking_lot::Mutex;
 use rustls::pki_types::ServerName;
 use serde::{Deserialize, Serialize};
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -17,13 +18,16 @@ use tokio_rustls::TlsConnector;
 
 use crate::opp2::{
     MAX_PACKET_BYTES, Opp2Manager, connack_error, encode_publish, encode_remaining_length,
-    push_mqtt_str, read_packet, try_take_packet,
+    is_valid_publish_topic, push_mqtt_str, read_packet, try_take_packet,
 };
 use crate::opp2_broker::BrokerRouter;
+use crate::wakelock::WakeLockManager;
 
 const BRIDGE_KEEP_ALIVE_SECS: u16 = 30;
 const BRIDGE_PING_INTERVAL_SECS: u64 = 15;
 const BRIDGE_WRITE_TIMEOUT_SECS: u64 = 8;
+const MAX_INFLIGHT_QOS1: usize = 20;
+const STATUS_EMIT_THROTTLE_MS: u64 = 250;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +96,11 @@ pub(crate) fn parse_broker_url(raw: &str) -> Result<ParsedBrokerUrl, String> {
     if authority.is_empty() {
         return Err("Broker URL is missing a hostname".to_string());
     }
+    if authority.contains('@') {
+        return Err(
+            "Put credentials in the username/password fields instead of the URL".to_string(),
+        );
+    }
     let (host, port) = if let Some(bracketed) = authority.strip_prefix('[') {
         let Some((h, after)) = bracketed.split_once(']') else {
             return Err("Invalid IPv6 host in broker URL".to_string());
@@ -109,6 +118,9 @@ pub(crate) fn parse_broker_url(raw: &str) -> Result<ParsedBrokerUrl, String> {
         };
         (h.to_string(), port)
     } else if let Some((h, p_str)) = authority.rsplit_once(':') {
+        if h.contains(':') {
+            return Err("IPv6 addresses in broker URL must be wrapped in brackets".to_string());
+        }
         let port = p_str
             .parse::<u16>()
             .ok()
@@ -134,7 +146,14 @@ fn is_valid_segment(s: &str) -> bool {
 fn parse_valid_date(raw: &str) -> Result<(String, String, String), String> {
     let trimmed = raw.trim();
     let parts: Vec<&str> = trimmed.split('-').collect();
-    if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
+    if parts.len() != 3
+        || parts[0].len() != 4
+        || parts[1].len() != 2
+        || parts[2].len() != 2
+        || !parts
+            .iter()
+            .all(|part| part.bytes().all(|b| b.is_ascii_digit()))
+    {
         return Err("Start date must be YYYY-MM-DD".to_string());
     }
     let year: u32 = parts[0]
@@ -161,9 +180,9 @@ fn parse_valid_date(raw: &str) -> Result<(String, String, String), String> {
         return Err("Invalid calendar day in start date".to_string());
     }
     Ok((
-        parts[0].to_string(),
-        parts[1].to_string(),
-        parts[2].to_string(),
+        format!("{year:04}"),
+        format!("{month:02}"),
+        format!("{day:02}"),
     ))
 }
 
@@ -181,16 +200,11 @@ impl CloudPrefix {
         tournament_id: &str,
         forward_level2: bool,
     ) -> Result<Self, String> {
-        let cc: String = country
-            .trim()
-            .to_uppercase()
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .take(3)
-            .collect();
-        if cc.len() != 3 {
+        let raw_cc = country.trim();
+        if raw_cc.len() != 3 || !raw_cc.bytes().all(|b| b.is_ascii_alphabetic()) {
             return Err("Country must be a 3-letter IOC code (e.g. FRA, GBR, BEL)".to_string());
         }
+        let cc = raw_cc.to_ascii_uppercase();
         let (year, month, day) = parse_valid_date(start_date)?;
         let tid = tournament_id.trim();
         if !is_valid_segment(tid) || tid == "_provision" {
@@ -206,16 +220,26 @@ impl CloudPrefix {
     /// Rewrites a local OpenPiste topic to its §20 federation cloud topic, or returns `None`
     /// if the topic does not belong to this tournament (or Level 2 forwarding is disabled).
     pub fn rewrite_topic(&self, local_topic: &str) -> Option<String> {
+        if !is_valid_publish_topic(local_topic) {
+            return None;
+        }
+        // Check Level 2 piste topics BEFORE Level 3 so a numeric `tournament_id` matching a piste
+        // (e.g. "1") cannot misroute Level 2 topics or bypass `forward_level2 = false`.
+        if is_level2_piste_topic(local_topic) {
+            if !self.forward_level2 {
+                return None;
+            }
+            let suffix = local_topic.strip_prefix("openpiste/")?;
+            let rewritten = format!("{}/{suffix}", self.base);
+            return is_valid_publish_topic(&rewritten).then_some(rewritten);
+        }
         let l3_head = format!("openpiste/{}/", self.tournament_id);
         if let Some(rest) = local_topic.strip_prefix(&l3_head) {
             if rest.is_empty() {
                 return None;
             }
-            return Some(format!("{}/{rest}", self.base));
-        }
-        if self.forward_level2 && is_level2_piste_topic(local_topic) {
-            let suffix = local_topic.strip_prefix("openpiste/")?;
-            return Some(format!("{}/{suffix}", self.base));
+            let rewritten = format!("{}/{rest}", self.base);
+            return is_valid_publish_topic(&rewritten).then_some(rewritten);
         }
         None
     }
@@ -289,7 +313,10 @@ enum BridgeStream {
     Tls(Box<tokio_rustls::client::TlsStream<TcpStream>>),
 }
 
-async fn connect_upstream(target: &ParsedBrokerUrl) -> Result<BridgeStream, String> {
+async fn connect_upstream(
+    target: &ParsedBrokerUrl,
+    tls_connector: Option<&TlsConnector>,
+) -> Result<BridgeStream, String> {
     let tcp = tokio::time::timeout(
         Duration::from_secs(8),
         TcpStream::connect((target.host.as_str(), target.port)),
@@ -303,7 +330,8 @@ async fn connect_upstream(target: &ParsedBrokerUrl) -> Result<BridgeStream, Stri
         return Ok(BridgeStream::Plain(tcp));
     }
 
-    let connector = build_tls_connector()?;
+    let connector =
+        tls_connector.ok_or_else(|| "TLS connector unavailable for mqtts:// bridge".to_string())?;
     let server_name = ServerName::try_from(target.host.clone())
         .map_err(|_| format!("Invalid TLS server name: {}", target.host))?;
     let tls_stream =
@@ -318,6 +346,7 @@ struct BridgeInner {
     generation: u64,
     status: Opp2BridgeStatus,
     shutdown: Option<watch::Sender<bool>>,
+    last_emit: Instant,
 }
 
 pub struct Opp2BridgeManager {
@@ -331,6 +360,7 @@ impl Opp2BridgeManager {
                 generation: 0,
                 status: Opp2BridgeStatus::default(),
                 shutdown: None,
+                last_emit: Instant::now() - Duration::from_secs(10),
             })),
         }
     }
@@ -339,7 +369,11 @@ impl Opp2BridgeManager {
         self.inner.lock().status.clone()
     }
 
-    pub fn stop(&self, app: &AppHandle) {
+    pub fn is_active(&self) -> bool {
+        self.inner.lock().status.state != "disconnected"
+    }
+
+    pub fn stop(&self, app: &AppHandle, wakelock: &WakeLockManager) {
         let next = {
             let mut guard = self.inner.lock();
             guard.generation = guard.generation.wrapping_add(1);
@@ -348,8 +382,10 @@ impl Opp2BridgeManager {
             }
             guard.status.state = "disconnected".to_string();
             guard.status.problem = None;
+            guard.last_emit = Instant::now();
             guard.status.clone()
         };
+        wakelock.set_reason("opp2-bridge", false);
         let _ = app.emit("opp2-bridge-status", next);
     }
 }
@@ -361,18 +397,49 @@ fn update_bridge_status(
     state: &str,
     relayed_delta: u64,
     problem: Option<String>,
+    force_emit: bool,
 ) {
-    let next = {
+    let maybe_emit = {
         let mut guard = inner.lock();
         if guard.generation != generation {
             return;
         }
+        let state_changed = guard.status.state != state || guard.status.problem != problem;
         guard.status.state = state.to_string();
         guard.status.relayed_count = guard.status.relayed_count.saturating_add(relayed_delta);
         guard.status.problem = problem;
-        guard.status.clone()
+        let now = Instant::now();
+        let should_emit = force_emit
+            || state_changed
+            || now.duration_since(guard.last_emit)
+                >= Duration::from_millis(STATUS_EMIT_THROTTLE_MS);
+        if should_emit {
+            guard.last_emit = now;
+            Some(guard.status.clone())
+        } else {
+            None
+        }
     };
-    let _ = app.emit("opp2-bridge-status", next);
+    if let Some(next) = maybe_emit {
+        let _ = app.emit("opp2-bridge-status", next);
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum SessionExit {
+    Shutdown,
+    BrokerStopped,
+}
+
+fn allocate_pid(next_pid: &mut u16, inflight: &HashSet<u16>) -> Option<u16> {
+    for _ in 0..u16::MAX {
+        let id = (*next_pid).max(1);
+        *next_pid = if id == u16::MAX { 1 } else { id + 1 };
+        if !inflight.contains(&id) {
+            return Some(id);
+        }
+    }
+    None
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -384,9 +451,11 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
     router: &Arc<BrokerRouter>,
     prefix: &CloudPrefix,
     shutdown: &mut watch::Receiver<bool>,
+    router_shutdown: &mut watch::Receiver<bool>,
     mut on_connected: impl FnMut(),
+    mut on_replay_complete: impl FnMut(),
     mut on_relayed: impl FnMut(u64),
-) -> Result<(), String> {
+) -> Result<SessionExit, String> {
     let connect_pkt = encode_bridge_connect(client_id, username, password);
     tokio::time::timeout(
         Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
@@ -406,46 +475,26 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
         return Err(connack_error(body[1]));
     }
 
-    // Subscribe to live broker events BEFORE taking retained snapshot so no update is missed.
-    let mut tap_rx = router.subscribe_tap();
-    let initial_retained = router.retained_snapshot();
+    // Atomically subscribe to live broker tap + snapshot retained topics under one lock.
+    let (mut tap_rx, initial_retained) = router.subscribe_tap_with_snapshot();
 
     on_connected();
 
     let (mut reader, mut writer) = tokio::io::split(stream);
     let mut next_pid: u16 = 1;
-    let mut alloc_pid = || -> u16 {
-        let id = next_pid;
-        next_pid = if next_pid == u16::MAX {
-            1
-        } else {
-            next_pid + 1
-        };
-        id
-    };
-
-    // Full retained snapshot replay on connect / reconnect.
-    let mut initial_sent = 0u64;
-    for (local_topic, payload) in initial_retained {
-        if *shutdown.borrow() {
-            let _ = writer.write_all(&[0xE0, 0x00]).await;
-            return Ok(());
-        }
-        let Some(cloud_topic) = prefix.rewrite_topic(&local_topic) else {
-            continue;
-        };
-        let pkt = encode_publish(&cloud_topic, &payload, 1, true, alloc_pid());
-        tokio::time::timeout(
-            Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-            writer.write_all(&pkt),
-        )
-        .await
-        .map_err(|_| "Timed out relaying retained snapshot to cloud broker".to_string())?
-        .map_err(|e| e.to_string())?;
-        initial_sent += 1;
-    }
-    if initial_sent > 0 {
-        on_relayed(initial_sent);
+    let mut inflight: HashSet<u16> = HashSet::with_capacity(MAX_INFLIGHT_QOS1);
+    let mut pending_queue: VecDeque<(String, Vec<u8>, u8, bool)> = initial_retained
+        .into_iter()
+        .filter_map(|(local_topic, payload)| {
+            let cloud_topic = prefix.rewrite_topic(&local_topic)?;
+            Some((cloud_topic, payload, 1u8, true))
+        })
+        .collect();
+    let mut replay_remaining = pending_queue.len();
+    let mut replay_done_notified = false;
+    if replay_remaining == 0 {
+        replay_done_notified = true;
+        on_replay_complete();
     }
 
     let mut ping = tokio::time::interval(Duration::from_secs(BRIDGE_PING_INTERVAL_SECS));
@@ -455,12 +504,55 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
     let mut chunk = [0u8; 1024];
 
     loop {
+        // Fill the bounded QoS 1 in-flight window from `pending_queue` without blocking reader.
+        while let Some((_, _, qos, _)) = pending_queue.front() {
+            if *qos > 0 && inflight.len() >= MAX_INFLIGHT_QOS1 {
+                break;
+            }
+            let Some((cloud_topic, payload, qos, retain)) = pending_queue.pop_front() else {
+                break;
+            };
+            let pid = if qos > 0 {
+                let Some(id) = allocate_pid(&mut next_pid, &inflight) else {
+                    return Err("Exhausted QoS 1 packet identifiers".to_string());
+                };
+                inflight.insert(id);
+                id
+            } else {
+                0
+            };
+            let pkt = encode_publish(&cloud_topic, &payload, qos, retain, pid);
+            tokio::time::timeout(
+                Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
+                writer.write_all(&pkt),
+            )
+            .await
+            .map_err(|_| "Timed out relaying message to cloud broker".to_string())?
+            .map_err(|e| e.to_string())?;
+            if qos == 0 {
+                on_relayed(1);
+            }
+            replay_remaining = replay_remaining.saturating_sub(1);
+        }
+
+        if !replay_done_notified && replay_remaining == 0 && inflight.is_empty() {
+            replay_done_notified = true;
+            on_replay_complete();
+        }
+
         tokio::select! {
             _ = shutdown.changed() => {
                 if *shutdown.borrow() {
                     let _ = tokio::time::timeout(Duration::from_secs(1), writer.write_all(&[0xE0, 0x00])).await;
                     let _ = writer.shutdown().await;
-                    return Ok(());
+                    return Ok(SessionExit::Shutdown);
+                }
+            }
+            _ = router_shutdown.changed() => {
+                if *router_shutdown.borrow() {
+                    let _ = tokio::time::timeout(Duration::from_secs(1), writer.write_all(&[0xE0, 0x00])).await;
+                    let _ = writer.shutdown().await;
+                    return Ok(SessionExit::BrokerStopped);
                 }
             }
             _ = ping.tick() => {
@@ -476,29 +568,19 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
                 .map_err(|_| "Timed out writing PINGREQ to cloud broker".to_string())?
                 .map_err(|e| e.to_string())?;
             }
-            tap = tap_rx.recv() => {
+            tap = tap_rx.recv(), if pending_queue.len() < 4_096 => {
                 match tap {
                     Ok(ev) => {
-                        let Some(cloud_topic) = prefix.rewrite_topic(&ev.topic) else {
-                            continue;
-                        };
-                        let pid = if ev.qos > 0 { alloc_pid() } else { 0 };
-                        let pkt = encode_publish(&cloud_topic, &ev.payload, ev.qos, ev.retain, pid);
-                        tokio::time::timeout(
-                            Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-                            writer.write_all(&pkt),
-                        )
-                        .await
-                        .map_err(|_| "Timed out relaying message to cloud broker".to_string())?
-                        .map_err(|e| e.to_string())?;
-                        on_relayed(1);
+                        if let Some(cloud_topic) = prefix.rewrite_topic(&ev.topic) {
+                            pending_queue.push_back((cloud_topic, ev.payload, ev.qos.min(1), ev.retain));
+                        }
                     }
                     Err(broadcast::error::RecvError::Lagged(_)) => {
                         // Force clean reconnect + full retained re-sync when lagged.
                         return Err("Bridge lagged behind local burst; re-syncing".to_string());
                     }
                     Err(broadcast::error::RecvError::Closed) => {
-                        return Ok(());
+                        return Ok(SessionExit::BrokerStopped);
                     }
                 }
             }
@@ -508,12 +590,22 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
                     return Err("Cloud broker closed connection".to_string());
                 }
                 read_buf.extend_from_slice(&chunk[..n]);
-                if read_buf.len() > MAX_PACKET_BYTES + 16 {
+                let mut acked = 0u64;
+                while let Some((pkt_hdr, pkt_body)) = try_take_packet(&mut read_buf)? {
+                    awaiting_pingresp = false;
+                    // PUBACK (4): release in-flight slot and count confirmed delivery.
+                    if (pkt_hdr >> 4) == 4 && pkt_body.len() == 2 {
+                        let pid = u16::from_be_bytes([pkt_body[0], pkt_body[1]]);
+                        if inflight.remove(&pid) {
+                            acked += 1;
+                        }
+                    }
+                }
+                if read_buf.len() > MAX_PACKET_BYTES + 5 {
                     return Err("Cloud broker packet exceeded limit".to_string());
                 }
-                while let Some((pkt_hdr, _pkt_body)) = try_take_packet(&mut read_buf)? {
-                    awaiting_pingresp = false;
-                    let _ = pkt_hdr; // Consume PUBACK (4) and PINGRESP (13)
+                if acked > 0 {
+                    on_relayed(acked);
                 }
             }
         }
@@ -526,8 +618,12 @@ pub fn opp2_bridge_status(bridge: State<'_, Opp2BridgeManager>) -> Opp2BridgeSta
 }
 
 #[tauri::command]
-pub fn opp2_bridge_stop(app: AppHandle, bridge: State<'_, Opp2BridgeManager>) -> Opp2BridgeStatus {
-    bridge.stop(&app);
+pub fn opp2_bridge_stop(
+    app: AppHandle,
+    bridge: State<'_, Opp2BridgeManager>,
+    wakelock: State<'_, Arc<WakeLockManager>>,
+) -> Opp2BridgeStatus {
+    bridge.stop(&app, &wakelock);
     bridge.status()
 }
 
@@ -536,6 +632,7 @@ pub fn opp2_bridge_start(
     app: AppHandle,
     opp2: State<'_, Opp2Manager>,
     bridge: State<'_, Opp2BridgeManager>,
+    wakelock: State<'_, Arc<WakeLockManager>>,
     config: Opp2BridgeConfig,
 ) -> Result<Opp2BridgeStatus, String> {
     let target = parse_broker_url(&config.url)?;
@@ -549,6 +646,13 @@ pub fn opp2_bridge_start(
         "Start the built-in OpenPiste broker before enabling the Federation Cloud Bridge"
             .to_string()
     })?;
+    let mut router_shutdown = router.shutdown_receiver();
+    if *router_shutdown.borrow() {
+        return Err(
+            "Start the built-in OpenPiste broker before enabling the Federation Cloud Bridge"
+                .to_string(),
+        );
+    }
     let username = config
         .username
         .map(|u| u.trim().to_string())
@@ -566,6 +670,7 @@ pub fn opp2_bridge_start(
             let _ = old.send(true);
         }
         guard.shutdown = Some(shutdown_tx);
+        guard.last_emit = Instant::now();
         guard.status = Opp2BridgeStatus {
             state: "connecting".to_string(),
             url: config.url.trim().to_string(),
@@ -576,23 +681,78 @@ pub fn opp2_bridge_start(
         };
         (guard.generation, guard.status.clone())
     };
+    wakelock.set_reason("opp2-bridge", true);
     let _ = app.emit("opp2-bridge-status", next_status.clone());
 
     let inner = bridge.inner.clone();
     let app_clone = app.clone();
+    let wakelock_clone = wakelock.inner().clone();
     tauri::async_runtime::spawn(async move {
         let mut backoff_secs = 1u64;
         let client_id = format!("fency-bridge-{:08x}", rand::random::<u32>());
+
+        // Load OS root certificates once off the Tokio async runtime thread if TLS is required.
+        let tls_connector = if target.tls {
+            match tokio::task::spawn_blocking(build_tls_connector).await {
+                Ok(Ok(conn)) => Some(conn),
+                Ok(Err(err)) => {
+                    update_bridge_status(
+                        &app_clone,
+                        &inner,
+                        generation,
+                        "disconnected",
+                        0,
+                        Some(err),
+                        true,
+                    );
+                    wakelock_clone.set_reason("opp2-bridge", false);
+                    return;
+                }
+                Err(_) => {
+                    update_bridge_status(
+                        &app_clone,
+                        &inner,
+                        generation,
+                        "disconnected",
+                        0,
+                        Some("Failed to load TLS root certificates".to_string()),
+                        true,
+                    );
+                    wakelock_clone.set_reason("opp2-bridge", false);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
 
         loop {
             if *shutdown_rx.borrow() {
                 break;
             }
-            update_bridge_status(&app_clone, &inner, generation, "connecting", 0, None);
+            if *router_shutdown.borrow() {
+                update_bridge_status(
+                    &app_clone,
+                    &inner,
+                    generation,
+                    "disconnected",
+                    0,
+                    None,
+                    true,
+                );
+                wakelock_clone.set_reason("opp2-bridge", false);
+                break;
+            }
+            update_bridge_status(&app_clone, &inner, generation, "connecting", 0, None, false);
 
             let stream_res = tokio::select! {
                 _ = shutdown_rx.changed() => break,
-                res = connect_upstream(&target) => res,
+                _ = router_shutdown.changed() => {
+                    update_bridge_status(&app_clone, &inner, generation, "disconnected", 0, None, true);
+                    wakelock_clone.set_reason("opp2-bridge", false);
+                    break;
+                }
+                res = connect_upstream(&target, tls_connector.as_ref()) => res,
             };
 
             let stream = match stream_res {
@@ -605,11 +765,17 @@ pub fn opp2_bridge_start(
                         "connecting",
                         0,
                         Some(err),
+                        true,
                     );
                     let delay = Duration::from_secs(backoff_secs);
                     backoff_secs = (backoff_secs * 2).min(30);
                     tokio::select! {
                         _ = shutdown_rx.changed() => break,
+                        _ = router_shutdown.changed() => {
+                            update_bridge_status(&app_clone, &inner, generation, "disconnected", 0, None, true);
+                            wakelock_clone.set_reason("opp2-bridge", false);
+                            break;
+                        }
                         _ = tokio::time::sleep(delay) => continue,
                     }
                 }
@@ -625,6 +791,18 @@ pub fn opp2_bridge_start(
                         &router,
                         &prefix,
                         &mut shutdown_rx,
+                        &mut router_shutdown,
+                        || {
+                            update_bridge_status(
+                                &app_clone,
+                                &inner,
+                                generation,
+                                "connected",
+                                0,
+                                None,
+                                true,
+                            );
+                        },
                         || {
                             backoff_secs = 1;
                             update_bridge_status(
@@ -634,6 +812,7 @@ pub fn opp2_bridge_start(
                                 "connected",
                                 0,
                                 None,
+                                true,
                             );
                         },
                         |delta| {
@@ -644,6 +823,7 @@ pub fn opp2_bridge_start(
                                 "connected",
                                 delta,
                                 None,
+                                false,
                             );
                         },
                     )
@@ -658,6 +838,18 @@ pub fn opp2_bridge_start(
                         &router,
                         &prefix,
                         &mut shutdown_rx,
+                        &mut router_shutdown,
+                        || {
+                            update_bridge_status(
+                                &app_clone,
+                                &inner,
+                                generation,
+                                "connected",
+                                0,
+                                None,
+                                true,
+                            );
+                        },
                         || {
                             backoff_secs = 1;
                             update_bridge_status(
@@ -667,6 +859,7 @@ pub fn opp2_bridge_start(
                                 "connected",
                                 0,
                                 None,
+                                true,
                             );
                         },
                         |delta| {
@@ -677,6 +870,7 @@ pub fn opp2_bridge_start(
                                 "connected",
                                 delta,
                                 None,
+                                false,
                             );
                         },
                     )
@@ -684,7 +878,20 @@ pub fn opp2_bridge_start(
                 }
             };
 
-            if *shutdown_rx.borrow() {
+            if *shutdown_rx.borrow() || matches!(session_res, Ok(SessionExit::Shutdown)) {
+                break;
+            }
+            if *router_shutdown.borrow() || matches!(session_res, Ok(SessionExit::BrokerStopped)) {
+                update_bridge_status(
+                    &app_clone,
+                    &inner,
+                    generation,
+                    "disconnected",
+                    0,
+                    None,
+                    true,
+                );
+                wakelock_clone.set_reason("opp2-bridge", false);
                 break;
             }
             let problem = session_res
@@ -697,11 +904,17 @@ pub fn opp2_bridge_start(
                 "connecting",
                 0,
                 Some(problem),
+                true,
             );
             let delay = Duration::from_secs(backoff_secs);
             backoff_secs = (backoff_secs * 2).min(30);
             tokio::select! {
                 _ = shutdown_rx.changed() => break,
+                _ = router_shutdown.changed() => {
+                    update_bridge_status(&app_clone, &inner, generation, "disconnected", 0, None, true);
+                    wakelock_clone.set_reason("opp2-bridge", false);
+                    break;
+                }
                 _ = tokio::time::sleep(delay) => {}
             }
         }
@@ -737,6 +950,16 @@ mod tests {
         );
         assert!(parse_broker_url("http://example.com").is_err());
         assert!(parse_broker_url("mqtt://").is_err());
+        assert!(parse_broker_url("mqtt://user:pass@broker.fed.org").is_err());
+        assert!(parse_broker_url("mqtt://::1").is_err());
+        assert_eq!(
+            parse_broker_url("mqtt://[::1]:1884").unwrap(),
+            ParsedBrokerUrl {
+                tls: false,
+                host: "::1".to_string(),
+                port: 1884
+            }
+        );
 
         let prefix = CloudPrefix::build("fra", "2026-01-16", "paris2026", true).unwrap();
         assert_eq!(prefix.base, "openpiste/FRA/2026/01/16/paris2026");
@@ -753,19 +976,20 @@ mod tests {
         // Unrelated tournament topic is NOT relayed
         assert_eq!(prefix.rewrite_topic("openpiste/other/meta"), None);
 
-        // Invalid dates & country codes rejected
+        // Invalid dates (including '+' wildcard injection) & non-3-letter country codes rejected
         assert!(CloudPrefix::build("FR", "2026-01-16", "paris2026", true).is_err());
+        assert!(CloudPrefix::build("FRANCE", "2026-01-16", "paris2026", true).is_err());
+        assert!(CloudPrefix::build("U1S2A3", "2026-01-16", "paris2026", true).is_err());
         assert!(CloudPrefix::build("FRA", "2026-02-31", "paris2026", true).is_err());
+        assert!(CloudPrefix::build("FRA", "2026-+1-+5", "paris2026", true).is_err());
         assert!(CloudPrefix::build("FRA", "2026-01-16", "bad/id", true).is_err());
 
-        // When forward_level2 is false, Level 2 topics are skipped
-        let l3_only = CloudPrefix::build("GBR", "2026-06-01", "london2026", false).unwrap();
-        assert_eq!(l3_only.rewrite_topic("openpiste/4/apparatus/score"), None);
+        // When forward_level2 is false, Level 2 topics are skipped even if tournament_id matches a piste
+        let l3_only = CloudPrefix::build("GBR", "2026-06-01", "1", false).unwrap();
+        assert_eq!(l3_only.rewrite_topic("openpiste/1/apparatus/score"), None);
         assert_eq!(
-            l3_only
-                .rewrite_topic("openpiste/london2026/pistes")
-                .as_deref(),
-            Some("openpiste/GBR/2026/06/01/london2026/pistes")
+            l3_only.rewrite_topic("openpiste/1/pistes").as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/pistes")
         );
     }
 
@@ -778,17 +1002,27 @@ mod tests {
             .await
             .unwrap();
 
-        // Populate a retained Level 3 topic on local BEFORE bridge starts.
+        // Populate 45 retained Level 3 topics (> MAX_INFLIGHT_QOS1 = 20) BEFORE bridge starts
+        // to exercise bounded QoS 1 windowing and PUBACK draining.
         local.router.publish_local(
             "openpiste/paris2026/meta",
             br#"{"protocol":"OPP2","version":"1.0","seq":1,"tournament_id":"paris2026","name":"Paris","year":2026}"#,
             1,
             true,
         );
+        for idx in 1..=44 {
+            local.router.publish_local(
+                &format!("openpiste/paris2026/match/m{idx}"),
+                br#"{"protocol":"OPP2","version":"1.0","seq":1}"#,
+                1,
+                true,
+            );
+        }
 
         let prefix = CloudPrefix::build("FRA", "2026-01-16", "paris2026", true).unwrap();
-        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let (_shutdown_tx, mut shutdown_rx) = watch::channel(false);
         let local_router = local.router.clone();
+        let mut router_shutdown = local.router.shutdown_receiver();
         let cloud_port = cloud.port;
 
         // Subscribe a cloud consumer before bridging starts
@@ -809,6 +1043,8 @@ mod tests {
 
         let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
         let mut ready_tx = Some(ready_tx);
+        let (replay_tx, replay_rx) = tokio::sync::oneshot::channel();
+        let mut replay_tx = Some(replay_tx);
         let bridge_task = tokio::spawn(async move {
             let tcp = TcpStream::connect(("127.0.0.1", cloud_port)).await.unwrap();
             run_bridge_session(
@@ -819,18 +1055,28 @@ mod tests {
                 &local_router,
                 &prefix,
                 &mut shutdown_rx,
+                &mut router_shutdown,
                 || {
                     if let Some(tx) = ready_tx.take() {
+                        let _ = tx.send(());
+                    }
+                },
+                || {
+                    if let Some(tx) = replay_tx.take() {
                         let _ = tx.send(());
                     }
                 },
                 |_| {},
             )
             .await
-            .unwrap();
+            .unwrap()
         });
 
         ready_rx.await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), replay_rx)
+            .await
+            .unwrap()
+            .unwrap();
 
         // Publish a live Level 2 piste score on local -> should arrive on cloud under §20 prefix!
         local.router.publish_local(
@@ -841,9 +1087,9 @@ mod tests {
         );
 
         let mut received = HashSet::new();
-        for _ in 0..2 {
+        for _ in 0..46 {
             let (hdr, body) =
-                tokio::time::timeout(Duration::from_secs(3), read_packet(&mut cloud_sub))
+                tokio::time::timeout(Duration::from_secs(5), read_packet(&mut cloud_sub))
                     .await
                     .unwrap()
                     .unwrap();
@@ -851,11 +1097,16 @@ mod tests {
             received.insert(msg.topic);
         }
         assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/meta"));
+        assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/match/m44"));
         assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/4/apparatus/score"));
 
-        let _ = shutdown_tx.send(true);
-        let _ = bridge_task.await;
+        // Shutting down local broker MUST cause run_bridge_session to exit with BrokerStopped
         local.shutdown_async().await;
+        let exit = tokio::time::timeout(Duration::from_secs(3), bridge_task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(exit, SessionExit::BrokerStopped);
         cloud.shutdown_async().await;
     }
 }

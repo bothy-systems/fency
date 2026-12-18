@@ -559,7 +559,7 @@ fn perform_clean_shutdown(app: &AppHandle) {
     local_server.stop_gracefully(&wakelock);
     vault.set_active_local_server(None);
     cyrano.stop();
-    opp2_bridge.stop(app);
+    opp2_bridge.stop(app, &wakelock);
     opp2.stop(app, &wakelock);
     wakelock.release_all();
     if let Some(strip) = app.get_webview_window("stripview") {
@@ -575,10 +575,12 @@ fn active_shutdown_reasons(app: &AppHandle) -> Vec<String> {
     let local_server = app.state::<LocalServerManager>();
     let cyrano = app.state::<Arc<CyranoManager>>();
     let opp2 = app.state::<Opp2Manager>();
+    let opp2_bridge = app.state::<Opp2BridgeManager>();
     let vault = app.state::<Arc<VaultManager>>();
     let hosting = local_server.is_running();
     let peers = local_server.active_peer_count();
     let machines_active = cyrano.is_recently_active() || opp2.is_active();
+    let bridge_active = opp2_bridge.is_active();
     let unsynced = vault.total_unsynced_entries();
 
     let mut reasons = Vec::new();
@@ -593,6 +595,9 @@ fn active_shutdown_reasons(app: &AppHandle) -> Vec<String> {
     }
     if machines_active {
         reasons.push("Scoring machines are actively connected.".to_string());
+    }
+    if bridge_active {
+        reasons.push("OpenPiste federation cloud bridge is actively relaying.".to_string());
     }
     if unsynced > 0 {
         let noun = if unsynced == 1 { "entry" } else { "entries" };

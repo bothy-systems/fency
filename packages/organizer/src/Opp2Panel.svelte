@@ -26,13 +26,15 @@
 		status,
 		bridgeStatus = undefined,
 		opp3TopicCount = 0,
-		competition = undefined
+		competition = undefined,
+		selectedHost = ''
 	}: {
 		bridge: MachinesBridge | null;
 		status: Opp2Status | undefined;
 		bridgeStatus?: Opp2BridgeStatus | undefined;
 		opp3TopicCount?: number;
 		competition?: Competition | undefined;
+		selectedHost?: string;
 		endpoint: Snippet<[number, string]>;
 	} = $props();
 
@@ -44,6 +46,7 @@
 	let username = $state(saved?.username ?? '');
 	let password = $state('');
 	let busy = $state(false);
+	let localError = $state('');
 	let userPickedMode = false;
 	let userEditedBrokerPort = false;
 	let userEditedClient = false;
@@ -92,7 +95,8 @@
 	const connectedClients = $derived(status?.clients ?? []);
 	const wsEndpoint = $derived.by(() => {
 		if (!brokerRunning || !status?.wsPort) return '';
-		const hostName = status.addresses?.[0]?.ip || status.mdnsHost || DEFAULT_HOST;
+		const hostName =
+			selectedHost.trim() || status.mdnsHost || status.addresses?.[0]?.ip || DEFAULT_HOST;
 		return `ws://${hostName}:${status.wsPort}`;
 	});
 
@@ -111,6 +115,7 @@
 	async function toggleBroker() {
 		if (!bridge || busy) return;
 		busy = true;
+		localError = '';
 		try {
 			if (brokerRunning) {
 				await bridge.disconnectOpp2();
@@ -118,6 +123,8 @@
 				await bridge.hostOpp2({ port: parsedPort(brokerPort) });
 				userEditedBrokerPort = false;
 			}
+		} catch (err) {
+			localError = err instanceof Error ? err.message : String(err);
 		} finally {
 			busy = false;
 		}
@@ -131,12 +138,15 @@
 	async function connectExistingLocal(targetPort: number) {
 		if (!bridge || busy) return;
 		busy = true;
+		localError = '';
 		try {
 			userPickedMode = true;
 			mode = 'client';
 			host = '127.0.0.1';
 			clientPort = String(targetPort);
 			await bridge.connectOpp2({ host: '127.0.0.1', port: targetPort });
+		} catch (err) {
+			localError = err instanceof Error ? err.message : String(err);
 		} finally {
 			busy = false;
 		}
@@ -146,6 +156,7 @@
 		event.preventDefault();
 		if (!bridge || busy) return;
 		busy = true;
+		localError = '';
 		try {
 			if (clientActive) {
 				await bridge.disconnectOpp2();
@@ -158,6 +169,8 @@
 				});
 				userEditedClient = false;
 			}
+		} catch (err) {
+			localError = err instanceof Error ? err.message : String(err);
 		} finally {
 			busy = false;
 		}
@@ -175,6 +188,9 @@
 		}}
 		label={t('opp2_title')}
 	/>
+	{#if localError}
+		<p class="error" role="alert">{localError}</p>
+	{/if}
 	{#if mode === 'broker'}
 		<form class="status-row" onsubmit={handleBrokerSubmit}>
 			<div class="status-info">
@@ -275,7 +291,7 @@
 			</details>
 		{/if}
 
-		{#if brokerRunning}
+		{#if brokerRunning || bridgeStatus?.problem}
 			<Opp2BridgeSection {bridge} status={bridgeStatus} {competition} />
 		{/if}
 	{:else}

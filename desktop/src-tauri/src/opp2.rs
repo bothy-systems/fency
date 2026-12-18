@@ -15,6 +15,7 @@ use tokio::net::TcpStream;
 use tokio::sync::{mpsc, watch};
 
 use crate::net::{Address, local_addresses};
+use crate::opp2_bridge::Opp2BridgeManager;
 use crate::opp2_broker::{
     BrokerRouter, EmbeddedBrokerHandle, Opp2ClientInfo, Opp2MdnsHandle, start_embedded_broker,
 };
@@ -27,6 +28,30 @@ const KEEP_ALIVE_SECS: u16 = 30;
 const PING_INTERVAL_SECS: u64 = 15;
 pub(crate) const MAX_PACKET_BYTES: usize = 256 * 1024;
 const OUTBOUND_QUEUE_CAPACITY: usize = 2_048;
+
+/// MQTT 3.1.1 §4.7.1: PUBLISH topic names MUST be non-empty, <= 65535 UTF-8 bytes, and contain no `+`, `#`, or NUL.
+pub(crate) fn is_valid_publish_topic(topic: &str) -> bool {
+    !topic.is_empty()
+        && topic.len() <= u16::MAX as usize
+        && !topic.bytes().any(|b| matches!(b, b'+' | b'#' | 0))
+}
+
+fn validate_outbound_publish(msg: &OutboundPublish) -> Result<(), String> {
+    if !is_valid_publish_topic(&msg.topic) {
+        return Err(format!("Invalid MQTT publish topic: {}", msg.topic));
+    }
+    let qos_bytes = if msg.qos > 0 { 2 } else { 0 };
+    let remaining_len = 2usize
+        .saturating_add(msg.topic.len())
+        .saturating_add(qos_bytes)
+        .saturating_add(msg.payload.len());
+    if remaining_len > MAX_PACKET_BYTES {
+        return Err(format!(
+            "MQTT publish packet exceeds {MAX_PACKET_BYTES} byte limit"
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -350,9 +375,11 @@ pub fn opp2_replay_retained(manager: State<Opp2Manager>) -> Vec<Opp2Incoming> {
 /// Starts the built-in OpenPiste MQTT 3.1.1 broker on this laptop so scoring boxes, displays,
 /// and tablet scoresheets connect directly with zero external Mosquitto setup.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn opp2_host(
     app: AppHandle,
     manager: State<'_, Opp2Manager>,
+    bridge: State<'_, Opp2BridgeManager>,
     wakelock: State<'_, Arc<WakeLockManager>>,
     port: Option<u16>,
     ws_port: Option<u16>,
@@ -370,6 +397,9 @@ pub async fn opp2_host(
         .map(|u| u.trim().to_string())
         .filter(|u| !u.is_empty())
         .map(|u| (u, password.unwrap_or_default()));
+
+    // Stop any running Cloud Bridge attached to the previous broker router before rebinding.
+    bridge.stop(&app, &wakelock);
 
     // Tear down any previous broker or client first and await port + mDNS release before rebinding.
     let (generation, prev_broker) = {
@@ -501,9 +531,11 @@ pub async fn opp2_host(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn opp2_connect(
     app: AppHandle,
     manager: State<'_, Opp2Manager>,
+    bridge: State<'_, Opp2BridgeManager>,
     wakelock: State<'_, Arc<WakeLockManager>>,
     host: Option<String>,
     port: Option<u16>,
@@ -519,6 +551,9 @@ pub async fn opp2_connect(
         .map(|u| u.trim().to_string())
         .filter(|u| !u.is_empty());
     let password = password.filter(|p| !p.is_empty());
+
+    // Switching away from the built-in broker stops any Cloud Bridge tapping it.
+    bridge.stop(&app, &wakelock);
 
     let (tx, rx) = mpsc::channel::<OutboundPublish>(OUTBOUND_QUEUE_CAPACITY);
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -581,8 +616,10 @@ pub async fn opp2_connect(
 pub async fn opp2_disconnect(
     app: AppHandle,
     manager: State<'_, Opp2Manager>,
+    bridge: State<'_, Opp2BridgeManager>,
     wakelock: State<'_, Arc<WakeLockManager>>,
 ) -> Result<Opp2Status, String> {
+    bridge.stop(&app, &wakelock);
     let (is_broker_mode, broker_to_drop) = {
         let mut guard = manager.inner.lock();
         let broker = Opp2Manager::take_active_for_shutdown(&mut guard);
@@ -618,12 +655,23 @@ pub async fn opp2_disconnect(
     Ok(final_status)
 }
 
+fn note_announced_topic(announced: &mut HashSet<String>, topic: &str, payload: &str) {
+    if topic.ends_with("/software/connection") {
+        let is_online = payload.contains("\"online\":true") || payload.contains("\"online\": true");
+        if is_online {
+            announced.insert(topic.to_string());
+        } else {
+            announced.remove(topic);
+        }
+    }
+}
+
 fn dispatch_publish(guard: &mut Opp2Inner, msg: OutboundPublish) -> Result<(), String> {
+    validate_outbound_publish(&msg)?;
     let qos = msg.qos.min(1);
     let retain = msg.retain;
-    let is_conn_topic = msg.topic.ends_with("/software/connection");
-    let is_online = is_conn_topic
-        && (msg.payload.contains("\"online\":true") || msg.payload.contains("\"online\": true"));
+    let topic_for_note = msg.topic.clone();
+    let payload_for_note = msg.payload.clone();
 
     let dispatched = match &guard.active {
         ActiveMode::None => Err("OpenPiste broker is not running or connected".to_string()),
@@ -636,7 +684,7 @@ fn dispatch_publish(guard: &mut Opp2Inner, msg: OutboundPublish) -> Result<(), S
         ActiveMode::Client(active) => active
             .tx
             .try_send(OutboundPublish {
-                topic: msg.topic.clone(),
+                topic: msg.topic,
                 payload: msg.payload,
                 qos,
                 retain,
@@ -651,12 +699,12 @@ fn dispatch_publish(guard: &mut Opp2Inner, msg: OutboundPublish) -> Result<(), S
             }),
     };
 
-    if dispatched.is_ok() && is_conn_topic {
-        if is_online {
-            guard.announced_topics.insert(msg.topic);
-        } else {
-            guard.announced_topics.remove(&msg.topic);
-        }
+    if dispatched.is_ok() {
+        note_announced_topic(
+            &mut guard.announced_topics,
+            &topic_for_note,
+            &payload_for_note,
+        );
     }
     dispatched
 }
@@ -681,17 +729,78 @@ pub fn opp2_publish(
     )
 }
 
-/// Publishes a batch of OpenPiste Level 2/3 messages in a single Tauri IPC call.
+enum BatchTarget {
+    Broker(Arc<BrokerRouter>),
+    Client(mpsc::Sender<OutboundPublish>),
+}
+
+/// Publishes a batch of OpenPiste Level 2/3 messages in a single async Tauri IPC call,
+/// validating all topics/sizes up front and releasing the manager mutex before dispatch.
 #[tauri::command]
-pub fn opp2_publish_batch(
-    manager: State<Opp2Manager>,
+pub async fn opp2_publish_batch(
+    manager: State<'_, Opp2Manager>,
     messages: Vec<OutboundPublish>,
 ) -> Result<usize, String> {
-    let mut guard = manager.inner.lock();
+    for msg in &messages {
+        validate_outbound_publish(msg)?;
+    }
+    let target = {
+        let guard = manager.inner.lock();
+        match &guard.active {
+            ActiveMode::None => {
+                return Err("OpenPiste broker is not running or connected".to_string());
+            }
+            ActiveMode::Broker(broker) => BatchTarget::Broker(broker.router.clone()),
+            ActiveMode::Client(active) => BatchTarget::Client(active.tx.clone()),
+        }
+    };
+
+    let mut announced_updates: Vec<(String, String)> = Vec::new();
     let mut sent = 0usize;
-    for msg in messages {
-        dispatch_publish(&mut guard, msg)?;
-        sent += 1;
+    match target {
+        BatchTarget::Broker(router) => {
+            for msg in messages {
+                let qos = msg.qos.min(1);
+                if msg.topic.ends_with("/software/connection") {
+                    announced_updates.push((msg.topic.clone(), msg.payload.clone()));
+                }
+                router.publish_local(&msg.topic, msg.payload.as_bytes(), qos, msg.retain);
+                sent += 1;
+            }
+        }
+        BatchTarget::Client(tx) => {
+            for msg in messages {
+                let qos = msg.qos.min(1);
+                let is_conn = msg.topic.ends_with("/software/connection");
+                let conn_note = if is_conn {
+                    Some((msg.topic.clone(), msg.payload.clone()))
+                } else {
+                    None
+                };
+                tx.send_timeout(
+                    OutboundPublish {
+                        topic: msg.topic,
+                        payload: msg.payload,
+                        qos,
+                        retain: msg.retain,
+                    },
+                    Duration::from_secs(2),
+                )
+                .await
+                .map_err(|_| "OpenPiste broker outbound queue timed out or closed".to_string())?;
+                if let Some(note) = conn_note {
+                    announced_updates.push(note);
+                }
+                sent += 1;
+            }
+        }
+    }
+
+    if !announced_updates.is_empty() {
+        let mut guard = manager.inner.lock();
+        for (topic, payload) in announced_updates {
+            note_announced_topic(&mut guard.announced_topics, &topic, &payload);
+        }
     }
     Ok(sent)
 }
@@ -1169,9 +1278,6 @@ where
                     return Err("Broker closed connection".to_string());
                 }
                 read_buf.extend_from_slice(&chunk[..n]);
-                if read_buf.len() > MAX_PACKET_BYTES + 16 {
-                    return Err("MQTT read buffer exceeded maximum allowed size".to_string());
-                }
                 while let Some((hdr, body)) = try_take_packet(&mut read_buf)? {
                     awaiting_pingresp = false;
                     match hdr >> 4 {
@@ -1186,6 +1292,9 @@ where
                         4 | 9 | 13 => {}
                         _ => {}
                     }
+                }
+                if read_buf.len() > MAX_PACKET_BYTES + 5 {
+                    return Err("MQTT read buffer exceeded maximum allowed size".to_string());
                 }
             }
         }

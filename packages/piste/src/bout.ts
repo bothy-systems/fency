@@ -77,6 +77,8 @@ export type Bout = {
 	target: number;
 	referee: string;
 	refId?: string;
+	/** Full untruncated referee ID for OPP2/OPP3 §19 cross-layer matching (Cyrano uses truncated `refId`). */
+	fullRefId?: string;
 	refNat?: string;
 	right: Fencer;
 	left: Fencer;
@@ -156,13 +158,23 @@ export const boutGroup = (bout: Pick<Bout, 'compe' | 'phase' | 'poultab'>) =>
 /** True when a bout or team relay leg is complete. */
 export const isBoutDone = (bout: Bout) => !!bout.winner || !!bout.finished;
 
-/** Match a reported fencer ID (full or 8-char prefix) against an expected fencer or nominated reserve. */
-export const matchesFencerId = (sentId: string, expected: Fencer, reserve?: Fencer) =>
-	sentId === expected.id ||
-	sentId === shortId(expected.id) ||
-	(reserve ? sentId === reserve.id || sentId === shortId(reserve.id) : false);
+const sameId = (a: string, b: string) => a.length > 0 && a.toLowerCase() === b.toLowerCase();
 
-/** Check whether reported right/left fencer IDs match a bout normally or swapped. */
+/** Match a reported fencer ID (full or 8-char prefix) against an expected fencer or nominated reserve. */
+export const matchesFencerId = (sentId: string, expected: Fencer, reserve?: Fencer) => {
+	const id = sentId.trim();
+	if (!id) return false;
+	return (
+		sameId(id, expected.id) ||
+		sameId(id, shortId(expected.id)) ||
+		(reserve ? sameId(id, reserve.id) || sameId(id, shortId(reserve.id)) : false)
+	);
+};
+
+/**
+ * Check whether reported right/left fencer IDs match a bout normally or swapped.
+ * Returns `null` when both orientations match (e.g. 8-char prefix collision) instead of guessing.
+ */
 export function sideOrientation(
 	rightId: string,
 	leftId: string,
@@ -171,10 +183,11 @@ export function sideOrientation(
 	const normal =
 		matchesFencerId(rightId, bout.right, bout.team?.rightReserve) &&
 		matchesFencerId(leftId, bout.left, bout.team?.leftReserve);
-	if (normal) return 'normal';
 	const swapped =
 		matchesFencerId(rightId, bout.left, bout.team?.leftReserve) &&
 		matchesFencerId(leftId, bout.right, bout.team?.rightReserve);
+	if (normal && swapped) return null;
+	if (normal) return 'normal';
 	return swapped ? 'swapped' : null;
 }
 
@@ -208,7 +221,7 @@ export type PisteReferee = {
 function resolveRefereeMeta(
 	where: { referee: string; official?: string },
 	referees?: PisteReferee[]
-): { refId?: string; refNat?: string } {
+): { refId?: string; fullRefId?: string; refNat?: string } {
 	if (!referees?.length) return {};
 	const official = where.official?.trim();
 	const label = where.referee.trim().toLowerCase();
@@ -220,9 +233,11 @@ function resolveRefereeMeta(
 	);
 	if (!match) return {};
 	const refId = (match.licence?.trim() || match.id?.trim() || '').slice(0, 20);
+	const fullRefId = match.id?.trim() || match.account?.trim() || match.licence?.trim() || '';
 	const refNat = (match.nation?.trim().toUpperCase() || '').slice(0, 3);
 	return {
 		...(refId ? { refId } : {}),
+		...(fullRefId ? { fullRefId } : {}),
 		...(refNat ? { refNat } : {})
 	};
 }
@@ -238,6 +253,7 @@ type TeamMatchContext = {
 	weapon: string;
 	referee: string;
 	refId?: string;
+	fullRefId?: string;
 	refNat?: string;
 	stageHits: number;
 	seeds?: ReadonlyMap<string, number>;
@@ -349,6 +365,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 			target: legTarget,
 			referee: ctx.referee,
 			...(ctx.refId ? { refId: ctx.refId } : {}),
+			...(ctx.fullRefId ? { fullRefId: ctx.fullRefId } : {}),
 			...(ctx.refNat ? { refNat: ctx.refNat } : {}),
 			right,
 			left,
@@ -506,13 +523,23 @@ function machineCards(
  */
 export function onPiste(
 	state: State,
-	events: { id: string; weapon: string; participants?: EventParticipants; format?: EventFormat }[],
+	events: {
+		id: string;
+		weapon: string;
+		participants?: EventParticipants;
+		format?: EventFormat;
+		category?: string;
+	}[],
 	piste: string,
 	referees?: PisteReferee[]
 ) {
 	return events.flatMap((event) => {
 		const weapon = WEAPONS[event.weapon] ?? '';
-		const team = isTeamEvent({ participants: event.participants, format: event.format });
+		const team = isTeamEvent({
+			participants: event.participants,
+			format: event.format,
+			category: event.category
+		});
 		const bouts: Bout[] = [];
 		const given = cardsGiven(state, event.id);
 		const drawnStages = stages(state, event.id);

@@ -883,12 +883,15 @@ test('§19 cross-layer join: real Opp2Session Level 2 fencers & match align 1:1 
 
 	const fencersMsg = nextRes.publish.find((m) => m.topic === 'openpiste/7/software/fencers');
 	const matchMsg = nextRes.publish.find((m) => m.topic === 'openpiste/7/software/match');
-	assert.ok(fencersMsg && matchMsg);
+	const recordMsg = nextRes.publish.find((m) => m.topic === 'openpiste/7/software/record');
+	assert.ok(fencersMsg && matchMsg && recordMsg);
 
 	const parsedFencers: unknown = JSON.parse(fencersMsg.payload);
 	const parsedMatch: unknown = JSON.parse(matchMsg.payload);
+	const parsedRecord: unknown = JSON.parse(recordMsg.payload);
 	assert.ok(typeof parsedFencers === 'object' && parsedFencers !== null);
 	assert.ok(typeof parsedMatch === 'object' && parsedMatch !== null);
+	assert.ok(typeof parsedRecord === 'object' && parsedRecord !== null);
 	const leftObj = 'left' in parsedFencers ? parsedFencers.left : undefined;
 	const rightObj = 'right' in parsedFencers ? parsedFencers.right : undefined;
 	const leftFencer =
@@ -917,9 +920,14 @@ test('§19 cross-layer join: real Opp2Session Level 2 fencers & match align 1:1 
 		'competition' in parsedMatch && typeof parsedMatch.competition === 'string'
 			? parsedMatch.competition
 			: '';
+	const recordCompetition =
+		'competition' in parsedRecord && typeof parsedRecord.competition === 'string'
+			? parsedRecord.competition
+			: '';
 
 	// Verify Level 2 emits full untruncated IDs matching Level 3 roster & competition_id
 	assert.equal(matchCompetition, eventId);
+	assert.equal(recordCompetition, eventId);
 	assert.equal(leftId, 'athlete-rossi-1003');
 	assert.equal(rightId, 'athlete-kowalski-1002');
 
@@ -994,4 +1002,13 @@ test('§19 cross-layer join: real Opp2Session Level 2 fencers & match align 1:1 
 	assert.equal(running?.competition_id, matchCompetition);
 	assert.equal(running?.athlete_left_id, leftId);
 	assert.equal(running?.athlete_right_id, rightId);
+
+	// Ambiguous 8-char prefix collision ('athlete-' matches both sides) MUST return null instead of guessing
+	const { sideOrientation } = await import('@fency/piste/bout');
+	assert.equal(sideOrientation('athlete-', 'athlete-', bouts[0]!), null);
+	assert.equal(sideOrientation('athlete-kowalski-1002', 'athlete-rossi-1003', bouts[0]!), 'normal');
+	assert.equal(
+		sideOrientation('athlete-rossi-1003', 'athlete-kowalski-1002', bouts[0]!),
+		'swapped'
+	);
 });

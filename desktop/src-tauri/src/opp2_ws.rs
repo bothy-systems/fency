@@ -147,6 +147,7 @@ enum DecodedWsFrame {
 async fn read_ws_frame<R: AsyncReadExt + Unpin>(
     reader: &mut R,
     leftover: &mut Vec<u8>,
+    in_fragmented: &mut bool,
 ) -> Result<DecodedWsFrame, ()> {
     let mut header = [0u8; 2];
     read_exact_with_leftover(reader, leftover, &mut header).await?;
@@ -180,6 +181,10 @@ async fn read_ws_frame<R: AsyncReadExt + Unpin>(
     if opcode >= 0x08 && (!fin || payload_len > 125) {
         return Err(());
     }
+    // RFC 6455 §5.5.1: Close frame payload MUST be either 0 bytes or >= 2 bytes (2-byte status code).
+    if opcode == 0x08 && payload_len == 1 {
+        return Err(());
+    }
     if payload_len > MAX_WS_FRAME_BYTES {
         return Err(());
     }
@@ -195,8 +200,26 @@ async fn read_ws_frame<R: AsyncReadExt + Unpin>(
     }
 
     match opcode {
-        // Binary (0x02) and Continuation (0x00) carry raw MQTT byte streams.
-        0x00 | 0x02 => Ok(DecodedWsFrame::Binary(payload)),
+        // Binary (0x02) starts a new data message (invalid while a fragmented message is open).
+        0x02 => {
+            if *in_fragmented {
+                return Err(());
+            }
+            if !fin {
+                *in_fragmented = true;
+            }
+            Ok(DecodedWsFrame::Binary(payload))
+        }
+        // Continuation (0x00) is only valid while a fragmented data message is open (§5.4).
+        0x00 => {
+            if !*in_fragmented {
+                return Err(());
+            }
+            if fin {
+                *in_fragmented = false;
+            }
+            Ok(DecodedWsFrame::Binary(payload))
+        }
         0x08 => Ok(DecodedWsFrame::Close),
         0x09 => Ok(DecodedWsFrame::Ping(payload)),
         0x0A => Ok(DecodedWsFrame::Pong),
@@ -234,14 +257,23 @@ fn negotiate_mqtt_subprotocol(header_value: &str) -> Option<&'static str> {
     let mut found_v31 = false;
     for raw in header_value.split(',') {
         let token = raw.trim();
-        if token.eq_ignore_ascii_case("mqtt") {
+        // RFC 6455 §4.2.2 requires case-sensitive subprotocol token equality.
+        if token == "mqtt" {
             return Some("mqtt");
         }
-        if token.eq_ignore_ascii_case("mqttv3.1") {
+        if token == "mqttv3.1" {
             found_v31 = true;
         }
     }
     if found_v31 { Some("mqttv3.1") } else { None }
+}
+
+async fn write_http_reject(stream: &mut TcpStream, bytes: &[u8]) {
+    let _ = tokio::time::timeout(
+        Duration::from_secs(HANDSHAKE_TIMEOUT_SECS),
+        stream.write_all(bytes),
+    )
+    .await;
 }
 
 /// Performs an RFC 6455 HTTP/1.1 Upgrade on `stream` and spawns the WebSocket binary frame pump,
@@ -274,9 +306,11 @@ pub async fn accept_ws_mqtt(mut stream: TcpStream) -> Result<DuplexStream, Strin
         .next()
         .ok_or_else(|| "Empty WebSocket HTTP request".to_string())?;
     if !request_line.starts_with("GET ") {
-        let _ = stream
-            .write_all(b"HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\n\r\n")
-            .await;
+        write_http_reject(
+            &mut stream,
+            b"HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\n\r\n",
+        )
+        .await;
         return Err("WebSocket upgrade requires GET".to_string());
     }
 
@@ -284,7 +318,7 @@ pub async fn accept_ws_mqtt(mut stream: TcpStream) -> Result<DuplexStream, Strin
     let mut connection_ok = false;
     let mut version_ok = false;
     let mut ws_key: Option<String> = None;
-    let mut requested_proto: Option<String> = None;
+    let mut requested_protos: Vec<String> = Vec::new();
 
     for line in lines {
         if line.is_empty() {
@@ -295,7 +329,11 @@ pub async fn accept_ws_mqtt(mut stream: TcpStream) -> Result<DuplexStream, Strin
         };
         let name = name.trim();
         let value = value.trim();
-        if name.eq_ignore_ascii_case("upgrade") && value.eq_ignore_ascii_case("websocket") {
+        if name.eq_ignore_ascii_case("upgrade")
+            && value
+                .split(',')
+                .any(|tok| tok.trim().eq_ignore_ascii_case("websocket"))
+        {
             upgrade_ok = true;
         } else if name.eq_ignore_ascii_case("connection")
             && value
@@ -308,30 +346,37 @@ pub async fn accept_ws_mqtt(mut stream: TcpStream) -> Result<DuplexStream, Strin
         } else if name.eq_ignore_ascii_case("sec-websocket-key") && !value.is_empty() {
             ws_key = Some(value.to_string());
         } else if name.eq_ignore_ascii_case("sec-websocket-protocol") && !value.is_empty() {
-            requested_proto = Some(value.to_string());
+            // RFC 6455 §4.1 allows multiple Sec-WebSocket-Protocol header lines.
+            requested_protos.push(value.to_string());
         }
     }
 
     let Some(key) = ws_key.filter(|_| upgrade_ok && connection_ok && version_ok) else {
-        let _ = stream
-            .write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
-            .await;
+        write_http_reject(
+            &mut stream,
+            b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n",
+        )
+        .await;
         return Err("Invalid WebSocket upgrade headers".to_string());
     };
 
-    let selected_proto = match requested_proto.as_deref() {
-        Some(proto_hdr) => match negotiate_mqtt_subprotocol(proto_hdr) {
+    let selected_proto = if requested_protos.is_empty() {
+        None
+    } else {
+        let joined = requested_protos.join(", ");
+        match negotiate_mqtt_subprotocol(&joined) {
             Some(chosen) => Some(chosen),
             None => {
-                let _ = stream
-                    .write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
-                    .await;
+                write_http_reject(
+                    &mut stream,
+                    b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n",
+                )
+                .await;
                 return Err(format!(
-                    "Unsupported Sec-WebSocket-Protocol for MQTT: {proto_hdr}"
+                    "Unsupported Sec-WebSocket-Protocol for MQTT: {joined}"
                 ));
             }
-        },
-        None => None,
+        }
     };
 
     let accept = compute_accept_key(&key);
@@ -357,22 +402,23 @@ pub async fn accept_ws_mqtt(mut stream: TcpStream) -> Result<DuplexStream, Strin
     tokio::spawn(async move {
         let (mut tcp_reader, mut tcp_writer) = stream.into_split();
         let (mut mqtt_reader, mut mqtt_writer) = tokio::io::split(ws_side);
-        let (ctrl_tx, mut ctrl_rx) = mpsc::channel::<Vec<u8>>(16);
+        let (ctrl_tx, mut ctrl_rx) = mpsc::channel::<(bool, Vec<u8>)>(16);
 
         let reader_task = tokio::spawn(async move {
+            let mut in_fragmented = false;
             loop {
-                match read_ws_frame(&mut tcp_reader, &mut leftover).await {
+                match read_ws_frame(&mut tcp_reader, &mut leftover, &mut in_fragmented).await {
                     Ok(DecodedWsFrame::Binary(bytes)) => {
                         if !bytes.is_empty() && mqtt_writer.write_all(&bytes).await.is_err() {
                             break;
                         }
                     }
                     Ok(DecodedWsFrame::Ping(payload)) => {
-                        let _ = ctrl_tx.try_send(encode_server_frame(0x0A, &payload));
+                        let _ = ctrl_tx.try_send((false, encode_server_frame(0x0A, &payload)));
                     }
                     Ok(DecodedWsFrame::Pong) => {}
                     Ok(DecodedWsFrame::Close) => {
-                        let _ = ctrl_tx.try_send(encode_server_frame(0x08, &[]));
+                        let _ = ctrl_tx.try_send((true, encode_server_frame(0x08, &[])));
                         break;
                     }
                     Err(()) => break,
@@ -385,11 +431,12 @@ pub async fn accept_ws_mqtt(mut stream: TcpStream) -> Result<DuplexStream, Strin
         loop {
             tokio::select! {
                 ctrl = ctrl_rx.recv() => {
-                    let Some(frame) = ctrl else { break; };
-                    if tokio::time::timeout(
+                    let Some((is_close, frame)) = ctrl else { break; };
+                    let res = tokio::time::timeout(
                         Duration::from_secs(WS_WRITE_TIMEOUT_SECS),
                         tcp_writer.write_all(&frame),
-                    ).await.is_err() {
+                    ).await;
+                    if !matches!(res, Ok(Ok(()))) || is_close {
                         break;
                     }
                 }

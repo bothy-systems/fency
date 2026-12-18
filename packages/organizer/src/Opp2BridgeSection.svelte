@@ -3,6 +3,7 @@
 	// Relays local OpenPiste Level 3 (and optional Level 2) topics upstream over MQTT/MQTTS
 	// under `openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`.
 	import { CopyButton } from '@fency/design/ui';
+	import { iocNation } from '@fency/opp2/level3';
 	import { useI18n } from './i18n/index.ts';
 	import type { MachinesBridge, Opp2BridgeStatus } from './machines.ts';
 	import { extractIsoDate, tournamentIdForCompetition } from './opp3-publisher.ts';
@@ -65,12 +66,13 @@
 	let username = $state(saved?.username ?? '');
 	let password = $state('');
 	let userEditedCountry = $state(Boolean(saved?.country));
+	let open = $state(false);
 	let busy = $state(false);
 	let localError = $state('');
 
 	$effect(() => {
-		if (!userEditedCountry && competition?.country) {
-			country = competition.country.trim().toUpperCase().slice(0, 3);
+		if (!userEditedCountry) {
+			country = iocNation(competition?.country ?? '');
 		}
 	});
 
@@ -81,12 +83,17 @@
 	const tournamentId = $derived(
 		competition ? tournamentIdForCompetition(competition) : 'tournament'
 	);
-	const effectiveCountry = $derived((country.trim().toUpperCase() || 'INT').slice(0, 3));
+	const effectiveCountry = $derived(iocNation(country));
+	const countryValid = $derived(effectiveCountry.length === 3);
 	const prefixPreview = $derived.by(() => {
 		const [yyyy, mm, dd] = startDate.split('-');
-		return `openpiste/${effectiveCountry}/${yyyy ?? '2026'}/${mm ?? '01'}/${dd ?? '01'}/${tournamentId}`;
+		return `openpiste/${effectiveCountry || 'XXX'}/${yyyy ?? '2026'}/${mm ?? '01'}/${dd ?? '01'}/${tournamentId}`;
 	});
 	const problem = $derived(localError || status?.problem || '');
+
+	$effect(() => {
+		if (active || problem) open = true;
+	});
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -100,12 +107,6 @@
 				const cleanUrl = url.trim();
 				const cleanCountry = effectiveCountry;
 				const cleanUser = username.trim();
-				saveSettings({
-					url: cleanUrl,
-					country: cleanCountry,
-					forwardLevel2,
-					username: cleanUser
-				});
 				await bridge.startOpp2Bridge({
 					url: cleanUrl,
 					country: cleanCountry,
@@ -114,6 +115,12 @@
 					forwardLevel2,
 					...(cleanUser ? { username: cleanUser } : {}),
 					...(password ? { password } : {})
+				});
+				saveSettings({
+					url: cleanUrl,
+					country: userEditedCountry ? cleanCountry : '',
+					forwardLevel2,
+					username: cleanUser
 				});
 			}
 		} catch (err) {
@@ -124,7 +131,7 @@
 	}
 </script>
 
-<details class="bridge-box" open={active || Boolean(problem)}>
+<details class="bridge-box" bind:open>
 	<summary>
 		<span>{t('opp2_bridge_heading')}</span>
 		{#if status?.state === 'connected'}
@@ -169,7 +176,13 @@
 			<div class="bridge-fields">
 				<div class="field url-field">
 					<label for="opp2-bridge-url">{t('opp2_bridge_url')}</label>
-					<input id="opp2-bridge-url" type="text" bind:value={url} placeholder={URL_PLACEHOLDER} />
+					<input
+						id="opp2-bridge-url"
+						type="text"
+						spellcheck="false"
+						bind:value={url}
+						placeholder={URL_PLACEHOLDER}
+					/>
 				</div>
 				<div class="field country-field">
 					<label for="opp2-bridge-country">{t('opp2_bridge_country')}</label>
@@ -177,6 +190,8 @@
 						id="opp2-bridge-country"
 						type="text"
 						maxlength="3"
+						autocapitalize="characters"
+						spellcheck="false"
 						bind:value={country}
 						oninput={() => (userEditedCountry = true)}
 						placeholder={COUNTRY_PLACEHOLDER}
@@ -184,11 +199,11 @@
 				</div>
 				<div class="field">
 					<label for="opp2-bridge-user">{t('opp2_username')}</label>
-					<input id="opp2-bridge-user" type="text" bind:value={username} />
+					<input id="opp2-bridge-user" type="text" spellcheck="false" bind:value={username} />
 				</div>
 				<div class="field">
 					<label for="opp2-bridge-pass">{t('opp2_password')}</label>
-					<input id="opp2-bridge-pass" type="password" bind:value={password} />
+					<input id="opp2-bridge-pass" type="password" autocomplete="off" bind:value={password} />
 				</div>
 			</div>
 
@@ -204,7 +219,11 @@
 			</div>
 
 			<div class="bridge-actions">
-				<button type="submit" class="button compact" disabled={busy || !bridge || !url.trim()}>
+				<button
+					type="submit"
+					class="button compact"
+					disabled={busy || !bridge || !url.trim() || !countryValid}
+				>
 					{t('opp2_bridge_start')}
 				</button>
 			</div>
@@ -235,7 +254,7 @@
 		font-weight: 700;
 	}
 	.bridge-badge.warn {
-		color: var(--danger, #b91c1c);
+		color: var(--bad);
 		font-weight: 600;
 	}
 	.bridge-body {
