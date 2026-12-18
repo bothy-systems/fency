@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ActionMenu, WeaponIcon } from '@fency/design/ui';
+	import { ActionMenu, SegmentedTabs, WeaponIcon, type SegmentedTab } from '@fency/design/ui';
 	import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
 	import type { UsfaResultsOutput } from '@fency/rules/export';
 	import { usfaResultsFilename } from '@fency/rules/usfa';
@@ -123,6 +123,14 @@
 					(option.count && option.count < events.length)
 			)
 	);
+	const viewTabs = $derived<SegmentedTab<keyof typeof groups>[]>(
+		options.map((option) => ({
+			value: option.key,
+			label: option.label,
+			count: option.count,
+			...(option.key === 'attention' ? { countTone: 'warn' as const } : {})
+		}))
+	);
 	$effect(() => {
 		if (!options.some((option) => option.key === filter) || ctrl.form?.removing) filter = 'all';
 	});
@@ -164,16 +172,11 @@
 		onDismiss={() => (usfaPending = null)}
 	/>
 {/if}
-{#if options.length > 1}<div class="views" role="group" aria-labelledby="events-title">
-		{#each options as option (option.key)}
-			<button
-				type="button"
-				class:attention={option.key === 'attention'}
-				aria-pressed={filter === option.key}
-				onclick={() => (filter = option.key)}>{option.label} <span>{option.count}</span></button
-			>
-		{/each}
-	</div>{/if}
+{#if viewTabs.length > 1}
+	<div class="views">
+		<SegmentedTabs variant="tabs" items={viewTabs} bind:value={filter} label={t('events_8d14f6')} />
+	</div>
+{/if}
 {#if events.length}
 	<ul>
 		{#each visible as event (event.id)}
@@ -354,42 +357,13 @@
 	}
 
 	.views {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-3);
-
-		margin-bottom: var(--space-2);
-	}
-	.views button {
-		background: none;
-		color: var(--ink-soft);
-		border: none;
-		border-bottom: 3px solid transparent;
-		min-height: var(--target);
-		font: inherit;
-		font-size: var(--text-sm);
-		cursor: pointer;
-		padding: 0;
-	}
-	.views button:hover {
-		color: var(--accent);
-	}
-	.views button[aria-pressed='true'] {
-		color: var(--ink);
-		border-bottom-color: currentColor;
-		font-weight: 700;
-	}
-	.views .attention {
-		color: var(--sun-ink);
-	}
-	.views span {
-		margin-inline-start: 0.25em;
-		font-weight: 400;
-		font-variant-numeric: tabular-nums;
+		margin-bottom: 0;
 	}
 	ul {
 		border-top: 1px solid var(--rule);
+	}
+	.views + ul {
+		border-top: 0;
 	}
 	li {
 		display: grid;

@@ -3,6 +3,7 @@
 	// tiered withdrawal deadlines, optional fee deduction, and organiser note. Emits a hidden
 	// `refundPolicy` JSON input for the surrounding settings form.
 	import { untrack } from 'svelte';
+	import { SegmentedTabs, type SegmentedTab } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { t, locale } = useI18n();
 	import {
@@ -144,6 +145,10 @@
 		policy = { ...policy, deductFee: { kind: 'percent', percent } };
 	};
 
+	const presetTabs = $derived<SegmentedTab<RefundPreset | ''>[]>(
+		REFUND_PRESETS.map((preset) => ({ value: preset, label: presetLabel(preset) }))
+	);
+
 	const step = $derived(minorUnitsOf(currency) === 0 ? '1' : '0.01');
 </script>
 
@@ -153,17 +158,14 @@
 	<legend>{t('refund_policy_heading')}</legend>
 
 	<div class="presets">
-		{#each REFUND_PRESETS as preset (preset)}
-			<button
-				type="button"
-				class="button quiet"
-				class:active={activePreset === preset}
-				aria-pressed={activePreset === preset}
-				onclick={() => applyPreset(preset)}
-			>
-				{presetLabel(preset)}
-			</button>
-		{/each}
+		<SegmentedTabs
+			items={presetTabs}
+			value={activePreset ?? ''}
+			label={t('refund_policy_heading')}
+			onchange={(next) => {
+				if (next) applyPreset(next);
+			}}
+		/>
 	</div>
 
 	{#if policy.kind === 'no_refunds'}
@@ -347,15 +349,7 @@
 		font-weight: 700;
 	}
 	.presets {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
 		margin-block: var(--space-2);
-	}
-	.presets .active {
-		background: var(--ink);
-		border-color: var(--ink);
-		color: var(--paper);
 	}
 	.tiers {
 		display: grid;

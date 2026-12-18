@@ -2,7 +2,7 @@
 	import Flag from './Flag.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
 
-	/** Native links for page tabs and immediate filter choices; works without client JavaScript. */
+	/** Native links for page tabs, segmented view switchers, and navigation choices; works without client JavaScript. */
 	let {
 		label,
 		items,
@@ -12,14 +12,18 @@
 	}: {
 		label: string;
 		items: { href: string; label: string; current?: boolean; icon?: IconName; flag?: string }[];
-		variant?: 'choices' | 'tabs';
+		variant?: 'choices' | 'segmented' | 'tabs';
 		columns?: 2 | 3;
 		resolveHref?: (href: string) => string;
 	} = $props();
 </script>
 
 <nav
-	class={variant === 'tabs' ? 'browse-tabs' : 'choice-links'}
+	class={variant === 'tabs'
+		? 'browse-tabs'
+		: variant === 'segmented'
+			? 'segmented-links'
+			: 'choice-links'}
 	class:columns={columns !== undefined}
 	style:--choice-columns={columns}
 	aria-label={label}

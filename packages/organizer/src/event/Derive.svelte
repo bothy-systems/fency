@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Creates a new event in the same competition seeded from a stage of this event (e.g. splitting
 	// a women's DE out of mixed pools, or running a plate event for eliminated fencers).
-	import { Autocomplete } from '@fency/design/ui';
+	import { Autocomplete, SegmentedTabs, type SegmentedTab } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, path: pagePath, t, title } = useI18n();
 	import { stageCandidates, type EventStage, type SourceSlice } from '@fency/rules/competition';
@@ -120,6 +120,31 @@
 			busy = false;
 		}
 	}
+	const presetTabs = $derived<SegmentedTab<SourceSlice>[]>([
+		{ value: 'all', label: t('derive_preset_all', { value1: candidates.length }) },
+		...(advanced.length && eliminated.length
+			? [
+					{
+						value: 'advanced' as const,
+						label: t('derive_preset_advanced', { value1: advanced.length })
+					}
+				]
+			: []),
+		...(eliminated.length
+			? [
+					{
+						value: 'eliminated' as const,
+						label: t('derive_preset_eliminated', { value1: eliminated.length })
+					}
+				]
+			: []),
+		...(women.length
+			? [{ value: 'women' as const, label: t('derive_preset_women', { value1: women.length }) }]
+			: []),
+		...(men.length
+			? [{ value: 'men' as const, label: t('derive_preset_men', { value1: men.length }) }]
+			: [])
+	]);
 </script>
 
 <section class="panel derive" aria-labelledby="derive-heading">
@@ -128,55 +153,15 @@
 		<button type="button" class="link-button" onclick={onclose}>{t('derive_close')}</button>
 	</header>
 	<p class="hint">{t('derive_hint')}</p>
-	<div class="presets" role="group" aria-label={t('derive_title', { value1: stageLabel })}>
-		<button
-			type="button"
-			class="button {slice === 'all' ? '' : 'quiet'}"
-			aria-pressed={slice === 'all'}
-			onclick={() => applyPreset('all')}
-		>
-			{t('derive_preset_all', { value1: candidates.length })}
-		</button>
-		{#if advanced.length && eliminated.length}
-			<button
-				type="button"
-				class="button {slice === 'advanced' ? '' : 'quiet'}"
-				aria-pressed={slice === 'advanced'}
-				onclick={() => applyPreset('advanced')}
-			>
-				{t('derive_preset_advanced', { value1: advanced.length })}
-			</button>
-		{/if}
-		{#if eliminated.length}
-			<button
-				type="button"
-				class="button {slice === 'eliminated' ? '' : 'quiet'}"
-				aria-pressed={slice === 'eliminated'}
-				onclick={() => applyPreset('eliminated')}
-			>
-				{t('derive_preset_eliminated', { value1: eliminated.length })}
-			</button>
-		{/if}
-		{#if women.length}
-			<button
-				type="button"
-				class="button {slice === 'women' ? '' : 'quiet'}"
-				aria-pressed={slice === 'women'}
-				onclick={() => applyPreset('women')}
-			>
-				{t('derive_preset_women', { value1: women.length })}
-			</button>
-		{/if}
-		{#if men.length}
-			<button
-				type="button"
-				class="button {slice === 'men' ? '' : 'quiet'}"
-				aria-pressed={slice === 'men'}
-				onclick={() => applyPreset('men')}
-			>
-				{t('derive_preset_men', { value1: men.length })}
-			</button>
-		{/if}
+	<div class="presets">
+		<SegmentedTabs
+			items={presetTabs}
+			value={slice}
+			label={t('derive_title', { value1: stageLabel })}
+			onchange={(next) => {
+				if (next !== 'selected') applyPreset(next);
+			}}
+		/>
 	</div>
 
 	<form onsubmit={submit} oninput={() => (problem = '')}>
@@ -268,9 +253,6 @@
 		margin: 0;
 	}
 	.presets {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
 		margin-block: var(--space-2);
 	}
 	.picks {

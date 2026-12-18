@@ -188,6 +188,68 @@
 	outline-offset: 0;
 	box-shadow: inset 0 0 0 2px var(--ink);
 }
+/* Segmented link/radio switchers: recessed tray matching SegmentedTabs, works without client JS. */
+.segmented-links {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+	width: fit-content;
+	max-width: 100%;
+	padding: 2px;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+}
+.segmented-links > :is(a, button, label) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-height: 2rem;
+	padding: 0.25rem 0.7rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-xs);
+	background: transparent;
+	color: var(--ink-soft);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	line-height: 1.4;
+	text-decoration: none;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.segmented-links > :is(a, button, label) .ui-icon:not(.colored) {
+	color: var(--ink-soft);
+}
+.segmented-links > :is(a, button, label):hover {
+	color: var(--ink);
+}
+.segmented-links > :is(a, button, label):hover .ui-icon:not(.colored) {
+	color: var(--ink);
+}
+.segmented-links > :is([aria-current], [aria-pressed='true']),
+.segmented-links > input[type='radio']:checked + label {
+	background: var(--card);
+	border-color: var(--control-border);
+	color: var(--ink);
+	box-shadow: var(--shadow);
+}
+.segmented-links > :is([aria-current], [aria-pressed='true']) .ui-icon:not(.colored),
+.segmented-links > input[type='radio']:checked + label .ui-icon:not(.colored) {
+	color: var(--ink);
+}
+.segmented-links > :is([aria-current], [aria-pressed='true']) .weapon-icon.colored,
+.segmented-links > input[type='radio']:checked + label .weapon-icon.colored {
+	color: var(--tone, currentColor);
+}
+.segmented-links > :is(a, button, label):focus-visible,
+.segmented-links > input[type='radio']:focus-visible + label {
+	outline: 3px solid var(--focus);
+	outline-offset: 0;
+	box-shadow: inset 0 0 0 2px var(--ink);
+}
 .browse-tabs {
 	overflow-x: auto;
 	gap: var(--space-0);
@@ -271,12 +333,15 @@
 	.list-toolbar form {
 		flex-basis: 100%;
 	}
-	.choice-links > :is(a, button) {
+	.choice-links > :is(a, button),
+	.segmented-links > :is(a, button) {
 		flex: 1 0 auto;
 		padding-inline: 0.65rem;
 	}
-	.choice-links.columns {
+	.choice-links.columns,
+	.segmented-links.columns {
 		display: grid;
+		width: 100%;
 		grid-template-columns: repeat(var(--choice-columns), minmax(0, 1fr));
 	}
 }

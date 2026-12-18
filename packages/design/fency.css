@@ -615,7 +615,9 @@ main[tabindex='-1']:focus:not(:focus-visible),
 
 	.button,
 	.choice-links > :is([aria-current], [aria-pressed='true']),
-	.choice-links > input[type='radio']:checked + label {
+	.choice-links > input[type='radio']:checked + label,
+	.segmented-links > :is([aria-current], [aria-pressed='true']),
+	.segmented-links > input[type='radio']:checked + label {
 		forced-color-adjust: auto;
 		border: 2px solid ButtonText;
 	}

@@ -44,8 +44,8 @@ For repeated content, choose a role in `controls.css` instead of setting a local
 - `Icon` & `WeaponIcon`: typed UI icons (`@lucide/svelte`) paired with custom Foil, Épée and Sabre
   24x24 `2px`-stroke SVG glyphs along Fency's 45-degree blade axis.
 - `InputAction`: groups a native field with its action; labels stay outside, linked by `for`/`id`.
-- `LinkNav`: choices or tabs with labelled navigation, current state, optional `icon`/`flag`, and
-  phone columns. Its optional `resolveHref` keeps localization in the app.
+- `LinkNav`: choices, segmented view switchers, or tabs with labelled navigation, current state,
+  optional `icon`/`flag`, and phone columns. Its optional `resolveHref` keeps localization in the app.
 - `Medal`: podium place badge (`1st`, `2nd`, `3rd`) using metallic tints beside the place text.
 - `Modal`: accessible overlay dialog with Escape and backdrop dismissal, focus restoration,
   scroll lock and print-friendly static flow.
