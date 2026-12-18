@@ -201,7 +201,8 @@
 							<tr>
 								<th scope="row">{row.piste}</th>
 								<td>
-									{#if bout}
+									{#if row.delivery}{row.delivery.pair}
+									{:else if bout}
 										<div class="pair">
 											<span>{bout.right.name}</span><strong>{bout.right.score}</strong><span
 												>{bout.left.name}</span
@@ -232,7 +233,7 @@
 									{:else}–{/each}
 								</td>
 							</tr>
-							{#if row.conflict || row.unknown || row.warning || ctrl.idle[row.piste]}
+							{#if row.delivery || row.conflict || row.unknown || row.warning || ctrl.idle[row.piste]}
 								<tr class="piste-note"
 									><td></td><td colspan="4">
 										{#if row.conflict}
@@ -244,6 +245,20 @@
 														device.connId} · {ctrl.ago(device.lastSeenMs)}</span
 												>
 											{/each}
+										{/if}
+										{#if row.delivery}
+											{@const delivery = row.delivery}
+											<span role="status" class:warn={delivery.failed}
+												>{delivery.failed ? t('opp2_send_failed') : t('opp2_unconfirmed')}</span
+											>
+
+											<button
+												class="link-button"
+												type="button"
+												aria-label={t('opp2_resend_piste', { value1: row.piste })}
+												onclick={() => ctrl.bridge?.resendBout(delivery.piste)}
+												>{t('opp2_resend')}</button
+											>
 										{/if}
 										{#if row.warning}<span class="warn">{row.warning}</span>
 										{:else if ctrl.idle[row.piste]}<span class="warn"

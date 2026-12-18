@@ -105,6 +105,8 @@ export type Opp2PisteState = {
 	apparatusFencers?: Opp2FencersPayload;
 	/** Key of the active bout last sent to this piste (`boutKey(bout)`). */
 	shown: string | null;
+	/** An MQTT publish is not proof the apparatus loaded the assignment (§15). */
+	delivery?: { sentAt: number; failed: boolean };
 	/** Active bout metadata cached for LivePiste display. */
 	activeBout: Bout | null;
 	/** True when the referee swapped left/right sides on the apparatus (OPP2 §15). */
@@ -786,6 +788,7 @@ export class Opp2Session {
 		this.slots.clear();
 		for (const piste of this.pistes.values()) {
 			piste.shown = null;
+			piste.delivery = undefined;
 			piste.activeBout = null;
 			piste.swapped = false;
 			piste.fencerMismatch = false;
@@ -944,6 +947,26 @@ export class Opp2Session {
 		return { ...slot, slotBouts };
 	}
 
+	/** A redraw can reuse a bout key for a different pair. */
+	pendingBout(piste: string, bouts: Bout[]) {
+		const state = this.pistes.get(piste);
+		if (!state?.delivery) return;
+		return this.assigned(state, bouts);
+	}
+
+	/** Replay only the identifying data. Never reseed scores, clocks or cards on a retry. */
+	resendBout(piste: string, bouts: Bout[], now: number): Opp2Publish[] {
+		const state = this.pistes.get(piste);
+		if (!state?.online || state.state !== 'W' || !state.delivery) return [];
+		const bout = this.pendingBout(piste, bouts);
+		if (!bout) return [];
+		state.delivery = { sentAt: now, failed: false };
+		return [
+			softwareFencers(piste, bout, this.nextSeq(), now, state.swapped),
+			softwareMatch(piste, bout, this.nextSeq(), now)
+		];
+	}
+
 	private publishBoutAssignment(
 		pisteState: Opp2PisteState,
 		bouts: Bout[],
@@ -953,6 +976,7 @@ export class Opp2Session {
 	): Opp2Publish[] {
 		const publish: Opp2Publish[] = [];
 		pisteState.shown = boutKey(bout);
+		pisteState.delivery = isBoutDone(bout) ? undefined : { sentAt: now, failed: false };
 		pisteState.activeBout = bout;
 		// §15 allows the apparatus to omit an identity echo on a fresh assignment.
 		pisteState.apparatusFencers = undefined;
@@ -1087,6 +1111,19 @@ export class Opp2Session {
 					break;
 				}
 				case 'match': {
+					// §16: the machine echoes what it loaded. The same pair may meet again in DE.
+					const active = pisteState.activeBout;
+					if (
+						active &&
+						!options?.retained &&
+						json.competition === (active.eventId ?? active.compe) &&
+						json.poule === active.poultab &&
+						json.phase === active.phase &&
+						json.match === matchNumberOf(active) &&
+						json.round === Number(active.round || 1) &&
+						json.phase_type === phaseTypeOf(active)
+					)
+						pisteState.delivery = undefined;
 					const weapon = asString(json.weapon).toUpperCase();
 					if (weapon === 'F' || weapon === 'E' || weapon === 'S') {
 						const changed = pisteState.apparatusWeapon !== weapon;
@@ -1327,13 +1364,23 @@ export class Opp2Session {
 
 		switch (command) {
 			case 'NEXT': {
-				const target = at < 0 ? nextUnfinished : (bouts[at + 1] ?? null);
+				// OPP2 §25. Only Waiting accepts a new assignment.
+				if (pisteState.state !== 'W' || !pisteState.online) break;
+				if (pisteState.delivery) {
+					const retry = this.resendBout(pisteState.piste, bouts, now);
+					if (retry.length) {
+						publish.push(...retry);
+						break;
+					}
+				}
+				const target = at < 0 || pisteState.delivery ? nextUnfinished : (bouts[at + 1] ?? null);
 				if (target) {
 					publish.push(...this.publishBoutAssignment(pisteState, bouts, target, now, true));
 				}
 				break;
 			}
 			case 'PREV': {
+				if (pisteState.state !== 'W' || !pisteState.online) break;
 				const target =
 					at < 0 ? (bouts.findLast((b) => isBoutDone(b)) ?? null) : (bouts[at - 1] ?? null);
 				if (target) {
@@ -1405,6 +1452,7 @@ export class Opp2Session {
 				pisteState.shown = null;
 				pisteState.confirmed = JSON.stringify(input);
 				pisteState.activeBout = updatedBout;
+				pisteState.delivery = undefined;
 				pisteState.fencerMismatch = false;
 				break;
 			}

@@ -16,6 +16,9 @@ test('pistes are read as typed, runs of numbers and names, each once', () => {
 	assert.deepEqual(readPistes('1-4, Final'), ['1', '2', '3', '4', 'Final']);
 	assert.deepEqual(readPistes('Red\nBlue\n red, 2–3'), ['Red', 'Blue', '2', '3']);
 	assert.deepEqual(readPistes(''), []);
+	const named = ['07', '08', '09', '10', '7', '8', '9', '1000', '1001', '1002'];
+	assert.deepEqual(readPistes(writePistes(named)), named);
+	assert.deepEqual(readPistes('07-10'), named.slice(0, 4));
 	assert.equal(readPistes('1-1000').length, 1);
 	assert.equal(writePistes(readPistes('1-12, Final')), '1-12, Final');
 	assert.equal(writePistes(['1', '2', 'Red', '4', '5', '6']), '1, 2, Red, 4-6');

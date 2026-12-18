@@ -18,7 +18,9 @@ export function readPistes(text: string) {
 		const [from, to] = [Number(run[1]), Number(run[2])];
 		return to < from || to - from >= MAX_PISTES
 			? [part.trim()]
-			: Array.from({ length: to - from + 1 }, (_, index) => String(from + index));
+			: Array.from({ length: to - from + 1 }, (_, index) =>
+					String(from + index).padStart(run[1]?.length ?? 1, '0')
+				);
 	});
 	const kept = new Map<string, string>();
 	for (const piste of named)

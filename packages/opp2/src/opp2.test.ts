@@ -325,6 +325,10 @@ test('OPP2 §15 & §25.4: clean referee side-swap maps scores accurately; unreso
 	assert.equal(swappedFencers.left.fencer.id, 'fencerA1');
 	assert.equal(swappedFencers.right.fencer.id, 'fencerB2');
 
+	const retry = JSON.parse(session.resendBout('podium', bouts, now + 1500)[0]!.payload);
+	assert.deepEqual(retry.left, swappedFencers.left);
+	assert.deepEqual(retry.right, swappedFencers.right);
+
 	// Apparatus reports bogus fencer id -> mismatch warning + forced NAK on END!
 	const badSwap = session.onMessage(
 		'openpiste/podium/apparatus/fencers',
@@ -732,6 +736,8 @@ test('OPP2 retained broker burst in topic order and cross-topic out-of-order END
 	assert.equal(idleLive.right.score, '4');
 	assert.equal(idleLive.right.pcard, 'R');
 
+	// A retained Halt cannot accept an assignment until the apparatus reports Waiting (§25).
+	session.onMessage('openpiste/304/apparatus/state', noTs(47, { state: 'W' }), bouts, now + 500);
 	// NEXT on fresh bout publishes software/score (0-0), software/clock (3:00 stopped), software/uw2f (0-0).
 	const nextRes = session.onMessage(
 		'openpiste/304/apparatus/control',
@@ -929,4 +935,90 @@ test('OPP2 software restarted mid-bout takes the bout back up from the machine, 
 	const ended = hear('control', { command: 'END' });
 	assert.equal(ended.publish.map((one) => JSON.parse(one.payload).command).find(Boolean), 'ACK');
 	assert.equal(ended.record.length > 0, true);
+});
+
+// OpenPiste level2.md §§15–16, 25. The same pair may meet again after pools.
+test('an unconfirmed DE assignment survives NEXT and manual resend without reseeding the score', () => {
+	const event = 'handover';
+	const desk = new Log('desk');
+	const seeds = ['a', 'b', 'c'];
+	for (const id of seeds) {
+		desk.write(keys.fencer(event, id), {
+			given: id,
+			family: id,
+			nation: 'GBR',
+			rank: seeds.indexOf(id) + 1
+		});
+		desk.write(keys.present(event, id), true);
+	}
+	desk.write(keys.rounds(event), [
+		{ kind: 'pools', hits: 5 },
+		{ kind: 'de', hits: 15 }
+	]);
+	desk.write(keys.pools(event, 1), { id: 'p1', sizes: [3], order: seeds });
+	desk.write(keys.where(event, pools(desk.read(), event, 1)!.pools[0]!.place), {
+		piste: '07',
+		referee: ''
+	});
+	const session = new Opp2Session();
+	const bouts = () => onPiste(desk.read(), [{ id: event, weapon: 'epee' }], '07');
+	let seq = 0;
+	const now = 1715540000000;
+	const send = (type: string, body: Record<string, unknown>) => {
+		const res = session.onMessage(
+			'openpiste/07/apparatus/' + type,
+			envelope(++seq, now + seq, body),
+			bouts(),
+			now + seq
+		);
+		for (const [key, value] of res.record) desk.write(key, value);
+		return res.publish;
+	};
+	const next = () => send('control', { command: 'NEXT' });
+	for (let i = 0; i < 3; i++) {
+		next();
+		send('score', {
+			right: { score: 5, status: 'V' },
+			left: { score: 3, status: 'D' },
+			priority: 'N'
+		});
+		assert.ok(
+			send('control', { command: 'END' }).some((p) => JSON.parse(p.payload).command === 'ACK')
+		);
+	}
+	desk.write(keys.tableau(event, 1), { id: 't1', pools: 'p1', seeds });
+	desk.write(keys.where(event, 'de/t1/4/2'), { piste: '07', referee: 'Sam' });
+	send('state', { state: 'H' });
+	assert.deepEqual(next(), []);
+	send('state', { state: 'W' });
+	const first = next();
+	const match = JSON.parse(first.find((p) => p.topic.endsWith('/match'))!.payload);
+	assert.equal(match.phase_type, 'DE');
+	const topics = ['openpiste/07/software/fencers', 'openpiste/07/software/match'];
+	assert.deepEqual(
+		next().map((p) => p.topic),
+		topics
+	);
+	assert.deepEqual(session.resendBout('07', [], now), []);
+	send('state', { state: 'F' });
+	assert.deepEqual(session.resendBout('07', bouts(), now), []);
+	send('state', { state: 'W' });
+	send('match', { ...match, phase_type: 'pool', seq: ++seq });
+	assert.deepEqual(
+		session.resendBout('07', bouts(), now).map((p) => p.topic),
+		topics
+	);
+	// Same tableau position after a redraw, with a different opponent.
+	desk.write(keys.tableau(event, 1), { id: 't1', pools: 'p1', seeds: ['b', 'a', 'c'] });
+	assert.deepEqual(session.resendBout('07', bouts(), now), []);
+	const replacement = next();
+	assert.ok(replacement.some((p) => p.topic.endsWith('/software/score')));
+	assert.notEqual(
+		JSON.parse(first[0]!.payload).right.fencer.id + JSON.parse(first[0]!.payload).left.fencer.id,
+		JSON.parse(replacement[0]!.payload).right.fencer.id +
+			JSON.parse(replacement[0]!.payload).left.fencer.id
+	);
+	send('match', { ...match, seq: ++seq });
+	assert.deepEqual(next(), []);
+	assert.deepEqual(session.resendBout('07', bouts(), now), []);
 });

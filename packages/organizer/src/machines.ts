@@ -137,6 +137,7 @@ export type MachinesSnapshot = {
 	opp2Live: Record<string, LivePiste>;
 	opp2HeardAt: Record<string, number>;
 	opp2Warnings: Record<string, string>;
+	deliveries?: Record<string, { piste: string; failed: boolean; sentAt: number; pair: string }>;
 	logBoard: LivePiste[];
 };
 
@@ -147,6 +148,7 @@ export type MachinesBridge = {
 	attach: (competitionId: string) => void;
 	/** Re-sync the active competition binding when account or local server settings change. */
 	refresh: () => void;
+	resendBout: (piste: string) => void;
 	/** Start or rebind the Cyrano UDP listener on `port` (default 50100). */
 	startCyrano: (port?: number) => Promise<void>;
 	/** Stop the Cyrano UDP listener cleanly. */
@@ -308,6 +310,20 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		opp2Live,
 		opp2HeardAt,
 		opp2Warnings,
+		deliveries: Object.fromEntries(
+			opp2.allPistes().flatMap((s) => {
+				if (!s.delivery || !s.online || s.state !== 'W' || !laptop || !isOpp2Ready(opp2Status))
+					return [];
+				const bout = s.activeBout;
+				if (!bout) return [];
+				return [
+					[
+						s.piste.toLowerCase(),
+						{ piste: s.piste, ...s.delivery, pair: [bout.right.name, bout.left.name].join(' · ') }
+					] as const
+				];
+			})
+		),
 		logBoard
 	});
 
@@ -482,6 +498,16 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	function given() {
 		if (!laptop) return;
 		const state = laptop.log.read();
+		// Revalidate on draw changes, not on every clock tick across every machine.
+		for (const machine of opp2.allPistes()) {
+			if (!machine.delivery || !data) continue;
+			const bouts = onPiste(state, data.events, machine.piste, data.referees);
+			if (!opp2.pendingBout(machine.piste, bouts)) {
+				machine.delivery = undefined;
+				machine.shown = null;
+				machine.activeBout = null;
+			}
+		}
 		pistes = pistesGiven(state);
 		logBoard = fromLog(state, data?.events ?? []);
 		emit();
@@ -572,6 +598,19 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		await Promise.all(said.send.map((reply) => sendCyrano(piste, reply)));
 	}
 
+	async function publishReply(piste: string, messages: Opp2Publish[]) {
+		const state = opp2.getPiste(piste);
+		const target = state?.activeBout;
+		const ok = await publishOpp2Strict(messages);
+		if (
+			!ok &&
+			state?.delivery &&
+			state.activeBout === target &&
+			messages.some((m) => m.topic.endsWith('/software/match'))
+		)
+			state.delivery.failed = true;
+	}
+
 	async function heardOpp2(topic: string, payload: string, retained = false) {
 		if (stopped) return;
 		const parsed = parseTopic(topic);
@@ -617,7 +656,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			given();
 		}
 		if (res.publish.length) {
-			await publishOpp2(res.publish);
+			await publishReply(piste, res.publish);
 		}
 		emit();
 		if (res.liveChanged) {
@@ -920,6 +959,27 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			);
 			if (competitionId) bindCompetition(competitionId);
 			else pushLocalServerPistes();
+		},
+		resendBout(piste) {
+			const active = opp2.getPiste(piste)?.activeBout;
+			const bound = laptop;
+			queue = queue
+				.then(async () => {
+					if (
+						stopped ||
+						!bound ||
+						bound !== laptop ||
+						!onOpenPiste(piste) ||
+						!active ||
+						opp2.getPiste(piste)?.activeBout !== active
+					)
+						return;
+					const bouts = onPiste(bound.log.read(), data?.events ?? [], piste, data?.referees);
+					const messages = opp2.resendBout(piste, bouts, Date.now());
+					if (messages.length) await publishReply(piste, messages);
+					emit();
+				})
+				.catch(() => {});
 		},
 		async startCyrano(port?: number) {
 			const target = port && Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;

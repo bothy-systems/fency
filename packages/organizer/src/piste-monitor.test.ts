@@ -82,3 +82,15 @@ it('keeps the test independent from the live board even before pistes exist', ()
 		{ piste: '1', right: { name: 'Right', score: '3' }, left: { name: 'Left', score: '2' } }
 	]);
 });
+it('offers recovery only on a recent, unambiguous machine', () => {
+	const snapshot = feed();
+	const delivery = { piste: 'Blue', failed: false, sentAt: now, pair: 'Alice · Bob' };
+	snapshot.deliveries = { blue: delivery };
+	expect(monitor(snapshot, [], [], now)[0]?.delivery).toBeUndefined();
+	expect(monitor(snapshot, [], [], now + 3000)[0]?.delivery).toEqual(delivery);
+	delivery.failed = true;
+	expect(monitor(snapshot, [], [], now)[0]?.delivery).toEqual(delivery);
+	expect(monitor(snapshot, [], [], now + 91000)[0]?.delivery).toBeUndefined();
+	snapshot.infoAt = { Blue: now };
+	expect(monitor(snapshot, [], [], now)[0]?.delivery).toBeUndefined();
+});

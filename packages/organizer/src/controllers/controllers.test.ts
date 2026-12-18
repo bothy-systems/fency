@@ -550,6 +550,7 @@ describe('createMachinesController', () => {
 			snapshot: () => snapshot,
 			attach: vi.fn(),
 			refresh: vi.fn(),
+			resendBout: vi.fn(),
 			startCyrano: vi.fn(async () => undefined),
 			stopCyrano: vi.fn(async () => undefined),
 			hostOpp2: vi.fn(async () => undefined),

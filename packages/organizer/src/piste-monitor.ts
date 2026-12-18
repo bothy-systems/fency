@@ -47,6 +47,7 @@ export function monitor(
 	return contacts.map((c) => {
 		const name = key(c.piste);
 		const source = inputs.get(name);
+		const delivery = c.connected && !c.conflict ? feed.deliveries?.[name] : undefined;
 		const scheduled = feed.logBoard.find((p) => key(p.piste) === name);
 
 		const machine = c.active ? source?.machine : undefined;
@@ -60,6 +61,8 @@ export function monitor(
 		const unknown = saved.length > 0 && !saved.some((p) => key(p) === name);
 		return {
 			...c,
+			delivery:
+				delivery && (delivery.failed || now - delivery.sentAt >= 3000) ? delivery : undefined,
 			protocol: source?.protocol,
 			current,
 			scheduled,
