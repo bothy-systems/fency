@@ -728,6 +728,7 @@ export function opp2ToLivePiste(pisteState: Opp2PisteState, bout?: Bout | null):
 const MAX_SEEN_SEQ = 256;
 
 type SeenSeqWindow = {
+	connection?: { seq: number; ts: number | null };
 	set: Set<number>;
 	order: number[];
 	maxSeq: number;
@@ -861,11 +862,18 @@ export class Opp2Session {
 		isReconnect: boolean,
 		retained: boolean
 	): boolean {
-		if (seq === null || retained) return false;
+		if (seq === null || (retained && !isReconnect)) return false;
 		const key = `${piste}/${publisher}`;
 		const prev = this.seenSeq.get(key);
+		const state = this.pistes.get(piste);
+		// A retained online message can be the first notice of a reboot (§27.4).
+		// Replaying the same announcement while online must not reopen a completed END.
+		if (retained && state?.online && prev?.connection?.seq === seq && prev.connection.ts === ts)
+			return false;
 		const reset = () => {
+			if (publisher === 'apparatus' && state) state.lastEndedSeq = null;
 			this.seenSeq.set(key, {
+				connection: isReconnect ? { seq, ts } : prev?.connection,
 				set: new Set([seq]),
 				order: [seq],
 				maxSeq: seq,

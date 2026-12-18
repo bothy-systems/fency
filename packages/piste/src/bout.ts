@@ -746,6 +746,20 @@ function collectSideCards(side: EndingSide, fencerId: string, out: MachineCard[]
 	if (side.black || side.status === 'E') out.push({ fencer: fencerId, colour: 'black' });
 }
 
+// FIE t.38, t.40 and t.41.5. On a tie the drawn priority decides.
+// A contradictory status needs a correction at the apparatus.
+function scoreWinner(
+	right: EndingSide,
+	left: EndingSide,
+	hits: [number, number],
+	priority: EndingInput['priority']
+) {
+	const winner = hits[0] === hits[1] ? priority : hits[0] > hits[1] ? 'right' : 'left';
+	if (!winner) return null;
+	const [won, lost] = winner === 'right' ? [right, left] : [left, right];
+	return lost.status === 'V' || won.status === 'D' ? null : winner;
+}
+
 /**
  * Validate a typed bout ending from any scoring apparatus (Cyrano, OpenPiste OPP2, etc.):
  * maps swapped apparatus sides back to logical bout sides, validates FIE pool/DE/team relay
@@ -799,7 +813,7 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 		const maxHits = Math.max(hits[0], hits[1]);
 		// Invariant I2: cap at leg target (or +1 if a red card penalty touch pushed past target).
 		const hasRed = right.red > 0 || left.red > 0;
-		if (maxHits > bout.target + (hasRed ? 1 : 0)) return null;
+		if (Math.min(...hits) > bout.target || maxHits > bout.target + (hasRed ? 1 : 0)) return null;
 
 		if (pCard === 'p-black') {
 			const winner = hits[0] !== hits[1] ? (hits[0] > hits[1] ? 'right' : 'left') : pBlackAdvantage;
@@ -813,18 +827,8 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 		}
 
 		// Final leg (leg 9 or 6): cannot end 45-45; tied < 45 requires priority.
-		if (right.status === 'V' && left.status === 'V') return null;
 		if (hits[0] === hits[1] && hits[0] >= bout.target) return null;
-		const winner =
-			right.status === 'V' && left.status !== 'V'
-				? 'right'
-				: left.status === 'V' && right.status !== 'V'
-					? 'left'
-					: hits[0] !== hits[1]
-						? hits[0] > hits[1]
-							? 'right'
-							: 'left'
-						: ahead;
+		const winner = scoreWinner(right, left, hits, ahead);
 		if (!winner) return null;
 		return { hits, winner, priority: ahead, pCard, reserveRight, reserveLeft };
 	}
@@ -836,16 +840,7 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 	if (rightPBlack && !leftPBlack) return { hits, winner: 'left', ...withCards };
 	if (leftPBlack && !rightPBlack) return { hits, winner: 'right', ...withCards };
 
-	const winner =
-		right.status === 'V' && left.status !== 'V'
-			? 'right'
-			: left.status === 'V' && right.status !== 'V'
-				? 'left'
-				: hits[0] !== hits[1]
-					? hits[0] > hits[1]
-						? 'right'
-						: 'left'
-					: ahead;
+	const winner = scoreWinner(right, left, hits, ahead);
 	if (!winner) return null;
 	if (checkScore([hits[1], hits[0]], winner, bout.target)) return null;
 	return { hits, winner, ...withCards };

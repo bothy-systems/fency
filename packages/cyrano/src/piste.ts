@@ -98,15 +98,14 @@ const toEndingSide = (side: Side): EndingSide => ({
  * Returns null if it breaks fencing rules or has other fencers.
  */
 export function ending(message: Message, bout: Bout): ValidatedEnding | null {
-	const priority = message.priority === 'R' ? 'right' : message.priority === 'L' ? 'left' : null;
-	return validateEnding(
-		{
-			right: toEndingSide(message.right),
-			left: toEndingSide(message.left),
-			priority
-		},
-		bout
-	);
+	const right = toEndingSide(message.right);
+	const left = toEndingSide(message.left);
+	let priority: 'right' | 'left' | null =
+		message.priority === 'R' ? 'right' : message.priority === 'L' ? 'left' : null;
+	// Some Cyrano machines signal an individual priority win by V alone.
+	if (!priority && !bout.team && right.score === left.score)
+		priority = right.status === 'V' ? 'right' : left.status === 'V' ? 'left' : null;
+	return validateEnding({ right, left, priority }, bout);
 }
 
 const which = (
