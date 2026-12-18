@@ -130,7 +130,6 @@
 	"competition_449303": "Competición",
 	"events_8d14f6": "Pruebas",
 	"the_competitions_name_cca4a3": "Nombre de la competición",
-	"where_it_is_751c66": "Ubicación",
 	"the_hall_and_87f936": "Sede y ciudad",
 	"first_day_6c0f6d": "Primer día",
 	"how_many_days_bead77": "Cuántos días",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Eliminar {value1}",
 	"yes_remove_it_1ca134": "Sí, eliminarla",
 	"remove_c3812f": "Eliminar",
-	"no_events_yet_d091b9": "Todavía no hay pruebas. Añade la primera abajo.",
 	"add_an_event_e72b77": "Añadir una prueba",
 	"who_its_for_71ef52": "Categoría",
 	"age_category_805aee": "Categoría de edad",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "nombre no publicado",
 	"change_value1_a6091e": "Modificar a {value1}",
 	"in_the_draw_523a4c": "en el sorteo",
-	"their_club_and_80a5d7": "Se mantienen hasta que se descarte el sorteo.",
 	"everyone_is_here_d33f87": "Todos están presentes",
 	"those_in_the_f0c6a9": "Los incluidos en el sorteo siguen marcados: si un tirador se ha ido, se retira desde su poule o su asalto.",
 	"one_fencer_on_24408e": "Un tirador por línea",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} tiradores exentos aún no han confirmado asistencia y no entrarán salvo que se marquen: {value2}."
 	},
 	"moved_to_keep_nations": "Movidos para separar naciones y compañeros de club: {value1}.",
-	"event_not_published_notice": "Los resultados en directo y las pantallas de sala están ocultos hasta publicar la competición.",
+	"event_not_published_notice": "Resultados y pantallas ocultos",
 	"tableau_bout_in": "1 asalto registrado",
 	"ranking_move_up": "Subir el ranking {value1}",
 	"ranking_move_down": "Bajar el ranking {value1}",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "En lista de espera",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Se rellena automáticamente al elegir este lugar para una competición.",
-	"saved_venues_pick": "Tus sedes guardadas",
 	"venue_linked_pistes": "Hereda {value1} y los enlaces de pantalla.",
 	"venue_linked_saved": "Vinculado a la sede guardada.",
 	"venue_not_saved_note": "No es una de tus sedes guardadas. No se heredarán las pistas.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Pendiente el combate por el tercer puesto",
 	"redraw_pistes": "Las pistas asignadas siguen vinculadas al sorteo anterior.",
 	"seed_count": "Inscripciones con clasificación",
-	"download_for_usfa_results": "Descargar para USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Revisa estos tiradores y árbitros antes de subir el archivo. Cada persona necesita un número de socio único de USA Fencing de 9 dígitos.",
 	"usfa_results_missing_fencer": "{value1} (tirador)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1} de {value2} cubiertas",
 	"timetable_print_all": "Imprimir todo ({value1})",
 	"team_squad_here": "{value1}/{value2} presentes",
-	"team_squad_short": "{value1}/{value2} presentes · mínimo {value3}"
+	"team_squad_short": "{value1}/{value2} presentes · mínimo {value3}",
+	"entries_default_close": "Cierre predeterminado",
+	"entry_locked_fields": "Bloqueados tras el sorteo",
+	"events_added_count": "Pruebas añadidas · {count}"
 }

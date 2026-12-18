@@ -130,7 +130,6 @@
 	"competition_449303": "Състезание",
 	"events_8d14f6": "Дисциплини",
 	"the_competitions_name_cca4a3": "Име на състезанието",
-	"where_it_is_751c66": "Място",
 	"the_hall_and_87f936": "Зала и град",
 	"first_day_6c0f6d": "Начална дата",
 	"how_many_days_bead77": "Брой дни",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Премахване на {value1}",
 	"yes_remove_it_1ca134": "Да, премахни я",
 	"remove_c3812f": "Премахване",
-	"no_events_yet_d091b9": "Все още няма дисциплини. Добавете първата по-долу.",
 	"add_an_event_e72b77": "Добавяне на дисциплина",
 	"who_its_for_71ef52": "Пол",
 	"age_category_805aee": "Възрастова категория",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "името не се публикува",
 	"change_value1_a6091e": "Редактиране на {value1}",
 	"in_the_draw_523a4c": "в жребия",
-	"their_club_and_80a5d7": "Данните остават непроменени, докато жребият не бъде премахнат.",
 	"everyone_is_here_d33f87": "Всички са се явили",
 	"those_in_the_f0c6a9": "Участниците в жребия остават отбелязани: фехтовач, който напусне, се отбелязва като отказал се в групата или срещата му.",
 	"one_fencer_on_24408e": "По един фехтовач на ред",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} освободени фехтовачи все още не са отбелязали явка и няма да участват, освен ако не бъдат отметнати: {value2}."
 	},
 	"moved_to_keep_nations": "Преместени за разделяне на държави и съотборници от един клуб: {value1}.",
-	"event_not_published_notice": "Резултатите на живо и екраните в залата са скрити, докато състезанието не бъде публикувано.",
+	"event_not_published_notice": "Резултатите и екраните са скрити",
 	"tableau_bout_in": "1 въведена среща",
 	"ranking_move_up": "Преместване на ранглиста {value1} нагоре",
 	"ranking_move_down": "Преместване на ранглиста {value1} надолу",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "В списъка с чакащи",
 	"waitlist_until_short": "До {deadline}",
 	"venue_country_hint": "Попълва се автоматично, когато изберете тази зала за състезание.",
-	"saved_venues_pick": "Вашите запазени зали",
 	"venue_linked_pistes": "Наследява {value1} и връзките за ТВ в залата.",
 	"venue_linked_saved": "Свързано със запазена зала.",
 	"venue_not_saved_note": "Не е сред запазените Ви зали. Пътеките няма да бъдат наследени.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Предстои бой за трето място",
 	"redraw_pistes": "Предишното разпределение по пътеки остава свързано със стария жребий.",
 	"seed_count": "Поставени участници",
-	"download_for_usfa_results": "Изтегляне за USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Проверете тези състезатели и съдии преди качване. Всеки трябва да има уникален 9-цифрен членски номер на USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (фехтовач)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "Запълнени {value1} от {value2}",
 	"timetable_print_all": "Печат на всички ({value1})",
 	"team_squad_here": "{value1}/{value2} регистрирани",
-	"team_squad_short": "{value1}/{value2} регистрирани · минимум {value3}"
+	"team_squad_short": "{value1}/{value2} регистрирани · минимум {value3}",
+	"entries_default_close": "Краен срок по подразбиране",
+	"entry_locked_fields": "Заключени след жребия",
+	"events_added_count": "Добавени дисциплини · {count}"
 }

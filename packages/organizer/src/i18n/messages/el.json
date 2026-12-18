@@ -130,7 +130,6 @@
 	"competition_449303": "Διοργάνωση",
 	"events_8d14f6": "Αγωνίσματα",
 	"the_competitions_name_cca4a3": "Όνομα διοργάνωσης",
-	"where_it_is_751c66": "Τοποθεσία",
 	"the_hall_and_87f936": "Χώρος και πόλη",
 	"first_day_6c0f6d": "Πρώτη ημέρα",
 	"how_many_days_bead77": "Πόσες ημέρες",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Αφαίρεση {value1}",
 	"yes_remove_it_1ca134": "Ναι, αφαίρεση",
 	"remove_c3812f": "Αφαίρεση",
-	"no_events_yet_d091b9": "Δεν υπάρχουν αγωνίσματα. Προσθέστε το πρώτο παρακάτω.",
 	"add_an_event_e72b77": "Προσθήκη αγωνίσματος",
 	"who_its_for_71ef52": "Φύλο",
 	"age_category_805aee": "Ηλικιακή κατηγορία",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "μη δημοσιευμένο όνομα",
 	"change_value1_a6091e": "Αλλαγή {value1}",
 	"in_the_draw_523a4c": "στην κλήρωση",
-	"their_club_and_80a5d7": "Παραμένουν ως έχουν μέχρι να απορριφθεί η κλήρωση.",
 	"everyone_is_here_d33f87": "Όλοι παρόντες",
 	"those_in_the_f0c6a9": "Όσοι κληρώθηκαν παραμένουν επιλεγμένοι. Δηλώστε αποχώρηση στον όμιλο ή τον αγώνα τους.",
 	"one_fencer_on_24408e": "Ένας ξιφομάχος ανά γραμμή",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} ξιφομάχοι με απαλλαγή δεν έχουν δηλώσει ακόμη παρουσία και θα συμμετάσχουν μόνο αν σημειώσετε την παρουσία τους: {value2}."
 	},
 	"moved_to_keep_nations": "Έγιναν μετακινήσεις για να χωριστούν οι ξιφομάχοι της ίδιας χώρας ή του ίδιου συλλόγου: {value1}.",
-	"event_not_published_notice": "Τα ζωντανά αποτελέσματα και οι οθόνες του χώρου παραμένουν κρυφά μέχρι να δημοσιευτεί η διοργάνωση.",
+	"event_not_published_notice": "Κρυφά αποτελέσματα και οθόνες",
 	"tableau_bout_in": "Μετά από 1 αγώνα",
 	"ranking_move_up": "Μετακίνηση της κατάταξης {value1} προς τα πάνω",
 	"ranking_move_down": "Μετακίνηση της κατάταξης {value1} προς τα κάτω",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "Σε λίστα αναμονής",
 	"waitlist_until_short": "Έως {deadline}",
 	"venue_country_hint": "Συμπληρώνεται αυτόματα όταν επιλέγετε αυτόν τον χώρο για μια διοργάνωση.",
-	"saved_venues_pick": "Οι αποθηκευμένοι χώροι σας",
 	"venue_linked_pistes": "Κληρονομεί {value1} και τους συνδέσμους για τις τηλεοράσεις του χώρου.",
 	"venue_linked_saved": "Συνδέθηκε με αποθηκευμένο χώρο.",
 	"venue_not_saved_note": "Ο χώρος δεν είναι αποθηκευμένος. Οι πίστες δεν θα μεταφερθούν αυτόματα.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Εκκρεμεί ο αγώνας τρίτης θέσης",
 	"redraw_pistes": "Οι προηγούμενες αναθέσεις πιστών παραμένουν στην παλιά κλήρωση.",
 	"seed_count": "Συμμετοχές με αρχική κατάταξη",
-	"download_for_usfa_results": "Λήψη για USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Ελέγξτε αυτούς τους ξιφομάχους και διαιτητές πριν τη μεταφόρτωση. Καθένας χρειάζεται μοναδικό 9ψήφιο αριθμό μέλους USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (ξιφομάχος)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "Καλύφθηκαν {value1} από {value2}",
 	"timetable_print_all": "Εκτύπωση όλων ({value1})",
 	"team_squad_here": "{value1}/{value2} παρόντες",
-	"team_squad_short": "{value1}/{value2} παρόντες · τουλάχιστον {value3}"
+	"team_squad_short": "{value1}/{value2} παρόντες · τουλάχιστον {value3}",
+	"entries_default_close": "Προεπιλεγμένη ώρα λήξης",
+	"entry_locked_fields": "Κλειδωμένα μετά την κλήρωση",
+	"events_added_count": "Αγωνίσματα που προστέθηκαν · {count}"
 }

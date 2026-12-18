@@ -354,9 +354,6 @@
 			</div>
 		{/if}
 	</ListViewport>
-	{#if fixed}
-		<p class="hint">{t('their_club_and_80a5d7')}</p>
-	{/if}
 	{#if entered.length}
 		<!-- Publishing is an account's: before signing in, nothing is published to keep them off. -->
 		{#if organizer.account() && !filtered}

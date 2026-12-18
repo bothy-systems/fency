@@ -130,7 +130,6 @@
 	"competition_449303": "Turnier",
 	"events_8d14f6": "Wettbewerbe",
 	"the_competitions_name_cca4a3": "Turniername",
-	"where_it_is_751c66": "Ort",
 	"the_hall_and_87f936": "Austragungsort und Stadt",
 	"first_day_6c0f6d": "Erster Tag",
 	"how_many_days_bead77": "Anzahl der Tage",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "{value1} entfernen",
 	"yes_remove_it_1ca134": "Ja, entfernen",
 	"remove_c3812f": "Entfernen",
-	"no_events_yet_d091b9": "Noch keine Wettbewerbe. Füge unten den ersten hinzu.",
 	"add_an_event_e72b77": "Wettbewerb hinzufügen",
 	"who_its_for_71ef52": "Geschlecht",
 	"age_category_805aee": "Altersklasse",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "Name nicht veröffentlicht",
 	"change_value1_a6091e": "{value1} ändern",
 	"in_the_draw_523a4c": "in der Setzung",
-	"their_club_and_80a5d7": "Sie können erst nach Verwerfen der Setzung geändert werden.",
 	"everyone_is_here_d33f87": "Alle sind anwesend",
 	"those_in_the_f0c6a9": "Fechter in der Setzung bleiben angehakt. Wer gegangen ist, wird in seiner Runde oder seinem Gefecht als ausgeschieden markiert.",
 	"one_fencer_on_24408e": "Ein Fechter pro Zeile",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} befreite Fechter sind noch nicht eingecheckt und nehmen erst nach dem Abhaken teil: {value2}."
 	},
 	"moved_to_keep_nations": "Versetzt, um Nationen und Vereinskollegen zu trennen: {value1}.",
-	"event_not_published_notice": "Live-Ergebnisse und Hallenanzeigen bleiben verborgen, bis das Turnier veröffentlicht ist.",
+	"event_not_published_notice": "Ergebnisse und Anzeigen ausgeblendet",
 	"tableau_bout_in": "1 Gefecht eingetragen",
 	"ranking_move_up": "Rangliste {value1} nach oben",
 	"ranking_move_down": "Rangliste {value1} nach unten",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "Auf der Warteliste",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Wird automatisch übernommen, wenn du diesen Ort für ein Turnier wählst.",
-	"saved_venues_pick": "Deine gespeicherten Austragungsorte",
 	"venue_linked_pistes": "Übernimmt {value1} und Hallen-TV-Links.",
 	"venue_linked_saved": "Mit gespeichertem Ort verknüpft.",
 	"venue_not_saved_note": "Keiner deiner gespeicherten Orte. Bahnen werden nicht übernommen.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Gefecht um Platz 3 ausstehend",
 	"redraw_pistes": "Die bisherigen Bahnen bleiben der alten Auslosung zugeordnet.",
 	"seed_count": "Gesetzte Teilnehmer",
-	"download_for_usfa_results": "Für USA Fencing herunterladen (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Prüfen Sie diese Fechter und Kampfrichter vor dem Hochladen. Jede Person benötigt eine eindeutige 9-stellige USA Fencing-Mitgliedsnummer.",
 	"usfa_results_missing_fencer": "{value1} (Fechter)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1} von {value2} besetzt",
 	"timetable_print_all": "Alle {value1} drucken",
 	"team_squad_here": "{value1}/{value2} eingecheckt",
-	"team_squad_short": "{value1}/{value2} eingecheckt · mindestens {value3}"
+	"team_squad_short": "{value1}/{value2} eingecheckt · mindestens {value3}",
+	"entries_default_close": "Standardmeldeschluss",
+	"entry_locked_fields": "Nach der Auslosung gesperrt",
+	"events_added_count": "Wettbewerbe hinzugefügt · {count}"
 }

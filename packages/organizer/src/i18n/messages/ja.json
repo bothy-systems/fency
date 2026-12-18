@@ -130,7 +130,6 @@
 	"competition_449303": "大会",
 	"events_8d14f6": "種目",
 	"the_competitions_name_cca4a3": "大会名",
-	"where_it_is_751c66": "会場",
 	"the_hall_and_87f936": "会場名と都市",
 	"first_day_6c0f6d": "初日",
 	"how_many_days_bead77": "日数",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "{value1}を削除",
 	"yes_remove_it_1ca134": "はい、削除します",
 	"remove_c3812f": "削除",
-	"no_events_yet_d091b9": "まだ種目がありません。以下から最初の種目を追加してください。",
 	"add_an_event_e72b77": "種目を追加",
 	"who_its_for_71ef52": "性別",
 	"age_category_805aee": "年齢区分",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "氏名非公開",
 	"change_value1_a6091e": "{value1}を変更",
 	"in_the_draw_523a4c": "組み合わせに含まれています",
-	"their_club_and_80a5d7": "組み合わせを破棄するまでは変更できません。",
 	"everyone_is_here_d33f87": "全員受付済み",
 	"those_in_the_f0c6a9": "組み合わせに含まれる選手のチェックは外せません。帰った選手はプールや試合画面で棄権にしてください。",
 	"one_fencer_on_24408e": "1行に1人ずつ",
@@ -1033,7 +1030,7 @@
 		"other": "免除選手 {value1} 名が未受付のため、チェックを入れるまで参加しません：{value2}。"
 	},
 	"moved_to_keep_nations": "国籍および同じクラブの選手を分けるため移動：{value1}。",
-	"event_not_published_notice": "大会を公開するまで、ライブ結果と会場モニター表示は非公開です。",
+	"event_not_published_notice": "結果と会場モニターは非公開",
 	"tableau_bout_in": "1 試合入力済み",
 	"ranking_move_up": "ランキング {value1} を上へ",
 	"ranking_move_down": "ランキング {value1} を下へ",
@@ -1094,7 +1091,6 @@
 	"waitlist_status_waitlisted": "On waiting list",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "大会でこの会場を選ぶと自動で入力されます。",
-	"saved_venues_pick": "保存済みの会場",
 	"venue_linked_pistes": "{value1}と会場モニターURLを引き継ぎます。",
 	"venue_linked_saved": "保存済みの会場と連携済み。",
 	"venue_not_saved_note": "保存済みの会場と一致しません（ピスト設定は引き継がれません）。",
@@ -1929,7 +1925,6 @@
 	"bronze_pending": "3位決定戦待ち",
 	"redraw_pistes": "以前のピスト割り当ては元の抽選にのみ適用されます。",
 	"seed_count": "シード選手",
-	"download_for_usfa_results": "USA Fencing用ファイルをダウンロード (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "アップロード前に以下の選手と審判を確認してください。各自に固有の9桁の USA Fencing 会員番号が必要です。",
 	"usfa_results_missing_fencer": "{value1} (選手)",
@@ -1944,5 +1939,8 @@
 	"staff_assignments_filled": "全{value2}件中{value1}件を割り当て済み",
 	"timetable_print_all": "全{value1}件を印刷",
 	"team_squad_here": "受付済み {value1}/{value2}",
-	"team_squad_short": "受付済み {value1}/{value2} · 最低 {value3}人"
+	"team_squad_short": "受付済み {value1}/{value2} · 最低 {value3}人",
+	"entries_default_close": "既定の締切日時",
+	"entry_locked_fields": "組み合わせ決定後は変更不可",
+	"events_added_count": "追加した種目 · {count}"
 }

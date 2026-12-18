@@ -130,7 +130,6 @@
 	"competition_449303": "Compétition",
 	"events_8d14f6": "Épreuves",
 	"the_competitions_name_cca4a3": "Nom de la compétition",
-	"where_it_is_751c66": "Lieu",
 	"the_hall_and_87f936": "Salle et ville",
 	"first_day_6c0f6d": "Premier jour",
 	"how_many_days_bead77": "Nombre de jours",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Retirer {value1}",
 	"yes_remove_it_1ca134": "Oui, la retirer",
 	"remove_c3812f": "Retirer",
-	"no_events_yet_d091b9": "Aucune épreuve pour l’instant. Ajoutez la première ci-dessous.",
 	"add_an_event_e72b77": "Ajouter une épreuve",
 	"who_its_for_71ef52": "Genre",
 	"age_category_805aee": "Catégorie d’âge",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "nom non publié",
 	"change_value1_a6091e": "Modifier {value1}",
 	"in_the_draw_523a4c": "dans la répartition",
-	"their_club_and_80a5d7": "Ils restent inchangés tant que la répartition n’est pas supprimée.",
 	"everyone_is_here_d33f87": "Tout le monde est présent",
 	"those_in_the_f0c6a9": "Les tireurs de la répartition restent cochés : un tireur parti est déclaré en abandon depuis sa poule ou son match.",
 	"one_fencer_on_24408e": "Un tireur par ligne",
@@ -1057,7 +1054,7 @@
 		"other": "{value1} tireurs exemptés n’ont pas encore pointé et n’entreront pas tant qu’ils ne seront pas cochés : {value2}."
 	},
 	"moved_to_keep_nations": "Déplacés pour séparer les nations et les coéquipiers de club : {value1}.",
-	"event_not_published_notice": "Les résultats en direct et les écrans de salle restent masqués tant que la compétition n’est pas publiée.",
+	"event_not_published_notice": "Résultats et écrans masqués",
 	"tableau_bout_in": "1 assaut saisi",
 	"ranking_move_up": "Monter le classement {value1}",
 	"ranking_move_down": "Descendre le classement {value1}",
@@ -1118,7 +1115,6 @@
 	"waitlist_status_waitlisted": "En liste d’attente",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Rempli automatiquement lorsque vous choisissez ce lieu pour une compétition.",
-	"saved_venues_pick": "Vos lieux enregistrés",
 	"venue_linked_pistes": "Reprend {value1} et les liens d’écrans de salle.",
 	"venue_linked_saved": "Lié au lieu enregistré.",
 	"venue_not_saved_note": "Ne correspond pas à un lieu enregistré. Les pistes ne seront pas reprises.",
@@ -1954,7 +1950,6 @@
 	"bronze_pending": "Match pour la 3e place en attente",
 	"redraw_pistes": "Les pistes attribuées restent liées à l’ancien tirage.",
 	"seed_count": "Inscriptions classées",
-	"download_for_usfa_results": "Télécharger pour USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Vérifiez ces tireurs et arbitres avant l’envoi. Chaque personne doit avoir un numéro de membre USA Fencing unique à 9 chiffres.",
 	"usfa_results_missing_fencer": "{value1} (tireur)",
@@ -1969,5 +1964,8 @@
 	"staff_assignments_filled": "{value1} sur {value2} pourvues",
 	"timetable_print_all": "Tout imprimer ({value1})",
 	"team_squad_here": "{value1}/{value2} présents",
-	"team_squad_short": "{value1}/{value2} présents · minimum {value3}"
+	"team_squad_short": "{value1}/{value2} présents · minimum {value3}",
+	"entries_default_close": "Clôture par défaut",
+	"entry_locked_fields": "Verrouillés après le tirage",
+	"events_added_count": "Épreuves ajoutées · {count}"
 }

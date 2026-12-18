@@ -156,9 +156,7 @@
 				</div>
 			</section>
 		{/if}
-		<section class="work-section" aria-labelledby="entries-heading">
-			<h2 id="entries-heading">{t('entries_settings_heading')}</h2>
-
+		<section class="work-section" aria-label={t('entries_settings_heading')}>
 			<form oninput={ctrl.clearSaved} onsubmit={ctrl.submit('settings')}>
 				{#if !pricing}<input type="hidden" name="currency" value={data.settings.currency} />{/if}
 				{#if pricing}
@@ -201,6 +199,7 @@
 						</div>
 					</div>
 				{/if}
+				<p class="hint">{t('entries_timezone_hint', { tz: ctrl.tzLabel })}</p>
 				<div class="grid aligned-fields">
 					<div class="field">
 						<label for="entries-open-at">{t('entries_open_at_label')}</label>
@@ -214,12 +213,20 @@
 
 					<div class="field">
 						<label for="entries-close-at">{t('entries_close_at_label')}</label>
-						<input id="entries-close-at" type="datetime-local" bind:value={ctrl.closeAtInput} />
-						{#if starts && !ctrl.closeAtInput}<small class="hint"
-								>{new Date(starts + 'T23:59:59Z').toLocaleString(locale, {
-									dateStyle: 'medium',
-									timeStyle: 'short'
-								})}</small
+						<input
+							id="entries-close-at"
+							type="datetime-local"
+							bind:value={ctrl.closeAtInput}
+							aria-describedby={starts && !ctrl.closeAtInput ? 'default-close' : undefined}
+						/>
+						{#if starts && !ctrl.closeAtInput}<small id="default-close" class="hint"
+								>{t('entries_default_close')} · {new Date(starts + 'T23:59:59Z').toLocaleString(
+									locale,
+									{
+										dateStyle: 'medium',
+										timeStyle: 'short'
+									}
+								)}</small
 							>{/if}
 						<input
 							type="hidden"
@@ -240,7 +247,6 @@
 						/>
 					</div>
 				</div>
-				<p class="hint tz-hint">{t('entries_timezone_hint', { tz: ctrl.tzLabel })}</p>
 
 				<div class="field">
 					<label for="entry-note">{t('entries_note_label')}</label>

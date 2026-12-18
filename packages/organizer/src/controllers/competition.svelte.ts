@@ -36,9 +36,7 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		() => [`competition:${id}`],
 		() => `${id}|${organizerScope(organizer)}`
 	);
-	const createdEvents = $derived(
-		(competitionResource.data?.events ?? []).filter((e) => added.includes(e.id))
-	);
+	const createdIds = $derived(new Set(done === 'added' || form?.problem ? added : []));
 	const venuesResource = new Resource(
 		() => organizer.api.venues.list(),
 		organizer.cache,
@@ -213,8 +211,8 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		get creation() {
 			return creation;
 		},
-		get createdEvents() {
-			return createdEvents;
+		get createdIds() {
+			return createdIds;
 		},
 		get data() {
 			return competitionResource.data;

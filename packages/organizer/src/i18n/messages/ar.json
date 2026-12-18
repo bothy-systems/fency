@@ -130,7 +130,6 @@
 	"competition_449303": "البطولة",
 	"events_8d14f6": "المسابقات",
 	"the_competitions_name_cca4a3": "اسم البطولة",
-	"where_it_is_751c66": "الموقع",
 	"the_hall_and_87f936": "الصالة والمدينة",
 	"first_day_6c0f6d": "اليوم الأول",
 	"how_many_days_bead77": "عدد الأيام",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "إزالة {value1}",
 	"yes_remove_it_1ca134": "نعم، أزِلها",
 	"remove_c3812f": "إزالة",
-	"no_events_yet_d091b9": "لا توجد مسابقات بعد. أضف المسابقة الأولى أدناه.",
 	"add_an_event_e72b77": "إضافة مسابقة",
 	"who_its_for_71ef52": "الجنس",
 	"age_category_805aee": "الفئة العمرية",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "الاسم غير منشور",
 	"change_value1_a6091e": "تعديل {value1}",
 	"in_the_draw_523a4c": "ضمن القرعة",
-	"their_club_and_80a5d7": "يبقى الوضع كما هو حتى حذف القرعة.",
 	"everyone_is_here_d33f87": "الجميع حاضر",
 	"those_in_the_f0c6a9": "يبقى المشاركون في القرعة محددين. سجّل انسحاب من غادر من مجموعته أو مباراته.",
 	"one_fencer_on_24408e": "مبارز واحد في كل سطر",
@@ -1059,7 +1056,7 @@
 		"other": "عدد المبارزين المعفيين الذين لم يُسجّل حضورهم بعد: {value1}. لن يشاركوا حتى يُحدّد حضورهم: {value2}."
 	},
 	"moved_to_keep_nations": "نُقل المبارزون للفصل بين أبناء البلد الواحد وزملاء النادي: {value1}.",
-	"event_not_published_notice": "تظل النتائج المباشرة وشاشات الصالة مخفية حتى نشر هذه البطولة.",
+	"event_not_published_notice": "النتائج والشاشات مخفية",
 	"tableau_bout_in": "سُجّلت مباراة واحدة",
 	"ranking_move_up": "رفع التصنيف {value1}",
 	"ranking_move_down": "خفض التصنيف {value1}",
@@ -1120,7 +1117,6 @@
 	"waitlist_status_waitlisted": "على قائمة الانتظار",
 	"waitlist_until_short": "حتى {deadline}",
 	"venue_country_hint": "يُملأ تلقائيًا عند اختيار هذه الصالة لبطولة.",
-	"saved_venues_pick": "صالاتك المحفوظة",
 	"venue_linked_pistes": "يستخدم {value1} وروابط شاشات الصالة المحفوظة.",
 	"venue_linked_saved": "مرتبط بصالة محفوظة.",
 	"venue_not_saved_note": "هذه ليست من صالاتك المحفوظة. لن تُنسخ الملاعب تلقائيًا.",
@@ -1957,7 +1953,6 @@
 	"bronze_pending": "مباراة المركز الثالث معلّقة",
 	"redraw_pistes": "تبقى تعيينات الملاعب السابقة مرتبطة بالقرعة القديمة.",
 	"seed_count": "المشاركون المصنّفون",
-	"download_for_usfa_results": "تنزيل بصيغة USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "راجع هؤلاء المبارزين والحكام قبل الرفع. يحتاج كل منهم إلى رقم عضوية فريد من 9 أرقام لدى USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (مبارز)",
@@ -1972,5 +1967,8 @@
 	"staff_assignments_filled": "تم شغل {value1} من {value2}",
 	"timetable_print_all": "طباعة الكل ({value1})",
 	"team_squad_here": "{value1}/{value2} سجّلوا حضورهم",
-	"team_squad_short": "{value1}/{value2} سجّلوا حضورهم · الحد الأدنى {value3}"
+	"team_squad_short": "{value1}/{value2} سجّلوا حضورهم · الحد الأدنى {value3}",
+	"entries_default_close": "موعد الإغلاق الافتراضي",
+	"entry_locked_fields": "مقفلة بعد القرعة",
+	"events_added_count": "المسابقات المضافة · {count}"
 }

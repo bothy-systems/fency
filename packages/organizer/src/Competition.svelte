@@ -2,7 +2,6 @@
 	// A competition, for its organisers: /competitions/[id]. Split into real, hash-backed tabs
 	// (Events, Online entries, Registrations, Staff, Venue, Settings) so each concern stays focused
 	// and balanced.
-	import { isSparringFormat, isTeamEvent } from '@fency/rules/events';
 	import { eventTasks, phase } from './event/event-list.ts';
 	import { useEventProgress } from './navigation.ts';
 
@@ -104,9 +103,6 @@
 	$effect(() => {
 		if (ctrl.tab === 'events' && ctrl.data && ctrl.ready) revealForm();
 	});
-	function revealCreated(node: HTMLElement) {
-		if (organizer.desktop.available) node.scrollIntoView({ block: 'nearest' });
-	}
 	const live = $derived([...tasks.values()].some((x) => phase(x) !== 'setup'));
 
 	$effect(() => ctrl.syncInitialTab());
@@ -164,7 +160,8 @@
 								href={`${organizer.base}${pagePath('/live/' + competition.slug)}`}
 								target={organizer.base && '_blank'}
 							>
-								{competition.test ? t('comp_status_test') : t('published_2ef42e')} ↗
+								<span>{t('published_2ef42e')}</span>{#if competition.test}
+									· {t('comp_status_test')}{/if} <span aria-hidden="true">↗</span>
 							</a>
 						{:else}
 							<span class="pill">{t('not_published_c65200')}</span>
@@ -198,32 +195,7 @@
 				{/each}
 			</nav>
 		</header>
-		{#if ctrl.tab === 'events' && (ctrl.done === 'added' || ctrl.form?.problem) && ctrl.createdEvents.length}
-			<div class="note created" role="status" use:revealCreated>
-				<strong>{t('added_aa4a51')}</strong>
-				{#each ctrl.createdEvents as added (added.id)}
-					{@const detail = [
-						isTeamEvent(added)
-							? t('event_format_team_badge')
-							: isSparringFormat(added.format)
-								? t('event_format_sparring')
-								: '',
-						added.mode === 'seated' ? t('event_mode_seated') : ''
-					]
-						.filter(Boolean)
-						.join(' · ')}
-					<div>
-						<span id={'created-' + added.id}>{title(added)}</span>
-						{#if detail}<span class="created-detail">{detail}</span>{/if}
-						{#if !added.uploaded}<a
-								aria-describedby={'created-' + added.id}
-								href={pagePath('/competitions/' + competition.id + '/events/' + added.id)}
-								>{t('venue_screen_open')}</a
-							>{/if}
-					</div>
-				{/each}
-			</div>
-		{:else if ctrl.done && ctrl.done in ctrl.doneLabels && !ctrl.form}
+		{#if !ctrl.createdIds.size && ctrl.done && ctrl.done in ctrl.doneLabels && !ctrl.form}
 			<p class="note" role="status">{ctrl.doneLabels[ctrl.done]}</p>
 		{/if}
 		{#if ctrl.form?.problem}<p class="error" role="alert">{say(ctrl.form.problem)}</p>{/if}
@@ -241,7 +213,10 @@
 								categories={ctrl.data.categories}
 								country={ctrl.data.competition.country}
 								scope={ctrl.data.competition.scope}
-								onsubmit={ctrl.act('add')}
+								onsubmit={async (event) => {
+									await ctrl.act('add')(event);
+									return ctrl.createdIds.size;
+								}}
 							/>{/key}</svelte:element
 					>
 				</section>
@@ -400,44 +375,6 @@
 	.columns:has(.management:empty),
 	.columns:has(:global(.add-event.multiple)) {
 		grid-template-columns: minmax(0, 1fr);
-	}
-	.events:has(:global(.add-event.multiple)) :global(.empty) {
-		display: none;
-	}
-	.created {
-		margin-bottom: var(--space-3);
-		scroll-margin-top: 12rem;
-		display: grid;
-		gap: var(--space-1) var(--space-3);
-		grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
-		align-items: baseline;
-		container-type: inline-size;
-	}
-	.created > div {
-		display: grid;
-		grid-template-columns: subgrid;
-		grid-column: 2/-1;
-		align-items: baseline;
-		overflow-wrap: anywhere;
-	}
-	.created-detail {
-		font-size: var(--text-sm);
-		font-weight: 400;
-	}
-	.created a {
-		grid-column: -2/-1;
-		grid-row: 1;
-		justify-self: end;
-	}
-	@container (max-width: 34rem) {
-		.created > div {
-			grid-column: 1/-1;
-			grid-template-columns: minmax(0, 1fr) auto;
-			column-gap: var(--space-2);
-		}
-		.created-detail {
-			grid-column: 1;
-		}
 	}
 	.note,
 	.error {

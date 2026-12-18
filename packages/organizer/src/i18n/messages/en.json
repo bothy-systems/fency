@@ -130,7 +130,6 @@
 	"competition_449303": "Competition",
 	"events_8d14f6": "Events",
 	"the_competitions_name_cca4a3": "Competition name",
-	"where_it_is_751c66": "Location",
 	"the_hall_and_87f936": "Venue and town",
 	"first_day_6c0f6d": "First day",
 	"how_many_days_bead77": "How many days",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Remove {value1}",
 	"yes_remove_it_1ca134": "Yes, remove it",
 	"remove_c3812f": "Remove",
-	"no_events_yet_d091b9": "No events yet. Add the first one below.",
 	"add_an_event_e72b77": "Add an event",
 	"who_its_for_71ef52": "Gender",
 	"age_category_805aee": "Age category",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "name not published",
 	"change_value1_a6091e": "Change {value1}",
 	"in_the_draw_523a4c": "in the draw",
-	"their_club_and_80a5d7": "They stay as they are until the draw is thrown away.",
 	"everyone_is_here_d33f87": "Everyone is here",
 	"those_in_the_f0c6a9": "Those in the draw stay ticked: a fencer who has gone is withdrawn on their pool or their bout.",
 	"one_fencer_on_24408e": "One fencer on each line",
@@ -1059,7 +1056,7 @@
 		"other": "{value1} exempt fencers haven’t checked in yet and won’t join unless ticked in: {value2}."
 	},
 	"moved_to_keep_nations": "Moved to keep nations and clubmates apart: {value1}.",
-	"event_not_published_notice": "Live results and venue TVs are hidden until this competition is published.",
+	"event_not_published_notice": "Results and TVs hidden",
 	"tableau_bout_in": "1 bout in",
 	"ranking_move_up": "Move ranking {value1} up",
 	"ranking_move_down": "Move ranking {value1} down",
@@ -1120,7 +1117,6 @@
 	"waitlist_status_waitlisted": "On waiting list",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Filled in automatically when you pick this venue for a competition.",
-	"saved_venues_pick": "Your saved venues",
 	"venue_linked_pistes": "Inherits {value1} and venue TV links.",
 	"venue_linked_saved": "Linked to saved venue.",
 	"venue_not_saved_note": "Not one of your saved venues. Pistes won’t be inherited.",
@@ -1963,7 +1959,6 @@
 	"bronze_pending": "Third-place bout pending",
 	"redraw_pistes": "The previous piste assignments stay with the old draw.",
 	"seed_count": "Seeded entries",
-	"download_for_usfa_results": "Download for USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Check these fencers and referees before uploading. Each needs a unique 9-digit USA Fencing member number.",
 	"usfa_results_missing_fencer": "{value1} (fencer)",
@@ -1971,5 +1966,8 @@
 	"usfa_results_missing_referee": "{value1} (referee)",
 	"usfa_results_download_anyway": "Download anyway",
 	"usfa_results_exported": "Exported {value1} events to {value2}.",
-	"usfa_results_tournament_button": "Export USA Fencing (.results)"
+	"usfa_results_tournament_button": "Export USA Fencing (.results)",
+	"entries_default_close": "Default closing time",
+	"entry_locked_fields": "Locked after the draw",
+	"events_added_count": "Events added · {count}"
 }

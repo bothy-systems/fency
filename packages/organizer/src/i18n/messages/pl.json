@@ -130,7 +130,6 @@
 	"competition_449303": "Zawody",
 	"events_8d14f6": "Konkurencje",
 	"the_competitions_name_cca4a3": "Nazwa zawodów",
-	"where_it_is_751c66": "Lokalizacja",
 	"the_hall_and_87f936": "Obiekt i miasto",
 	"first_day_6c0f6d": "Pierwszy dzień",
 	"how_many_days_bead77": "Liczba dni",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Usuń {value1}",
 	"yes_remove_it_1ca134": "Tak, usuń",
 	"remove_c3812f": "Usuń",
-	"no_events_yet_d091b9": "Brak jeszcze konkurencji. Dodaj pierwszą poniżej.",
 	"add_an_event_e72b77": "Dodaj konkurencję",
 	"who_its_for_71ef52": "Płeć",
 	"age_category_805aee": "Kategoria wiekowa",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "dane niepublikowane",
 	"change_value1_a6091e": "Edytuj: {value1}",
 	"in_the_draw_523a4c": "w losowaniu",
-	"their_club_and_80a5d7": "Pozostają bez zmian do czasu odrzucenia losowania.",
 	"everyone_is_here_d33f87": "Wszyscy obecni",
 	"those_in_the_f0c6a9": "Osoby w losowaniu pozostają zaznaczone: zawodnika, który zrezygnował, wycofujesz w jego grupie lub walce.",
 	"one_fencer_on_24408e": "Po jednym zawodniku w wierszu",
@@ -1104,7 +1101,7 @@
 		"other": "{value1} zwolnionych zawodników jeszcze się nie zameldowało i nie dołączy bez zaznaczenia: {value2}."
 	},
 	"moved_to_keep_nations": "Przeniesieni, aby rozdzielić kraje i kolegów z klubu: {value1}.",
-	"event_not_published_notice": "Wyniki na żywo i ekrany na hali pozostają ukryte do czasu opublikowania zawodów.",
+	"event_not_published_notice": "Wyniki i ekrany ukryte",
 	"tableau_bout_in": "1 walka wpisana",
 	"ranking_move_up": "Przesuń ranking {value1} w górę",
 	"ranking_move_down": "Przesuń ranking {value1} w dół",
@@ -1165,7 +1162,6 @@
 	"waitlist_status_waitlisted": "On waiting list",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Uzupełniane automatycznie, gdy wybierzesz tę halę dla turnieju.",
-	"saved_venues_pick": "Twoje zapisane obiekty",
 	"venue_linked_pistes": "Dziedziczy {value1} i linki ekranów hali.",
 	"venue_linked_saved": "Powiązano z zapisanym obiektem.",
 	"venue_not_saved_note": "To nie jest żaden z zapisanych obiektów. Plansze nie zostaną odziedziczone.",
@@ -2011,7 +2007,6 @@
 	"bronze_pending": "Pozostała walka o trzecie miejsce",
 	"redraw_pistes": "Poprzedni przydział plansz pozostaje powiązany ze starym losowaniem.",
 	"seed_count": "Rozstawieni uczestnicy",
-	"download_for_usfa_results": "Pobierz dla USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Przed wysłaniem sprawdź tych zawodników i sędziów. Każda osoba musi mieć unikalny 9-cyfrowy numer członkowski USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (zawodnik)",
@@ -2026,5 +2021,8 @@
 	"staff_assignments_filled": "Obsadzono {value1} z {value2}",
 	"timetable_print_all": "Drukuj wszystko ({value1})",
 	"team_squad_here": "{value1}/{value2} obecnych",
-	"team_squad_short": "{value1}/{value2} obecnych · minimum {value3}"
+	"team_squad_short": "{value1}/{value2} obecnych · minimum {value3}",
+	"entries_default_close": "Domyślny termin zamknięcia",
+	"entry_locked_fields": "Zablokowane po losowaniu",
+	"events_added_count": "Dodane konkurencje · {count}"
 }

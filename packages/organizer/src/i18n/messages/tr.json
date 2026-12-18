@@ -130,7 +130,6 @@
 	"competition_449303": "Turnuva",
 	"events_8d14f6": "Kategoriler",
 	"the_competitions_name_cca4a3": "Turnuva adı",
-	"where_it_is_751c66": "Konum",
 	"the_hall_and_87f936": "Salon ve şehir",
 	"first_day_6c0f6d": "İlk gün",
 	"how_many_days_bead77": "Gün sayısı",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Kaldır: {value1}",
 	"yes_remove_it_1ca134": "Evet, kaldır",
 	"remove_c3812f": "Kaldır",
-	"no_events_yet_d091b9": "Henüz kategori yok. İlkini aşağıdan ekleyin.",
 	"add_an_event_e72b77": "Kategori ekle",
 	"who_its_for_71ef52": "Cinsiyet",
 	"age_category_805aee": "Yaş kategorisi",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "adı yayımlanmadı",
 	"change_value1_a6091e": "Düzenle: {value1}",
 	"in_the_draw_523a4c": "kurada",
-	"their_club_and_80a5d7": "Kura silinene kadar değişmez.",
 	"everyone_is_here_d33f87": "Herkes burada",
 	"those_in_the_f0c6a9": "Kuradakiler işaretli kalır. Ayrılan eskrimciyi pulunda veya maçında çekildi olarak işaretleyin.",
 	"one_fencer_on_24408e": "Her satıra bir eskrimci",
@@ -1056,7 +1053,7 @@
 		"other": "Muaf olan {value1} eskrimci henüz yoklamada işaretlenmedi. İşaretlenmezlerse katılamazlar: {value2}."
 	},
 	"moved_to_keep_nations": "Aynı ülkeden veya kulüpten gelenleri ayırmak için yeri değiştirilenler: {value1}.",
-	"event_not_published_notice": "Turnuva yayımlanana kadar canlı sonuçlar ve salon TV ekranları gizlenir.",
+	"event_not_published_notice": "Sonuçlar ve ekranlar gizli",
 	"tableau_bout_in": "1 maç girildi",
 	"ranking_move_up": "{value1}. sıralamayı yukarı taşı",
 	"ranking_move_down": "{value1}. sıralamayı aşağı taşı",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "Bekleme listesinde",
 	"waitlist_until_short": "{deadline} tarihine kadar",
 	"venue_country_hint": "Bu salonu bir turnuva için seçtiğinizde otomatik olarak doldurulur.",
-	"saved_venues_pick": "Kayıtlı salonlarınız",
 	"venue_linked_pistes": "{value1} ve salon TV bağlantıları devralınır.",
 	"venue_linked_saved": "Kayıtlı salona bağlı.",
 	"venue_not_saved_note": "Kayıtlı salonlarınız arasında değil. Pistler devralınmayacak.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Üçüncülük maçı bekleniyor",
 	"redraw_pistes": "Önceki pist atamaları eski kurada kalır.",
 	"seed_count": "Seri başı katılımcılar",
-	"download_for_usfa_results": "USA Fencing için indir (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Yüklemeden önce bu eskrimcileri ve hakemleri kontrol edin. Her birinin benzersiz, 9 haneli bir USA Fencing üyelik numarası olmalıdır.",
 	"usfa_results_missing_fencer": "{value1} (eskrimci)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value2} görevden {value1} tanesi atandı",
 	"timetable_print_all": "Tümünü yazdır ({value1})",
 	"team_squad_here": "{value1}/{value2} kayıt yaptırdı",
-	"team_squad_short": "{value1}/{value2} kayıt yaptırdı · en az {value3}"
+	"team_squad_short": "{value1}/{value2} kayıt yaptırdı · en az {value3}",
+	"entries_default_close": "Varsayılan kapanış saati",
+	"entry_locked_fields": "Kuradan sonra kilitlendi",
+	"events_added_count": "Eklenen müsabakalar · {count}"
 }

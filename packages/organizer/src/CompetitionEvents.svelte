@@ -9,7 +9,8 @@
 	import { taskHash, type Readiness } from './event/readiness.ts';
 	import { buildCompetitionUsfaResults } from './event/team-export.ts';
 	import UsfaResultsNotice from './event/UsfaResultsNotice.svelte';
-	import type { Competition, CompetitionProgress } from './organizer.ts';
+	import { useOrganizer, type Competition, type CompetitionProgress } from './organizer.ts';
+	const organizer = useOrganizer();
 	import { progressLine } from './competition-tab.ts';
 	import { useI18n } from './i18n/index.ts';
 	import Rename from './Rename.svelte';
@@ -126,9 +127,13 @@
 		if (!options.some((option) => option.key === filter) || ctrl.form?.removing) filter = 'all';
 	});
 	$effect(() => {
-		if (ctrl.done === 'added') filter = 'all';
+		if (ctrl.createdIds.size) filter = 'all';
 	});
 	const visible = $derived(groups[filter]);
+	function revealCreated(node: HTMLElement) {
+		if (organizer.desktop.available && !ctrl.form?.problem)
+			node.scrollIntoView({ block: 'nearest' });
+	}
 </script>
 
 <div class="events-head">
@@ -136,6 +141,9 @@
 		{t('events_8d14f6')}
 		{#if options.length === 1}<span class="hint">({events.length})</span>{/if}
 	</h2>
+	{#if ctrl.createdIds.size > 1}<span class="confirmation" role="status" use:revealCreated>
+			{t('events_added_count', { count: ctrl.createdIds.size })}
+		</span>{/if}
 	{#if hasFinishedUsfaEvents}
 		<button type="button" class="button quiet" onclick={() => exportTournamentUsfaResults()}>
 			{t('usfa_results_tournament_button')}
@@ -178,6 +186,7 @@
 				title(event) + (isTeamEvent(event) ? ' · ' + t('event_format_team_badge') : '')}
 			{@const [primary, ...secondary] = actions(task, slot)}
 			<li
+				class:created={ctrl.createdIds.has(event.id)}
 				class:urgent={task?.attention}
 				class:watch={!!flag || !!task?.pendingReviews || task?.checkSeason}
 			>
@@ -188,6 +197,11 @@
 							>{#if event.uploaded}<strong class="work-title">{title(event)}</strong>{:else}<a
 									href={url}><strong class="work-title">{title(event)}</strong></a
 								>{/if}
+							{#if ctrl.createdIds.size === 1 && ctrl.createdIds.has(event.id)}
+								<span class="confirmation sr-only" role="status" use:revealCreated
+									>{t('added_aa4a51')}</span
+								>
+							{/if}
 							{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
 									>{t('event_format_team_badge')}</span
 								>{/if}
@@ -288,8 +302,6 @@
 			</li>
 		{/each}
 	</ul>
-{:else}
-	<p class="empty">{t('no_events_yet_d091b9')}</p>
 {/if}
 
 <style>
@@ -387,6 +399,26 @@
 		padding-block: var(--space-2);
 		border-bottom: 1px solid var(--rule);
 		overflow-wrap: anywhere;
+	}
+	.confirmation {
+		margin-inline-end: auto;
+		color: var(--accent);
+		scroll-margin-top: 12rem;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		li.created:not(.urgent),
+		li.created.urgent .event-title-row {
+			animation: highlight 3s ease-out;
+		}
+	}
+	@keyframes highlight {
+		0%,
+		40% {
+			background-color: var(--accent-soft);
+		}
+		100% {
+			background-color: transparent;
+		}
 	}
 	li.urgent {
 		background: var(--sun-soft);

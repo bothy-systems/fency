@@ -61,6 +61,10 @@
 					(hostUplink?.status === 'idle' && hostUplink.syncing) ||
 					(hostUplink?.status === 'online' && hostUplink.syncing && shownWaiting > 0)))
 	);
+	// Keep routine saves out of the layout. Connection and unsaved-work warnings stay visible.
+	const warning = $derived(signedIn && (!shownConnected || shownAuthExpired || unsent > 0));
+	const routine = $derived(ready && !unsaved && !warning && !editingChecks);
+	const pending = $derived(shownSaving || (signedIn && shownWaiting > 0));
 	let tabs: HTMLElement;
 	$effect(() => {
 		const current = tabs.querySelector<HTMLElement>('a[href="#' + CSS.escape(showing) + '"]');
@@ -95,14 +99,14 @@
 				{@render undo()}
 			</aside>{/if}
 	</div>
-	{#if ready && !unsaved && !signedIn && shownSaving}
-		<span role="status" class="local-save">{t('saving_23e392')}</span>
-	{:else if !ready || unsaved || signedIn}
-		<p
-			class="status"
-			class:unsent={!shownSaving &&
-				(!shownConnected || shownAuthExpired || shownWaiting > 0 || unsaved || unsent > 0)}
-		>
+	{#if routine}
+		{#if signedIn || pending}
+			<span role="status" class:local-save={pending} class:sr-only={!pending}>
+				{pending ? t('saving_23e392') : t('saved_on_this_441d9b')}
+			</span>
+		{/if}
+	{:else}
+		<p class="status" class:unsent={unsaved || warning}>
 			<span role="status">
 				{#if unsaved}
 					<strong>{t('this_laptop_couldnt_3f25c8')}</strong>
@@ -115,23 +119,19 @@
 					{/if}
 				{:else if !ready}
 					{t('opening_this_laptops_bc820f')}
-				{:else if shownSaving}
-					{t('saving_23e392')}
-				{:else if shownAuthExpired}
+				{:else if signedIn && shownAuthExpired}
 					<strong>{t('sync_auth_expired')}</strong>
-				{:else if unsent && shownConnected}
+				{:else if signedIn && unsent && shownConnected}
 					<strong>{t('changes_not_accepted')}</strong>
-				{:else if editingChecks && !shownWaiting}
-					{#if !shownConnected}<strong>{t('no_connection_82de3a')}</strong>{/if}
-					{t('entry_checks')} · {t('checks_dirty')}
-				{:else if shownConnected && !shownWaiting}
-					{t('saved_on_this_441d9b')}
-				{:else}
+				{:else if signedIn && !shownConnected}
 					<strong>{t('no_connection_82de3a')}</strong>
 					{t('saved_on_this_d0d2b7', {
 						value1: shownWaiting ? t('value1_to_send_b7e26a', { value1: shownWaiting }) : ''
 					})}
 				{/if}
+				{#if ready && !unsaved && editingChecks}<span
+						>{t('entry_checks')} · {t('checks_dirty')}</span
+					>{/if}
 			</span>
 		</p>
 	{/if}

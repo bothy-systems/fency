@@ -130,7 +130,6 @@
 	"competition_449303": "Stævne",
 	"events_8d14f6": "Rækker",
 	"the_competitions_name_cca4a3": "Stævnenavn",
-	"where_it_is_751c66": "Sted",
 	"the_hall_and_87f936": "Stævnested og by",
 	"first_day_6c0f6d": "Første dag",
 	"how_many_days_bead77": "Antal dage",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Fjern {value1}",
 	"yes_remove_it_1ca134": "Ja, fjern den",
 	"remove_c3812f": "Fjern",
-	"no_events_yet_d091b9": "Ingen rækker endnu. Tilføj den første nedenfor.",
 	"add_an_event_e72b77": "Tilføj en række",
 	"who_its_for_71ef52": "Køn",
 	"age_category_805aee": "Aldersgruppe",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "navn ikke offentliggjort",
 	"change_value1_a6091e": "Rediger {value1}",
 	"in_the_draw_523a4c": "i lodtrækningen",
-	"their_club_and_80a5d7": "De forbliver uændrede, indtil lodtrækningen kasseres.",
 	"everyone_is_here_d33f87": "Alle er mødt",
 	"those_in_the_f0c6a9": "Fægtere i lodtrækningen forbliver afkrydset: en fægter, der er gået, meldes fra i sin pulje eller kamp.",
 	"one_fencer_on_24408e": "Én fægter pr. linje",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} fritagne fægtere er endnu ikke skrevet ind og deltager ikke, medmindre de krydses af: {value2}."
 	},
 	"moved_to_keep_nations": "Flyttet for at holde nationer og klubkammerater adskilt: {value1}.",
-	"event_not_published_notice": "Liveresultater og stævneskærme er skjult, indtil dette stævne offentliggøres.",
+	"event_not_published_notice": "Resultater og skærme skjult",
 	"tableau_bout_in": "1 kamp indtastet",
 	"ranking_move_up": "Flyt rangliste {value1} op",
 	"ranking_move_down": "Flyt rangliste {value1} ned",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "På venteliste",
 	"waitlist_until_short": "Indtil {deadline}",
 	"venue_country_hint": "Udfyldes automatisk, når du vælger dette stævnested til et stævne.",
-	"saved_venues_pick": "Dine gemte stævnesteder",
 	"venue_linked_pistes": "Arver {value1} og TV-links for stævnestedet.",
 	"venue_linked_saved": "Tilknyttet gemt stævnested.",
 	"venue_not_saved_note": "Ikke et af dine gemte stævnesteder. Pister arves ikke.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Kampen om tredjepladsen mangler",
 	"redraw_pistes": "Tidligere pistetildelinger hører til den gamle lodtrækning.",
 	"seed_count": "Seedede deltagere",
-	"download_for_usfa_results": "Download til USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Kontrollér disse fægtere og dommere før upload. Hver person skal have et entydigt 9-cifret USA Fencing-medlemsnummer.",
 	"usfa_results_missing_fencer": "{value1} (fægter)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1} af {value2} besat",
 	"timetable_print_all": "Udskriv alle {value1}",
 	"team_squad_here": "{value1}/{value2} tjekket ind",
-	"team_squad_short": "{value1}/{value2} tjekket ind · mindst {value3}"
+	"team_squad_short": "{value1}/{value2} tjekket ind · mindst {value3}",
+	"entries_default_close": "Standardfrist",
+	"entry_locked_fields": "Låst efter lodtrækningen",
+	"events_added_count": "Tilføjede konkurrencer · {count}"
 }

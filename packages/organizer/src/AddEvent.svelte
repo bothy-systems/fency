@@ -122,7 +122,12 @@
 		}
 		busy = true;
 		try {
-			await onsubmit(submitted);
+			const sent = batch;
+			const count = await onsubmit(submitted);
+			// Do not resubmit acknowledged events if a later add or the refresh failed.
+			if (multiple && typeof count === 'number' && count > 0) {
+				selected = sent.slice(count).map((item) => item.code);
+			}
 		} finally {
 			busy = false;
 		}

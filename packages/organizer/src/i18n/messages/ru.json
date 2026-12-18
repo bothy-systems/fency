@@ -130,7 +130,6 @@
 	"competition_449303": "Соревнование",
 	"events_8d14f6": "Виды программы",
 	"the_competitions_name_cca4a3": "Название соревнования",
-	"where_it_is_751c66": "Место проведения",
 	"the_hall_and_87f936": "Зал и город",
 	"first_day_6c0f6d": "Первый день",
 	"how_many_days_bead77": "Сколько дней",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Удалить {value1}",
 	"yes_remove_it_1ca134": "Да, удалить",
 	"remove_c3812f": "Удалить",
-	"no_events_yet_d091b9": "Видов программы пока нет. Добавьте первый ниже.",
 	"add_an_event_e72b77": "Добавить вид программы",
 	"who_its_for_71ef52": "Пол",
 	"age_category_805aee": "Возрастная категория",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "имя не публикуется",
 	"change_value1_a6091e": "Изменить: {value1}",
 	"in_the_draw_523a4c": "в жеребьёвке",
-	"their_club_and_80a5d7": "Эти данные не меняются, пока жеребьёвка не отменена.",
 	"everyone_is_here_d33f87": "Все на месте",
 	"those_in_the_f0c6a9": "Участники, уже попавшие в жеребьёвку, остаются отмеченными: выбывшего спортсмена снимают в его пуле или бою.",
 	"one_fencer_on_24408e": "По одному фехтовальщику в строке",
@@ -1104,7 +1101,7 @@
 		"other": "{value1} освобождённых участников ещё не прошли регистрацию и не попадут в тур без отметки: {value2}."
 	},
 	"moved_to_keep_nations": "Перемещены, чтобы развести страны и одноклубников: {value1}.",
-	"event_not_published_notice": "Онлайн-результаты и экраны в зале скрыты, пока соревнование не опубликовано.",
+	"event_not_published_notice": "Результаты и экраны скрыты",
 	"tableau_bout_in": "1 бой внесён",
 	"ranking_move_up": "Поднять рейтинг {value1}",
 	"ranking_move_down": "Опустить рейтинг {value1}",
@@ -1165,7 +1162,6 @@
 	"waitlist_status_waitlisted": "On waiting list",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Подставляется автоматически при выборе этой площадки для турнира.",
-	"saved_venues_pick": "Сохранённые площадки",
 	"venue_linked_pistes": "Наследует {value1} и ссылки на экраны зала.",
 	"venue_linked_saved": "Связано с сохранённой площадкой.",
 	"venue_not_saved_note": "Не совпадает с сохранёнными площадками. Дорожки не будут унаследованы.",
@@ -2011,7 +2007,6 @@
 	"bronze_pending": "Ожидается бой за третье место",
 	"redraw_pistes": "Назначения дорожек остаются привязаны к предыдущей жеребьёвке.",
 	"seed_count": "Сеяные участники",
-	"download_for_usfa_results": "Скачать для USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Перед загрузкой проверьте этих спортсменов и судей. Каждому нужен уникальный 9-значный номер участника USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (фехтовальщик)",
@@ -2026,5 +2021,8 @@
 	"staff_assignments_filled": "Заполнено {value1} из {value2}",
 	"timetable_print_all": "Печать всех ({value1})",
 	"team_squad_here": "отмечено {value1}/{value2}",
-	"team_squad_short": "отмечено {value1}/{value2} · минимум {value3}"
+	"team_squad_short": "отмечено {value1}/{value2} · минимум {value3}",
+	"entries_default_close": "Срок закрытия по умолчанию",
+	"entry_locked_fields": "Заблокировано после жеребьёвки",
+	"events_added_count": "Добавлено дисциплин · {count}"
 }

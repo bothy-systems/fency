@@ -302,7 +302,12 @@
 	bind:this={mainEl}
 >
 	<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
-	<h1>{title(data.event)}</h1>
+	<div class="event-heading">
+		<h1>{title(data.event)}</h1>
+		{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published && ctrl.showing !== 'results'}
+			<a class="no-print work-meta" href={visibilityUrl}>{t('event_not_published_notice')}</a>
+		{/if}
+	</div>
 	<EventBar
 		undo={next && !needsBar && (ctrl.undoing || ctrl.redoing) ? undo : undefined}
 		bind:height={barHeight}
@@ -331,12 +336,6 @@
 				>{t('the_competitions_page_5f93bf')}</a
 			>
 			{t('to_bring_it_5bea16')}
-		</p>
-	{/if}
-	{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published && ctrl.showing !== 'results'}
-		<p class="hint">
-			{t('event_not_published_notice')}
-			<a href={visibilityUrl}>{t('aud_review')}</a>
 		</p>
 	{/if}
 	<Questions
@@ -690,8 +689,15 @@
 		min-width: 0;
 		margin-top: 0;
 	}
-	h1 {
+	.event-heading {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
 		margin-top: var(--space-2);
+	}
+	h1 {
+		margin: 0;
 	}
 	@media print {
 		main:not([data-print]) .away {

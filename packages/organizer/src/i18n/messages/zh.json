@@ -130,7 +130,6 @@
 	"competition_449303": "赛事",
 	"events_8d14f6": "项目",
 	"the_competitions_name_cca4a3": "赛事名称",
-	"where_it_is_751c66": "地点",
 	"the_hall_and_87f936": "场馆和城市",
 	"first_day_6c0f6d": "开赛日期",
 	"how_many_days_bead77": "比赛天数",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "移除 {value1}",
 	"yes_remove_it_1ca134": "确定移除",
 	"remove_c3812f": "移除",
-	"no_events_yet_d091b9": "暂无项目，请在下方添加第一个项目。",
 	"add_an_event_e72b77": "添加项目",
 	"who_its_for_71ef52": "性别",
 	"age_category_805aee": "年龄组",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "不公开姓名",
 	"change_value1_a6091e": "修改 {value1}",
 	"in_the_draw_523a4c": "已入签表",
-	"their_club_and_80a5d7": "在丢弃当前分组抽签前，这些信息将保持不变。",
 	"everyone_is_here_d33f87": "全部检录",
 	"those_in_the_f0c6a9": "已进入分组抽签的剑手将保持已检录状态：若剑手已离场，请在对应小组或比赛中作退赛处理。",
 	"one_fencer_on_24408e": "每行输入一位剑手",
@@ -1031,7 +1028,7 @@
 		"other": "有 {value1} 名免打选手尚未检录，勾选前不会进入本轮：{value2}。"
 	},
 	"moved_to_keep_nations": "为错开同国家及同俱乐部选手而调整：{value1}。",
-	"event_not_published_notice": "赛事发布前，实时成绩与场馆屏幕不会对外显示。",
+	"event_not_published_notice": "成绩和场馆屏幕已隐藏",
 	"tableau_bout_in": "已录入 1 场",
 	"ranking_move_up": "将排名 {value1} 上移",
 	"ranking_move_down": "将排名 {value1} 下移",
@@ -1092,7 +1089,6 @@
 	"waitlist_status_waitlisted": "On waiting list",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "为赛事选择此场馆时会自动填入。",
-	"saved_venues_pick": "已保存的场馆",
 	"venue_linked_pistes": "自动继承{value1}和场馆大屏链接。",
 	"venue_linked_saved": "已关联保存的场馆。",
 	"venue_not_saved_note": "未匹配已保存的场馆。不会继承剑道设置。",
@@ -1923,7 +1919,6 @@
 	"bronze_pending": "季军赛待进行",
 	"redraw_pistes": "原有的剑道分配仅适用于上次抽签。",
 	"seed_count": "种子选手",
-	"download_for_usfa_results": "下载 USA Fencing 结果文件 (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "上传前请核对以下运动员和裁判。每人都需要一个唯一的 9 位 USA Fencing 会员编号。",
 	"usfa_results_missing_fencer": "{value1}（选手）",
@@ -1938,5 +1933,8 @@
 	"staff_assignments_filled": "已安排 {value1}/{value2} 项",
 	"timetable_print_all": "打印全部 {value1} 项",
 	"team_squad_here": "已签到 {value1}/{value2}",
-	"team_squad_short": "已签到 {value1}/{value2} · 至少 {value3} 人"
+	"team_squad_short": "已签到 {value1}/{value2} · 至少 {value3} 人",
+	"entries_default_close": "默认截止时间",
+	"entry_locked_fields": "抽签后锁定",
+	"events_added_count": "已添加的项目 · {count}"
 }

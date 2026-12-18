@@ -130,7 +130,6 @@
 	"competition_449303": "Competizione",
 	"events_8d14f6": "Gare",
 	"the_competitions_name_cca4a3": "Nome della gara",
-	"where_it_is_751c66": "Luogo",
 	"the_hall_and_87f936": "Impianto e città",
 	"first_day_6c0f6d": "Primo giorno",
 	"how_many_days_bead77": "Numero di giorni",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Rimuovi {value1}",
 	"yes_remove_it_1ca134": "Sì, rimuovi",
 	"remove_c3812f": "Rimuovi",
-	"no_events_yet_d091b9": "Nessuna gara. Aggiungi la prima qui sotto.",
 	"add_an_event_e72b77": "Aggiungi una gara",
 	"who_its_for_71ef52": "Genere",
 	"age_category_805aee": "Categoria d’età",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "nome non pubblicato",
 	"change_value1_a6091e": "Modifica {value1}",
 	"in_the_draw_523a4c": "nel sorteggio",
-	"their_club_and_80a5d7": "Restano invariati finché il sorteggio non viene scartato.",
 	"everyone_is_here_d33f87": "Tutti presenti",
 	"those_in_the_f0c6a9": "Chi è nel sorteggio resta selezionato: chi è andato via viene ritirato dal proprio girone o assalto.",
 	"one_fencer_on_24408e": "Uno schermidore per riga",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} atleti esenti non hanno ancora fatto l’appello e non entreranno finché non saranno spuntati: {value2}."
 	},
 	"moved_to_keep_nations": "Spostati per separare nazioni e compagni di sala: {value1}.",
-	"event_not_published_notice": "I risultati in diretta e gli schermi di sala restano nascosti finché la gara non viene pubblicata.",
+	"event_not_published_notice": "Risultati e schermi nascosti",
 	"tableau_bout_in": "1 assalto inserito",
 	"ranking_move_up": "Sposta su la classifica {value1}",
 	"ranking_move_down": "Sposta giù la classifica {value1}",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "In lista d’attesa",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Compilato automaticamente quando scegli questa sede per una gara.",
-	"saved_venues_pick": "Le tue sedi salvate",
 	"venue_linked_pistes": "Eredita {value1} e i link degli schermi di sala.",
 	"venue_linked_saved": "Collegata alla sede salvata.",
 	"venue_not_saved_note": "Non è una delle tue sedi salvate. Le pedane non verranno ereditate.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "In attesa della finale per il terzo posto",
 	"redraw_pistes": "Le pedane assegnate restano legate al sorteggio precedente.",
 	"seed_count": "Iscritti con classifica",
-	"download_for_usfa_results": "Scarica per USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Controlla questi schermidori e arbitri prima del caricamento. Ogni persona deve avere un numero di iscrizione USA Fencing univoco di 9 cifre.",
 	"usfa_results_missing_fencer": "{value1} (atleta)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1} su {value2} coperte",
 	"timetable_print_all": "Stampa tutto ({value1})",
 	"team_squad_here": "{value1}/{value2} presenti",
-	"team_squad_short": "{value1}/{value2} presenti · minimo {value3}"
+	"team_squad_short": "{value1}/{value2} presenti · minimo {value3}",
+	"entries_default_close": "Chiusura predefinita",
+	"entry_locked_fields": "Bloccati dopo il sorteggio",
+	"events_added_count": "Gare aggiunte · {count}"
 }

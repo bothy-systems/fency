@@ -162,7 +162,6 @@
 				<input
 					id={inputId}
 					bind:this={field}
-					placeholder={t('a_name_or_e3ac64')}
 					autocapitalize="off"
 					autocomplete="off"
 					spellcheck="false"

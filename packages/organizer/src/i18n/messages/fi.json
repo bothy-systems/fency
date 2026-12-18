@@ -130,7 +130,6 @@
 	"competition_449303": "Kilpailu",
 	"events_8d14f6": "Sarjat",
 	"the_competitions_name_cca4a3": "Kilpailun nimi",
-	"where_it_is_751c66": "Sijainti",
 	"the_hall_and_87f936": "Kilpailupaikka ja paikkakunta",
 	"first_day_6c0f6d": "Ensimmäinen päivä",
 	"how_many_days_bead77": "Päivien määrä",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Poista {value1}",
 	"yes_remove_it_1ca134": "Kyllä, poista",
 	"remove_c3812f": "Poista",
-	"no_events_yet_d091b9": "Ei vielä sarjoja. Lisää ensimmäinen sarja alla.",
 	"add_an_event_e72b77": "Lisää sarja",
 	"who_its_for_71ef52": "Sukupuoli",
 	"age_category_805aee": "Ikäluokka",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "nimeä ei julkaista",
 	"change_value1_a6091e": "Muokkaa miekkailijan {value1} tietoja",
 	"in_the_draw_523a4c": "mukana arvonnassa",
-	"their_club_and_80a5d7": "Tiedot pysyvät ennallaan, kunnes arvonta hylätään.",
 	"everyone_is_here_d33f87": "Kaikki ovat paikalla",
 	"those_in_the_f0c6a9": "Arvonnassa mukana olevat pysyvät valittuina. Jos miekkailija on lähtenyt, merkitse keskeytys hänen eräänsä tai otteluunsa.",
 	"one_fencer_on_24408e": "Yksi miekkailija riville",
@@ -1056,7 +1053,7 @@
 		"other": "Karsinnasta vapautettuja miekkailijoita, joiden läsnäoloa ei ole vahvistettu, on {value1} ({value2}). He pääsevät mukaan vain, jos merkitset heidät läsnä oleviksi."
 	},
 	"moved_to_keep_nations": "Saman maan ja seuran miekkailijoiden erottamiseksi siirrettiin {value1}.",
-	"event_not_published_notice": "Reaaliaikaiset tulokset ja kilpailupaikan TV-näytöt pysyvät piilossa, kunnes kilpailu julkaistaan.",
+	"event_not_published_notice": "Tulokset ja näytöt piilotettu",
 	"tableau_bout_in": "1 ottelutulos kirjattu",
 	"ranking_move_up": "Siirrä rankinglistaa {value1} ylemmäs",
 	"ranking_move_down": "Siirrä rankinglistaa {value1} alemmas",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "Jonotuslistalla",
 	"waitlist_until_short": "{deadline} asti",
 	"venue_country_hint": "Täytetään automaattisesti, kun valitset tämän kilpailupaikan kilpailulle.",
-	"saved_venues_pick": "Tallentamasi kilpailupaikat",
 	"venue_linked_pistes": "Käyttöön tulevat {value1} ja kilpailupaikan TV-linkit.",
 	"venue_linked_saved": "Yhdistetty tallennettuun kilpailupaikkaan.",
 	"venue_not_saved_note": "Kilpailupaikkaa ei ole tallennettu. Alueita ei lisätä automaattisesti.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Pronssiottelu vielä käymättä",
 	"redraw_pistes": "Aiempi aluejako jää voimaan vain vanhassa arvonnassa.",
 	"seed_count": "Lähtösijan saaneet osallistujat",
-	"download_for_usfa_results": "Lataa USA Fencingiä varten (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Tarkista nämä miekkailijat ja tuomarit ennen tiedoston lähettämistä. Jokaisella on oltava oma yhdeksännumeroinen USA Fencingin jäsennumero.",
 	"usfa_results_missing_fencer": "{value1} (miekkailija)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1}/{value2} täytetty",
 	"timetable_print_all": "Tulosta kaikki ({value1})",
 	"team_squad_here": "{value1}/{value2} paikalla",
-	"team_squad_short": "{value1}/{value2} paikalla · vähintään {value3}"
+	"team_squad_short": "{value1}/{value2} paikalla · vähintään {value3}",
+	"entries_default_close": "Oletussulkemisaika",
+	"entry_locked_fields": "Lukittu arvonnan jälkeen",
+	"events_added_count": "Lisätyt sarjat · {count}"
 }

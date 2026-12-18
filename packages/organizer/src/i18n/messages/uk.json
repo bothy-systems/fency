@@ -130,7 +130,6 @@
 	"competition_449303": "Змагання",
 	"events_8d14f6": "Дисципліни",
 	"the_competitions_name_cca4a3": "Назва змагань",
-	"where_it_is_751c66": "Розташування",
 	"the_hall_and_87f936": "Місце проведення й місто",
 	"first_day_6c0f6d": "Перший день",
 	"how_many_days_bead77": "Кількість днів",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Видалити {value1}",
 	"yes_remove_it_1ca134": "Так, видалити",
 	"remove_c3812f": "Видалити",
-	"no_events_yet_d091b9": "Дисциплін ще немає. Додайте першу нижче.",
 	"add_an_event_e72b77": "Додати дисципліну",
 	"who_its_for_71ef52": "Стать",
 	"age_category_805aee": "Вікова категорія",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "ім’я не оприлюднюється",
 	"change_value1_a6091e": "Змінити дані {value1}",
 	"in_the_draw_523a4c": "у жеребкуванні",
-	"their_club_and_80a5d7": "Ці дані не можна змінити, доки не скасовано жеребкування.",
 	"everyone_is_here_d33f87": "Усі на місці",
 	"those_in_the_f0c6a9": "Усі учасники жеребкування залишаються позначеними. Якщо фехтувальник пішов, оформте зняття у відповідній групі або бою.",
 	"one_fencer_on_24408e": "По одному фехтувальнику в рядку",
@@ -1107,7 +1104,7 @@
 		"other": "Звільнені від попереднього етапу без підтвердженої присутності ({value1}): {value2}. Щоб вони взяли участь, позначте їх як присутніх."
 	},
 	"moved_to_keep_nations": "Переміщено, щоб розвести представників однієї країни й одноклубників: {value1}.",
-	"event_not_published_notice": "Результати наживо й трансляції на екранах у залі приховано до публікації змагань.",
+	"event_not_published_notice": "Результати й екрани приховано",
 	"tableau_bout_in": "Внесено результат 1 бою",
 	"ranking_move_up": "Перемістити рейтинг {value1} угору",
 	"ranking_move_down": "Перемістити рейтинг {value1} униз",
@@ -1168,7 +1165,6 @@
 	"waitlist_status_waitlisted": "У списку очікування",
 	"waitlist_until_short": "До {deadline}",
 	"venue_country_hint": "Заповнюється автоматично, коли ви вибираєте це місце проведення для змагань.",
-	"saved_venues_pick": "Ваші збережені місця проведення",
 	"venue_linked_pistes": "Успадковує {value1} та посилання для телевізорів у залі.",
 	"venue_linked_saved": "Пов’язано зі збереженим місцем проведення.",
 	"venue_not_saved_note": "Цього місця проведення немає серед збережених. Доріжки не буде перенесено.",
@@ -2016,7 +2012,6 @@
 	"bronze_pending": "Очікується бій за третє місце",
 	"redraw_pistes": "Попередні призначення доріжок залишаються з попереднім жеребкуванням.",
 	"seed_count": "Заявки з посівом",
-	"download_for_usfa_results": "Завантажити для USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Перед завантаженням перевірте цих фехтувальників і суддів. Кожному потрібен унікальний 9-значний номер учасника USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (фехтувальник)",
@@ -2031,5 +2026,8 @@
 	"staff_assignments_filled": "Заповнено {value1} із {value2}",
 	"timetable_print_all": "Друкувати все ({value1})",
 	"team_squad_here": "відмічено {value1}/{value2}",
-	"team_squad_short": "відмічено {value1}/{value2} · мінімум {value3}"
+	"team_squad_short": "відмічено {value1}/{value2} · мінімум {value3}",
+	"entries_default_close": "Час закриття за замовчуванням",
+	"entry_locked_fields": "Заблоковано після жеребкування",
+	"events_added_count": "Додано дисциплін · {count}"
 }

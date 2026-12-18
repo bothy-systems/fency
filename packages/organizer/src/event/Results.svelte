@@ -150,11 +150,7 @@
 									</button>
 								{:else if isUsa}
 									{#if usfaResults}
-										<button
-											type="button"
-											aria-label={t('download_for_usfa_results')}
-											onclick={usfaResults}
-										>
+										<button type="button" onclick={usfaResults}>
 											{t('results_action_usfa_results')}
 										</button>
 									{/if}
@@ -195,12 +191,8 @@
 									</button>
 								{/if}
 								{#if !isUsa && usfaResults}
-									<button
-										type="button"
-										aria-label={t('download_for_usfa_results')}
-										onclick={usfaResults}
-									>
-										{t('download_for_usfa_results')}
+									<button type="button" onclick={usfaResults}>
+										{t('results_action_usfa_results')}
 									</button>
 								{/if}
 								{#if !isUsa && frd}

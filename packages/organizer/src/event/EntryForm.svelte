@@ -87,12 +87,12 @@
 	let suggested = $state.raw<SuggestedFields | undefined>(resume?.suggested);
 	let confirmation: ReturnType<typeof ConfirmChange>;
 	const dirty = $derived(JSON.stringify(draft) !== original);
+	const protectedFields = ['club', 'division', 'rating', ...PLACES] as const;
 	const stale = $derived.by(() => {
 		if (!changing) return false;
 		const live = entryFields(changing);
 		if (JSON.stringify(live) !== original) return true;
 		// A second desk may have drawn pools since the form was opened.
-		const protectedFields = ['club', 'division', 'rating', ...PLACES] as const;
 		return fixed && protectedFields.some((key) => draft[key] !== live[key]);
 	});
 	$effect(() => {
@@ -331,12 +331,16 @@
 	{#if stale}<p class="error" role="alert">{t('entry_stale')}</p>
 	{/if}
 	<form bind:this={formElement} id="fencer" onsubmit={add}>
+		{#if fixed}<p class="hint">
+				{t('entry_locked_fields')} · {FIELDS.filter(([field]) =>
+					protectedFields.some((key) => key === field)
+				)
+					.map(([, label]) => label)
+					.join(', ')}
+			</p>{/if}
 		<div class="entry-fields" class:compact={!expanded && !changing}>
 			{#each FIELDS as [field, label, length] (field)}
-				{@const fieldDisabled =
-					!ready ||
-					(fixed &&
-						(field === 'club' || field === 'division' || field === 'rating' || ranked(field)))}
+				{@const fieldDisabled = !ready || (fixed && protectedFields.some((key) => key === field))}
 				<div
 					class="entry-field"
 					class:wide={field === 'dob' || (field === 'rating' && !!draft.ratingReport)}

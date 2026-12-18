@@ -130,7 +130,6 @@
 	"competition_449303": "Tävling",
 	"events_8d14f6": "Klasser",
 	"the_competitions_name_cca4a3": "Tävlingens namn",
-	"where_it_is_751c66": "Plats",
 	"the_hall_and_87f936": "Tävlingsplats och ort",
 	"first_day_6c0f6d": "Första dagen",
 	"how_many_days_bead77": "Antal dagar",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Ta bort {value1}",
 	"yes_remove_it_1ca134": "Ja, ta bort den",
 	"remove_c3812f": "Ta bort",
-	"no_events_yet_d091b9": "Inga klasser ännu. Lägg till den första nedan.",
 	"add_an_event_e72b77": "Lägg till klass",
 	"who_its_for_71ef52": "Kön",
 	"age_category_805aee": "Åldersklass",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "namn publiceras inte",
 	"change_value1_a6091e": "Ändra {value1}",
 	"in_the_draw_523a4c": "i lottningen",
-	"their_club_and_80a5d7": "Uppgifterna förblir oförändrade tills lottningen kastas bort.",
 	"everyone_is_here_d33f87": "Alla är närvarande",
 	"those_in_the_f0c6a9": "De som ingår i lottningen förblir avbockade: en fäktare som lämnat tävlingen stryks i sin poule eller match.",
 	"one_fencer_on_24408e": "En fäktare per rad",
@@ -1057,7 +1054,7 @@
 		"other": "{value1} befriade fäktare har inte checkat in ännu och deltar inte om de inte bockas av: {value2}."
 	},
 	"moved_to_keep_nations": "Flyttade för att skilja nationer och klubbkamrater åt: {value1}.",
-	"event_not_published_notice": "Liveresultat och arenaskärmar döljs tills tävlingen publiceras.",
+	"event_not_published_notice": "Resultat och skärmar dolda",
 	"tableau_bout_in": "1 match registrerad",
 	"ranking_move_up": "Flytta upp ranking {value1}",
 	"ranking_move_down": "Flytta ner ranking {value1}",
@@ -1118,7 +1115,6 @@
 	"waitlist_status_waitlisted": "På väntelista",
 	"waitlist_until_short": "Till {deadline}",
 	"venue_country_hint": "Fylls i automatiskt när du väljer denna tävlingsplats för en tävling.",
-	"saved_venues_pick": "Dina sparade tävlingsplatser",
 	"venue_linked_pistes": "Ärver {value1} och länkar till arenaskärmar.",
 	"venue_linked_saved": "Kopplad till sparad tävlingsplats.",
 	"venue_not_saved_note": "Inte en av dina sparade tävlingsplatser. Pister ärvs inte.",
@@ -1954,7 +1950,6 @@
 	"bronze_pending": "Matchen om tredje plats återstår",
 	"redraw_pistes": "Tidigare pisttilldelningar hör till den gamla lottningen.",
 	"seed_count": "Seedade deltagare",
-	"download_for_usfa_results": "Ladda ner för USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Kontrollera dessa fäktare och domare före uppladdning. Varje person behöver ett unikt 9-siffrigt medlemsnummer hos USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (fäktare)",
@@ -1969,5 +1964,8 @@
 	"staff_assignments_filled": "{value1} av {value2} tillsatta",
 	"timetable_print_all": "Skriv ut alla {value1}",
 	"team_squad_here": "{value1}/{value2} incheckade",
-	"team_squad_short": "{value1}/{value2} incheckade · minst {value3}"
+	"team_squad_short": "{value1}/{value2} incheckade · minst {value3}",
+	"entries_default_close": "Ordinarie stängningstid",
+	"entry_locked_fields": "Låsta efter lottningen",
+	"events_added_count": "Tillagda tävlingar · {count}"
 }

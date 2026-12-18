@@ -130,7 +130,6 @@
 	"competition_449303": "Wedstrijd",
 	"events_8d14f6": "Onderdelen",
 	"the_competitions_name_cca4a3": "Wedstrijdnaam",
-	"where_it_is_751c66": "Locatie",
 	"the_hall_and_87f936": "Locatie en plaats",
 	"first_day_6c0f6d": "Eerste dag",
 	"how_many_days_bead77": "Aantal dagen",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Verwijder {value1}",
 	"yes_remove_it_1ca134": "Ja, verwijderen",
 	"remove_c3812f": "Verwijderen",
-	"no_events_yet_d091b9": "Nog geen onderdelen. Voeg hieronder het eerste toe.",
 	"add_an_event_e72b77": "Voeg een onderdeel toe",
 	"who_its_for_71ef52": "Geslacht",
 	"age_category_805aee": "Leeftijdscategorie",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "naam niet gepubliceerd",
 	"change_value1_a6091e": "Wijzig {value1}",
 	"in_the_draw_523a4c": "in de indeling",
-	"their_club_and_80a5d7": "Die blijven ongewijzigd totdat de indeling wordt verwijderd.",
 	"everyone_is_here_d33f87": "Iedereen is aanwezig",
 	"those_in_the_f0c6a9": "Schermers in de indeling blijven aangevinkt. Trek een vertrokken schermer terug via de poule of partij.",
 	"one_fencer_on_24408e": "Eén schermer per regel",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} vrijgestelde schermers zijn nog niet aangemeld en doen pas mee na aanvinken: {value2}."
 	},
 	"moved_to_keep_nations": "Verplaatst om landen en clubgenoten te scheiden: {value1}.",
-	"event_not_published_notice": "Live-uitslagen en zaalschermen blijven verborgen tot deze wedstrijd is gepubliceerd.",
+	"event_not_published_notice": "Resultaten en schermen verborgen",
 	"tableau_bout_in": "1 partij ingevoerd",
 	"ranking_move_up": "Ranglijst {value1} omhoog",
 	"ranking_move_down": "Ranglijst {value1} omlaag",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "Op wachtlijst",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Wordt automatisch ingevuld wanneer je deze locatie voor een wedstrijd kiest.",
-	"saved_venues_pick": "Je opgeslagen locaties",
 	"venue_linked_pistes": "Neemt {value1} en zaalschermlinks over.",
 	"venue_linked_saved": "Gekoppeld aan opgeslagen locatie.",
 	"venue_not_saved_note": "Geen opgeslagen locatie. Lopers worden niet overgenomen.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Partij om de derde plaats volgt nog",
 	"redraw_pistes": "De vorige baantoewijzingen blijven bij de oude loting.",
 	"seed_count": "Geplaatste deelnemers",
-	"download_for_usfa_results": "Download voor USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Controleer deze schermers en scheidsrechters vóór het uploaden. Iedereen heeft een uniek USA Fencing-lidnummer van 9 cijfers nodig.",
 	"usfa_results_missing_fencer": "{value1} (schermer)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1} van {value2} ingevuld",
 	"timetable_print_all": "Alles afdrukken ({value1})",
 	"team_squad_here": "{value1}/{value2} ingecheckt",
-	"team_squad_short": "{value1}/{value2} ingecheckt · minimaal {value3}"
+	"team_squad_short": "{value1}/{value2} ingecheckt · minimaal {value3}",
+	"entries_default_close": "Standaard sluitingstijd",
+	"entry_locked_fields": "Vergrendeld na de loting",
+	"events_added_count": "Onderdelen toegevoegd · {count}"
 }

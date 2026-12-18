@@ -130,7 +130,6 @@
 	"competition_449303": "Competiție",
 	"events_8d14f6": "Probe",
 	"the_competitions_name_cca4a3": "Numele competiției",
-	"where_it_is_751c66": "Locație",
 	"the_hall_and_87f936": "Sală și localitate",
 	"first_day_6c0f6d": "Prima zi",
 	"how_many_days_bead77": "Număr de zile",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Elimină {value1}",
 	"yes_remove_it_1ca134": "Da, elimină",
 	"remove_c3812f": "Elimină",
-	"no_events_yet_d091b9": "Încă nu există probe. Adaugă prima probă mai jos.",
 	"add_an_event_e72b77": "Adaugă o probă nouă",
 	"who_its_for_71ef52": "Gen",
 	"age_category_805aee": "Categorie de vârstă",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "nume nepublicat",
 	"change_value1_a6091e": "Modifică {value1}",
 	"in_the_draw_523a4c": "în tragerea la sorți",
-	"their_club_and_80a5d7": "Rămân neschimbați până la ștergerea tragerii la sorți.",
 	"everyone_is_here_d33f87": "Toți sunt prezenți",
 	"those_in_the_f0c6a9": "Scrimerii deja repartizați rămân bifați. Retrage un scrimer care a plecat din grupa sau din meciul său.",
 	"one_fencer_on_24408e": "Câte un scrimer pe rând",
@@ -1078,7 +1075,7 @@
 		"other": "{value1} de scrimeri scutiți nu și-au confirmat prezența și nu vor participa dacă nu sunt bifați: {value2}."
 	},
 	"moved_to_keep_nations": "Mutați pentru a separa scrimerii din aceeași țară sau din același club: {value1}.",
-	"event_not_published_notice": "Rezultatele în direct și ecranele sălii rămân ascunse până la publicarea competiției.",
+	"event_not_published_notice": "Rezultate și ecrane ascunse",
 	"tableau_bout_in": "1 meci înregistrat",
 	"ranking_move_up": "Mută clasamentul {value1} mai sus",
 	"ranking_move_down": "Mută clasamentul {value1} mai jos",
@@ -1139,7 +1136,6 @@
 	"waitlist_status_waitlisted": "Pe lista de așteptare",
 	"waitlist_until_short": "Până la {deadline}",
 	"venue_country_hint": "Se completează automat când alegi această sală pentru o competiție.",
-	"saved_venues_pick": "Sălile salvate",
 	"venue_linked_pistes": "Preia {value1} și linkurile TV ale sălii.",
 	"venue_linked_saved": "Asociat sălii salvate.",
 	"venue_not_saved_note": "Nu este una dintre sălile salvate. Planșele nu vor fi preluate.",
@@ -1980,7 +1976,6 @@
 	"bronze_pending": "Meciul pentru locul trei este în așteptare",
 	"redraw_pistes": "Repartizările anterioare pe planșe rămân asociate tragerii precedente.",
 	"seed_count": "Participanți cu poziții de start atribuite",
-	"download_for_usfa_results": "Descarcă pentru USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Verifică acești scrimeri și arbitri înainte de încărcare. Fiecare are nevoie de un număr unic de membru USA Fencing din 9 cifre.",
 	"usfa_results_missing_fencer": "{value1} (scrimer)",
@@ -1995,5 +1990,8 @@
 	"staff_assignments_filled": "{value1} din {value2} ocupate",
 	"timetable_print_all": "Tipărește tot ({value1})",
 	"team_squad_here": "{value1}/{value2} prezenți",
-	"team_squad_short": "{value1}/{value2} prezenți · minimum {value3}"
+	"team_squad_short": "{value1}/{value2} prezenți · minimum {value3}",
+	"entries_default_close": "Ora implicită de închidere",
+	"entry_locked_fields": "Blocate după tragerea la sorți",
+	"events_added_count": "Probe adăugate · {count}"
 }

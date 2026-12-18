@@ -130,7 +130,6 @@
 	"competition_449303": "Verseny",
 	"events_8d14f6": "Versenyszámok",
 	"the_competitions_name_cca4a3": "Verseny neve",
-	"where_it_is_751c66": "Helyszín",
 	"the_hall_and_87f936": "Helyszín és város",
 	"first_day_6c0f6d": "Első nap",
 	"how_many_days_bead77": "Hány nap",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Távolítsd el a {value1} elemet",
 	"yes_remove_it_1ca134": "Igen, távolítsa el",
 	"remove_c3812f": "Távolítsd el",
-	"no_events_yet_d091b9": "Még nincs versenyszám. Alább hozzáadhatod az elsőt.",
 	"add_an_event_e72b77": "Esemény hozzáadása",
 	"who_its_for_71ef52": "Nem",
 	"age_category_805aee": "Korosztály",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "a név nem került nyilvánosságra",
 	"change_value1_a6091e": "{value1} módosítása",
 	"in_the_draw_523a4c": "a sorsoláson",
-	"their_club_and_80a5d7": "Ezek a sorsolás elvetéséig változatlanok maradnak.",
 	"everyone_is_here_d33f87": "Mindenki itt van",
 	"those_in_the_f0c6a9": "A sorsolásban szereplők jelenléti jelölése megmarad: a távozó vívót a csoportban vagy asszóban kell visszaléptetni.",
 	"one_fencer_on_24408e": "Soronként egy vívó",
@@ -1045,7 +1042,7 @@
 		"other": "{value1} felmentett vívó még nem jelentkezett be, és kipipálás nélkül nem lépnek be: {value2}."
 	},
 	"moved_to_keep_nations": "Áthelyezve a nemzetek és klubtársak szétválasztásához: {value1}.",
-	"event_not_published_notice": "Az élő eredmények és a csarnoki kijelzők rejtve maradnak a verseny közzétételéig.",
+	"event_not_published_notice": "Eredmények és kijelzők elrejtve",
 	"tableau_bout_in": "1 asszó beírva",
 	"ranking_move_up": "{value1}. ranglista feljebb",
 	"ranking_move_down": "{value1}. ranglista lejjebb",
@@ -1106,7 +1103,6 @@
 	"waitlist_status_waitlisted": "On waiting list",
 	"waitlist_until_short": "Until {deadline}",
 	"venue_country_hint": "Automatikusan kitöltődik, amikor ezt a helyszínt választod egy versenyhez.",
-	"saved_venues_pick": "Mentett helyszíneid",
 	"venue_linked_pistes": "Átveszi: {value1} és a csarnoki TV-linkek.",
 	"venue_linked_saved": "Mentett helyszínhez kapcsolva.",
 	"venue_not_saved_note": "Nem szerepel a mentett helyszíneid között. A pástok nem öröklődnek.",
@@ -1941,7 +1937,6 @@
 	"bronze_pending": "A bronzmérkőzés még hátravan",
 	"redraw_pistes": "A korábbi pástbeosztás a régi sorsoláshoz tartozik.",
 	"seed_count": "Kiemelt indulók",
-	"download_for_usfa_results": "Letöltés USA Fencinghez (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Feltöltés előtt ellenőrizd ezeket a vívókat és versenybírókat. Mindenkinek egyedi, 9 számjegyű USA Fencing tagsági számra van szüksége.",
 	"usfa_results_missing_fencer": "{value1} (vívó)",
@@ -1956,5 +1951,8 @@
 	"staff_assignments_filled": "Betöltve: {value1}/{value2}",
 	"timetable_print_all": "Mind nyomtatása ({value1})",
 	"team_squad_here": "{value1}/{value2} jelen",
-	"team_squad_short": "{value1}/{value2} jelen · legalább {value3}"
+	"team_squad_short": "{value1}/{value2} jelen · legalább {value3}",
+	"entries_default_close": "Alapértelmezett zárás",
+	"entry_locked_fields": "Sorsolás után zárolva",
+	"events_added_count": "Hozzáadott versenyszámok · {count}"
 }

@@ -6,7 +6,7 @@
 	const { t, locale, dates, nameOf } = useI18n();
 	import { COMPETITION_SCOPES, type CompetitionScope } from '@fency/rules/events';
 	import { filterJurisdictionOptions } from '@fency/rules/geography';
-	import type { Venue } from './organizer.ts';
+	import { useOrganizer, type Venue } from './organizer.ts';
 	type Values = {
 		name?: string;
 		venue?: string;
@@ -70,6 +70,27 @@
 		);
 	});
 	const period = $derived(setupPeriod(start, days));
+	const organizer = useOrganizer();
+	const recentKey = $derived('fency:last-venue:' + (organizer.account()?.id ?? 'local'));
+	let lastVenue = $state<string | null>(null);
+	$effect(() => {
+		try {
+			lastVenue = localStorage.getItem(recentKey);
+		} catch {
+			lastVenue = null;
+		}
+	});
+	function commitVenue() {
+		venueCommitted = true;
+		if (!matchedVenue || typedVenue === null) return;
+		lastVenue = matchedVenue.id;
+		try {
+			localStorage.setItem(recentKey, lastVenue);
+		} catch {
+			/* Storage is optional. */
+		}
+	}
+	let venueCommitted = $state(false);
 	let typedVenue = $state<string | null>(null);
 	const venueValue = $derived(typedVenue !== null ? typedVenue : (details?.venue ?? ''));
 	const matchedVenue = $derived(
@@ -79,20 +100,20 @@
 		orderedNations({ locale, preferred: [details?.country, pickedCountry] })
 	);
 	const venueOptions = $derived(
-		venues.map((saved) => ({
-			value: saved.name,
-			detail: saved.pistes.length
-				? t('venue_pistes_count_plural', { count: saved.pistes.length })
-				: undefined
-		}))
+		venues
+			.toSorted((a, b) => Number(b.id === lastVenue) - Number(a.id === lastVenue))
+			.map((saved) => ({
+				value: saved.name,
+				detail: saved.pistes.length
+					? t('venue_pistes_count_plural', { count: saved.pistes.length })
+					: undefined
+			}))
 	);
 
 	function onVenueInput(value: string) {
 		typedVenue = value;
-		const matched = venues.find(
-			(one) => one.name.trim().toLowerCase() === value.trim().toLowerCase()
-		);
-		if (matched) useLocation(matched);
+		venueCommitted = false;
+		if (matchedVenue) useLocation(matchedVenue);
 	}
 	function useLocation(saved: Venue) {
 		if (saved.country) pickedCountry = saved.country;
@@ -114,13 +135,10 @@
 	</div>
 	<div class="field">
 		<label for="scope">{t('competition_scope_label')}</label>
-		{#if !compact || scopeValue === 'club'}<span class="hint" id="scope-hint"
-				>{t('competition_scope_hint')}</span
-			>{/if}
 		<select
 			id="scope"
 			name="scope"
-			aria-describedby={!compact || scopeValue === 'club' ? 'scope-hint' : undefined}
+			aria-describedby={scopeValue === 'club' ? 'scope-hint' : undefined}
 			value={scopeValue}
 			onchange={(changed) => {
 				pickedScope = changed.currentTarget.value === 'club' ? 'club' : 'tournament';
@@ -131,61 +149,40 @@
 					>{t(value === 'club' ? 'competition_scope_club' : 'competition_scope_tournament')}</option
 				>
 			{/each}
-		</select>
+		</select>{#if scopeValue === 'club'}<span class="hint" id="scope-hint"
+				>{t('competition_scope_hint')}</span
+			>{/if}
 	</div>
 </div>
-<div class="field">
-	<label for="venue">{t('where_it_is_751c66')}</label>
-	{#if venues.length > 0 && venues.length <= 6}
-		<div class="venue-picks" role="group" aria-label={t('saved_venues_pick')}>
-			{#each venues as saved (saved.id)}
-				<button
-					type="button"
-					class="venue-chip"
-					aria-pressed={matchedVenue?.id === saved.id}
-					onclick={() => {
-						typedVenue = saved.name;
-						useLocation(saved);
-					}}
-				>
-					<span>{saved.name}</span>
-					{#if saved.pistes.length}
-						<span class="chip-meta">
-							{t('venue_pistes_count_plural', { count: saved.pistes.length })}
-						</span>
-					{/if}
-				</button>
-			{/each}
-		</div>
-	{/if}
+<div class="field" onfocusout={commitVenue}>
+	<label for="venue">{t('the_hall_and_87f936')}</label>
 	<Autocomplete
 		id="venue"
 		name="venue"
 		maxlength={200}
-		ariaDescribedby="venue-hint"
+		ariaDescribedby={venues.length ? 'venue-hint' : undefined}
+		filter={typedVenue !== null && !venueCommitted}
 		value={venueValue}
 		options={venueOptions}
 		oninput={onVenueInput}
 	/>
-	<div
-		id="venue-hint"
-		role="status"
-		class="venue-status"
-		class:linked={!!matchedVenue}
-		class:unmatched={!!venues.length && !matchedVenue && !!venueValue.trim()}
-	>
-		{#if matchedVenue}
-			{matchedVenue.pistes.length
-				? t('venue_linked_pistes', {
-						value1: t('venue_pistes_count_plural', { count: matchedVenue.pistes.length })
-					})
-				: t('venue_linked_saved')}
-		{:else if venues.length && venueValue.trim()}
-			{t('venue_not_saved_note')}
-		{:else}
-			{t('the_hall_and_87f936')}
-		{/if}
-	</div>
+	{#if venues.length}<div
+			id="venue-hint"
+			role="status"
+			class="venue-status"
+			class:linked={!!matchedVenue}
+			class:unmatched={venueCommitted && !matchedVenue && !!venueValue.trim()}
+		>
+			{#if matchedVenue}
+				{matchedVenue.pistes.length
+					? t('venue_linked_pistes', {
+							value1: t('venue_pistes_count_plural', { count: matchedVenue.pistes.length })
+						})
+					: t('venue_linked_saved')}
+			{:else if venueCommitted && venueValue.trim()}
+				{t('venue_not_saved_note')}
+			{/if}
+		</div>{/if}
 </div>
 {#snippet geography()}
 	<div class={compact ? 'field-grid pair' : 'stack'}>
@@ -216,11 +213,9 @@
 							? t('division_field')
 							: t('region_field')}</label
 				>
-				<span class="hint" id="jurisdiction-hint">{t('competition_region_hint')}</span>
 				<JurisdictionSelect
 					id="jurisdiction"
 					name="jurisdiction"
-					ariaDescribedby="jurisdiction-hint"
 					value={jurisdictionValue}
 					options={jurisdictionOptions}
 					emptyLabel="–"
@@ -346,45 +341,8 @@
 		font-size: var(--text-sm);
 		margin-top: var(--space-1);
 	}
-	.venue-picks {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
-		margin: 0.25rem 0 0.5rem;
-	}
-
-	.venue-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.35rem 0.65rem;
-		font: 600 var(--text-sm) / 1.2 var(--font-body);
-		color: var(--ink);
-		background: var(--card);
-		border: 1px solid var(--control-border);
-		cursor: pointer;
-	}
-
-	.venue-chip:hover {
-		background: var(--hover);
-	}
-
-	.venue-chip[aria-pressed='true'] {
-		color: var(--accent);
-		background: var(--accent-soft);
-		border-color: var(--accent-border);
-	}
-
-	.chip-meta {
-		font-weight: 400;
-		color: var(--ink-soft);
-	}
-
-	.venue-chip[aria-pressed='true'] .chip-meta {
-		color: var(--accent);
-	}
-
 	.venue-status {
+		min-height: 1lh;
 		color: var(--ink-soft);
 		margin: 0.35rem 0 0;
 		font-size: var(--text-sm);

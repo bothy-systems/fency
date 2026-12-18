@@ -130,7 +130,6 @@
 	"competition_449303": "Stevne",
 	"events_8d14f6": "Klasser",
 	"the_competitions_name_cca4a3": "Stevnenavn",
-	"where_it_is_751c66": "Sted",
 	"the_hall_and_87f936": "Stevnested og by",
 	"first_day_6c0f6d": "Første dag",
 	"how_many_days_bead77": "Antall dager",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "Fjern {value1}",
 	"yes_remove_it_1ca134": "Ja, fjern den",
 	"remove_c3812f": "Fjern",
-	"no_events_yet_d091b9": "Ingen klasser ennå. Legg til den første nedenfor.",
 	"add_an_event_e72b77": "Legg til klasse",
 	"who_its_for_71ef52": "Kjønn",
 	"age_category_805aee": "Aldersklasse",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "navn ikke publisert",
 	"change_value1_a6091e": "Endre {value1}",
 	"in_the_draw_523a4c": "i trekningen",
-	"their_club_and_80a5d7": "De forblir uendret til trekningen forkastes.",
 	"everyone_is_here_d33f87": "Alle er til stede",
 	"those_in_the_f0c6a9": "De som er med i trekningen forblir avkrysset: en fekter som har reist må trekkes i puljen eller kampen sin.",
 	"one_fencer_on_24408e": "Én fekter per linje",
@@ -1056,7 +1053,7 @@
 		"other": "{value1} fritatte fektere er ikke registrert ennå og blir ikke med med mindre de krysses av: {value2}."
 	},
 	"moved_to_keep_nations": "Flyttet for å skille nasjoner og klubbkamerater: {value1}.",
-	"event_not_published_notice": "Live-resultater og stevneskjermer er skjult til dette stevnet publiseres.",
+	"event_not_published_notice": "Resultater og skjermer skjult",
 	"tableau_bout_in": "1 kamp ferdig",
 	"ranking_move_up": "Flytt ranking {value1} opp",
 	"ranking_move_down": "Flytt ranking {value1} ned",
@@ -1117,7 +1114,6 @@
 	"waitlist_status_waitlisted": "På venteliste",
 	"waitlist_until_short": "Til {deadline}",
 	"venue_country_hint": "Fylles ut automatisk når du velger dette stevnestedet for et stevne.",
-	"saved_venues_pick": "Dine lagrede stevnesteder",
 	"venue_linked_pistes": "Arver {value1} og TV-lenker for stevnestedet.",
 	"venue_linked_saved": "Koblet til lagret stevnested.",
 	"venue_not_saved_note": "Ikke blant dine lagrede stevnesteder. Pister blir ikke arvet.",
@@ -1953,7 +1949,6 @@
 	"bronze_pending": "Kampen om tredjeplass gjenstår",
 	"redraw_pistes": "Tidligere pistetildelinger hører til den gamle trekningen.",
 	"seed_count": "Seedede deltakere",
-	"download_for_usfa_results": "Last ned for USA Fencing (.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "Kontroller disse fekterne og dommerne før opplasting. Hver person trenger et unikt 9-sifret medlemsnummer hos USA Fencing.",
 	"usfa_results_missing_fencer": "{value1} (fekter)",
@@ -1968,5 +1963,8 @@
 	"staff_assignments_filled": "{value1} av {value2} besatt",
 	"timetable_print_all": "Skriv ut alle {value1}",
 	"team_squad_here": "{value1}/{value2} sjekket inn",
-	"team_squad_short": "{value1}/{value2} sjekket inn · minst {value3}"
+	"team_squad_short": "{value1}/{value2} sjekket inn · minst {value3}",
+	"entries_default_close": "Standardfrist",
+	"entry_locked_fields": "Låst etter trekningen",
+	"events_added_count": "Konkurranser lagt til · {count}"
 }

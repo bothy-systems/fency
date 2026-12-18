@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { isTeamEvent, isSparringFormat, isSeatedCategory } from '@fency/rules/events';
-	import { Badge, Disclosure, Notice } from '@fency/design/ui';
+	import { Disclosure, Notice } from '@fency/design/ui';
 	import type { CompetitionEventSummary } from './data/api.ts';
 	import { useI18n } from './i18n/index.ts';
 	import { useOrganizer, type Competition } from './organizer.ts';
@@ -68,15 +68,7 @@
 	tabindex="-1"
 	use:focusReview
 >
-	<header>
-		<h2 id="visibility-title">{t('live_results_8630f0')}</h2>
-		<Badge tone={!competition.published ? 'neutral' : competition.test ? 'warn' : 'good'}
-			>{competition.published
-				? t('published_2ef42e')
-				: t('not_published_c65200')}{#if competition.published && competition.test}
-				· {t('comp_status_test')}{/if}</Badge
-		>
-	</header>
+	<h2 id="visibility-title">{t('live_results_8630f0')}</h2>
 	{#if competition.published}
 		<a class="live-link" href={link} target={organizer.base && '_blank'}
 			>{t('fencyeventslivevalue1_91f2d2', { value1: competition.slug })}</a
@@ -179,16 +171,12 @@
 		font-size: var(--text-sm);
 		overflow-wrap: anywhere;
 	}
-	header,
 	.actions,
 	label {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-2);
-	}
-	header {
-		justify-content: space-between;
 	}
 	h2,
 	p {

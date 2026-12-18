@@ -130,7 +130,6 @@
 	"competition_449303": "대회",
 	"events_8d14f6": "종목",
 	"the_competitions_name_cca4a3": "대회명",
-	"where_it_is_751c66": "위치",
 	"the_hall_and_87f936": "경기장 및 도시",
 	"first_day_6c0f6d": "첫날",
 	"how_many_days_bead77": "일수",
@@ -185,7 +184,6 @@
 	"remove_value1_0ab4d0": "{value1} 삭제",
 	"yes_remove_it_1ca134": "예, 삭제합니다",
 	"remove_c3812f": "삭제",
-	"no_events_yet_d091b9": "아직 종목이 없습니다. 아래에서 첫 종목을 추가하세요.",
 	"add_an_event_e72b77": "새 종목 추가",
 	"who_its_for_71ef52": "성별",
 	"age_category_805aee": "연령 구분",
@@ -348,7 +346,6 @@
 	"name_not_published_c841d3": "이름 비공개",
 	"change_value1_a6091e": "{value1} 수정",
 	"in_the_draw_523a4c": "대진에 포함됨",
-	"their_club_and_80a5d7": "대진을 삭제할 때까지 그대로 유지됩니다.",
 	"everyone_is_here_d33f87": "전원 출석",
 	"those_in_the_f0c6a9": "대진에 포함된 선수는 출석 상태로 유지됩니다. 떠난 선수는 풀이나 경기에서 기권 처리하세요.",
 	"one_fencer_on_24408e": "한 줄에 선수 한 명씩",
@@ -1031,7 +1028,7 @@
 		"other": "면제 선수 {value1}명이 아직 출석하지 않았습니다. 출석 처리해야 참가할 수 있습니다: {value2}."
 	},
 	"moved_to_keep_nations": "같은 국가와 클럽 소속 선수를 분리하기 위해 이동: {value1}.",
-	"event_not_published_notice": "대회를 공개하기 전에는 실시간 결과와 경기장 TV 화면이 표시되지 않습니다.",
+	"event_not_published_notice": "결과 및 경기장 화면 숨김",
 	"tableau_bout_in": "경기 1개 입력 완료",
 	"ranking_move_up": "순위표 {value1} 위로 이동",
 	"ranking_move_down": "순위표 {value1} 아래로 이동",
@@ -1092,7 +1089,6 @@
 	"waitlist_status_waitlisted": "대기 중",
 	"waitlist_until_short": "{deadline}까지",
 	"venue_country_hint": "대회에서 이 경기장을 선택하면 자동 입력됩니다.",
-	"saved_venues_pick": "저장한 경기장",
 	"venue_linked_pistes": "{value1} 및 경기장 TV 링크를 가져옵니다.",
 	"venue_linked_saved": "저장한 경기장과 연결되었습니다.",
 	"venue_not_saved_note": "저장한 경기장이 아닙니다. 피스트를 가져오지 않습니다.",
@@ -1922,7 +1918,6 @@
 	"bronze_pending": "3위 결정전 대기 중",
 	"redraw_pistes": "기존 피스트 배정은 이전 대진에 그대로 유지됩니다.",
 	"seed_count": "시드가 배정된 참가자",
-	"download_for_usfa_results": "USA Fencing용 다운로드(.results)",
 	"results_action_usfa_results": "USA Fencing (.results)",
 	"usfa_results_missing_heading": "업로드하기 전에 이 선수와 심판을 확인하세요. 각자 고유한 9자리 USA Fencing 회원 번호가 필요합니다.",
 	"usfa_results_missing_fencer": "{value1}(선수)",
@@ -1937,5 +1932,8 @@
 	"staff_assignments_filled": "{value2}건 중 {value1}건 배정됨",
 	"timetable_print_all": "전체 {value1}건 인쇄",
 	"team_squad_here": "{value1}/{value2} 체크인 완료",
-	"team_squad_short": "{value1}/{value2} 체크인 완료 · 최소 {value3}명"
+	"team_squad_short": "{value1}/{value2} 체크인 완료 · 최소 {value3}명",
+	"entries_default_close": "기본 마감 시간",
+	"entry_locked_fields": "대진 추첨 후 수정 불가",
+	"events_added_count": "추가된 종목 · {count}"
 }
