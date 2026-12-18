@@ -164,7 +164,7 @@ const asBool = (value: unknown, fallback = false) =>
 	typeof value === 'boolean' ? value : fallback;
 
 /** IOC 3-letter uppercase ASCII nation code (OPP2 §26.1). */
-const iocNation = (nation: string) =>
+export const iocNation = (nation: string) =>
 	nation
 		.trim()
 		.toUpperCase()

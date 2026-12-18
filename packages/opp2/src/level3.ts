@@ -5,7 +5,9 @@
 // Level 3 shares the "OPP2" protocol identifier and version space with Level 2 (§22),
 // uses retained QoS-1 JSON messages under `openpiste/{tournament_id}/...`, and aligns
 // 1:1 with FIE XML 3.3 codes (§3, §21) and FIE Organisation Rules o.7 / o.8 terminology.
-import { OPP2_PROTOCOL, OPP2_VERSION, type Opp2Publish } from './opp2.ts';
+import { OPP2_PROTOCOL, OPP2_VERSION, iocNation, parseTopic, type Opp2Publish } from './opp2.ts';
+
+export { iocNation };
 
 // ---------------------------------------------------------------------------
 // §21 Status & enumerated values (FIE XML 3.3 aligned)
@@ -80,12 +82,17 @@ export function fromFieLaterality(raw: string | null | undefined): Level3Lateral
 	return undefined;
 }
 
-/** Normalize weapon strings ("foil"/"epee"/"sabre"/"F"/"E"/"S") to Level 3 `Level3Weapon`. */
-export function toLevel3Weapon(raw: string): Level3Weapon {
-	const value = raw.trim().toLowerCase();
+/** Normalize weapon strings ("foil"/"epee"/"épée"/"sabre"/"F"/"E"/"S") to `Level3Weapon`. */
+export function toLevel3Weapon(raw: string | null | undefined): Level3Weapon | undefined {
+	const value = (raw ?? '')
+		.normalize('NFKD')
+		.replaceAll(/[\u0300-\u036f]/g, '')
+		.trim()
+		.toLowerCase();
 	if (value === 'f' || value === 'foil' || value === 'fleuret') return 'F';
+	if (value === 'e' || value === 'epee') return 'E';
 	if (value === 's' || value === 'sabre' || value === 'saber') return 'S';
-	return 'E';
+	return undefined;
 }
 
 /** Normalize gender/sex strings ("men"/"women"/"mixed"/"M"/"F"/"X") to Level 3 `Level3Sex`. */
@@ -108,14 +115,6 @@ export function toLevel3Domain(raw: string | null | undefined): Level3Domain | u
 	if (value === 'z' || value === 'other') return 'Z';
 	return undefined;
 }
-
-/** IOC 3-letter uppercase ASCII nation code. */
-export const iocNation = (nation: string): string =>
-	nation
-		.trim()
-		.toUpperCase()
-		.replaceAll(/[^A-Z]/g, '')
-		.slice(0, 3);
 
 /** URL-safe Level 3 identifier per §5 (lowercase letters, digits, hyphens; no spaces/special chars). */
 export function slugifyLevel3Id(raw: string): string {
@@ -173,7 +172,7 @@ export function fencySoftware(version?: string): Level3Software {
 }
 
 // ---------------------------------------------------------------------------
-// §8–§18 Message payload definitions (all 11 Level 3 topics)
+// §8-§18 Message payload definitions (all 11 Level 3 topics)
 // ---------------------------------------------------------------------------
 
 /** §8 `openpiste/{tournament_id}/meta` */
@@ -258,6 +257,8 @@ export type Level3Team = {
 	id: string;
 	name: string;
 	nation: string;
+	initial_rank?: number;
+	final_rank?: number | null;
 	status?: Level3ResultStatus | null;
 	members: Level3TeamMember[];
 };
@@ -283,8 +284,8 @@ export type PoolCompositionData = {
 	pool_id: string;
 	phase_id: string;
 	competition_id: string;
-	piste?: string;
-	scheduled?: string;
+	piste?: string | null;
+	scheduled?: string | null;
 	status: Level3Status;
 	athletes: string[];
 };
@@ -374,54 +375,88 @@ export type CloudBridgePrefix = {
 	tournamentId: string;
 };
 
+const INVALID_SEGMENT_RE = /[/+#\0\s]/;
+
+/** True when `segment` is a safe single MQTT topic level without wildcards, slashes, NUL, or whitespace. */
+export const isValidTopicSegment = (segment: string): boolean =>
+	segment.length > 0 && !INVALID_SEGMENT_RE.test(segment);
+
+function assertSegment(label: string, value: string): string {
+	if (!isValidTopicSegment(value)) {
+		throw new RangeError(`Invalid MQTT topic segment for ${label}: ${JSON.stringify(value)}`);
+	}
+	return value;
+}
+
 /** Topic builders for all 11 Level 3 topics under `openpiste/{tournament_id}/...` (§5). */
 export const level3Topics = {
-	tournamentMeta: (tournamentId: string) => `openpiste/${tournamentId}/meta`,
-	tournamentPistes: (tournamentId: string) => `openpiste/${tournamentId}/pistes`,
-	tournamentOfficials: (tournamentId: string) => `openpiste/${tournamentId}/officials`,
+	tournamentMeta: (tournamentId: string) =>
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/meta`,
+	tournamentPistes: (tournamentId: string) =>
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/pistes`,
+	tournamentOfficials: (tournamentId: string) =>
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/officials`,
 	competitionMeta: (tournamentId: string, competitionId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/meta`,
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/meta`,
 	competitionAthletes: (tournamentId: string, competitionId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/athletes`,
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/athletes`,
 	phaseMeta: (tournamentId: string, competitionId: string, phaseId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/phase/${phaseId}/meta`,
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/meta`,
 	poolComposition: (tournamentId: string, competitionId: string, phaseId: string, poolId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/phase/${phaseId}/pool/${poolId}/composition`,
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/pool/${assertSegment('poolId', poolId)}/composition`,
 	poolResults: (tournamentId: string, competitionId: string, phaseId: string, poolId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/phase/${phaseId}/pool/${poolId}/results`,
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/pool/${assertSegment('poolId', poolId)}/results`,
 	phaseRanking: (tournamentId: string, competitionId: string, phaseId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/phase/${phaseId}/ranking`,
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/ranking`,
 	phaseTableau: (tournamentId: string, competitionId: string, phaseId: string) =>
-		`openpiste/${tournamentId}/competition/${competitionId}/phase/${phaseId}/tableau`,
-	match: (tournamentId: string, matchId: string) => `openpiste/${tournamentId}/match/${matchId}`
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/tableau`,
+	match: (tournamentId: string, matchId: string) =>
+		`openpiste/${assertSegment('tournamentId', tournamentId)}/match/${assertSegment('matchId', matchId)}`
 } as const;
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const COUNTRY_RE = /^[A-Z]{3}$/;
+
+function isValidCalendarDate(yearStr: string, monthStr: string, dayStr: string): boolean {
+	if (!/^\d{4}$/.test(yearStr) || !/^\d{2}$/.test(monthStr) || !/^\d{2}$/.test(dayStr)) {
+		return false;
+	}
+	const year = Number(yearStr);
+	const month = Number(monthStr);
+	const day = Number(dayStr);
+	if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+	const dt = new Date(Date.UTC(year, month - 1, day));
+	return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
 
 /** Build the cloud prefix `openpiste/{country}/{year}/{month}/{day}/{tournament_id}` (§20). */
 export function cloudPrefixString(prefix: CloudBridgePrefix): string | null {
 	const country = iocNation(prefix.country);
 	const dateMatch = DATE_RE.exec(prefix.startDate.trim());
 	const tid = prefix.tournamentId.trim();
-	if (!COUNTRY_RE.test(country) || !dateMatch || !tid || tid.includes('/')) return null;
+	if (!COUNTRY_RE.test(country) || !dateMatch || !isValidTopicSegment(tid)) return null;
 	const [, year, month, day] = dateMatch;
+	if (!year || !month || !day || !isValidCalendarDate(year, month, day)) return null;
 	return `openpiste/${country}/${year}/${month}/${day}/${tid}`;
 }
 
 /**
  * Rewrite a local Level 3 topic `openpiste/{tournament_id}/...` to its federation cloud topic
- * `openpiste/{country}/{year}/{month}/{day}/{tournament_id}/...` (§20), or a local Level 2 topic
- * `openpiste/{piste_id}/{publisher}/{type}` under the same cloud prefix (Level 2 §31.2).
+ * `openpiste/{country}/{year}/{month}/{day}/{tournament_id}/...` (§20), or a valid local Level 2
+ * topic `openpiste/{piste_id}/{publisher}/{type}` under the same cloud prefix (Level 2 §31.2).
+ * Returns `null` for unrelated tournaments or malformed topics.
  */
 export function toCloudTopic(localTopic: string, prefix: CloudBridgePrefix): string | null {
 	const base = cloudPrefixString(prefix);
 	if (!base) return null;
-	const l3Head = `openpiste/${prefix.tournamentId}/`;
+	const tid = prefix.tournamentId.trim();
+	const l3Head = `openpiste/${tid}/`;
 	if (localTopic.startsWith(l3Head)) {
-		return `${base}/${localTopic.slice(l3Head.length)}`;
+		const suffix = localTopic.slice(l3Head.length);
+		if (!suffix) return null;
+		return `${base}/${suffix}`;
 	}
-	if (localTopic.startsWith('openpiste/')) {
+	if (parseTopic(localTopic)) {
 		return `${base}/${localTopic.slice('openpiste/'.length)}`;
 	}
 	return null;
@@ -429,12 +464,16 @@ export function toCloudTopic(localTopic: string, prefix: CloudBridgePrefix): str
 
 /**
  * Strip the federation cloud prefix `openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`
- * returning the parsed cloud metadata and the equivalent local topic (`openpiste/{tournament_id}/...`
- * for Level 3 or `openpiste/{piste_id}/...` for Level 2).
+ * returning the parsed cloud metadata, raw suffix, and the equivalent local topic:
+ * - `localLevel2Topic`: `openpiste/{piste}/{publisher}/{type}` when the suffix is a valid Level 2 topic, else `null`.
+ * - `localLevel3Topic`: `openpiste/{tournament_id}/{suffix}` when not a Level 2 topic, else `null`.
  */
-export function fromCloudTopic(
-	topic: string
-): { cloud: CloudBridgePrefix; suffix: string; localLevel3Topic: string } | null {
+export function fromCloudTopic(topic: string): {
+	cloud: CloudBridgePrefix;
+	suffix: string;
+	localLevel3Topic: string | null;
+	localLevel2Topic: string | null;
+} | null {
 	const parts = topic.split('/');
 	if (parts.length < 7 || parts[0] !== 'openpiste') return null;
 	const country = parts[1] ?? '';
@@ -444,19 +483,21 @@ export function fromCloudTopic(
 	const tournamentId = parts[5] ?? '';
 	if (
 		!COUNTRY_RE.test(country) ||
-		!/^\d{4}$/.test(year) ||
-		!/^(0[1-9]|1[0-2])$/.test(month) ||
-		!/^(0[1-9]|[12]\d|3[01])$/.test(day) ||
-		!tournamentId
+		!isValidCalendarDate(year, month, day) ||
+		!isValidTopicSegment(tournamentId) ||
+		tournamentId === '_provision'
 	) {
 		return null;
 	}
 	const suffix = parts.slice(6).join('/');
 	if (!suffix) return null;
+	const level2Candidate = `openpiste/${suffix}`;
+	const isLevel2 = parseTopic(level2Candidate) !== null;
 	return {
 		cloud: { country, startDate: `${year}-${month}-${day}`, tournamentId },
 		suffix,
-		localLevel3Topic: `openpiste/${tournamentId}/${suffix}`
+		localLevel2Topic: isLevel2 ? level2Candidate : null,
+		localLevel3Topic: isLevel2 ? null : `openpiste/${tournamentId}/${suffix}`
 	};
 }
 
@@ -523,16 +564,19 @@ export type ParsedLevel3Topic =
 /**
  * Parse either a local (`openpiste/{tournament_id}/...`) or federation cloud
  * (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`) Level 3 topic.
- * Returns `null` for Level 2 piste topics or unknown shapes.
+ * Returns `null` for Level 2 piste topics (local or cloud-bridged) or invalid/wildcard paths.
  */
 export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
 	const cloudParsed = fromCloudTopic(topic);
+	if (cloudParsed && cloudParsed.localLevel3Topic === null) {
+		return null;
+	}
 	const cloud = cloudParsed?.cloud;
-	const local = cloudParsed ? cloudParsed.localLevel3Topic : topic;
+	const local = cloudParsed?.localLevel3Topic ?? topic;
 	const parts = local.split('/');
 	if (parts.length < 3 || parts[0] !== 'openpiste') return null;
-	const tournamentId = parts[1];
-	if (!tournamentId || tournamentId === '_provision') return null;
+	const tournamentId = parts[1] ?? '';
+	if (!isValidTopicSegment(tournamentId) || tournamentId === '_provision') return null;
 
 	const rest = parts.slice(2);
 	const withCloud = cloud ? { cloud } : {};
@@ -544,11 +588,14 @@ export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
 			return { kind: 'tournament_officials', tournamentId, ...withCloud };
 		return null;
 	}
-	if (rest.length === 2 && rest[0] === 'match' && rest[1]) {
-		return { kind: 'match', tournamentId, matchId: rest[1], ...withCloud };
+	if (rest.length === 2 && rest[0] === 'match') {
+		const matchId = rest[1] ?? '';
+		if (!isValidTopicSegment(matchId)) return null;
+		return { kind: 'match', tournamentId, matchId, ...withCloud };
 	}
-	if (rest[0] !== 'competition' || !rest[1]) return null;
-	const competitionId = rest[1];
+	if (rest[0] !== 'competition') return null;
+	const competitionId = rest[1] ?? '';
+	if (!isValidTopicSegment(competitionId)) return null;
 	if (rest.length === 3) {
 		if (rest[2] === 'meta')
 			return { kind: 'competition_meta', tournamentId, competitionId, ...withCloud };
@@ -556,8 +603,9 @@ export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
 			return { kind: 'competition_athletes', tournamentId, competitionId, ...withCloud };
 		return null;
 	}
-	if (rest[2] !== 'phase' || !rest[3]) return null;
-	const phaseId = rest[3];
+	if (rest[2] !== 'phase') return null;
+	const phaseId = rest[3] ?? '';
+	if (!isValidTopicSegment(phaseId)) return null;
 	if (rest.length === 5) {
 		if (rest[4] === 'meta')
 			return { kind: 'phase_meta', tournamentId, competitionId, phaseId, ...withCloud };
@@ -567,8 +615,9 @@ export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
 			return { kind: 'phase_tableau', tournamentId, competitionId, phaseId, ...withCloud };
 		return null;
 	}
-	if (rest.length === 7 && rest[4] === 'pool' && rest[5]) {
-		const poolId = rest[5];
+	if (rest.length === 7 && rest[4] === 'pool') {
+		const poolId = rest[5] ?? '';
+		if (!isValidTopicSegment(poolId)) return null;
 		if (rest[6] === 'composition') {
 			return {
 				kind: 'pool_composition',
@@ -590,12 +639,25 @@ export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
 // Message builders (QoS 1, retained, protocol "OPP2", version "1.0")
 // ---------------------------------------------------------------------------
 
-const publishFrame = (topic: string, body: Record<string, unknown>): Opp2Publish => ({
-	topic,
-	payload: JSON.stringify(body),
-	qos: 1,
-	retain: true
-});
+const publishFrame = (
+	topic: string,
+	data: Record<string, unknown>,
+	seq: number,
+	ts?: number
+): Opp2Publish => {
+	// Strip any inherited header keys first so commonFields always wins and order stays canonical.
+	const clean: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(data)) {
+		if (k === 'protocol' || k === 'version' || k === 'seq' || k === 'ts') continue;
+		clean[k] = v;
+	}
+	return {
+		topic,
+		payload: JSON.stringify({ ...commonFields(seq, ts), ...clean }),
+		qos: 1,
+		retain: true
+	};
+};
 
 const commonFields = (seq: number, ts?: number): Level3Common => ({
 	protocol: OPP2_PROTOCOL,
@@ -616,43 +678,33 @@ export const buildTournamentMeta = (
 	data: TournamentMetaData,
 	seq: number,
 	ts?: number
-): Opp2Publish =>
-	publishFrame(level3Topics.tournamentMeta(data.tournament_id), {
-		...commonFields(seq, ts),
-		...data
-	});
+): Opp2Publish => publishFrame(level3Topics.tournamentMeta(data.tournament_id), data, seq, ts);
 
 export const buildTournamentPistes = (
 	tournamentId: string,
 	data: TournamentPistesData,
 	seq: number,
 	ts?: number
-): Opp2Publish =>
-	publishFrame(level3Topics.tournamentPistes(tournamentId), {
-		...commonFields(seq, ts),
-		...data
-	});
+): Opp2Publish => publishFrame(level3Topics.tournamentPistes(tournamentId), data, seq, ts);
 
 export const buildTournamentOfficials = (
 	tournamentId: string,
 	data: TournamentOfficialsData,
 	seq: number,
 	ts?: number
-): Opp2Publish =>
-	publishFrame(level3Topics.tournamentOfficials(tournamentId), {
-		...commonFields(seq, ts),
-		...data
-	});
+): Opp2Publish => publishFrame(level3Topics.tournamentOfficials(tournamentId), data, seq, ts);
 
 export const buildCompetitionMeta = (
 	data: CompetitionMetaData,
 	seq: number,
 	ts?: number
 ): Opp2Publish =>
-	publishFrame(level3Topics.competitionMeta(data.tournament_id, data.competition_id), {
-		...commonFields(seq, ts),
-		...data
-	});
+	publishFrame(
+		level3Topics.competitionMeta(data.tournament_id, data.competition_id),
+		data,
+		seq,
+		ts
+	);
 
 export const buildCompetitionAthletes = (
 	tournamentId: string,
@@ -661,10 +713,7 @@ export const buildCompetitionAthletes = (
 	seq: number,
 	ts?: number
 ): Opp2Publish =>
-	publishFrame(level3Topics.competitionAthletes(tournamentId, competitionId), {
-		...commonFields(seq, ts),
-		...data
-	});
+	publishFrame(level3Topics.competitionAthletes(tournamentId, competitionId), data, seq, ts);
 
 export const buildPhaseMeta = (
 	tournamentId: string,
@@ -672,10 +721,12 @@ export const buildPhaseMeta = (
 	seq: number,
 	ts?: number
 ): Opp2Publish =>
-	publishFrame(level3Topics.phaseMeta(tournamentId, data.competition_id, data.phase_id), {
-		...commonFields(seq, ts),
-		...data
-	});
+	publishFrame(
+		level3Topics.phaseMeta(tournamentId, data.competition_id, data.phase_id),
+		data,
+		seq,
+		ts
+	);
 
 export const buildPoolComposition = (
 	tournamentId: string,
@@ -685,7 +736,9 @@ export const buildPoolComposition = (
 ): Opp2Publish =>
 	publishFrame(
 		level3Topics.poolComposition(tournamentId, data.competition_id, data.phase_id, data.pool_id),
-		{ ...commonFields(seq, ts), ...data }
+		data,
+		seq,
+		ts
 	);
 
 export const buildPoolResults = (
@@ -696,7 +749,9 @@ export const buildPoolResults = (
 ): Opp2Publish =>
 	publishFrame(
 		level3Topics.poolResults(tournamentId, data.competition_id, data.phase_id, data.pool_id),
-		{ ...commonFields(seq, ts), ...data }
+		data,
+		seq,
+		ts
 	);
 
 export const buildPhaseRanking = (
@@ -705,10 +760,12 @@ export const buildPhaseRanking = (
 	seq: number,
 	ts?: number
 ): Opp2Publish =>
-	publishFrame(level3Topics.phaseRanking(tournamentId, data.competition_id, data.phase_id), {
-		...commonFields(seq, ts),
-		...data
-	});
+	publishFrame(
+		level3Topics.phaseRanking(tournamentId, data.competition_id, data.phase_id),
+		data,
+		seq,
+		ts
+	);
 
 export const buildPhaseTableau = (
 	tournamentId: string,
@@ -716,25 +773,23 @@ export const buildPhaseTableau = (
 	seq: number,
 	ts?: number
 ): Opp2Publish =>
-	publishFrame(level3Topics.phaseTableau(tournamentId, data.competition_id, data.phase_id), {
-		...commonFields(seq, ts),
-		...data
-	});
+	publishFrame(
+		level3Topics.phaseTableau(tournamentId, data.competition_id, data.phase_id),
+		data,
+		seq,
+		ts
+	);
 
 export const buildMatch = (
 	tournamentId: string,
 	data: Level3MatchData,
 	seq: number,
 	ts?: number
-): Opp2Publish =>
-	publishFrame(level3Topics.match(tournamentId, data.match_id), {
-		...commonFields(seq, ts),
-		...data
-	});
+): Opp2Publish => publishFrame(level3Topics.match(tournamentId, data.match_id), data, seq, ts);
 
 // ---------------------------------------------------------------------------
-// Runtime message parser & validator (strict on mandatory fields, tolerant on
-// unknown future fields & enum values per §22)
+// Runtime message parser & validator (strict on mandatory fields & route IDs,
+// tolerant on unknown future fields & optional enums per §22)
 // ---------------------------------------------------------------------------
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -742,12 +797,16 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 const optStr = (v: unknown): string | null | undefined =>
 	v === null ? null : typeof v === 'string' ? v : undefined;
-const int = (v: unknown): number | undefined =>
-	typeof v === 'number' && Number.isInteger(v) ? v : undefined;
-const optInt = (v: unknown): number | null | undefined =>
-	v === null ? null : typeof v === 'number' && Number.isInteger(v) ? v : undefined;
+const nnInt = (v: unknown): number | undefined =>
+	typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined;
+const posInt = (v: unknown): number | undefined =>
+	typeof v === 'number' && Number.isInteger(v) && v >= 1 ? v : undefined;
+const optNnInt = (v: unknown): number | null | undefined => (v === null ? null : nnInt(v));
+const optPosInt = (v: unknown): number | null | undefined => (v === null ? null : posInt(v));
 const strArr = (v: unknown): string[] | undefined =>
 	Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : undefined;
+
+const VERSION_MAJOR_1_RE = /^1\.\d+(?:\.\d+)?$/;
 
 function parseSoftware(v: unknown): Level3Software | undefined {
 	if (!isObj(v)) return undefined;
@@ -765,14 +824,22 @@ function parseSoftware(v: unknown): Level3Software | undefined {
 function parseCommon(raw: Record<string, unknown>): Level3Common | null {
 	const protocol = str(raw.protocol);
 	const version = str(raw.version);
-	const seq = int(raw.seq);
-	if (protocol !== OPP2_PROTOCOL || !version || seq === undefined || seq < 0) return null;
-	const ts = int(raw.ts);
+	const seq = nnInt(raw.seq);
+	if (
+		protocol !== OPP2_PROTOCOL ||
+		!version ||
+		!VERSION_MAJOR_1_RE.test(version) ||
+		seq === undefined
+	) {
+		return null;
+	}
+	if (raw.ts !== undefined && nnInt(raw.ts) === undefined) return null;
+	const ts = nnInt(raw.ts);
 	return { protocol: OPP2_PROTOCOL, version, seq, ...(ts !== undefined ? { ts } : {}) };
 }
 
-function parseStatus(v: unknown, fallback?: Level3Status): Level3Status | undefined {
-	return lookupEnum(STATUS_MAP, v) ?? fallback;
+function parseStatus(v: unknown): Level3Status | undefined {
+	return lookupEnum(STATUS_MAP, v);
 }
 
 function parseResultStatus(v: unknown): Level3ResultStatus | null | undefined {
@@ -858,8 +925,13 @@ export function parseLevel3Message(
 ): ParsedLevel3Message | null {
 	const route = parseLevel3Topic(topic);
 	if (!route) return null;
+
+	// MQTT 3.1.1 §3.3.1.3: only an exact 0-byte payload clears a retained topic.
+	const isEmpty =
+		typeof rawPayload === 'string' ? rawPayload.length === 0 : rawPayload.byteLength === 0;
+	if (isEmpty) return { kind: 'cleared', route, cleared: true };
+
 	const text = typeof rawPayload === 'string' ? rawPayload : textDecoder.decode(rawPayload);
-	if (text.trim() === '') return { kind: 'cleared', route, cleared: true };
 
 	let parsed: unknown;
 	try {
@@ -875,8 +947,16 @@ export function parseLevel3Message(
 		case 'tournament_meta': {
 			const tournament_id = str(parsed.tournament_id);
 			const name = str(parsed.name);
-			const year = int(parsed.year);
-			if (!tournament_id || !name || year === undefined) return null;
+			const year = posInt(parsed.year);
+			if (
+				!tournament_id ||
+				tournament_id !== route.tournamentId ||
+				!name ||
+				year === undefined ||
+				year < 1900
+			) {
+				return null;
+			}
 			const domain = lookupEnum(DOMAIN_MAP, parsed.domain);
 			const software = parseSoftware(parsed.software);
 			return {
@@ -907,6 +987,15 @@ export function parseLevel3Message(
 		}
 
 		case 'tournament_officials': {
+			const hasOfficials = parsed.officials !== undefined;
+			const hasReferees = parsed.referees !== undefined;
+			if (!hasOfficials && !hasReferees) return null;
+			if (
+				(hasOfficials && !Array.isArray(parsed.officials)) ||
+				(hasReferees && !Array.isArray(parsed.referees))
+			) {
+				return null;
+			}
 			const rawOfficials = Array.isArray(parsed.officials) ? parsed.officials : [];
 			const rawReferees = Array.isArray(parsed.referees) ? parsed.referees : [];
 			const officials: Level3Official[] = [];
@@ -936,8 +1025,19 @@ export function parseLevel3Message(
 			const title = str(parsed.title);
 			const weapon = lookupEnum(WEAPON_MAP, parsed.weapon);
 			const type = lookupEnum(COMP_TYPE_MAP, parsed.type);
-			const status = parseStatus(parsed.status, 'P');
-			if (!competition_id || !tournament_id || !title || !weapon || !type || !status) return null;
+			const status = parseStatus(parsed.status);
+			if (
+				!competition_id ||
+				competition_id !== route.competitionId ||
+				!tournament_id ||
+				tournament_id !== route.tournamentId ||
+				!title ||
+				!weapon ||
+				!type ||
+				!status
+			) {
+				return null;
+			}
 			const sex = lookupEnum(SEX_MAP, parsed.sex);
 			const domain = lookupEnum(DOMAIN_MAP, parsed.domain);
 			const software = parseSoftware(parsed.software);
@@ -986,11 +1086,15 @@ export function parseLevel3Message(
 							...(lat ? { laterality: lat } : {})
 						});
 					}
+					const initial_rank = posInt(item.initial_rank);
+					const final_rank = optPosInt(item.final_rank);
 					const status = parseResultStatus(item.status);
 					teams.push({
 						id,
 						name,
 						nation,
+						...(initial_rank !== undefined ? { initial_rank } : {}),
+						...(final_rank !== undefined ? { final_rank } : {}),
 						...(status !== undefined ? { status } : {}),
 						members
 					});
@@ -1006,8 +1110,8 @@ export function parseLevel3Message(
 				const nation = str(item.nation) ?? '';
 				if (!id || !name) continue;
 				const lat = lookupEnum(LAT_MAP, item.laterality);
-				const initial_rank = int(item.initial_rank);
-				const final_rank = optInt(item.final_rank);
+				const initial_rank = posInt(item.initial_rank);
+				const final_rank = optPosInt(item.final_rank);
 				const status = parseResultStatus(item.status);
 				athletes.push({
 					id,
@@ -1030,10 +1134,19 @@ export function parseLevel3Message(
 			const phase_id = str(parsed.phase_id);
 			const competition_id = str(parsed.competition_id);
 			const phase_type = lookupEnum(PHASE_TYPE_MAP, parsed.phase_type);
-			const status = parseStatus(parsed.status, 'P');
-			if (!phase_id || !competition_id || !phase_type || !status) return null;
-			const nb_athletes = int(parsed.nb_athletes);
-			const nb_qualifiers = int(parsed.nb_qualifiers);
+			const status = parseStatus(parsed.status);
+			if (
+				!phase_id ||
+				phase_id !== route.phaseId ||
+				!competition_id ||
+				competition_id !== route.competitionId ||
+				!phase_type ||
+				!status
+			) {
+				return null;
+			}
+			const nb_athletes = nnInt(parsed.nb_athletes);
+			const nb_qualifiers = nnInt(parsed.nb_qualifiers);
 			return {
 				kind: 'phase_meta',
 				route,
@@ -1055,8 +1168,21 @@ export function parseLevel3Message(
 			const phase_id = str(parsed.phase_id);
 			const competition_id = str(parsed.competition_id);
 			const athletes = strArr(parsed.athletes);
-			const status = parseStatus(parsed.status, 'P');
-			if (!pool_id || !phase_id || !competition_id || !athletes || !status) return null;
+			const status = parseStatus(parsed.status);
+			if (
+				!pool_id ||
+				pool_id !== route.poolId ||
+				!phase_id ||
+				phase_id !== route.phaseId ||
+				!competition_id ||
+				competition_id !== route.competitionId ||
+				!athletes ||
+				!status
+			) {
+				return null;
+			}
+			const piste = optStr(parsed.piste);
+			const scheduled = optStr(parsed.scheduled);
 			return {
 				kind: 'pool_composition',
 				route,
@@ -1067,8 +1193,8 @@ export function parseLevel3Message(
 					competition_id,
 					status,
 					athletes,
-					...(str(parsed.piste) !== undefined ? { piste: str(parsed.piste) } : {}),
-					...(str(parsed.scheduled) !== undefined ? { scheduled: str(parsed.scheduled) } : {})
+					...(piste !== undefined ? { piste } : {}),
+					...(scheduled !== undefined ? { scheduled } : {})
 				}
 			};
 		}
@@ -1078,18 +1204,34 @@ export function parseLevel3Message(
 			const phase_id = str(parsed.phase_id);
 			const competition_id = str(parsed.competition_id);
 			const status = parseStatus(parsed.status);
-			if (!pool_id || !phase_id || !competition_id || !status || !Array.isArray(parsed.results)) {
+			if (
+				!pool_id ||
+				pool_id !== route.poolId ||
+				!phase_id ||
+				phase_id !== route.phaseId ||
+				!competition_id ||
+				competition_id !== route.competitionId ||
+				!status ||
+				!Array.isArray(parsed.results)
+			) {
 				return null;
 			}
 			const results: PoolResultEntry[] = [];
 			for (const entry of parsed.results) {
 				if (!isObj(entry)) continue;
 				const athlete_id = str(entry.athlete_id);
-				const victories = int(entry.victories) ?? 0;
-				const touches_scored = int(entry.touches_scored) ?? 0;
-				const touches_received = int(entry.touches_received) ?? 0;
-				if (!athlete_id) continue;
-				const rank = optInt(entry.rank);
+				const victories = nnInt(entry.victories);
+				const touches_scored = nnInt(entry.touches_scored);
+				const touches_received = nnInt(entry.touches_received);
+				if (
+					!athlete_id ||
+					victories === undefined ||
+					touches_scored === undefined ||
+					touches_received === undefined
+				) {
+					continue;
+				}
+				const rank = optPosInt(entry.rank);
 				const entryStatus = parseResultStatus(entry.status);
 				results.push({
 					athlete_id,
@@ -1111,13 +1253,22 @@ export function parseLevel3Message(
 			const phase_id = str(parsed.phase_id);
 			const competition_id = str(parsed.competition_id);
 			const status = parseStatus(parsed.status);
-			if (!phase_id || !competition_id || !status || !Array.isArray(parsed.ranking)) return null;
+			if (
+				!phase_id ||
+				phase_id !== route.phaseId ||
+				!competition_id ||
+				competition_id !== route.competitionId ||
+				!status ||
+				!Array.isArray(parsed.ranking)
+			) {
+				return null;
+			}
 			const ranking: PhaseRankingEntry[] = [];
 			for (const entry of parsed.ranking) {
 				if (!isObj(entry)) continue;
 				const athlete_id = str(entry.athlete_id);
 				if (!athlete_id) continue;
-				const rank = optInt(entry.rank);
+				const rank = optPosInt(entry.rank);
 				const entryStatus = parseResultStatus(entry.status);
 				ranking.push({
 					athlete_id,
@@ -1135,13 +1286,14 @@ export function parseLevel3Message(
 		case 'phase_tableau': {
 			const phase_id = str(parsed.phase_id);
 			const competition_id = str(parsed.competition_id);
-			const size = int(parsed.size);
-			const status = parseStatus(parsed.status, 'P');
+			const size = posInt(parsed.size);
+			const status = parseStatus(parsed.status);
 			if (
 				!phase_id ||
+				phase_id !== route.phaseId ||
 				!competition_id ||
+				competition_id !== route.competitionId ||
 				size === undefined ||
-				size <= 0 ||
 				!status ||
 				!Array.isArray(parsed.matches)
 			) {
@@ -1151,13 +1303,13 @@ export function parseLevel3Message(
 			for (const entry of parsed.matches) {
 				if (!isObj(entry)) continue;
 				const match_id = str(entry.match_id);
-				const position = int(entry.position);
-				const mStatus = parseStatus(entry.status, 'P');
+				const position = posInt(entry.position);
+				const mStatus = parseStatus(entry.status);
 				if (!match_id || position === undefined || !mStatus) continue;
 				const athlete_left_id = optStr(entry.athlete_left_id);
 				const athlete_right_id = optStr(entry.athlete_right_id);
-				const score_left = optInt(entry.score_left);
-				const score_right = optInt(entry.score_right);
+				const score_left = optNnInt(entry.score_left);
+				const score_right = optNnInt(entry.score_right);
 				const winner_id = optStr(entry.winner_id);
 				const loser_destination = optStr(entry.loser_destination);
 				matches.push({
@@ -1192,17 +1344,26 @@ export function parseLevel3Message(
 			const competition_id = str(parsed.competition_id);
 			const phase_id = str(parsed.phase_id);
 			const phase_type = lookupEnum(PHASE_TYPE_MAP, parsed.phase_type);
-			const status = parseStatus(parsed.status, 'P');
-			if (!match_id || !competition_id || !phase_id || !phase_type || !status) return null;
+			const status = parseStatus(parsed.status);
+			if (
+				!match_id ||
+				match_id !== route.matchId ||
+				!competition_id ||
+				!phase_id ||
+				!phase_type ||
+				!status
+			) {
+				return null;
+			}
 			const pool_id = optStr(parsed.pool_id);
 			const piste = optStr(parsed.piste);
 			const referee_id = optStr(parsed.referee_id);
 			const scheduled = optStr(parsed.scheduled);
 			const athlete_left_id = optStr(parsed.athlete_left_id);
 			const athlete_right_id = optStr(parsed.athlete_right_id);
-			const round = int(parsed.round);
-			const score_left = optInt(parsed.score_left);
-			const score_right = optInt(parsed.score_right);
+			const round = posInt(parsed.round);
+			const score_left = optNnInt(parsed.score_left);
+			const score_right = optNnInt(parsed.score_right);
 			const winner_id = optStr(parsed.winner_id);
 			return {
 				kind: 'match',
@@ -1257,18 +1418,40 @@ export type Level3TournamentSnapshot = {
 };
 
 /**
- * §19 cross-layer consistency checker: verifies that every match references declared pistes,
- * competitions, and registered athlete/team IDs (plus optional active Level 2 piste bindings).
+ * §19 cross-layer consistency checker: verifies parent-child IDs, competition roster type,
+ * declared pistes/referees/phases/pools, athlete references across pools/rankings/tableaux/matches,
+ * and optional active Level 2 piste bindings.
  */
 export function verifyLevel3Consistency(
 	snapshot: Level3TournamentSnapshot,
 	level2Bindings?: { piste: string; competitionId: string; leftId: string; rightId: string }[]
 ): string[] {
 	const problems: string[] = [];
+	const tid = snapshot.meta.tournament_id;
 	const pisteSet = new Set(snapshot.pistes);
-	const compSet = new Set(snapshot.competitions.map((c) => c.meta.competition_id));
+	const refereeSet = new Set(snapshot.referees.map((r) => r.id));
+	const compSet = new Set<string>();
 	const participantIds = new Map<string, Set<string>>();
+	const phaseIdsByComp = new Map<string, Set<string>>();
+	const poolIdsByPhase = new Map<string, Set<string>>();
+	const matchIdSet = new Set(snapshot.matches.map((m) => m.match_id));
+
 	for (const comp of snapshot.competitions) {
+		const cid = comp.meta.competition_id;
+		if (compSet.has(cid)) {
+			problems.push(`Duplicate competition_id ${cid} in tournament ${tid}`);
+		}
+		compSet.add(cid);
+		if (comp.meta.tournament_id !== tid) {
+			problems.push(`Competition ${cid} tournament_id ${comp.meta.tournament_id} != ${tid}`);
+		}
+		if (comp.meta.type === 'I' && !comp.roster.athletes) {
+			problems.push(`Individual competition ${cid} must provide athletes roster`);
+		}
+		if (comp.meta.type === 'T' && !comp.roster.teams) {
+			problems.push(`Team competition ${cid} must provide teams roster`);
+		}
+
 		const ids = new Set<string>();
 		if (comp.roster.athletes) {
 			for (const a of comp.roster.athletes) ids.add(a.id);
@@ -1278,23 +1461,132 @@ export function verifyLevel3Consistency(
 				for (const m of t.members) ids.add(m.id);
 			}
 		}
-		participantIds.set(comp.meta.competition_id, ids);
+		participantIds.set(cid, ids);
+
+		const phases = new Set<string>();
+		phaseIdsByComp.set(cid, phases);
+		for (const phase of comp.phases) {
+			const pid = phase.meta.phase_id;
+			phases.add(pid);
+			if (phase.meta.competition_id !== cid) {
+				problems.push(`Phase ${pid} competition_id ${phase.meta.competition_id} != ${cid}`);
+			}
+			const poolSet = new Set<string>();
+			poolIdsByPhase.set(`${cid}/${pid}`, poolSet);
+			if (phase.pools) {
+				for (const pool of phase.pools) {
+					const poolId = pool.composition.pool_id;
+					poolSet.add(poolId);
+					if (pool.composition.competition_id !== cid || pool.composition.phase_id !== pid) {
+						problems.push(`Pool ${poolId} composition parent IDs do not match ${cid}/${pid}`);
+					}
+					if (
+						pool.composition.piste &&
+						pisteSet.size > 0 &&
+						!pisteSet.has(pool.composition.piste)
+					) {
+						problems.push(`Pool ${poolId} references undeclared piste ${pool.composition.piste}`);
+					}
+					for (const aid of pool.composition.athletes) {
+						if (!ids.has(aid)) {
+							problems.push(`Pool ${poolId} composition athlete ${aid} missing from ${cid} roster`);
+						}
+					}
+					if (pool.results) {
+						if (
+							pool.results.pool_id !== poolId ||
+							pool.results.phase_id !== pid ||
+							pool.results.competition_id !== cid
+						) {
+							problems.push(
+								`Pool ${poolId} results parent IDs do not match ${cid}/${pid}/${poolId}`
+							);
+						}
+						for (const row of pool.results.results) {
+							if (!ids.has(row.athlete_id)) {
+								problems.push(
+									`Pool ${poolId} result athlete ${row.athlete_id} missing from ${cid} roster`
+								);
+							}
+						}
+					}
+				}
+			}
+			if (phase.ranking) {
+				if (phase.ranking.competition_id !== cid || phase.ranking.phase_id !== pid) {
+					problems.push(`Phase ${pid} ranking parent IDs do not match ${cid}/${pid}`);
+				}
+				for (const row of phase.ranking.ranking) {
+					if (!ids.has(row.athlete_id)) {
+						problems.push(
+							`Phase ${pid} ranking athlete ${row.athlete_id} missing from ${cid} roster`
+						);
+					}
+				}
+			}
+			if (phase.tableau) {
+				if (phase.tableau.competition_id !== cid || phase.tableau.phase_id !== pid) {
+					problems.push(`Phase ${pid} tableau parent IDs do not match ${cid}/${pid}`);
+				}
+				for (const tm of phase.tableau.matches) {
+					if (!matchIdSet.has(tm.match_id)) {
+						problems.push(`Tableau ${pid} references match ${tm.match_id} missing from matches`);
+					}
+					if (tm.athlete_left_id && !ids.has(tm.athlete_left_id)) {
+						problems.push(
+							`Tableau ${pid} match ${tm.match_id} left athlete ${tm.athlete_left_id} missing from ${cid} roster`
+						);
+					}
+					if (tm.athlete_right_id && !ids.has(tm.athlete_right_id)) {
+						problems.push(
+							`Tableau ${pid} match ${tm.match_id} right athlete ${tm.athlete_right_id} missing from ${cid} roster`
+						);
+					}
+				}
+			}
+		}
 	}
+
 	const seenMatches = new Set<string>();
 	for (const match of snapshot.matches) {
 		if (seenMatches.has(match.match_id)) {
-			problems.push(
-				`Duplicate match_id ${match.match_id} in tournament ${snapshot.meta.tournament_id}`
-			);
+			problems.push(`Duplicate match_id ${match.match_id} in tournament ${tid}`);
 		}
 		seenMatches.add(match.match_id);
 		if (!compSet.has(match.competition_id)) {
 			problems.push(
 				`Match ${match.match_id} references unknown competition ${match.competition_id}`
 			);
+		} else {
+			const phases = phaseIdsByComp.get(match.competition_id);
+			if (phases && !phases.has(match.phase_id)) {
+				problems.push(
+					`Match ${match.match_id} references unknown phase ${match.phase_id} in ${match.competition_id}`
+				);
+			}
+			if (match.pool_id) {
+				const pools = poolIdsByPhase.get(`${match.competition_id}/${match.phase_id}`);
+				if (pools && !pools.has(match.pool_id)) {
+					problems.push(
+						`Match ${match.match_id} references unknown pool ${match.pool_id} in ${match.competition_id}/${match.phase_id}`
+					);
+				}
+			}
 		}
 		if (match.piste && pisteSet.size > 0 && !pisteSet.has(match.piste)) {
 			problems.push(`Match ${match.match_id} references undeclared piste ${match.piste}`);
+		}
+		if (match.referee_id && refereeSet.size > 0 && !refereeSet.has(match.referee_id)) {
+			problems.push(`Match ${match.match_id} references unknown referee ${match.referee_id}`);
+		}
+		if (
+			match.winner_id &&
+			match.winner_id !== match.athlete_left_id &&
+			match.winner_id !== match.athlete_right_id
+		) {
+			problems.push(
+				`Match ${match.match_id} winner ${match.winner_id} is neither left nor right athlete`
+			);
 		}
 		const roster = participantIds.get(match.competition_id);
 		if (roster) {
@@ -1338,17 +1630,43 @@ export function verifyLevel3Consistency(
 	return problems;
 }
 
+/** Deterministic key-sorted JSON serializer for order-independent diffing. */
+function canonicalJson(value: unknown, stripTopHeader = false): string {
+	if (value === null || typeof value !== 'object') return JSON.stringify(value);
+	if (Array.isArray(value)) {
+		return `[${value.map((item) => (item === undefined ? 'null' : canonicalJson(item))).join(',')}]`;
+	}
+	const keys = Object.keys(value).toSorted();
+	const parts: string[] = [];
+	for (const key of keys) {
+		if (
+			stripTopHeader &&
+			(key === 'protocol' || key === 'version' || key === 'seq' || key === 'ts')
+		) {
+			continue;
+		}
+		const val = Object.getOwnPropertyDescriptor(value, key)?.value;
+		if (val === undefined) continue;
+		parts.push(`${JSON.stringify(key)}:${canonicalJson(val)}`);
+	}
+	return `{${parts.join(',')}}`;
+}
+
 /**
  * Stateful incremental Level 3 publisher.
- * Tracks the last published content hash per topic (ignoring `seq`/`ts`), emits only changed
- * retained QoS-1 messages with a global monotonic `seq`, and clears removed topics via empty
- * retained payloads so late-joining subscribers always see an exact, clean broker snapshot.
+ * Tracks canonical key-sorted content hashes per topic (ignoring `protocol`/`version`/`seq`/`ts`),
+ * emits only changed retained QoS-1 messages with a global uint32 monotonic `seq`, and clears
+ * removed topics via empty retained payloads. Call `reset()` on broker reconnect or transport
+ * send failure so the next `publish()` re-emits the full retained snapshot.
  */
 export class Level3Publisher {
 	private seq: number;
 	private readonly published = new Map<string, string>();
 
 	constructor(initialSeq = 0) {
+		if (!Number.isInteger(initialSeq) || initialSeq < 0 || initialSeq > 0xffff_ffff) {
+			throw new RangeError(`initialSeq must be a uint32 integer (got ${initialSeq})`);
+		}
 		this.seq = initialSeq;
 	}
 
@@ -1360,6 +1678,11 @@ export class Level3Publisher {
 	/** Number of retained Level 3 topics currently active in the last published snapshot. */
 	topicCount(): number {
 		return this.published.size;
+	}
+
+	private nextSeq(): number {
+		this.seq = (this.seq + 1) >>> 0 || 1;
+		return this.seq;
 	}
 
 	/** Compute the diff against the last published snapshot and emit only changed/removed topics. */
@@ -1407,11 +1730,11 @@ export class Level3Publisher {
 
 		// 1. Emit new or modified retained topics.
 		for (const [topic, data] of desired) {
-			const fingerprint = JSON.stringify(data);
+			const fingerprint = canonicalJson(data, true);
 			if (this.published.get(topic) === fingerprint) continue;
-			this.seq += 1;
+			const seq = this.nextSeq();
 			this.published.set(topic, fingerprint);
-			out.push(publishFrame(topic, { ...commonFields(this.seq, ts), ...data }));
+			out.push(publishFrame(topic, data, seq, ts));
 		}
 
 		// 2. Clear removed topics via empty retained payloads.
@@ -1466,12 +1789,38 @@ export type Level3TournamentView = {
 	matches: Map<string, Level3MatchPayload>;
 };
 
+function isPhaseEmpty(phase: Level3PhaseView): boolean {
+	return (
+		phase.meta === undefined &&
+		phase.tableau === undefined &&
+		phase.ranking === undefined &&
+		phase.pools.size === 0
+	);
+}
+
+function isCompetitionEmpty(comp: Level3CompetitionView): boolean {
+	return comp.meta === undefined && comp.roster === undefined && comp.phases.size === 0;
+}
+
+function isTournamentEmpty(t: Level3TournamentView): boolean {
+	return (
+		t.meta === undefined &&
+		t.pistes.length === 0 &&
+		t.officials.length === 0 &&
+		t.referees.length === 0 &&
+		t.competitions.size === 0 &&
+		t.matches.size === 0
+	);
+}
+
 /**
  * Reconstructs structured tournament state from an arbitrary stream of retained/live Level 3
- * MQTT messages (both local and cloud-prefixed).
+ * MQTT messages (both local and cloud-prefixed), enforcing per-topic `seq` ordering with
+ * publisher-reboot detection and pruning cleared entries.
  */
 export class Level3Store {
 	readonly tournaments = new Map<string, Level3TournamentView>();
+	private readonly topicSeq = new Map<string, { seq: number; ts?: number }>();
 
 	private keyFor(tournamentId: string, cloud?: CloudBridgePrefix): string {
 		return cloud ? `${cloud.country}/${cloud.startDate}/${tournamentId}` : tournamentId;
@@ -1516,6 +1865,44 @@ export class Level3Store {
 		return phase;
 	}
 
+	private acceptSeq(topic: string, seq: number, ts?: number): boolean {
+		const prev = this.topicSeq.get(topic);
+		if (prev) {
+			if (seq === prev.seq) return false;
+			if (seq < prev.seq) {
+				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
+				const rebootReset = seq <= 5 && (ts === undefined || prev.ts === undefined || ts > prev.ts);
+				if (!uint32Wrap && !rebootReset) return false;
+			}
+		}
+		this.topicSeq.set(topic, { seq, ...(ts !== undefined ? { ts } : {}) });
+		return true;
+	}
+
+	private pruneEmpty(key: string, competitionId?: string, phaseId?: string, poolId?: string): void {
+		const tournament = this.tournaments.get(key);
+		if (!tournament) return;
+		if (competitionId) {
+			const comp = tournament.competitions.get(competitionId);
+			if (comp) {
+				if (phaseId) {
+					const phase = comp.phases.get(phaseId);
+					if (phase) {
+						if (poolId) {
+							const pool = phase.pools.get(poolId);
+							if (pool && pool.composition === undefined && pool.results === undefined) {
+								phase.pools.delete(poolId);
+							}
+						}
+						if (isPhaseEmpty(phase)) comp.phases.delete(phaseId);
+					}
+				}
+				if (isCompetitionEmpty(comp)) tournament.competitions.delete(competitionId);
+			}
+		}
+		if (isTournamentEmpty(tournament)) this.tournaments.delete(key);
+	}
+
 	/** Ingest a single MQTT `(topic, payload)` pair; returns true if the store was updated. */
 	ingest(topic: string, rawPayload: string | Uint8Array): boolean {
 		const msg = parseLevel3Message(topic, rawPayload);
@@ -1523,70 +1910,117 @@ export class Level3Store {
 		const key = this.keyFor(msg.route.tournamentId, msg.route.cloud);
 
 		if (msg.kind === 'cleared') {
+			this.topicSeq.delete(topic);
 			const existing = this.tournaments.get(key);
 			if (!existing) return false;
+			let changed = false;
 			switch (msg.route.kind) {
 				case 'tournament_meta':
-					existing.meta = undefined;
-					return true;
+					if (existing.meta !== undefined) {
+						existing.meta = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key);
+					return changed;
 				case 'tournament_pistes':
-					existing.pistes = [];
-					return true;
+					if (existing.pistes.length > 0) {
+						existing.pistes = [];
+						changed = true;
+					}
+					this.pruneEmpty(key);
+					return changed;
 				case 'tournament_officials':
-					existing.officials = [];
-					existing.referees = [];
-					return true;
+					if (existing.officials.length > 0 || existing.referees.length > 0) {
+						existing.officials = [];
+						existing.referees = [];
+						changed = true;
+					}
+					this.pruneEmpty(key);
+					return changed;
 				case 'competition_meta': {
 					const comp = existing.competitions.get(msg.route.competitionId);
-					if (comp) comp.meta = undefined;
-					return true;
+					if (comp && comp.meta !== undefined) {
+						comp.meta = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId);
+					return changed;
 				}
 				case 'competition_athletes': {
 					const comp = existing.competitions.get(msg.route.competitionId);
-					if (comp) comp.roster = undefined;
-					return true;
+					if (comp && comp.roster !== undefined) {
+						comp.roster = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId);
+					return changed;
 				}
 				case 'phase_meta': {
 					const phase = existing.competitions
 						.get(msg.route.competitionId)
 						?.phases.get(msg.route.phaseId);
-					if (phase) phase.meta = undefined;
-					return true;
+					if (phase && phase.meta !== undefined) {
+						phase.meta = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId, msg.route.phaseId);
+					return changed;
 				}
 				case 'pool_composition': {
 					const pool = existing.competitions
 						.get(msg.route.competitionId)
 						?.phases.get(msg.route.phaseId)
 						?.pools.get(msg.route.poolId);
-					if (pool) pool.composition = undefined;
-					return true;
+					if (pool && pool.composition !== undefined) {
+						pool.composition = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId, msg.route.phaseId, msg.route.poolId);
+					return changed;
 				}
 				case 'pool_results': {
 					const pool = existing.competitions
 						.get(msg.route.competitionId)
 						?.phases.get(msg.route.phaseId)
 						?.pools.get(msg.route.poolId);
-					if (pool) pool.results = undefined;
-					return true;
+					if (pool && pool.results !== undefined) {
+						pool.results = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId, msg.route.phaseId, msg.route.poolId);
+					return changed;
 				}
 				case 'phase_ranking': {
 					const phase = existing.competitions
 						.get(msg.route.competitionId)
 						?.phases.get(msg.route.phaseId);
-					if (phase) phase.ranking = undefined;
-					return true;
+					if (phase && phase.ranking !== undefined) {
+						phase.ranking = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId, msg.route.phaseId);
+					return changed;
 				}
 				case 'phase_tableau': {
 					const phase = existing.competitions
 						.get(msg.route.competitionId)
 						?.phases.get(msg.route.phaseId);
-					if (phase) phase.tableau = undefined;
-					return true;
+					if (phase && phase.tableau !== undefined) {
+						phase.tableau = undefined;
+						changed = true;
+					}
+					this.pruneEmpty(key, msg.route.competitionId, msg.route.phaseId);
+					return changed;
 				}
-				case 'match':
-					return existing.matches.delete(msg.route.matchId);
+				case 'match': {
+					changed = existing.matches.delete(msg.route.matchId);
+					this.pruneEmpty(key);
+					return changed;
+				}
 			}
 		}
+
+		if (!this.acceptSeq(topic, msg.payload.seq, msg.payload.ts)) return false;
 
 		const tournament = this.ensureTournament(msg.route.tournamentId, msg.route.cloud);
 		switch (msg.kind) {
@@ -1646,13 +2080,22 @@ export class Level3Store {
 	/**
 	 * §19 piste join helper: returns all currently running matches (`status === 'R'`) mapped by
 	 * their assigned Level 2 `piste` ID so a display can subscribe to `openpiste/{piste}/apparatus/score`.
+	 * When multiple running matches claim the same piste, the highest `(ts, seq)` wins deterministically.
 	 */
 	runningMatchesByPiste(tournamentKey: string): Map<string, Level3MatchPayload> {
 		const out = new Map<string, Level3MatchPayload>();
 		const tournament = this.tournaments.get(tournamentKey);
 		if (!tournament) return out;
 		for (const match of tournament.matches.values()) {
-			if (match.status === 'R' && match.piste) {
+			if (match.status !== 'R' || !match.piste) continue;
+			const existing = out.get(match.piste);
+			if (!existing) {
+				out.set(match.piste, match);
+				continue;
+			}
+			const existingTs = existing.ts ?? 0;
+			const matchTs = match.ts ?? 0;
+			if (matchTs > existingTs || (matchTs === existingTs && match.seq > existing.seq)) {
 				out.set(match.piste, match);
 			}
 		}

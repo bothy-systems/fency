@@ -25,6 +25,7 @@ import {
 	fromCloudTopic,
 	fromFieLaterality,
 	iocNation,
+	isValidTopicSegment,
 	level3MatchId,
 	level3Topics,
 	parseLevel3Message,
@@ -37,6 +38,7 @@ import {
 	toLevel3Weapon,
 	verifyLevel3Consistency,
 	type CloudBridgePrefix,
+	type Level3MatchPayload,
 	type Level3TournamentSnapshot
 } from './level3.ts';
 
@@ -229,6 +231,20 @@ function sampleSnapshot(): Level3TournamentSnapshot {
 				score_left: 2,
 				score_right: 4,
 				winner_id: null
+			},
+			{
+				match_id: 's-m-e-i-t2-t2-1',
+				competition_id: 's-m-e-i',
+				phase_id: 't2',
+				phase_type: 'DE',
+				piste: 'podium',
+				referee_id: 'ref-2',
+				status: 'P',
+				athlete_left_id: 'ath-1',
+				athlete_right_id: 'ath-2',
+				score_left: null,
+				score_right: null,
+				winner_id: null
 			}
 		]
 	};
@@ -248,6 +264,9 @@ test('FIE XML 3.3 helpers map laterality, weapon, sex, domain, nation, and IDs',
 	assert.equal(toLevel3Weapon('sabre'), 'S');
 	assert.equal(toLevel3Weapon('saber'), 'S');
 	assert.equal(toLevel3Weapon('epee'), 'E');
+	assert.equal(toLevel3Weapon('épée'), 'E');
+	assert.equal(toLevel3Weapon('unknown'), undefined);
+	assert.equal(toLevel3Weapon(''), undefined);
 
 	assert.equal(toLevel3Sex('men'), 'M');
 	assert.equal(toLevel3Sex('H'), 'M');
@@ -271,7 +290,7 @@ test('FIE XML 3.3 helpers map laterality, weapon, sex, domain, nation, and IDs',
 	assert.equal(level3MatchId('S-M-E-I', 'P1', 'Pool 1', '3'), 's-m-e-i-p1-pool-1-3');
 });
 
-test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topics and handles §20 cloud prefixes', () => {
+test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topics, guards segments, and handles §20 cloud prefixes', () => {
 	const cloud: CloudBridgePrefix = {
 		country: 'FRA',
 		startDate: '2026-01-16',
@@ -283,9 +302,30 @@ test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topic
 		null
 	);
 	assert.equal(
-		cloudPrefixString({ country: 'FRA', startDate: '2026/01/16', tournamentId: 'paris2026' }),
+		cloudPrefixString({ country: 'FRA', startDate: '2026-02-31', tournamentId: 'paris2026' }),
 		null
 	);
+	assert.equal(
+		cloudPrefixString({ country: 'FRA', startDate: '2026-99-99', tournamentId: 'paris2026' }),
+		null
+	);
+	assert.equal(
+		cloudPrefixString({ country: 'FRA', startDate: '2026-01-16', tournamentId: 'paris+2026' }),
+		null
+	);
+
+	// Topic segment safety
+	assert.equal(isValidTopicSegment('paris2026'), true);
+	assert.equal(isValidTopicSegment(''), false);
+	assert.equal(isValidTopicSegment('a/b'), false);
+	assert.equal(isValidTopicSegment('a+b'), false);
+	assert.equal(isValidTopicSegment('a#b'), false);
+	assert.equal(isValidTopicSegment('a b'), false);
+	assert.throws(() => level3Topics.tournamentMeta('bad/id'), RangeError);
+	assert.throws(() => level3Topics.match('paris2026', 'm#1'), RangeError);
+	assert.equal(parseLevel3Topic('openpiste/+/meta'), null);
+	assert.equal(parseLevel3Topic('openpiste/paris2026/match/#'), null);
+	assert.equal(parseLevel3Topic('openpiste/ /meta'), null);
 
 	const localTopics = [
 		level3Topics.tournamentMeta('paris2026'),
@@ -313,6 +353,7 @@ test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topic
 		const stripped = fromCloudTopic(bridged);
 		assert.ok(stripped);
 		assert.equal(stripped.localLevel3Topic, topic);
+		assert.equal(stripped.localLevel2Topic, null);
 
 		const cloudParsed = parseLevel3Topic(bridged);
 		assert.ok(cloudParsed);
@@ -320,11 +361,34 @@ test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topic
 		assert.equal(cloudParsed.kind, localParsed.kind);
 	}
 
-	// Level 2 piste topics rewrite under the same cloud prefix (§20 / Level 2 §31.2)
+	// Whitespace-padded tournamentId trims cleanly and does not double-prefix
 	assert.equal(
-		toCloudTopic('openpiste/4/apparatus/score', cloud),
-		'openpiste/FRA/2026/01/16/paris2026/4/apparatus/score'
+		toCloudTopic('openpiste/paris2026/meta', { ...cloud, tournamentId: ' paris2026 ' }),
+		'openpiste/FRA/2026/01/16/paris2026/meta'
 	);
+	// Unrelated tournament topics and empty suffixes are rejected by toCloudTopic
+	assert.equal(toCloudTopic('openpiste/other-event/meta', cloud), null);
+	assert.equal(toCloudTopic('openpiste/paris2026/', cloud), null);
+	assert.equal(toCloudTopic('openpiste/', cloud), null);
+
+	// Level 2 piste topics rewrite under the same cloud prefix (§20 / Level 2 §31.2)
+	const cloudL2 = toCloudTopic('openpiste/4/apparatus/score', cloud);
+	assert.equal(cloudL2, 'openpiste/FRA/2026/01/16/paris2026/4/apparatus/score');
+	const strippedL2 = fromCloudTopic(cloudL2!);
+	assert.ok(strippedL2);
+	assert.equal(strippedL2.localLevel2Topic, 'openpiste/4/apparatus/score');
+	assert.equal(strippedL2.localLevel3Topic, null);
+
+	// Cloud Level 2 collision guard: piste named "competition" with type "meta" must NOT parse as Level 3
+	const collidingCloudL2 = 'openpiste/FRA/2026/01/16/paris2026/competition/apparatus/meta';
+	assert.equal(
+		fromCloudTopic(collidingCloudL2)?.localLevel2Topic,
+		'openpiste/competition/apparatus/meta'
+	);
+	assert.equal(parseLevel3Topic(collidingCloudL2), null);
+
+	// Invalid calendar date in cloud topic rejected
+	assert.equal(fromCloudTopic('openpiste/FRA/2026/02/31/paris2026/meta'), null);
 
 	// Level 2 & _provision topics must NOT parse as Level 3
 	assert.equal(parseLevel3Topic('openpiste/4/apparatus/score'), null);
@@ -333,7 +397,7 @@ test('topic routing distinguishes all 11 Level 3 topics from Level 2 piste topic
 	assert.equal(parseLevel3Topic('openpiste/FRA/2026/01/16/paris2026/4/apparatus/score'), null);
 });
 
-test('all 11 message builders produce QoS 1 retained OPP2 frames and round-trip via parseLevel3Message', () => {
+test('all 11 message builders produce QoS 1 retained OPP2 frames, ignore inherited headers, and round-trip via parseLevel3Message', () => {
 	const snap = sampleSnapshot();
 	const comp = snap.competitions[0]!;
 	const poolPhase = comp.phases[0]!;
@@ -390,7 +454,27 @@ test('all 11 message builders produce QoS 1 retained OPP2 frames and round-trip 
 		assert.equal(parsed.payload.seq, idx + 1);
 	});
 
-	// Team roster payload round-trip (§12)
+	// Re-passing a parsed *Payload (carrying stale seq/ts) into buildMatch must NOT overwrite new seq/ts
+	const parsedMatch = parseLevel3Message(frames[10]!.topic, frames[10]!.payload);
+	assert.ok(parsedMatch && parsedMatch.kind === 'match');
+	const rebuilt = buildMatch('paris2026', parsedMatch.payload, 99, 2_000_000);
+	const reparsed = parseLevel3Message(rebuilt.topic, rebuilt.payload);
+	assert.ok(reparsed && reparsed.kind === 'match');
+	assert.equal(reparsed.payload.seq, 99);
+	assert.equal(reparsed.payload.ts, 2_000_000);
+
+	// Pool composition supports piste: null and scheduled: null
+	const nullPool = buildPoolComposition(
+		'paris2026',
+		{ ...pool.composition, piste: null, scheduled: null },
+		13
+	);
+	const parsedNullPool = parseLevel3Message(nullPool.topic, nullPool.payload);
+	assert.ok(parsedNullPool && parsedNullPool.kind === 'pool_composition');
+	assert.equal(parsedNullPool.payload.piste, null);
+	assert.equal(parsedNullPool.payload.scheduled, null);
+
+	// Team roster payload round-trip (§12) including initial_rank / final_rank
 	const teamFrame = buildCompetitionAthletes(
 		'paris2026',
 		's-m-e-t',
@@ -400,6 +484,8 @@ test('all 11 message builders produce QoS 1 retained OPP2 frames and round-trip 
 					id: 'team-fra',
 					name: 'FRANCE',
 					nation: 'FRA',
+					initial_rank: 1,
+					final_rank: null,
 					status: 'Q',
 					members: [
 						{ id: 'ath-1', name: 'DUPONT', first_name: 'Francois', laterality: 'R' },
@@ -416,17 +502,27 @@ test('all 11 message builders produce QoS 1 retained OPP2 frames and round-trip 
 	);
 	assert.ok(parsedTeam && parsedTeam.kind === 'competition_athletes');
 	assert.equal(parsedTeam.payload.teams?.length, 1);
+	assert.equal(parsedTeam.payload.teams?.[0]?.initial_rank, 1);
+	assert.equal(parsedTeam.payload.teams?.[0]?.final_rank, null);
 	assert.equal(parsedTeam.payload.teams?.[0]?.members.length, 2);
 });
 
-test('parseLevel3Message handles retained clears, forward-compatible unknown fields (§22), and rejects bad input', () => {
+test('parseLevel3Message enforces exact 0-byte clears, route ID matching, numeric/status validation, and §22 forward compatibility', () => {
+	// Exact 0-byte clear accepted; whitespace is malformed JSON, NOT a clear
 	const cleared = parseLevel3Message('openpiste/paris2026/match/m1', '');
 	assert.deepEqual(cleared, {
 		kind: 'cleared',
 		route: { kind: 'match', tournamentId: 'paris2026', matchId: 'm1' },
 		cleared: true
 	});
+	assert.equal(parseLevel3Message('openpiste/paris2026/match/m1', '   '), null);
+	assert.deepEqual(parseLevel3Message('openpiste/paris2026/match/m1', new Uint8Array(0)), {
+		kind: 'cleared',
+		route: { kind: 'match', tournamentId: 'paris2026', matchId: 'm1' },
+		cleared: true
+	});
 
+	// §22 forward-compatible minor version 1.1 & unknown optional fields accepted
 	const futureMeta = JSON.stringify({
 		protocol: 'OPP2',
 		version: '1.1',
@@ -442,6 +538,96 @@ test('parseLevel3Message handles retained clears, forward-compatible unknown fie
 	assert.equal(parsed.payload.version, '1.1');
 	assert.equal(parsed.payload.domain, undefined);
 
+	// Major version != 1 rejected
+	assert.equal(
+		parseLevel3Message(
+			'openpiste/paris2026/meta',
+			JSON.stringify({
+				protocol: 'OPP2',
+				version: '2.0',
+				seq: 1,
+				tournament_id: 'paris2026',
+				name: 'Paris',
+				year: 2026
+			})
+		),
+		null
+	);
+
+	// Route-vs-payload ID mismatch rejected
+	assert.equal(
+		parseLevel3Message(
+			'openpiste/paris2026/meta',
+			JSON.stringify({
+				protocol: 'OPP2',
+				version: '1.0',
+				seq: 1,
+				tournament_id: 'other-id',
+				name: 'Paris',
+				year: 2026
+			})
+		),
+		null
+	);
+	assert.equal(
+		parseLevel3Message(
+			'openpiste/paris2026/match/m1',
+			JSON.stringify({
+				protocol: 'OPP2',
+				version: '1.0',
+				seq: 1,
+				match_id: 'm2',
+				competition_id: 'c1',
+				phase_id: 'p1',
+				phase_type: 'pool',
+				status: 'P'
+			})
+		),
+		null
+	);
+
+	// Missing or invalid status rejected consistently (no silent fallback to 'P')
+	assert.equal(
+		parseLevel3Message(
+			'openpiste/paris2026/match/m1',
+			JSON.stringify({
+				protocol: 'OPP2',
+				version: '1.0',
+				seq: 1,
+				match_id: 'm1',
+				competition_id: 'c1',
+				phase_id: 'p1',
+				phase_type: 'pool',
+				status: 'BAD'
+			})
+		),
+		null
+	);
+
+	// Negative ts / year / missing officials rejected
+	assert.equal(
+		parseLevel3Message(
+			'openpiste/paris2026/meta',
+			JSON.stringify({
+				protocol: 'OPP2',
+				version: '1.0',
+				seq: 1,
+				ts: -5,
+				tournament_id: 'paris2026',
+				name: 'Paris',
+				year: 2026
+			})
+		),
+		null
+	);
+	assert.equal(
+		parseLevel3Message(
+			'openpiste/paris2026/officials',
+			JSON.stringify({ protocol: 'OPP2', version: '1.0', seq: 1 })
+		),
+		null
+	);
+
 	// Wrong protocol or invalid JSON rejected
 	assert.equal(parseLevel3Message('openpiste/paris2026/meta', '{not-json'), null);
 	assert.equal(
@@ -451,7 +637,7 @@ test('parseLevel3Message handles retained clears, forward-compatible unknown fie
 				protocol: 'WRONG',
 				version: '1.0',
 				seq: 1,
-				tournament_id: 'x',
+				tournament_id: 'paris2026',
 				name: 'X',
 				year: 2026
 			})
@@ -461,19 +647,41 @@ test('parseLevel3Message handles retained clears, forward-compatible unknown fie
 	assert.equal(parseLevel3Message('openpiste/4/apparatus/score', '{}'), null);
 });
 
-test('Level3Publisher diffs snapshots incrementally, bumps seq monotonically, and clears removed topics', () => {
+test('Level3Publisher diffs canonically, ignores inherited headers, wraps uint32 seq, and clears removed topics', () => {
 	const publisher = new Level3Publisher();
 	const snap = sampleSnapshot();
 
 	const first = publisher.publish(snap, 1000);
-	assert.equal(first.length, 13);
-	assert.equal(publisher.currentSeq(), 13);
-	assert.equal(publisher.topicCount(), 13);
+	assert.equal(first.length, 14);
+	assert.equal(publisher.currentSeq(), 14);
+	assert.equal(publisher.topicCount(), 14);
 
-	// Re-publishing identical content with a different timestamp emits zero frames
-	const noop = publisher.publish(snap, 2000);
-	assert.equal(noop.length, 0);
-	assert.equal(publisher.currentSeq(), 13);
+	// Re-publishing identical content with reordered object keys and inherited seq/ts emits 0 frames
+	const reordered = structuredClone(snap);
+	const m0 = reordered.matches[0]!;
+	const withStaleHeader: Level3MatchPayload = {
+		protocol: OPP2_PROTOCOL,
+		version: OPP2_VERSION,
+		seq: 999,
+		ts: 12345,
+		winner_id: m0.winner_id,
+		score_right: m0.score_right,
+		score_left: m0.score_left,
+		athlete_right_id: m0.athlete_right_id,
+		athlete_left_id: m0.athlete_left_id,
+		status: m0.status,
+		scheduled: m0.scheduled,
+		referee_id: m0.referee_id,
+		piste: m0.piste,
+		pool_id: m0.pool_id,
+		phase_type: m0.phase_type,
+		phase_id: m0.phase_id,
+		competition_id: m0.competition_id,
+		match_id: m0.match_id
+	};
+	reordered.matches[0] = withStaleHeader;
+	assert.equal(publisher.publish(reordered, 2000).length, 0);
+	assert.equal(publisher.currentSeq(), 14);
 
 	// Updating one match score emits only that single topic
 	const updated = structuredClone(snap);
@@ -481,24 +689,39 @@ test('Level3Publisher diffs snapshots incrementally, bumps seq monotonically, an
 	const delta = publisher.publish(updated, 3000);
 	assert.equal(delta.length, 1);
 	assert.equal(delta[0]!.topic, 'openpiste/paris2026/match/s-m-e-i-p1-p1-2');
-	assert.equal(publisher.currentSeq(), 14);
+	assert.equal(publisher.currentSeq(), 15);
 
 	// Removing a match emits an empty retained payload clear without touching other topics
 	const removed = structuredClone(updated);
-	removed.matches.pop();
+	removed.matches.splice(1, 1);
 	const clearDelta = publisher.publish(removed, 4000);
 	assert.equal(clearDelta.length, 1);
 	assert.deepEqual(clearDelta[0], clearRetainedTopic('openpiste/paris2026/match/s-m-e-i-p1-p1-2'));
-	assert.equal(publisher.topicCount(), 12);
+	assert.equal(publisher.topicCount(), 13);
+
+	// reset() forces full re-emit with advancing seq
+	publisher.reset();
+	assert.equal(publisher.topicCount(), 0);
+	const reemitted = publisher.publish(removed, 5000);
+	assert.equal(reemitted.length, 13);
+	assert.equal(publisher.currentSeq(), 28);
 
 	// clearAll clears every remaining topic
 	const allClears = publisher.clearAll();
-	assert.equal(allClears.length, 12);
+	assert.equal(allClears.length, 13);
 	assert.ok(allClears.every((f) => f.payload === '' && f.retain === true && f.qos === 1));
 	assert.equal(publisher.topicCount(), 0);
+
+	// uint32 seq wraparound (0xffffffff -> 1) and constructor validation
+	assert.throws(() => new Level3Publisher(-1), RangeError);
+	const wrapping = new Level3Publisher(0xffff_ffff);
+	const wrapped = wrapping.publish(snap, 6000);
+	const firstWrapped = parseLevel3Message(wrapped[0]!.topic, wrapped[0]!.payload);
+	assert.ok(firstWrapped && !firstWrapped.cleared);
+	assert.equal(firstWrapped.payload.seq, 1);
 });
 
-test('verifyLevel3Consistency checks §19 references and Level 2 piste bindings', () => {
+test('verifyLevel3Consistency checks §19 references, parent-child IDs, rosters, and Level 2 bindings', () => {
 	const snap = sampleSnapshot();
 	assert.deepEqual(
 		verifyLevel3Consistency(snap, [
@@ -510,18 +733,26 @@ test('verifyLevel3Consistency checks §19 references and Level 2 piste bindings'
 	const broken = structuredClone(snap);
 	broken.matches.push({ ...broken.matches[0]! }); // duplicate match_id
 	broken.matches[1]!.piste = '99'; // undeclared piste
+	broken.matches[1]!.referee_id = 'ref-999'; // unknown referee
+	broken.matches[1]!.winner_id = 'ath-1'; // winner not in match (ath-2 vs ath-3)
 	broken.matches[1]!.athlete_right_id = 'ghost-fencer'; // unregistered athlete
+	broken.matches[1]!.pool_id = '99'; // unknown pool
+	broken.competitions[0]!.meta.type = 'T'; // type mismatch (has athletes, not teams)
 	const problems = verifyLevel3Consistency(broken, [
 		{ piste: 'unknown-piste', competitionId: 'unknown-comp', leftId: 'ath-1', rightId: 'ghost' }
 	]);
 	assert.ok(problems.some((p) => p.includes('Duplicate match_id')));
 	assert.ok(problems.some((p) => p.includes('undeclared piste 99')));
+	assert.ok(problems.some((p) => p.includes('unknown referee ref-999')));
+	assert.ok(problems.some((p) => p.includes('neither left nor right')));
 	assert.ok(problems.some((p) => p.includes('ghost-fencer')));
+	assert.ok(problems.some((p) => p.includes('unknown pool 99')));
+	assert.ok(problems.some((p) => p.includes('must provide teams roster')));
 	assert.ok(problems.some((p) => p.includes('Level 2 piste unknown-piste')));
 	assert.ok(problems.some((p) => p.includes('unknown-comp')));
 });
 
-test('Level3Store reconstructs local and §20 cloud tournaments, handles clears, and resolves runningMatchesByPiste', () => {
+test('Level3Store enforces per-topic seq ordering with reboot reset, prunes cleared entries, and tie-breaks runningMatchesByPiste', () => {
 	const publisher = new Level3Publisher();
 	const store = new Level3Store();
 	const snap = sampleSnapshot();
@@ -543,9 +774,30 @@ test('Level3Store reconstructs local and §20 cloud tournaments, handles clears,
 	);
 	assert.equal(localView.competitions.get('s-m-e-i')?.phases.get('t2')?.tableau?.size, 2);
 
-	const running = store.runningMatchesByPiste('paris2026');
-	assert.equal(running.size, 1);
-	assert.equal(running.get('podium')?.match_id, 's-m-e-i-p1-p1-2');
+	// Duplicate and stale seq on same topic are rejected
+	const matchTopic = 'openpiste/paris2026/match/s-m-e-i-p1-p1-2';
+	const freshMatch = buildMatch('paris2026', { ...snap.matches[1]!, score_left: 4 }, 25, 2000);
+	assert.equal(store.ingest(freshMatch.topic, freshMatch.payload), true);
+	assert.equal(localView.matches.get('s-m-e-i-p1-p1-2')?.score_left, 4);
+
+	const staleMatch = buildMatch('paris2026', { ...snap.matches[1]!, score_left: 1 }, 20, 1500);
+	assert.equal(store.ingest(staleMatch.topic, staleMatch.payload), false);
+	assert.equal(localView.matches.get('s-m-e-i-p1-p1-2')?.score_left, 4);
+
+	// Publisher reboot reset (seq resets to 1 with newer ts) is accepted
+	const rebootMatch = buildMatch('paris2026', { ...snap.matches[1]!, score_left: 5 }, 1, 3000);
+	assert.equal(store.ingest(rebootMatch.topic, rebootMatch.payload), true);
+	assert.equal(localView.matches.get('s-m-e-i-p1-p1-2')?.score_left, 5);
+
+	// Deterministic runningMatchesByPiste tie-break when two matches are 'R' on podium
+	const newerPodium = buildMatch(
+		'paris2026',
+		{ ...snap.matches[2]!, status: 'R', score_left: 7 },
+		30,
+		4000
+	);
+	assert.equal(store.ingest(newerPodium.topic, newerPodium.payload), true);
+	assert.equal(store.runningMatchesByPiste('paris2026').get('podium')?.match_id, 's-m-e-i-t2-t2-1');
 
 	// Ingest cloud-bridged copy simultaneously under distinct key
 	const cloud: CloudBridgePrefix = {
@@ -561,7 +813,12 @@ test('Level3Store reconstructs local and §20 cloud tournaments, handles clears,
 	assert.ok(store.tournaments.get(cloudKey));
 	assert.equal(store.runningMatchesByPiste(cloudKey).get('podium')?.match_id, 's-m-e-i-p1-p1-2');
 
-	// Retained clear removes running match
-	assert.equal(store.ingest('openpiste/paris2026/match/s-m-e-i-p1-p1-2', ''), true);
-	assert.equal(store.runningMatchesByPiste('paris2026').size, 0);
+	// Retained clears return false on no-op and prune empty pools/phases/competitions/tournaments
+	assert.equal(store.ingest(matchTopic, ''), true);
+	assert.equal(store.ingest(matchTopic, ''), false); // second clear is a no-op
+
+	for (const clear of publisher.clearAll()) {
+		store.ingest(clear.topic, clear.payload);
+	}
+	assert.equal(store.tournaments.has('paris2026'), false);
 });
