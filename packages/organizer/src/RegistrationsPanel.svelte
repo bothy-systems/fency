@@ -344,6 +344,9 @@
 {/if}
 
 <style>
+	#registrations-heading + .button {
+		margin-block-start: var(--space-2);
+	}
 	.share-toggle {
 		margin-top: var(--space-2);
 	}

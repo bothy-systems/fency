@@ -191,7 +191,7 @@
 			<li
 				class:created={ctrl.createdIds.has(event.id)}
 				class:urgent={task?.attention}
-				class:watch={!!flag || !!task?.pendingReviews || task?.checkSeason}
+				class:needsReview={!!flag || !!task?.pendingReviews || task?.checkSeason}
 			>
 				<div class="event-info">
 					<span class="event-title-row">
@@ -325,9 +325,12 @@
 		text-align: start;
 		font-variant-numeric: tabular-nums;
 		text-decoration: none;
-		margin-inline-start: calc(var(--space-2) * 2 + 16px);
 		margin-top: var(--space-1);
 		font-weight: 400;
+	}
+	.event-info .slot {
+		padding-inline-start: calc(var(--space-2) * 2 + 16px);
+		max-width: 100%;
 	}
 	.actions .slot {
 		margin: 0;
@@ -342,7 +345,7 @@
 	.slot:hover {
 		text-decoration: underline;
 	}
-	li.watch {
+	li.needsReview {
 		box-shadow: inset 3px 0 var(--sun-ink);
 	}
 	.mode-tag {

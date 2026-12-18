@@ -125,7 +125,7 @@
 
 {#if round.kind === 'cut'}
 	<div class="cut-card">
-		<div class="cut-main">
+		<div class="cut-main aligned-fields">
 			<span class="badge cut-badge">{t('format_badge_cut')}</span>
 			<label>
 				{t('cut_the_top_741daf')}
@@ -219,7 +219,7 @@
 			{/if}
 		</header>
 
-		<div class="round-options">
+		<div class="round-options aligned-fields">
 			{#if team}
 				<label>
 					{t('team_relay_target_label')}
@@ -471,12 +471,10 @@
 	select {
 		width: auto;
 		max-width: 100%;
-		min-height: max(var(--target), 2.5rem);
 	}
 	input[type='number'] {
 		width: 4rem;
-		min-height: max(var(--target), 2.5rem);
-		padding: 0.2em 0.4em;
+		padding-inline: 0.4em;
 		text-align: center;
 	}
 </style>

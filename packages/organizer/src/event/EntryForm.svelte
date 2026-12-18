@@ -338,7 +338,7 @@
 					.map(([, label]) => label)
 					.join(', ')}
 			</p>{/if}
-		<div class="entry-fields" class:compact={!expanded && !changing}>
+		<div class="entry-fields aligned-fields" class:compact={!expanded && !changing}>
 			{#each FIELDS as [field, label, length] (field)}
 				{@const fieldDisabled = !ready || (fixed && protectedFields.some((key) => key === field))}
 				<div

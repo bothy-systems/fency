@@ -283,7 +283,7 @@
 
 	{#if finalOnly}
 		<form class="no-print" onsubmit={applyQuickFill}>
-			<div class="quick-inputs">
+			<div class="quick-inputs aligned-fields dense">
 				<label>
 					{pair[0].name}
 					<input type="number" min="0" max={maxScore} bind:value={quickA} required />
@@ -294,7 +294,7 @@
 				</label>
 				<div class="quick-actions">
 					<button
-						class="button"
+						class="button field-action"
 						disabled={quickA === undefined || quickB === undefined || quickA === quickB}
 						>{t('team_save_match_result')}</button
 					>
@@ -356,13 +356,18 @@
 			</Notice>
 		{/if}
 
-		<section class="setup-bar no-print">
+		<section class="setup-bar no-print aligned-fields dense">
 			<div class="side-draw">
 				<span>
 					<strong>{pair[meta.slots123].name}</strong>: {firstSlots} ·
 					<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: {secondSlots}
 				</span>
-				<button type="button" class="button quiet" disabled={hasLegs} onclick={swapSides}>
+				<button
+					type="button"
+					class="button quiet field-action"
+					disabled={hasLegs}
+					onclick={swapSides}
+				>
 					{t('team_swap_sides', { value1: firstSlots, value2: secondSlots })}
 				</button>
 			</div>
@@ -460,9 +465,6 @@
 	}
 	.quick-inputs input {
 		width: 5.5rem;
-		height: var(--target);
-		min-height: var(--target);
-		padding-block: 0;
 		text-align: center;
 	}
 	.quick-actions {
@@ -470,10 +472,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: var(--target);
-	}
-	.quick-actions .button {
-		height: var(--target);
 		min-height: var(--target);
 	}
 	.setup-bar {
@@ -497,17 +495,10 @@
 		min-width: 0;
 		max-width: 100%;
 	}
-	.side-draw .button {
-		height: var(--target);
-		min-height: var(--target);
-	}
 	.adv-pick select {
 		width: auto;
 		min-width: 0;
 		max-width: 100%;
-		height: var(--target);
-		min-height: var(--target);
-		padding-block: 0;
 	}
 	@media print {
 		:global(.sheet-notice) {

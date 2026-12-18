@@ -373,6 +373,7 @@
 		gap: 0.4rem;
 	}
 	.tools {
+		margin-block: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

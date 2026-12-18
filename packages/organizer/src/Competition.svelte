@@ -381,10 +381,14 @@
 	.error {
 		max-width: none;
 	}
+	/* The toolbar already supplies the gap before the active panel. */
+	.toolbar + :global(.work-section) {
+		margin-block-start: 0;
+	}
 	.meta-bar {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-1) var(--space-3);
 	}
 	.intro {

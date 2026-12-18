@@ -14,7 +14,7 @@
 	const THRESHOLDS = [64, 32, 16, 8, 4, 2] as const;
 </script>
 
-<div class="more-row">
+<div class="more-row aligned-fields">
 	<label>
 		{t('de_video_from_label')}
 		<select
@@ -121,7 +121,6 @@
 	input[type='number'] {
 		width: 100%;
 		min-width: 0;
-		min-height: max(var(--target), 2.5rem);
 	}
 	.inline-check {
 		grid-column: 1/-1;

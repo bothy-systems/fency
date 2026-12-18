@@ -89,7 +89,7 @@
 
 		<div class="field pistes-row">
 			<label for="de-pods-pistes-{table.id}">{t('de_pods_pistes_label')}</label>
-			<div class="inline">
+			<div class="inline aligned-fields">
 				<input
 					id="de-pods-pistes-{table.id}"
 					value={ctrl.pistesText}
@@ -99,7 +99,7 @@
 				{#if ctrl.options.length}
 					<button
 						type="button"
-						class="button quiet"
+						class="button quiet field-action"
 						disabled={!ctrl.parsedPistes.length}
 						onclick={ctrl.fillPodsFromPistes}
 					>

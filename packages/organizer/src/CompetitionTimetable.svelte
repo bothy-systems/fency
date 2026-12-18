@@ -103,7 +103,7 @@
 	{:else}
 		<ListViewport offset="calc(var(--pane-top, 0px) + var(--competition-bar-height, 0px))">
 			{#snippet controls()}
-				<div class="lookup">
+				<div class="lookup aligned-fields dense">
 					<input
 						type="search"
 						bind:this={search}
@@ -124,7 +124,11 @@
 							>
 						</div>
 					{/if}
-					<button type="button" class="button quiet print-timetable" onclick={printTimetable}>
+					<button
+						type="button"
+						class="button quiet field-action print-timetable"
+						onclick={printTimetable}
+					>
 						{count === rows.length
 							? t('timetable_print')
 							: t('timetable_print_all', { value1: rows.length })}
@@ -248,7 +252,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		flex-wrap: wrap;
-		padding-block: var(--space-1) var(--space-2);
+		padding-block-end: var(--space-2);
 		font-size: var(--text-sm);
 	}
 	.lookup input[type='search'] {
@@ -256,7 +260,6 @@
 		min-width: 0;
 		max-width: 28rem;
 		font-size: inherit;
-		min-height: 2.375rem;
 	}
 	.print-timetable {
 		margin-inline-start: auto;
