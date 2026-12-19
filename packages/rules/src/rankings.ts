@@ -18,7 +18,8 @@ export const rankingCountries = {
 	portugal: 'POR',
 	spain: 'ESP',
 	sweden: 'SWE',
-	turkiye: 'TUR'
+	turkiye: 'TUR',
+	ukraine: 'UKR'
 } as const;
 export type RankingCountry = keyof typeof rankingCountries;
 
