@@ -10,7 +10,14 @@ import {
 	type DrawnTableau,
 	type Where
 } from './competition.ts';
-import { isTeamEvent, isTeamFormat, type EventFormat, type EventParticipants } from './events.ts';
+import {
+	fullDate,
+	isTeamEvent,
+	isTeamFormat,
+	type EventFormat,
+	type EventParticipants
+} from './events.ts';
+import { distinctPistes } from './pistes.ts';
 import type { State } from './kept.ts';
 import type { DrawnBout, WhereWrite } from './pods.ts';
 import { at, sure } from './sure.ts';
@@ -100,7 +107,7 @@ export function schedulePools(
 	options: PoolScheduleOptions
 ): WhereWrite[] {
 	const startMin = parseClock(options.startTime);
-	const allPistes = [...new Set(pistes.map((p) => p.trim()).filter(Boolean))];
+	const allPistes = distinctPistes(pistes);
 	if (startMin === null || !allPistes.length || !drawn.pools.length) return [];
 
 	const waveMinutes = Math.max(15, Math.round(options.waveMinutes ?? 90));
@@ -290,7 +297,7 @@ export function scheduleTableau(
 	options: TableauScheduleOptions
 ): WhereWrite[] {
 	const startMin = parseClock(options.startTime);
-	const usable = pistes.map((p) => p.trim()).filter(Boolean);
+	const usable = distinctPistes(pistes);
 	if (startMin === null || !usable.length) return [];
 
 	const boutMinutes = Math.max(5, Math.round(options.boutMinutes ?? 20));
@@ -603,6 +610,7 @@ export type CallRoomEntry = {
 	piste: string;
 	boutTime: string;
 	callTime: string;
+	callDate?: string;
 	top: CallRoomSide;
 	bottom: CallRoomSide;
 	video: boolean;
@@ -629,7 +637,13 @@ export function callRoomQueue(
 			if (bout.bye || bout.winner || !bout.top || !bout.bottom) continue;
 			const boutTime = bout.where.time?.trim() ?? '';
 			const parsed = boutTime ? parseClock(boutTime) : null;
-			const callTime = parsed !== null ? formatClock(Math.max(0, parsed - callRoomMinutes)) : '';
+			const date = fullDate(bout.where.date?.trim() ?? '');
+			const report = parsed === null ? null : parsed - callRoomMinutes;
+			const callTime = report === null ? '' : formatClock(report);
+			const callDate =
+				date && report !== null
+					? new Date(Date.parse(date) + report * 60000).toISOString().slice(0, 10)
+					: undefined;
 			const reported = bout.where.reported ?? [false, false];
 			entries.push({
 				boutKey: bout.key,
@@ -639,6 +653,7 @@ export function callRoomQueue(
 				piste: bout.where.piste.trim(),
 				boutTime,
 				callTime,
+				callDate,
 				top: {
 					id: bout.top.fencer.id,
 					seed: bout.top.seed,
@@ -663,6 +678,7 @@ export function callRoomQueue(
 
 	return entries.toSorted(
 		(a, b) =>
+			(a.callDate ?? '9999-12-31').localeCompare(b.callDate ?? '9999-12-31') ||
 			timeKey(a.callTime) - timeKey(b.callTime) ||
 			b.roundSize - a.roundSize ||
 			a.piste.localeCompare(b.piste, undefined, { numeric: true }) ||

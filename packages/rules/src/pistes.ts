@@ -5,7 +5,17 @@ import { stages, tableauBouts } from './competition.ts';
 import type { State } from './kept.ts';
 
 export const MAX_PISTES = 100;
-const same = (piste: string) => piste.trim().toLowerCase();
+export const resourceLabel = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Keep the first spelling of each physical piste, in venue order. */
+export function distinctPistes(pistes: string[]) {
+	const kept = new Map<string, string>();
+	for (const name of pistes) {
+		const key = resourceLabel(name);
+		if (key && !kept.has(key)) kept.set(key, name.trim());
+	}
+	return [...kept.values()];
+}
 
 /**
  * Pistes as an organiser types them: names or numbers, one to a line or with commas between,
@@ -22,10 +32,7 @@ export function readPistes(text: string) {
 					String(from + index).padStart(run[1]?.length ?? 1, '0')
 				);
 	});
-	const kept = new Map<string, string>();
-	for (const piste of named)
-		if (piste && piste.length <= 40 && !kept.has(same(piste))) kept.set(same(piste), piste);
-	return [...kept.values()].slice(0, MAX_PISTES);
+	return distinctPistes(named.filter((piste) => piste.length <= 40)).slice(0, MAX_PISTES);
 }
 
 const number = (piste: string | undefined) =>
@@ -124,7 +131,7 @@ export function pistesGiven(state: State) {
 		placesIn(state)
 			.map(({ piste }) => piste.trim())
 			.filter(Boolean)
-			.map((piste) => [same(piste), piste])
+			.map((piste) => [resourceLabel(piste), piste])
 	);
 	return [...pistes.values()].toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
@@ -134,9 +141,9 @@ export function freePistes(state: State, pistes: string[]) {
 	const busy = new Set(
 		placesIn(state)
 			.filter(({ open, piste }) => open && piste.trim())
-			.map(({ piste }) => same(piste))
+			.map(({ piste }) => resourceLabel(piste))
 	);
-	return pistes.filter((piste) => !busy.has(same(piste)));
+	return distinctPistes(pistes).filter((piste) => !busy.has(resourceLabel(piste)));
 }
 
 /**

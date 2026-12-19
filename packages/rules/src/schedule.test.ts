@@ -5,6 +5,7 @@ import { fieXml } from './export.ts';
 import { Log } from './log.ts';
 import {
 	buildTimetable,
+	callRoomQueue,
 	defaultBoutMinutes,
 	defaultPoolWaveMinutes,
 	formatClock,
@@ -51,6 +52,8 @@ test('schedulePools assigns pistes and wave start times in advance without overl
 		date: '2026-12-06'
 	});
 	assert.equal(writes.length, 6);
+	const aliases = schedulePools(drawn, ['Hall A', ' hall  a '], { startTime: '09:00' });
+	assert.equal(new Set(aliases.map((w) => w.where.time)).size, 6);
 	const custom = schedulePools(drawn, ['1', '2'], { startTime: '09:00', waveMinutes: 80 });
 	for (const w of custom) desk.write(...put('where', event, w.place, w.where));
 	const bout = drawn.pools[0]?.bouts[0];
@@ -294,6 +297,49 @@ test('schedulePools respects flights count and buildTimetable aggregates pools a
 			'10:00 P3 Women Sabre Final',
 			'10:15 P1 Men Foil Pool 3',
 			'10:15 P2 Men Foil Pool 4'
+		]
+	);
+});
+
+test('call room subtracts the full lead and orders report days before clocks', () => {
+	const desk = new Log('desk');
+	const ids = ['a', 'b', 'c', 'd'];
+	for (const [i, id] of ids.entries()) {
+		desk.write(keys.fencer(event, id), { given: id, family: 'Test', nation: 'GBR', rank: i + 1 });
+		desk.write(keys.present(event, id), true);
+	}
+	desk.write(keys.rounds(event), [{ kind: 'de', hits: 15, third: false }]);
+	desk.write(keys.tableau(event), { id: 't1', pools: '', seeds: ids, third: false });
+	desk.write(
+		...put('where', event, 'de/t1/4/1', {
+			piste: '1',
+			referee: '',
+			date: '2027-01-01',
+			time: '00:10'
+		})
+	);
+	desk.write(
+		...put('where', event, 'de/t1/4/2', {
+			piste: '2',
+			referee: '',
+			date: '2027-01-01',
+			time: '08:00'
+		})
+	);
+	const table = tableau(desk.read(), event)!;
+	assert.deepEqual(
+		callRoomQueue(table, { callRoomMinutes: 20 }).map((c) => [c.callDate, c.callTime]),
+		[
+			['2026-12-31', '23:50'],
+			['2027-01-01', '07:40']
+		]
+	);
+	const slots = scheduleTableau(table, ['Hall A', 'hall  a'], { startTime: '09:00' });
+	assert.deepEqual(
+		slots.slice(0, 2).map((s) => [s.where.piste, s.where.time]),
+		[
+			['Hall A', '09:00'],
+			['Hall A', '09:20']
 		]
 	);
 });

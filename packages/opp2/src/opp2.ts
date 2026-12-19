@@ -103,6 +103,8 @@ export type Opp2PisteState = {
 	uw2f?: Opp2Uw2fPayload;
 	medical?: Opp2MedicalPayload;
 	apparatusFencers?: Opp2FencersPayload;
+	recoveryMatch?: Record<string, unknown>;
+	liveScore?: boolean;
 	/** Key of the active bout last sent to this piste (`boutKey(bout)`). */
 	shown: string | null;
 	/** An MQTT publish is not proof the apparatus loaded the assignment (§15). */
@@ -738,6 +740,17 @@ export function opp2ToLivePiste(pisteState: Opp2PisteState, bout?: Bout | null):
 	};
 }
 
+function matchesAssignment(json: Record<string, unknown>, active: Bout) {
+	return (
+		json.competition === (active.eventId ?? active.compe) &&
+		json.poule === active.poultab &&
+		json.phase === active.phase &&
+		json.match === matchNumberOf(active) &&
+		json.round === Number(active.round || 1) &&
+		json.phase_type === phaseTypeOf(active)
+	);
+}
+
 const MAX_SEEN_SEQ = 256;
 
 type SeenSeqWindow = {
@@ -797,6 +810,8 @@ export class Opp2Session {
 			piste.lastEndedSeq = null;
 			piste.confirmed = undefined;
 			piste.apparatusFencers = undefined;
+			piste.recoveryMatch = undefined;
+			piste.liveScore = false;
 			piste.score = undefined;
 			piste.uw2f = undefined;
 		}
@@ -888,10 +903,16 @@ export class Opp2Session {
 		const state = this.pistes.get(piste);
 		// A retained online message can be the first notice of a reboot (§27.4).
 		// Replaying the same announcement while online must not reopen a completed END.
-		if (retained && state?.online && prev?.connection?.seq === seq && prev.connection.ts === ts)
+		if (isReconnect && state?.online && prev?.connection?.seq === seq && prev.connection.ts === ts)
 			return false;
 		const reset = () => {
-			if (publisher === 'apparatus' && state) state.lastEndedSeq = null;
+			if (publisher === 'apparatus' && state) {
+				state.lastEndedSeq = null;
+				if (isReconnect) {
+					state.liveScore = false;
+					state.recoveryMatch = undefined;
+				}
+			}
 			this.seenSeq.set(key, {
 				connection: isReconnect ? { seq, ts } : prev?.connection,
 				set: new Set([seq]),
@@ -980,6 +1001,7 @@ export class Opp2Session {
 		pisteState.activeBout = bout;
 		// §15 allows the apparatus to omit an identity echo on a fresh assignment.
 		pisteState.apparatusFencers = undefined;
+		pisteState.recoveryMatch = undefined;
 		pisteState.confirmed = undefined;
 		const { slotId, slotBouts, swaps } = this.slotFor(pisteState, bouts, bout);
 		const swapped = swaps.has(boutKey(bout));
@@ -1039,6 +1061,8 @@ export class Opp2Session {
 		const parsedTopic = parseTopic(topic);
 		if (!parsedTopic) return empty;
 		if (parsedTopic.publisher === 'software') return empty;
+		// One-shot commands are never state to restore from a broker snapshot.
+		if (options?.retained && parsedTopic.type === 'control') return empty;
 
 		let json: unknown;
 		try {
@@ -1113,22 +1137,21 @@ export class Opp2Session {
 				case 'match': {
 					// §16: the machine echoes what it loaded. The same pair may meet again in DE.
 					const active = pisteState.activeBout;
-					if (
-						active &&
-						!options?.retained &&
-						json.competition === (active.eventId ?? active.compe) &&
-						json.poule === active.poultab &&
-						json.phase === active.phase &&
-						json.match === matchNumberOf(active) &&
-						json.round === Number(active.round || 1) &&
-						json.phase_type === phaseTypeOf(active)
-					)
+					if (active && !options?.retained && matchesAssignment(json, active))
 						pisteState.delivery = undefined;
+					if (!active && !pisteState.confirmed && pisteState.online) {
+						pisteState.recoveryMatch = json;
+						if (pisteState.apparatusFencers) {
+							mismatchWarning = this.reconcileFencers(pisteState, bouts, now, publish);
+							liveChanged = true;
+							urgent = true;
+						}
+					}
 					const weapon = asString(json.weapon).toUpperCase();
 					if (weapon === 'F' || weapon === 'E' || weapon === 'S') {
 						const changed = pisteState.apparatusWeapon !== weapon;
 						pisteState.apparatusWeapon = weapon;
-						liveChanged = changed;
+						liveChanged ||= changed;
 					}
 					break;
 				}
@@ -1163,6 +1186,9 @@ export class Opp2Session {
 					break;
 				}
 				case 'score': {
+					// A late snapshot must not displace a live score from this connection.
+					if (options?.retained && pisteState.liveScore) break;
+					if (!options?.retained) pisteState.liveScore = true;
 					const next: Opp2ScorePayload = {
 						right: parseScoreSide(json.right),
 						left: parseScoreSide(json.left),
@@ -1232,67 +1258,7 @@ export class Opp2Session {
 
 					// Identities cannot reopen an acknowledged bout. PREV is explicit.
 					if (pisteState.confirmed) break;
-					let active = this.assigned(pisteState, bouts) ?? null;
-					// After a software restart recover only an unfinished bout.
-					if (!active && leftObj?.id && rightObj?.id) {
-						const theirs = bouts.filter(
-							(b) =>
-								(matchesFencerId(leftObj.id, b.left, b.team?.leftReserve) &&
-									matchesFencerId(rightObj.id, b.right, b.team?.rightReserve)) ||
-								(matchesFencerId(leftObj.id, b.right, b.team?.rightReserve) &&
-									matchesFencerId(rightObj.id, b.left, b.team?.leftReserve))
-						);
-						active = theirs.find((b) => !isBoutDone(b)) ?? null;
-						if (active) {
-							pisteState.confirmed = undefined;
-							pisteState.shown = boutKey(active);
-							pisteState.activeBout = active;
-						}
-					}
-					// A finished bout is still a bout: PREV puts one back up to correct.
-					if (!active) {
-						pisteState.fencerMismatch = true;
-						mismatchWarning = `Piste ${pisteState.piste}: unexpected fencer assignment from apparatus`;
-						liveChanged = true;
-						urgent = true;
-						break;
-					}
-					const gotLeft = leftObj?.id ?? '';
-					const gotRight = rightObj?.id ?? '';
-					const matchesOriginal =
-						matchesFencerId(gotLeft, active.left, active.team?.leftReserve) &&
-						matchesFencerId(gotRight, active.right, active.team?.rightReserve);
-					const matchesSwapped =
-						matchesFencerId(gotLeft, active.right, active.team?.rightReserve) &&
-						matchesFencerId(gotRight, active.left, active.team?.leftReserve);
-
-					if (matchesOriginal && matchesSwapped) {
-						pisteState.fencerMismatch = true;
-						mismatchWarning = `Piste ${pisteState.piste}: ambiguous apparatus fencer IDs (${gotLeft}/${gotRight})`;
-					} else if (matchesOriginal || matchesSwapped) {
-						pisteState.fencerMismatch = false;
-						if (pisteState.swapped !== matchesSwapped) {
-							pisteState.swapped = matchesSwapped;
-							const { slotId, slotBouts, swaps } = this.slotFor(pisteState, bouts, active);
-							if (matchesSwapped) swaps.add(boutKey(active));
-							else swaps.delete(boutKey(active));
-							publish.push(
-								softwareFencers(pisteState.piste, active, this.nextSeq(), now, matchesSwapped),
-								softwareRecord(
-									pisteState.piste,
-									slotId,
-									slotBouts,
-									matchNumberOf(active),
-									this.nextSeq(),
-									now,
-									swaps
-								)
-							);
-						}
-					} else {
-						pisteState.fencerMismatch = true;
-						mismatchWarning = `Piste ${pisteState.piste}: apparatus fencers (${gotLeft}/${gotRight}) do not match assigned bout`;
-					}
+					mismatchWarning = this.reconcileFencers(pisteState, bouts, now, publish);
 					liveChanged = true;
 					urgent = true;
 					break;
@@ -1328,6 +1294,79 @@ export class Opp2Session {
 		};
 	}
 
+	private reconcileFencers(
+		pisteState: Opp2PisteState,
+		bouts: Bout[],
+		now: number,
+		publish: Opp2Publish[]
+	) {
+		const leftObj = pisteState.apparatusFencers?.left?.fencer;
+		const rightObj = pisteState.apparatusFencers?.right?.fencer;
+		let mismatchWarning: string | undefined;
+		let active = this.assigned(pisteState, bouts) ?? null;
+		// After a software restart recover only an unfinished bout.
+		if (!active && !pisteState.shown && leftObj?.id && rightObj?.id) {
+			const theirs = bouts.filter(
+				(b) =>
+					(matchesFencerId(leftObj.id, b.left, b.team?.leftReserve) &&
+						matchesFencerId(rightObj.id, b.right, b.team?.rightReserve)) ||
+					(matchesFencerId(leftObj.id, b.right, b.team?.rightReserve) &&
+						matchesFencerId(rightObj.id, b.left, b.team?.leftReserve))
+			);
+			const hint = pisteState.recoveryMatch;
+			const candidates = theirs.filter(
+				(b) => !isBoutDone(b) && (!hint || matchesAssignment(hint, b))
+			);
+			active = candidates.length === 1 ? (candidates[0] ?? null) : null;
+			if (active) {
+				pisteState.confirmed = undefined;
+				pisteState.shown = boutKey(active);
+				pisteState.activeBout = active;
+			}
+		}
+		// A finished bout is still a bout: PREV puts one back up to correct.
+		if (!active) {
+			pisteState.fencerMismatch = true;
+			return `Piste ${pisteState.piste}: unexpected fencer assignment from apparatus`;
+		}
+		const gotLeft = leftObj?.id ?? '';
+		const gotRight = rightObj?.id ?? '';
+		const matchesOriginal =
+			matchesFencerId(gotLeft, active.left, active.team?.leftReserve) &&
+			matchesFencerId(gotRight, active.right, active.team?.rightReserve);
+		const matchesSwapped =
+			matchesFencerId(gotLeft, active.right, active.team?.rightReserve) &&
+			matchesFencerId(gotRight, active.left, active.team?.leftReserve);
+
+		if (matchesOriginal && matchesSwapped) {
+			pisteState.fencerMismatch = true;
+			mismatchWarning = `Piste ${pisteState.piste}: ambiguous apparatus fencer IDs (${gotLeft}/${gotRight})`;
+		} else if (matchesOriginal || matchesSwapped) {
+			pisteState.fencerMismatch = false;
+			if (pisteState.swapped !== matchesSwapped) {
+				pisteState.swapped = matchesSwapped;
+				const { slotId, slotBouts, swaps } = this.slotFor(pisteState, bouts, active);
+				if (matchesSwapped) swaps.add(boutKey(active));
+				else swaps.delete(boutKey(active));
+				publish.push(
+					softwareFencers(pisteState.piste, active, this.nextSeq(), now, matchesSwapped),
+					softwareRecord(
+						pisteState.piste,
+						slotId,
+						slotBouts,
+						matchNumberOf(active),
+						this.nextSeq(),
+						now,
+						swaps
+					)
+				);
+			}
+		} else {
+			pisteState.fencerMismatch = true;
+			mismatchWarning = `Piste ${pisteState.piste}: apparatus fencers (${gotLeft}/${gotRight}) do not match assigned bout`;
+		}
+		return mismatchWarning;
+	}
 	/** Cached bouts are for display. Only the current draw on this piste may receive writes. */
 	private assigned(state: Opp2PisteState, bouts: Bout[]) {
 		const active = state.activeBout;
@@ -1339,6 +1378,8 @@ export class Opp2Session {
 				b.drawId === active.drawId &&
 				b.right.id === active.right.id &&
 				b.left.id === active.left.id &&
+				b.resultRevision !== null &&
+				b.resultRevision === active.resultRevision &&
 				isBoutDone(b) === isBoutDone(active)
 		);
 	}

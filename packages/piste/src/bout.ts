@@ -1,5 +1,6 @@
 // Protocol-agnostic piste bout schedule and FIE bout-ending validation, shared by
 // @fency/cyrano (EFP1/EFP1.1 over UDP) and @fency/opp2 (OpenPiste Level 2 over MQTT).
+import { resourceLabel } from '@fency/rules/pistes';
 import { checkScore } from '@fency/rules';
 import {
 	cards as cardsGiven,
@@ -13,6 +14,7 @@ import {
 import { isTeamEvent, type EventFormat, type EventParticipants } from '@fency/rules/events';
 import {
 	get,
+	keyOf,
 	type MatchMeta,
 	type RelayLegRecord,
 	type State,
@@ -65,8 +67,15 @@ export type TeamBoutInfo = {
 	recordReserve: (side: 'right' | 'left') => [string, unknown][];
 };
 
+function resultRevision(state: State, key: string) {
+	const versions = state.get(key);
+	return versions && versions.length > 1 ? null : versions?.[0]?.id;
+}
+
 /** A bout a piste's scoring machine can show: its fencers as the sheet names them, right then left. */
 export type Bout = {
+	/** Log revision displayed by the machine. A conflict requires a desk decision. */
+	resultRevision?: string | null;
 	/** Event short id (Cyrano 8-char prefix), full eventId (OPP2/OPP3 §19), phase, pool/table code, and match number. */
 	compe: string;
 	eventId?: string;
@@ -149,7 +158,7 @@ const SLOT_TO_STARTER: Record<1 | 2 | 3 | 4 | 5 | 6, StarterIndex> = {
 
 /** 8-char prefix used as the compact machine identifier for fencers and events. */
 export const shortId = (id: string) => id.slice(0, 8);
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const same = (a: string, b: string) => resourceLabel(a) === resourceLabel(b);
 
 /** Canonical key identifying one bout (or team relay leg) on a piste. */
 export const boutKey = (
@@ -394,6 +403,7 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 					: null;
 
 		out.push({
+			resultRevision: resultRevision(ctx.state, keyOf('leg', ctx.eventId, ctx.matchId, leg)),
 			compe: ctx.compe,
 			eventId: ctx.eventId,
 			drawId: ctx.drawId,
@@ -650,6 +660,10 @@ export function onPiste(
 								...refMeta,
 								right: bout.right,
 								left: bout.left,
+								resultRevision: resultRevision(
+									state,
+									keyOf('bout', event.id, drawn.draw, bout.right.id, bout.left.id)
+								),
 								hits: bout.result?.hits ?? null,
 								winner: bout.result?.winner ?? null,
 								poolPCards: bout.poolPCards,
@@ -745,6 +759,7 @@ export function onPiste(
 					...refMeta,
 					right: top.fencer,
 					left: bottom.fencer,
+					resultRevision: resultRevision(state, keyOf('de', event.id, table.id, bout.key)),
 					hits: bout.hits,
 					winner: bout.winner && (bout.winner === 'top' ? 'right' : 'left'),
 					cards: ledger.cards,

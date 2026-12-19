@@ -52,7 +52,7 @@
 				<tbody>
 					{#each entries as entry (entry.place)}
 						<tr class:ready={entry.ready}>
-							<td class="time">{entry.callTime || entry.boutTime || '-'}</td>
+							<td class="time">{entry.callDate ?? ''} {entry.callTime || entry.boutTime || '-'}</td>
 							<td>
 								<div class="round-cell">
 									<span>

@@ -7,7 +7,7 @@ import { Opp2Session, softwareMatch, softwareRecord, softwareScore } from './opp
 
 const fencer = (id: string) => ({ id, given: id, family: 'Test', name: id, nation: 'GBR' });
 
-function piste(leg?: 1 | 9) {
+function piste(leg?: 1 | 9, assign = true) {
 	const session = new Opp2Session({ makeSlotId: () => 'slot' });
 	const bout: Bout = {
 		compe: 'open',
@@ -58,7 +58,7 @@ function piste(leg?: 1 | 9) {
 		};
 	};
 	online();
-	send('control', 2, { command: 'NEXT' });
+	if (assign) send('control', 2, { command: 'NEXT' });
 	return { send, online, end, bout, session };
 }
 
@@ -214,4 +214,60 @@ test('FIE t.41.5 a final leg starting 40–38 cannot go to overtime at 39–39',
 	assert.deepEqual(end(4), { replies: ['NAK'], record: [] });
 	send('score', 5, { right: { score: 40 }, left: { score: 39 }, priority: 'N' });
 	assert.deepEqual(end(6).replies, ['ACK']);
+});
+
+test('replayed commands and older retained scores cannot commit or replace live results', () => {
+	const { send, end } = piste();
+	send('score', 4, { right: { score: 15 }, left: { score: 9 } });
+	send('score', 3, { right: { score: 8 }, left: { score: 9 } }, true);
+	const replay = send('control', 5, { command: 'END' }, true);
+	assert.deepEqual(replay.record, []);
+	assert.deepEqual(replay.publish, []);
+	assert.deepEqual(end(5).record, [['result', { hits: [15, 9], winner: 'right' }]]);
+});
+
+test('restart binds a repeated pair to its match in either message order', () => {
+	for (const order of [['fencers'], ['match', 'fencers'], ['fencers', 'match']]) {
+		const { session, bout } = piste(undefined, false);
+		const other = { ...bout, eventId: 'second', compe: 'second' };
+		const send = (type: string, seq: number, body: Record<string, unknown>) =>
+			session.onMessage(
+				'openpiste/1/apparatus/' + type,
+				JSON.stringify({ protocol: 'OPP2', version: '1.0', ...body, seq, ts: 1715540000000 + seq }),
+				[bout, other],
+				1715540000000 + seq
+			);
+		for (const [i, type] of order.entries())
+			send(
+				type,
+				2 + i,
+				type === 'match'
+					? JSON.parse(softwareMatch('1', other, 2, 0).payload)
+					: { right: { fencer: { id: 'Alice' } }, left: { fencer: { id: 'Bob' } } }
+			);
+		assert.equal(session.getPiste('1')?.activeBout, order.length === 1 ? null : other);
+		send('score', 4, { right: { score: 15 }, left: { score: 9 } });
+		assert.equal(send('control', 5, { command: 'END' }).record.length, order.length === 1 ? 0 : 1);
+	}
+});
+
+test('redelivering the online announcement does not reopen a confirmed NEXT', () => {
+	const { session, bout, send, online } = piste();
+	send('match', 3, JSON.parse(softwareMatch('1', bout, 3, 1715540000003).payload));
+	assert.equal(session.getPiste('1')?.delivery, undefined);
+	online();
+	const next = session.onMessage(
+		'openpiste/1/apparatus/control',
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			command: 'NEXT',
+			seq: 2,
+			ts: 1715540000002
+		}),
+		[bout, { ...bout, match: '2' }],
+		1715540000004
+	);
+	assert.deepEqual(next.publish, []);
+	assert.equal(session.getPiste('1')?.activeBout, bout);
 });

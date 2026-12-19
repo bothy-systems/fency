@@ -2,6 +2,7 @@
 import { fencers, type Where } from './competition.ts';
 import { fencerKey, fullDate, isTeamEvent } from './events.ts';
 import type { State } from './kept.ts';
+import { resourceLabel } from './pistes.ts';
 import { teamMembers } from './team.ts';
 import { parseClock, type TimetableEvent, type TimetableEntry } from './schedule.ts';
 
@@ -39,7 +40,7 @@ export type ResourceRequest = Slot & {
 	avoidAffiliations?: readonly string[];
 };
 
-export const resourceLabel = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+export { resourceLabel };
 
 /** Legacy assignments sometimes have only a referee label. Never merge two different IDs. */
 export function sameResource(a: Resource, b: Resource) {

@@ -893,6 +893,15 @@ test('OPP2 PREV puts a finished bout back up, and its corrected END is taken', (
 	assert.equal(command(corrected), 'ACK');
 	for (const [key, value] of corrected.record) desk.write(key, value);
 	assert.deepEqual(bouts()[0]!.hits, [15, 8]);
+
+	// Another desk corrects the score after the referee loads it for review.
+	hear('control', { command: 'PREV' });
+	for (const [key, value] of bouts()[0]!.record([7, 15], 'left')) desk.write(key, value);
+	score(15, 8);
+	const stale = hear('control', { command: 'END' });
+	assert.equal(command(stale), 'NAK');
+	assert.deepEqual(stale.record, []);
+	assert.deepEqual(bouts()[0]!.hits, [7, 15]);
 });
 
 test('OPP2 software restarted mid-bout takes the bout back up from the machine, and its END is taken', () => {
