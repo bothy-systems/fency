@@ -201,6 +201,41 @@ describe('organizer call() and read() routing', () => {
 		expect(cached.venues[0]?.name).toBe('Main Arena');
 	});
 
+	it('falls back to legacy pre-5B /competitions/* cache keys when reading /tournaments/* offline', async () => {
+		localStorage.setItem(
+			'fency-api:u1:/competitions/c1',
+			JSON.stringify({ competition: { id: 'c1', name: 'Pre-5B Cached Open' } })
+		);
+		localStorage.setItem(
+			'fency-api:u1:/competitions/c1/events/e1',
+			JSON.stringify({ event: { id: 'e1', weapon: 'foil' } })
+		);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				throw new Error('offline');
+			})
+		);
+
+		const { organizer } = createStubOrganizer({
+			account: { id: 'u1', email: 'a@example.com', name: 'Alice' },
+			token: 'cloud-tok'
+		});
+		organizer.base = 'https://fency.events';
+
+		const tournament = await read<{ competition: { id: string; name: string } }>(
+			organizer,
+			'/tournaments/c1'
+		);
+		expect(tournament.competition.name).toBe('Pre-5B Cached Open');
+
+		const competition = await read<{ event: { id: string; weapon: string } }>(
+			organizer,
+			'/tournaments/c1/competitions/e1'
+		);
+		expect(competition.event.weapon).toBe('foil');
+	});
+
 	it('handles valid, empty, error, null, and non-JSON responses in api.lookup.clubs', async () => {
 		const { organizer: noRequest } = createStubOrganizer();
 		expect(await noRequest.api.lookup.clubs('GBR')).toBeNull();

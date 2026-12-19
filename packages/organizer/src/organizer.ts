@@ -318,14 +318,31 @@ export async function read<T>(organizer: OrganizerClient, path: string): Promise
 				// Fall through to cached copy below.
 			}
 		}
-		const text =
-			(() => {
-				try {
-					return localStorage.getItem(kept);
-				} catch {
-					return null;
-				}
-			})() ?? (inApp() ? await vaultCacheRead(kept) : null);
+		const legacyPath =
+			path === '/tournaments'
+				? '/competitions'
+				: path.startsWith('/tournaments/')
+					? path
+							.replace(
+								/^\/tournaments\/([^/]+)\/competitions\/([^/]+)/,
+								'/competitions/$1/events/$2'
+							)
+							.replace(/^\/tournaments\//, '/competitions/')
+					: null;
+		const legacyKey = legacyPath ? `fency-api:${scope}:${legacyPath}` : null;
+		const cacheKeys = legacyKey ? [kept, legacyKey] : [kept];
+		let text: string | null = null;
+		for (const cacheKey of cacheKeys) {
+			try {
+				text = localStorage.getItem(cacheKey);
+			} catch {
+				text = null;
+			}
+			if (text !== null) break;
+		}
+		if (text === null && inApp()) {
+			text = (await vaultCacheRead(kept)) ?? (legacyKey ? await vaultCacheRead(legacyKey) : null);
+		}
 		if (text === null) throw failure;
 		const stored: T = JSON.parse(text);
 		return stored;

@@ -582,7 +582,7 @@ export function upsertLocalCompetition(
 		name:
 			typeof competition.name === 'string' && competition.name
 				? competition.name
-				: 'Restored competition',
+				: 'Restored tournament',
 		slug: typeof competition.slug === 'string' ? competition.slug : '',
 		starts,
 		ends,

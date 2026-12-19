@@ -620,13 +620,13 @@ where
         return;
     }
     let message = format!(
-        "{}\n\nYour competition data is backed up on disk. Close fency.events anyway?",
+        "{}\n\nYour tournament data is backed up on disk. Close fency.events anyway?",
         reasons.join(" ")
     );
     let app_for_dialog = app.clone();
     app.dialog()
         .message(message)
-        .title("Competition active")
+        .title("Tournament active")
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
             "Close anyway".to_string(),
