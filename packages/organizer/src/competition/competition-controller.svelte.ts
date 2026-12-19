@@ -37,7 +37,7 @@ import { freePistes, onFreePistes } from '@fency/rules/pistes';
 import { isRankingSource } from '@fency/rules/rankings';
 import { sparringBouts, sparringStandings, sparringWrite } from '@fency/rules/sparring';
 import type { Provided } from '../organizer.ts';
-import type { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+import type { CompetitionSessionStore } from '../stores/tournament-session.svelte.ts';
 import {
 	boutChoices,
 	branchWrites,
@@ -63,8 +63,8 @@ import {
 	missingFromFirstPool,
 	splitPoolSizes,
 	thrownValue
-} from './event-helpers.ts';
-import type { EventData } from './Event.svelte';
+} from './competition-helpers.ts';
+import type { EventData } from './Competition.svelte';
 import { giveReferees, type Place } from './give.ts';
 import { namedTab, upToTab } from './tab.ts';
 import { deTeamMatch, poolTeamMatch, type OpenTeamMatch } from './team-export.ts';

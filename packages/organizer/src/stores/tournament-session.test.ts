@@ -2,7 +2,7 @@ import { Log } from '@fency/rules/log';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompetitionSession, CoordinatorCallbacks } from '../coordinator.ts';
 import { createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
-import { CompetitionSessionStore } from './competition-session.svelte.ts';
+import { CompetitionSessionStore } from './tournament-session.svelte.ts';
 
 let capturedHandlers: CoordinatorCallbacks | null = null;
 const detachSpy = vi.fn();

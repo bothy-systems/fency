@@ -2,12 +2,12 @@
 	import { Disclosure } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	import type { CompetitionDetailData } from './data/api.ts';
-	import type { CompetitionSessionStore } from './stores/competition-session.svelte.ts';
+	import type { CompetitionSessionStore } from './stores/tournament-session.svelte.ts';
 	import { useDeskStatus } from './controllers/status-bar.svelte.ts';
 	import { formatBackupTime } from './controllers/backups.svelte.ts';
 	import { joinedPeers, recent, roleMessage } from './venue-activity.ts';
 	import { handoff, latestScore, scoreAuthor, contact, type Duty } from './staff-handoff.ts';
-	import TeamMatchSheet from './event/TeamMatchSheet.svelte';
+	import TeamMatchSheet from './competition/TeamMatchSheet.svelte';
 	let {
 		data,
 		session,

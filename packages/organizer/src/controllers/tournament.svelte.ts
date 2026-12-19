@@ -1,13 +1,13 @@
 // Reactive Svelte 5 controller for Competition.svelte (/tournaments/[id]).
 // Owns competition & venue Resources, the shared competition session,
 // hash-backed tab navigation, and typed form actions backed by OrganizerApi and DesktopGateway.
-import { rememberSetup } from '../event-setup.ts';
+import { rememberSetup } from '../competition-setup.ts';
 import { tick } from 'svelte';
-import { initialCompetitionTab, tabFromHash, type CompetitionTab } from '../competition-tab.ts';
+import { initialCompetitionTab, tabFromHash, type CompetitionTab } from '../tournament-tab.ts';
 import { formPayload, organizerScope, type CompetitionFormAnswer } from '../data/api.ts';
 import { Resource } from '../data/resource.svelte.ts';
 import type { Provided } from '../organizer.ts';
-import { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+import { CompetitionSessionStore } from '../stores/tournament-session.svelte.ts';
 
 const RESET_ACTIONS = new Set(['add', 'remove', 'invite', 'referee', 'import_referees', 'delete']);
 

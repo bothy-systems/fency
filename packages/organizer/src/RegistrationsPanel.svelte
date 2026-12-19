@@ -13,7 +13,7 @@
 	import { access } from './entry-offer.ts';
 	import { Resource } from './data/resource.svelte.ts';
 	import { organizerScope } from './data/api.ts';
-	import ShareCompetition from './ShareCompetition.svelte';
+	import ShareCompetition from './ShareTournament.svelte';
 	import UnconfirmedEntriesList from './UnconfirmedEntriesList.svelte';
 	import WaitlistTable from './WaitlistTable.svelte';
 

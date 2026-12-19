@@ -3,7 +3,7 @@
 	// competition deletion behind a confirmation checkbox.
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
-	import CompetitionBackups from './CompetitionBackups.svelte';
+	import CompetitionBackups from './TournamentBackups.svelte';
 	import Details from './Details.svelte';
 	import type { Competition, CompetitionPerson, Venue } from './organizer.ts';
 

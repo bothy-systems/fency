@@ -67,8 +67,8 @@ it('prefers a current conflict to yesterday’s unfinished slots', () => {
 	expect(project([...past, current, slot('10:35', 'sabre')]).events.get('foil')?.row).toBe(current);
 });
 
-import { competitionReadiness } from './competition-readiness.ts';
-import type { Readiness } from './event/readiness.ts';
+import { competitionReadiness } from './tournament-readiness.ts';
+import type { Readiness } from './competition/readiness.ts';
 
 it('orders simultaneous exceptions once per event and keeps scheduled holds out of ready draws', () => {
 	const events = ['review', 'late', 'conflict', 'ready', 'classification', 'results'].map((id) => ({

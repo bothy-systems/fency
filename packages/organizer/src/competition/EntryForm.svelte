@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { flushSync, untrack } from 'svelte';
 	import { entryColumns } from './entry-fields.ts';
-	import { localDay } from '../competition-start.ts';
+	import { localDay } from '../tournament-start.ts';
 	import {
 		BirthDate,
 		ConfirmChange,

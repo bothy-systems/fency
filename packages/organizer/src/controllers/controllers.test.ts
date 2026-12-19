@@ -13,8 +13,8 @@ import {
 } from '../testing/harness.svelte.ts';
 import { createAppSettingsController } from './app-settings.svelte.ts';
 import { createBackupsController, formatBackupBytes, formatBackupTime } from './backups.svelte.ts';
-import { createCompetitionController } from './competition.svelte.ts';
-import { createCompetitionsController } from './competitions.svelte.ts';
+import { createCompetitionController } from './tournament.svelte.ts';
+import { createCompetitionsController } from './tournaments.svelte.ts';
 import { createLocalServerController, type LocalServerInput } from './local-server.svelte.ts';
 import { createMachinesController } from './machines.svelte.ts';
 import { createShellController } from './shell.svelte.ts';

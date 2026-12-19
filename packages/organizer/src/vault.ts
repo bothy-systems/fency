@@ -99,7 +99,7 @@ export function onVaultCompetitionDeleted(listener: (competitionId: string) => v
 export async function vaultDeleteCompetition(competitionId: string): Promise<void> {
 	const app = tauri();
 	if (app) {
-		await app.core.invoke('vault_delete_competition', { competitionId });
+		await app.core.invoke('vault_delete_tournament', { tournamentId: competitionId });
 	}
 	for (const listener of deleteListeners) listener(competitionId);
 }

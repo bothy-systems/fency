@@ -60,7 +60,8 @@ use crate::single_instance::{AcquireResult, SingleInstanceGuard};
 use crate::vault::{
     VaultManager, vault_cache_clear_prefix, vault_cache_read, vault_cache_write,
     vault_clear_dead_letter_meta_ops, vault_clear_mirror_dir, vault_config_get,
-    vault_dead_letter_meta_op, vault_delete_competition, vault_export_backup_file,
+    vault_dead_letter_meta_op, vault_delete_competition, vault_delete_tournament,
+    vault_export_backup_file,
     vault_export_diagnostics, vault_import_archive, vault_list_dead_letter_meta_ops,
     vault_list_snapshots, vault_log_all, vault_log_append, vault_log_rename,
     vault_pick_import_file, vault_pick_mirror_dir, vault_read_snapshot,
@@ -704,6 +705,7 @@ fn main() {
             vault_log_all,
             vault_log_append,
             vault_log_rename,
+            vault_delete_tournament,
             vault_delete_competition,
             vault_cache_read,
             vault_cache_write,

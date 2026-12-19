@@ -16,7 +16,7 @@
 		type CompetitionMode,
 		type CompetitionParticipants
 	} from '@fency/rules/events';
-	import { eventOptions, readSetup } from './event-setup.ts';
+	import { eventOptions, readSetup } from './competition-setup.ts';
 	import type { EventSummary } from './data/api.ts';
 	import { orderedCategories } from '@fency/rules/regions';
 

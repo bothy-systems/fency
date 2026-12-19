@@ -5,14 +5,14 @@
 	const live = useEventProgress();
 	import type { CompetitionProgress } from './organizer.ts';
 
-	import { taskHash } from './event/readiness.ts';
-	import { eventTasks } from './event/event-list.ts';
+	import { taskHash } from './competition/readiness.ts';
+	import { eventTasks } from './competition/competition-list.ts';
 	import QuickActions from './QuickActions.svelte';
 	// Active Competition Focus sidebar for both the desktop app and fency.events organizer pages.
 	// A top competition switcher keeps the main navigation completely flat: overview, active events,
 	// venue + live scoring machines, optional payouts, and a compact utility footer.
 	import { Icon, WeaponIcon } from '@fency/design/ui';
-	import CompetitionSwitcher from './CompetitionSwitcher.svelte';
+	import CompetitionSwitcher from './TournamentSwitcher.svelte';
 	import SidebarFooter from './SidebarFooter.svelte';
 	import { useI18n } from './i18n/index.ts';
 	import type { ShellController } from './controllers/shell.svelte.ts';

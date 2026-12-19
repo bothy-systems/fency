@@ -4,9 +4,9 @@ import { Log } from '@fency/rules/log';
 import { expect, it, vi } from 'vitest';
 import { createDesktopGateway } from '../data/desktop.ts';
 import { createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
-import { eventRevision, finalBackup } from '../event/closeout.ts';
+import { eventRevision, finalBackup } from '../competition/closeout.ts';
 import { createBackupsController, snapshotAge } from './backups.svelte.ts';
-import { tabFromHash } from '../competition-tab.ts';
+import { tabFromHash } from '../tournament-tab.ts';
 
 const createdAt = '2026-05-01T13:00:00Z';
 const snap = {

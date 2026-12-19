@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import Event from '@fency/organizer/event/Event.svelte';
+	import Event from '@fency/organizer/competition/Competition.svelte';
 </script>
 
 {#key page.params.competition}

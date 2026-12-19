@@ -1,12 +1,12 @@
 <script lang="ts">
-	import type { EventController } from './event-controller.svelte.ts';
-	import type { EventData } from './Event.svelte';
-	import type { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+	import type { EventController } from './competition-controller.svelte.ts';
+	import type { EventData } from './Competition.svelte';
+	import type { CompetitionSessionStore } from '../stores/tournament-session.svelte.ts';
 	import { useI18n } from '../i18n/index.ts';
 	import { useOrganizer } from '../organizer.ts';
-	import EventCloseout from './EventCloseout.svelte';
+	import EventCloseout from './CompetitionCloseout.svelte';
 	import ClassificationReview from './ClassificationReview.svelte';
-	import EventResults from './EventResults.svelte';
+	import EventResults from './CompetitionResults.svelte';
 	import { eventRevision } from './closeout.ts';
 	const { t } = useI18n();
 	const organizer = useOrganizer();

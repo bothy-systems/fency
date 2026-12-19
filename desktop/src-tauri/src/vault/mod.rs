@@ -709,15 +709,24 @@ pub fn vault_log_rename(
 }
 
 #[tauri::command]
+pub fn vault_delete_tournament(
+    vault: State<'_, Arc<VaultManager>>,
+    local_server: State<'_, LocalServerManager>,
+    tournament_id: String,
+) -> Result<(), String> {
+    if local_server.is_hosting(&tournament_id) {
+        return Err("Stop the local server before deleting this tournament".into());
+    }
+    vault.delete_competition(&tournament_id)
+}
+
+#[tauri::command]
 pub fn vault_delete_competition(
     vault: State<'_, Arc<VaultManager>>,
     local_server: State<'_, LocalServerManager>,
     competition_id: String,
 ) -> Result<(), String> {
-    if local_server.is_hosting(&competition_id) {
-        return Err("Stop the local server before deleting this tournament".into());
-    }
-    vault.delete_competition(&competition_id)
+    vault_delete_tournament(vault, local_server, competition_id)
 }
 
 #[tauri::command]

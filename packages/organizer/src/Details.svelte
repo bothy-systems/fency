@@ -28,7 +28,7 @@
 		past?: boolean;
 	} = $props();
 
-	import { localDay, saturday, duration, setupDay, setupPeriod } from './competition-start.ts';
+	import { localDay, saturday, duration, setupDay, setupPeriod } from './tournament-start.ts';
 	let editedName = $state<string>();
 	let editedDate = $state<string>();
 	let editedDays = $state<number | null>();

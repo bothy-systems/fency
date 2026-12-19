@@ -2,7 +2,7 @@
 	import { CopyButton } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { useOrganizer, type Competition } from '../organizer.ts';
-	import type { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+	import type { CompetitionSessionStore } from '../stores/tournament-session.svelte.ts';
 	import { finalBackup } from './closeout.ts';
 	const { t, locale, path } = useI18n();
 	const organizer = useOrganizer();

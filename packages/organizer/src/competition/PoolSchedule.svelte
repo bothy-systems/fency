@@ -9,7 +9,7 @@
 	import { drawPoolReferees, parseWeapons } from '@fency/rules/referee-draw';
 	import { defaultPoolWaveMinutes, schedulePools } from '@fency/rules/schedule';
 	import { save } from '../save.ts';
-	import type { EventData } from './Event.svelte';
+	import type { EventData } from './Competition.svelte';
 	import type { EventRef } from './DeSchedule.svelte';
 
 	let {

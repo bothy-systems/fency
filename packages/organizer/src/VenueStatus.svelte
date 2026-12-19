@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Badge, StatusRow } from '@fency/design/ui';
-	import type { CompetitionSessionStore } from './stores/competition-session.svelte.ts';
+	import type { CompetitionSessionStore } from './stores/tournament-session.svelte.ts';
 	import { useOrganizer, type Competition } from './organizer.ts';
 	import { useDeskStatus } from './controllers/status-bar.svelte.ts';
 	import { formatBackupTime, openAppSettings } from './controllers/backups.svelte.ts';

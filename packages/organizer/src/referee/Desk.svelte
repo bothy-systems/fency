@@ -7,7 +7,7 @@
 	import { PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { fencers, put, stages } from '@fency/rules/competition';
-	import PaymentBadge, { type PaymentBadgeStatus } from '../event/PaymentBadge.svelte';
+	import PaymentBadge, { type PaymentBadgeStatus } from '../competition/PaymentBadge.svelte';
 	const { title, t } = useI18n();
 
 	type Event = Parameters<typeof title>[0] & { id: string; uploaded?: unknown };

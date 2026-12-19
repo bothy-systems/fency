@@ -10,7 +10,7 @@
 	import { localInputToIso } from '@fency/rules/local-datetime';
 	import { createEntrySettingsController } from './controllers/entry-settings.svelte.ts';
 	import { useOrganizer } from './organizer.ts';
-	import EntryEventEditor from './EntryEventEditor.svelte';
+	import EntryEventEditor from './EntryCompetitionEditor.svelte';
 	import { access, entryMode, type EntryMode } from './entry-offer.ts';
 	let modes = $state<Record<string, EntryMode>>({});
 	let now = $state(new Date());
@@ -19,7 +19,7 @@
 		return () => clearInterval(timer);
 	});
 	import RefundPolicyEditor from './RefundPolicyEditor.svelte';
-	import ShareCompetition from './ShareCompetition.svelte';
+	import ShareCompetition from './ShareTournament.svelte';
 
 	let {
 		id,

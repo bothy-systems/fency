@@ -1,9 +1,9 @@
 <script lang="ts">
 	// The organiser's competitions, and those they referee at: /tournaments.
-	import { lastVisit, localDay, isToday } from './competition-start.ts';
+	import { lastVisit, localDay, isToday } from './tournament-start.ts';
 	import { readRememberedCompetition } from './machines.ts';
 	import { EmptyState } from '@fency/design/ui';
-	import { createCompetitionsController } from './controllers/competitions.svelte.ts';
+	import { createCompetitionsController } from './controllers/tournaments.svelte.ts';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, dates, title, t, locale } = useI18n();
 	import { useOrganizer } from './organizer.ts';

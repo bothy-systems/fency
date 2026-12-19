@@ -1,4 +1,4 @@
-import type { Readiness } from './event/readiness.ts';
+import type { Readiness } from './competition/readiness.ts';
 import type { State } from '@fency/rules/kept';
 import { createContext, flushSync } from 'svelte';
 

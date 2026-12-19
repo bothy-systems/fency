@@ -107,7 +107,7 @@
 		start: string | undefined;
 		waveMinutes: (size: number) => number;
 		onpistes?: (count: 1 | 2) => unknown;
-		resolveTie: import('./event-controller.svelte.ts').EventController['resolveTie'];
+		resolveTie: import('./competition-controller.svelte.ts').EventController['resolveTie'];
 		score: (
 			draws: string,
 			bout: { key: string; right: { id: string }; left: { id: string } },

@@ -10,7 +10,7 @@
 	const { label: say, title, t } = useI18n();
 	import { get, keys, printed, put } from '@fency/rules/competition';
 	import { isTeamCompetition } from '@fency/rules/events';
-	import { localDay } from '../event/event-helpers.ts';
+	import { localDay } from '../competition/competition-helpers.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
 	import Bout from './Bout.svelte';
 	import Desk from './Desk.svelte';

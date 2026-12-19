@@ -1,6 +1,6 @@
 import type { CompetitionEventSummary } from './data/api.ts';
-import { phase } from './event/event-list.ts';
-import type { Readiness } from './event/readiness.ts';
+import { phase } from './competition/competition-list.ts';
+import type { Readiness } from './competition/readiness.ts';
 import type { LiveSchedule } from './live-schedule.ts';
 
 type Signals = { task?: Readiness; delay?: number };

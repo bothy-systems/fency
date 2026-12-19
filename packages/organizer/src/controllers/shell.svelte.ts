@@ -1,4 +1,4 @@
-import { rememberVisit } from '../competition-start.ts';
+import { rememberVisit } from '../tournament-start.ts';
 // Reactive Svelte 5 controller for Shell.svelte (app & site sidebar + desktop chrome bridge).
 // Shares organizer.cache Resources with inner pages (deduplicating concurrent GETs via QueryCache)
 // and isolates local-account claiming, window title sync, and Tauri chrome actions from Shell.svelte.

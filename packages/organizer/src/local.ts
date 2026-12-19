@@ -3,7 +3,7 @@
 // here), so every page works the same. What happens in them is the log, kept here as it always
 // is (./laptop.ts), under this device's name rather than an account's. Signing in takes them to
 // fency.events (claimLocal) to sync across devices and publish.
-import { localDay } from './competition-start.ts';
+import { localDay } from './tournament-start.ts';
 import { DEFAULT_TEN_TOUCH_ROUNDS, formatWrite } from '@fency/rules/competition';
 import { readDetails } from '@fency/rules/details';
 import { randomId } from '@fency/rules/id';

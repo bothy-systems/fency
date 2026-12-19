@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { searchText } from './event/roster.ts';
+	import { searchText } from './competition/roster.ts';
 	import { tick } from 'svelte';
 	import { canOpenShellDialog } from './navigation.ts';
 	import { useI18n } from './i18n/index.ts';

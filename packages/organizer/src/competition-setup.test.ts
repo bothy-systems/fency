@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { eventOptions, type Setup } from './event-setup.ts';
+import { eventOptions, type Setup } from './competition-setup.ts';
 const setup: Setup = {
 	category: 'Senior',
 	participants: 'individual',

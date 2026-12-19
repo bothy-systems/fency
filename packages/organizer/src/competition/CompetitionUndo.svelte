@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { EventController } from './event-controller.svelte.ts';
+	import type { EventController } from './competition-controller.svelte.ts';
 	import { UndoAction } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();

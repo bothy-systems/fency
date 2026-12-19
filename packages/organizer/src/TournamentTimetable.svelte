@@ -5,7 +5,7 @@
 	import { ListViewport, PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 
-	import { poolTab, deTab } from './event/bouts.ts';
+	import { poolTab, deTab } from './competition/bouts.ts';
 	const { dates, t, path } = useI18n();
 	import type { TimetableEntry } from '@fency/rules/schedule';
 	import { stageKey } from '@fency/rules/forecast';

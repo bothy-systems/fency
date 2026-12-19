@@ -1,5 +1,5 @@
 import type { TimetableEntry } from '@fency/rules/schedule';
-import { searchText } from './event/roster.ts';
+import { searchText } from './competition/roster.ts';
 
 /** Build once per schedule change. A name must resolve to one person, even in a large pool. */
 export function timetableIndex(rows: TimetableEntry[]) {

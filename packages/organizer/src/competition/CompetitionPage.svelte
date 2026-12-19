@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ConfirmChange, PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
-	import EventOutcome from './EventOutcome.svelte';
+	import EventOutcome from './CompetitionOutcome.svelte';
 
 	import { keys, type DrawnPools } from '@fency/rules/competition';
 	import { freePistes } from '@fency/rules/pistes';
@@ -9,20 +9,20 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { path: pagePath, title, dates, t } = useI18n();
 	import { useOrganizer } from '../organizer.ts';
-	import { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+	import { CompetitionSessionStore } from '../stores/tournament-session.svelte.ts';
 	import Decisions from './Decisions.svelte';
 	import Cards from './Cards.svelte';
 	import Derive from './Derive.svelte';
 	import Elimination from './Elimination.svelte';
 	import Entries from './Entries.svelte';
 	import { useEventProgress } from '../navigation.ts';
-	import EventUndo from './EventUndo.svelte';
+	import EventUndo from './CompetitionUndo.svelte';
 	import { poolDrafts, providePoolDrafts } from './pool-drafts.ts';
 	import { focusUndoneScore, keepScoreVisible } from './score-navigation.ts';
 	import { focusTask, readiness, redrawMessage, resumesWork } from './readiness.ts';
-	import EventActions from './EventActions.svelte';
+	import EventActions from './CompetitionActions.svelte';
 	import EntryReview from './EntryReview.svelte';
-	import EventBar from './EventBar.svelte';
+	import EventBar from './CompetitionBar.svelte';
 
 	import Format from './Format.svelte';
 	import Pools from './Pools.svelte';
@@ -34,9 +34,13 @@
 	import TeamEntries from './TeamEntries.svelte';
 	import TeamMatchSheet from './TeamMatchSheet.svelte';
 	import { stageTab } from './bouts.ts';
-	import { createEventController } from './event-controller.svelte.ts';
-	import { buildPrintMeta, handleEventKeydown, listenScopedEventPrint } from './event-helpers.ts';
-	import type { EventData } from './Event.svelte';
+	import { createEventController } from './competition-controller.svelte.ts';
+	import {
+		buildPrintMeta,
+		handleEventKeydown,
+		listenScopedEventPrint
+	} from './competition-helpers.ts';
+	import type { EventData } from './Competition.svelte';
 	import type { Place } from './give.ts';
 	import { keepTab, revealSlot } from './tab.ts';
 

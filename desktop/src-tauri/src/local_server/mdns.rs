@@ -11,12 +11,16 @@ pub struct MdnsHandle {
 
 impl MdnsHandle {
     /// Best-effort registration of `_http._tcp.local.` at `fency.local:<port>`.
-    pub fn advertise(port: u16, competition_name: &str) -> Option<Self> {
+    pub fn advertise(port: u16, tournament_name: &str) -> Option<Self> {
         let daemon = ServiceDaemon::new().ok()?;
         let _ = daemon.disable_interface(IfKind::IPv6);
         let hostname = "fency.local.";
         let instance = "fency";
-        let props = [("app", "fency.events"), ("competition", competition_name)];
+        let props = [
+            ("app", "fency.events"),
+            ("tournament", tournament_name),
+            ("competition", tournament_name),
+        ];
         let info = ServiceInfo::new(
             "_http._tcp.local.",
             instance,

@@ -6,7 +6,7 @@ import {
 	saturday,
 	setupDay,
 	setupPeriod
-} from './competition-start.ts';
+} from './tournament-start.ts';
 
 it('keeps Saturday as the default but gives Next Saturday a distinct date across years', () => {
 	const date = new Date(2022, 11, 31, 23, 59);

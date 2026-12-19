@@ -5,8 +5,8 @@
 	import { useI18n } from './i18n/index.ts';
 	import { useOrganizer, type Competition } from './organizer.ts';
 	import { discovery, namePreview } from './publishing.ts';
-	import ShareCompetition from './ShareCompetition.svelte';
-	import type { CompetitionSessionStore } from './stores/competition-session.svelte.ts';
+	import ShareCompetition from './ShareTournament.svelte';
+	import type { CompetitionSessionStore } from './stores/tournament-session.svelte.ts';
 
 	const { path: pagePath, t, title } = useI18n();
 	const organizer = useOrganizer();

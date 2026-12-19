@@ -2,7 +2,7 @@
 // apps/fency/desktop, the app): where fency.events' API is and how to reach it as whoever is
 // signed in, who that is, and how to go to another page. Each page reads it with useOrganizer.
 import { provideBook, refereeBook } from './referee-book.svelte.ts';
-import { manageDeskDrafts } from './event/desk-drafts.svelte.ts';
+import { manageDeskDrafts } from './competition/desk-drafts.svelte.ts';
 import { getContext, setContext } from 'svelte';
 import {
 	createOrganizerApi,

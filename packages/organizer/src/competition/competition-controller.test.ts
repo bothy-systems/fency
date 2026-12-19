@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompetitionSession, CoordinatorCallbacks } from '../coordinator.ts';
 import type { EventData } from '../data/api.ts';
 import { createDesktopGateway } from '../data/desktop.ts';
-import { CompetitionSessionStore } from '../stores/competition-session.svelte.ts';
+import { CompetitionSessionStore } from '../stores/tournament-session.svelte.ts';
 import { createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
-import { createEventController } from './event-controller.svelte.ts';
+import { createEventController } from './competition-controller.svelte.ts';
 
 let captured: CoordinatorCallbacks | null = null;
 
@@ -326,7 +326,7 @@ describe('createEventController', () => {
 	});
 });
 
-import { eventTasks } from './event-list.ts';
+import { eventTasks } from './competition-list.ts';
 import { readiness } from './readiness.ts';
 import {
 	reviewSchedule,

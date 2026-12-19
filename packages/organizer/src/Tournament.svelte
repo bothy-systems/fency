@@ -2,7 +2,7 @@
 	// A competition, for its organisers: /tournaments/[id]. Split into real, hash-backed tabs
 	// (Events, Online entries, Registrations, Staff, Venue, Settings) so each concern stays focused
 	// and balanced.
-	import { eventTasks, phase } from './event/event-list.ts';
+	import { eventTasks, phase } from './competition/competition-list.ts';
 	import { revealTab, useEventProgress } from './navigation.ts';
 
 	import VenueStatus from './VenueStatus.svelte';
@@ -10,17 +10,17 @@
 	import { timetableReservations } from '@fency/rules/resources';
 	import { liveSchedule } from './live-schedule.ts';
 	import { buildTimetable, type TimetableEntry } from '@fency/rules/schedule';
-	import AddEvent from './AddEvent.svelte';
-	import { keepCompetitionTab, revealAddEvent } from './competition-tab.ts';
-	import CompetitionSettings from './CompetitionSettings.svelte';
+	import AddEvent from './AddCompetition.svelte';
+	import { keepCompetitionTab, revealAddEvent } from './tournament-tab.ts';
+	import CompetitionSettings from './TournamentSettings.svelte';
 	import StaffHandoff from './StaffHandoff.svelte';
 	import { fencers as eventFencers } from '@fency/rules/competition';
-	import RefereeRoster from './event/RefereeRoster.svelte';
-	import CompetitionStaff from './CompetitionStaff.svelte';
-	import CompetitionTimetable from './CompetitionTimetable.svelte';
-	import CompetitionVenue from './CompetitionVenue.svelte';
-	import CompetitionVisibility from './CompetitionVisibility.svelte';
-	import { createCompetitionController } from './controllers/competition.svelte.ts';
+	import RefereeRoster from './competition/RefereeRoster.svelte';
+	import CompetitionStaff from './TournamentStaff.svelte';
+	import CompetitionTimetable from './TournamentTimetable.svelte';
+	import CompetitionVenue from './TournamentVenue.svelte';
+	import CompetitionVisibility from './TournamentVisibility.svelte';
+	import { createCompetitionController } from './controllers/tournament.svelte.ts';
 	import EntrySettings from './EntrySettings.svelte';
 	import EntrySettingsPreview from './EntrySettingsPreview.svelte';
 	import { useI18n } from './i18n/index.ts';
@@ -29,7 +29,7 @@
 	import { useOrganizer } from './organizer.ts';
 	import RegistrationsPanel from './RegistrationsPanel.svelte';
 	import ScanCheckIn from './ScanCheckIn.svelte';
-	import CompetitionEvents from './CompetitionEvents.svelte';
+	import CompetitionEvents from './TournamentCompetitions.svelte';
 	import Unreachable from './Unreachable.svelte';
 
 	let { id }: { id: string } = $props();
@@ -40,7 +40,7 @@
 	const tasks = $derived(
 		ctrl.ready && ctrl.data
 			? project(ctrl.log, ctrl.data.events, undefined, ctrl.data.competition)
-			: new Map<string, import('./event/readiness.ts').Readiness>()
+			: new Map<string, import('./competition/readiness.ts').Readiness>()
 	);
 	$effect(() => {
 		if (!ctrl.ready) return;

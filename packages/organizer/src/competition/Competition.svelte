@@ -12,7 +12,7 @@
 	import { useEventProgress } from '../navigation.ts';
 	import { useOrganizer } from '../organizer.ts';
 	import Unreachable from '../Unreachable.svelte';
-	import EventPage from './EventPage.svelte';
+	import EventPage from './CompetitionPage.svelte';
 
 	let { competition, event }: { competition: string; event: string } = $props();
 	const organizer = useOrganizer();

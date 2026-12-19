@@ -16,7 +16,7 @@
 	import type { State } from '@fency/rules/kept';
 	import { usfaResultsFilename } from '@fency/rules/usfa';
 	import { saveWithReceipt } from '../save.ts';
-	import type { EventData } from './Event.svelte';
+	import type { EventData } from './Competition.svelte';
 
 	import Results from './Results.svelte';
 	import {

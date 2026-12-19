@@ -10,7 +10,7 @@
 	import { teamMembers } from '@fency/rules/team';
 	import type { State } from '@fency/rules/kept';
 	import type { BoutChoice } from './bouts.ts';
-	import { localDay } from './event-helpers.ts';
+	import { localDay } from './competition-helpers.ts';
 	type Rows = ReturnType<typeof incidents>;
 	let {
 		log,

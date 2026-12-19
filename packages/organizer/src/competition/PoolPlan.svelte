@@ -2,7 +2,7 @@
 	import { Badge, ChoiceTable } from '@fency/design/ui';
 	import { formatClock, parseClock } from '@fency/rules/schedule';
 	import { useI18n } from '../i18n/index.ts';
-	import { splitPoolSizes } from './event-helpers.ts';
+	import { splitPoolSizes } from './competition-helpers.ts';
 	const { t, locale } = useI18n();
 	const minutes = new Intl.NumberFormat(locale, { style: 'unit', unit: 'minute' });
 	let {
