@@ -14,6 +14,7 @@
 		"allow-cyrano-stop",
 		"allow-opp2-status",
 		"allow-opp2-host",
+		"allow-opp2-users",
 		"allow-opp2-connect",
 		"allow-opp2-disconnect",
 		"allow-opp2-publish",

@@ -15,11 +15,13 @@ use tokio::net::TcpStream;
 use tokio::sync::{mpsc, watch};
 
 use crate::net::{Address, local_addresses};
+use crate::opp2_access::{Access, Change, Credentials, Settings};
 use crate::opp2_bridge::Opp2BridgeManager;
 use crate::opp2_broker::{
     BrokerRouter, EmbeddedBrokerHandle, Opp2ClientInfo, Opp2MdnsHandle, start_embedded_broker,
 };
 use crate::opp2_ws::DEFAULT_WS_PORT;
+use crate::vault::VaultManager;
 use crate::wakelock::WakeLockManager;
 
 pub const DEFAULT_HOST: &str = "openpiste.local";
@@ -107,6 +109,7 @@ enum ActiveMode {
 }
 
 pub struct Opp2Manager {
+    access: tokio::sync::Mutex<()>,
     inner: Arc<Mutex<Opp2Inner>>,
 }
 
@@ -120,6 +123,7 @@ struct Opp2Inner {
 impl Opp2Manager {
     pub fn new() -> Self {
         Self {
+            access: tokio::sync::Mutex::new(()),
             inner: Arc::new(Mutex::new(Opp2Inner {
                 generation: 0,
                 status: Opp2Status {
@@ -372,11 +376,28 @@ pub fn opp2_replay_retained(manager: State<Opp2Manager>) -> Vec<Opp2Incoming> {
     }
 }
 
+// Serialize settings edits with the entire bind, including the gap before
+// the new broker becomes active. Stopping it closes every existing session.
+#[tauri::command]
+pub async fn opp2_users(
+    manager: State<'_, Opp2Manager>,
+    vault: State<'_, Arc<VaultManager>>,
+    change: Option<Change>,
+) -> Result<Settings, String> {
+    let _access = manager.access.lock().await;
+    if change.is_some() && matches!(manager.inner.lock().active, ActiveMode::Broker(_)) {
+        return Err("Stop the built-in broker before changing users.".into());
+    }
+    let dir = vault.app_data_dir();
+    Access::load(dir)?.settings(dir, change)
+}
+
 /// Starts the built-in OpenPiste MQTT 3.1.1 broker on this laptop so scoring boxes, displays,
 /// and tablet scoresheets connect directly with zero external Mosquitto setup.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn opp2_host(
+    vault: State<'_, Arc<VaultManager>>,
     app: AppHandle,
     manager: State<'_, Opp2Manager>,
     bridge: State<'_, Opp2BridgeManager>,
@@ -393,10 +414,14 @@ pub async fn opp2_host(
         Some(p) => Some(p),
         None => Some(DEFAULT_WS_PORT),
     };
-    let credentials = username
-        .map(|u| u.trim().to_string())
-        .filter(|u| !u.is_empty())
-        .map(|u| (u, password.unwrap_or_default()));
+    let _access = manager.access.lock().await;
+    let credentials = match Access::load(vault.app_data_dir())? {
+        Access::Restricted(accounts) => Some(Credentials::Accounts(accounts)),
+        Access::Anonymous => username
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty())
+            .map(|u| Credentials::Shared(u, password.unwrap_or_default())),
+    };
 
     // Stop any running Cloud Bridge attached to the previous broker router before rebinding.
     bridge.stop(&app, &wakelock);
@@ -542,6 +567,7 @@ pub async fn opp2_connect(
     username: Option<String>,
     password: Option<String>,
 ) -> Result<Opp2Status, String> {
+    let _access = manager.access.lock().await;
     let host = host
         .map(|h| h.trim().to_string())
         .filter(|h| !h.is_empty())
@@ -619,6 +645,7 @@ pub async fn opp2_disconnect(
     bridge: State<'_, Opp2BridgeManager>,
     wakelock: State<'_, Arc<WakeLockManager>>,
 ) -> Result<Opp2Status, String> {
+    let _access = manager.access.lock().await;
     bridge.stop(&app, &wakelock);
     let (is_broker_mode, broker_to_drop) = {
         let mut guard = manager.inner.lock();

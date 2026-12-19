@@ -15,6 +15,7 @@ mod diag;
 mod local_server;
 mod net;
 mod opp2;
+mod opp2_access;
 mod opp2_bridge;
 mod opp2_broker;
 mod opp2_ws;
@@ -684,6 +685,7 @@ fn main() {
             cyrano_stop,
             opp2_status,
             opp2_host,
+            opp2::opp2_users,
             opp2_connect,
             opp2_disconnect,
             opp2_publish,

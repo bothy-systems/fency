@@ -19,6 +19,7 @@ fn main() {
                 "cyrano_stop",
                 "opp2_status",
                 "opp2_host",
+                "opp2_users",
                 "opp2_connect",
                 "opp2_disconnect",
                 "opp2_publish",

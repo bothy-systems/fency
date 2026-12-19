@@ -5,6 +5,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+import broker_users
 from apparatus import Apparatus, Peer
 from desktop import Desktop, wait_for
 
@@ -67,6 +68,11 @@ def ready(app):
 
 with Desktop(binary) as app:
     ready(app)
+    passwords = broker_users.provision(app)
+
+with Desktop(binary) as app:
+    ready(app)
+    broker_users.check(app, passwords)
     bridge(app)
     app.invoke("vault_log_append", competitionId=tournament, entries=seed["entries"])
     seed_cup(app)

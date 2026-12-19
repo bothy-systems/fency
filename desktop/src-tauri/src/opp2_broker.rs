@@ -23,6 +23,7 @@ use crate::opp2::{
     MAX_PACKET_BYTES, Opp2Incoming, encode_puback, encode_publish, encode_remaining_length,
     read_packet, try_take_packet,
 };
+use crate::opp2_access::{Credentials, User};
 use crate::opp2_ws::accept_ws_mqtt;
 
 const MAX_RETAINED_TOPICS: usize = 16_384;
@@ -124,6 +125,7 @@ struct WillMessage {
 }
 
 struct BrokerClient {
+    user: Option<User>,
     client_id: String,
     ip: String,
     piste: Option<String>,
@@ -238,14 +240,14 @@ pub struct BrokerRouter {
     retained: Mutex<RetainedStore>,
     bridge_tap: broadcast::Sender<BrokerTapEvent>,
     shutdown_rx: watch::Receiver<bool>,
-    credentials: Option<(String, String)>,
+    credentials: Option<Credentials>,
     on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
     on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl BrokerRouter {
     pub fn new(
-        credentials: Option<(String, String)>,
+        credentials: Option<Credentials>,
         shutdown_rx: watch::Receiver<bool>,
         on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
         on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
@@ -405,17 +407,12 @@ impl BrokerRouter {
             .collect()
     }
 
-    fn verify_credentials(&self, username: Option<&str>, password: Option<&str>) -> bool {
-        let Some((expected_user, expected_pass)) = &self.credentials else {
-            return true;
-        };
-        username == Some(expected_user.as_str())
-            && (expected_pass.is_empty() || password == Some(expected_pass.as_str()))
-    }
-
-    /// Registers a client (enforcing `MAX_CLIENTS` and kicking any existing session with the same
-    /// non-empty `client_id` per MQTT 3.1.1 §3.1.4). Must be called BEFORE sending `CONNACK`.
-    fn register_client(&self, client_id: String, ip: String) -> Result<RegisteredClient, ()> {
+    fn register_client(
+        &self,
+        user: Option<User>,
+        client_id: String,
+        ip: String,
+    ) -> Result<RegisteredClient, ()> {
         let conn_id = self.next_conn_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel(CLIENT_OUTBOUND_CAPACITY);
         let (kick_tx, kick_rx) = watch::channel(false);
@@ -425,10 +422,12 @@ impl BrokerRouter {
             let mut clients = self.clients.lock();
             let mut prev_kick = None;
             if !client_id.is_empty()
-                && let Some((&old_id, _)) = clients.iter().find(|(_, c)| c.client_id == client_id)
-                && let Some(old) = clients.remove(&old_id)
+                && let Some((&old_id, old)) = clients.iter().find(|(_, c)| c.client_id == client_id)
             {
-                prev_kick = Some(old.kick);
+                if old.user.as_ref().map(|u| &u.username) != user.as_ref().map(|u| &u.username) {
+                    return Err(());
+                }
+                prev_kick = clients.remove(&old_id).map(|old| old.kick);
             }
             if prev_kick.is_none() && clients.len() >= MAX_CLIENTS {
                 return Err(());
@@ -436,6 +435,7 @@ impl BrokerRouter {
             clients.insert(
                 conn_id,
                 BrokerClient {
+                    user,
                     client_id,
                     ip,
                     piste: None,
@@ -487,7 +487,12 @@ impl BrokerRouter {
         let mut granted = Vec::with_capacity(filters.len());
         let mut accepted_filters: Vec<(String, u8)> = Vec::new();
         for (filter, req_qos) in filters {
-            if !is_valid_topic_filter(filter) {
+            if !is_valid_topic_filter(filter)
+                || client
+                    .user
+                    .as_ref()
+                    .is_some_and(|user| !user.can_subscribe(filter))
+            {
                 granted.push(0x80);
                 continue;
             }
@@ -503,6 +508,13 @@ impl BrokerRouter {
         if !accepted_filters.is_empty() {
             let retained = self.retained.lock();
             for (topic, payload) in &retained.map {
+                if client
+                    .user
+                    .as_ref()
+                    .is_some_and(|user| !user.allows(topic, false))
+                {
+                    continue;
+                }
                 let mut best_qos: Option<u8> = None;
                 for (filter, q) in &accepted_filters {
                     if match_topic_filter(filter, topic) {
@@ -550,6 +562,13 @@ impl BrokerRouter {
                 }
             }
             for client in clients.values() {
+                if client
+                    .user
+                    .as_ref()
+                    .is_some_and(|user| !user.allows(topic, false))
+                {
+                    continue;
+                }
                 let mut matched_qos: Option<u8> = None;
                 for (filter, &sub_qos) in &client.subscriptions {
                     if match_topic_filter(filter, topic) {
@@ -704,7 +723,7 @@ impl Drop for OpenSocketGuard {
 pub async fn start_embedded_broker(
     port: u16,
     ws_port: Option<u16>,
-    credentials: Option<(String, String)>,
+    credentials: Option<Credentials>,
     on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
     on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
 ) -> Result<EmbeddedBrokerHandle, String> {
@@ -1186,14 +1205,28 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
         }
     };
 
-    if !router.verify_credentials(connect.username.as_deref(), connect.password.as_deref()) {
-        let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x04]).await;
+    let user = match &router.credentials {
+        None => None,
+        Some(credentials) => match credentials
+            .authenticate(connect.username.as_deref(), connect.password.as_deref())
+        {
+            Ok(user) => user,
+            Err(()) => {
+                let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x04]).await;
+                return;
+            }
+        },
+    };
+    if let (Some(user), Some(will)) = (&user, &connect.will)
+        && !user.allows(&will.topic, true)
+    {
+        let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x05]).await;
         return;
     }
 
     // Register (and kick any duplicate client_id) BEFORE sending CONNACK per MQTT 3.1.1 §3.1.4.
     let Ok((conn_id, mut outbound_rx, mut kick_rx)) =
-        router.register_client(connect.client_id, peer_ip)
+        router.register_client(user.clone(), connect.client_id, peer_ip)
     else {
         let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x03]).await; // Server Unavailable
         return;
@@ -1289,6 +1322,11 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
                                 fatal = true;
                                 break;
                             };
+                            // MQTT 3.1.1 has no negative PUBACK. Disconnect before any side effects.
+                            if user.as_ref().is_some_and(|user| !user.allows(&msg.topic, true)) {
+                                fatal = true;
+                                break;
+                            }
                             router.note_client_activity(
                                 conn_id,
                                 Some(&msg.topic),
@@ -1667,7 +1705,10 @@ mod tests {
         let broker = start_embedded_broker(
             0,
             None,
-            Some(("fency".to_string(), "secret".to_string())),
+            Some(Credentials::Shared(
+                "fency".to_string(),
+                "secret".to_string(),
+            )),
             Arc::new(move |msg| local_rx.lock().push(msg)),
             Arc::new(|| {}),
         )

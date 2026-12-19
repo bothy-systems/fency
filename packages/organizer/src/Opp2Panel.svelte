@@ -14,6 +14,7 @@
 		type Opp2Mode,
 		type Opp2Status
 	} from './machines.ts';
+	import BrokerUsers from './BrokerUsers.svelte';
 	import Opp2BridgeSection from './Opp2BridgeSection.svelte';
 	import type { Competition } from './organizer.ts';
 
@@ -283,6 +284,8 @@
 				{brokerRunning ? t('opp2_broker_stop') : t('opp2_broker_start')}
 			</button>
 		</form>
+
+		{#if bridge}<BrokerUsers {bridge} running={brokerRunning} />{/if}
 
 		{#if brokerRunning && connectedClients.length}
 			<details class="devices-box">

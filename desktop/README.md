@@ -35,3 +35,33 @@ sh tests/gate.sh fency-desktop-linux /absolute/path/to/release/fency
 ```
 
 The network is isolated during the run. The builder pins [Piet’s host serializer test](https://github.com/pietwauters/esp32scoringdeviceMqtt/tree/ac648ef/test/host_opp2_json), ArduinoJson 6 and his OpenPiste library revision. The C++ receiver decodes the actual assignment bytes. The peer simulates controls and fencing in Python. Radio, ESP32 timing and the full board firmware remain hardware checks.
+
+## Built-in MQTT broker users
+
+In Machines → OpenPiste → Built-in broker, stop the broker, open Broker users and add
+one username per device. Copy its generated password before hiding it. Restart the
+broker and configure the device with those credentials and a unique MQTT client ID.
+Use a trusted venue network. TCP (1883) and WebSockets (9001) share the same access
+policy and neither transport encrypts credentials or messages.
+
+The first account disables anonymous access for **all** clients. Removing the last
+account keeps the broker locked until you add a user or explicitly allow anonymous
+access. Stop the broker before editing permissions, resetting passwords or removing
+users. Edits preserve the password. Settings are local to this desktop profile and
+survive restarts. Only password digests are saved.
+
+Piste IDs match MQTT topic segments exactly, including case and leading zeros.
+Choose All pistes explicitly to include future pistes. For topics of the form
+`openpiste/{piste}/{publisher}/{type}` the permissions are
+
+| Role              | Publish        | Subscribe                                                               |
+| ----------------- | -------------- | ----------------------------------------------------------------------- |
+| Scoring machine   | apparatus      | software and remote                                                     |
+| E-scoresheet      | scoresheet     | apparatus and software                                                  |
+| Spectator display | None           | apparatus and software score, lights, clock, state, uw2f and connection |
+| Administrator     | All publishers | All publishers                                                          |
+
+An administrator with All pistes can also use arbitrary MQTT topics. MQTT access
+never grants desktop management permissions. Wildcard subscriptions only deliver
+permitted live and retained messages. Unauthorized publishes disconnect the client.
+The Linux release gate exercises these rules with Paho over both transports.

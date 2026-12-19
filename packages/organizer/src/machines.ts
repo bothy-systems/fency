@@ -143,7 +143,19 @@ export type MachinesSnapshot = {
 	logBoard: LivePiste[];
 };
 
+export type BrokerUser = {
+	username: string;
+	role: 'machine' | 'scoresheet' | 'display' | 'admin';
+	pistes: string[];
+};
+export type BrokerChange =
+	| { type: 'create' | 'edit'; user: BrokerUser }
+	| { type: 'rotate' | 'remove'; username: string }
+	| { type: 'anonymous' };
+export type BrokerSettings = { anonymous: boolean; users: BrokerUser[]; password: string | null };
+
 export type MachinesBridge = {
+	brokerUsers: (change?: BrokerChange) => Promise<BrokerSettings>;
 	snapshot: () => MachinesSnapshot;
 	subscribe: (listener: (snapshot: MachinesSnapshot) => void) => () => void;
 	/** Attach the background machine handler to `competitionId` (idempotent when unchanged). */
@@ -1070,6 +1082,8 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 				emit();
 			}
 		},
+		brokerUsers: (change) =>
+			app.core.invoke<BrokerSettings>('opp2_users', { change: change ?? null }),
 		async hostOpp2(config = {}) {
 			const port =
 				config.port && Number.isInteger(config.port) && config.port > 0
