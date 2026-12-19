@@ -200,7 +200,7 @@ describe('createEntrySettingsController', () => {
 			expect(ctrl.busy).toBe(false);
 			// Submit an event save: verifies FormData fields, records savedEventId + done, clears busy.
 			await ctrl.submit('event', { eventId: 'e1' })(submitWith({ entryFee: '25.00' }));
-			expect(post).toHaveBeenCalledWith('/competitions/comp-1/entries', expect.any(FormData), [
+			expect(post).toHaveBeenCalledWith('/tournaments/comp-1/entries', expect.any(FormData), [
 				'entries:comp-1',
 				'competition:comp-1'
 			]);
@@ -353,11 +353,11 @@ describe('createRegistrationsController', () => {
 			await ctrl.submit('refund', { amountField: 'partial' })(
 				submitWith({ partial: '10.50', registrationId: 'r1' })
 			);
-			expect(post).toHaveBeenCalledWith(
-				'/competitions/comp-1/registrations',
-				expect.any(FormData),
-				['registrations:comp-1', 'entries:comp-1', 'competition:comp-1']
-			);
+			expect(post).toHaveBeenCalledWith('/tournaments/comp-1/registrations', expect.any(FormData), [
+				'registrations:comp-1',
+				'entries:comp-1',
+				'competition:comp-1'
+			]);
 			const sentBody = post.mock.calls[0]?.[1] as FormData;
 			expect(sentBody.get('action')).toBe('refund');
 			expect(sentBody.get('amount')).toBe('1050');

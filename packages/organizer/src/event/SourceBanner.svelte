@@ -36,7 +36,7 @@
 <div class="source-banner">
 	<p class="hint">
 		{#if parentEvent}
-			<a href={pagePath(`/competitions/${competitionId}/events/${parentEvent.id}`)}>
+			<a href={pagePath(`/tournaments/${competitionId}/competitions/${parentEvent.id}`)}>
 				{t('derive_from_banner', { value1: parentName, value2: stageName })}
 			</a>
 		{:else}

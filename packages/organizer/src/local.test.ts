@@ -44,7 +44,7 @@ it('restores the removed event at its original address only for the same local e
 		setItem: (key: string, value: string) => data.set(key, value)
 	});
 	const { organizer } = createStubOrganizer();
-	const path = '/competitions/open';
+	const path = '/tournaments/open';
 	const post = async (action: string, fields: Record<string, string>) => {
 		const body = new FormData();
 		for (const [key, value] of Object.entries({ action, ...fields })) body.set(key, value);
@@ -55,7 +55,7 @@ it('restores the removed event at its original address only for the same local e
 	expect((await post('rename', { id: 'original', category: event.category })).ok).toBe(true);
 	expect(await (await post('remove', { id: 'original' })).json()).toEqual({ removing: 'original' });
 	expect((await post('remove', { id: 'original', sure: 'yes' })).ok).toBe(true);
-	const address = path + '/events/original';
+	const address = path + '/competitions/original';
 	expect((await local(address, {}, organizer.i18n)).status).toBe(404);
 	expect(await (await local(path, {}, organizer.i18n)).json()).toMatchObject({ events: [] });
 
@@ -103,7 +103,7 @@ it('keeps local referees until sign-in succeeds and relinks the whole crew', asy
 		]
 	);
 	const { organizer } = createStubOrganizer();
-	const address = '/competitions/open/events/original';
+	const address = '/tournaments/open/competitions/original';
 	const { referees } = await (await local(address, {}, organizer.i18n)).json();
 	expect(referees).toEqual([
 		{
@@ -144,7 +144,7 @@ it('keeps local referees until sign-in succeeds and relinks the whole crew', asy
 	await claimLocal('owner', post);
 	expect(post).toHaveBeenCalledTimes(1);
 	const [path, body] = post.mock.calls[0]!;
-	expect(path).toBe('/competitions');
+	expect(path).toBe('/tournaments');
 	expect(JSON.parse(String(body.get('roster')))).toEqual([
 		{
 			id: '00000000-0000-4000-8000-000000000001',
@@ -183,7 +183,7 @@ it('stores two local officials with the same name and retries each add by ID', a
 	});
 	const { organizer } = createStubOrganizer();
 	upsertLocalCompetition({ id: 'open' }, []);
-	const path = '/competitions/open';
+	const path = '/tournaments/open';
 	const add = async (id: string, club: string) => {
 		const body = new FormData();
 		body.set('action', 'add_roster_referee');

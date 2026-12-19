@@ -47,7 +47,7 @@
 	$effect(() => {
 		const id = ctrl.activeCompetition?.id;
 		if (id && projected) last = { id, tasks: projected };
-		else if (!id || !ctrl.path.includes('/competitions/' + id + '/events/')) last = undefined;
+		else if (!id || !ctrl.path.includes('/tournaments/' + id + '/competitions/')) last = undefined;
 	});
 	const tasks = $derived(
 		projected ?? (last?.id === ctrl.activeCompetition?.id ? last?.tasks : undefined)
@@ -104,7 +104,7 @@
 		>
 
 		{#if ctrl.activeCompetition}
-			{@const compBase = `/competitions/${ctrl.activeCompetition.id}`}
+			{@const compBase = `/tournaments/${ctrl.activeCompetition.id}`}
 			<div class="section">
 				<a class="nav-row" href={pagePath(compBase) + '#events'} aria-current={ctrl.here(compBase)}>
 					<span class="row-icon"><Icon name="overview" size={15} /></span>
@@ -135,7 +135,7 @@
 							{@const multiple = activeEvents.length > 1}
 							{@const complete = task ? task.part === 'results' : event.progress?.over}
 							{@const explain = multiple && !complete && detail}
-							{@const eventHref = `${compBase}/events/${event.id}`}
+							{@const eventHref = `${compBase}/competitions/${event.id}`}
 							<li>
 								<a
 									class="nav-row"

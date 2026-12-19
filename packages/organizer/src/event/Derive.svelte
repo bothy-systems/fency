@@ -115,7 +115,7 @@
 					? 'selected'
 					: slice;
 			await oncreate(answer.id, storedSlice, selectedOrder);
-			await organizer.goto(pagePath(`/competitions/${competitionId}/events/${answer.id}`));
+			await organizer.goto(pagePath(`/tournaments/${competitionId}/competitions/${answer.id}`));
 		} finally {
 			busy = false;
 		}

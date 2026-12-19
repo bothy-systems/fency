@@ -37,7 +37,7 @@ export function createShellController(organizer: Provided) {
 	let rememberedCompetition = $state<string>(readRememberedCompetition());
 
 	const path = $derived(organizer.path());
-	const open = $derived(path.match(/\/competitions\/([0-9a-f-]{36})/)?.[1]);
+	const open = $derived(path.match(/\/(?:tournaments|competitions)\/([0-9a-f-]{36})/)?.[1]);
 	const openVenue = $derived(path.match(/\/venues\/([0-9a-f-]{36})/)?.[1]);
 	const openPayout = $derived(path.match(/\/payouts\/([0-9a-f-]{36})/)?.[1]);
 	const showPayouts = $derived(Boolean(organizer.paidEntries?.()));

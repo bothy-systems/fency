@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-	// An event, run on this laptop: /competitions/[id]/events/[event]. What it is comes from the
+	// An event, run on this laptop: /tournaments/[id]/competitions/[competition]. What it is comes from the
 	// API, kept here so it opens with no connection (../organizer.ts); what happens in it is the
 	// competition's log (../stores/competition-session.svelte.ts), which EventController runs.
 	import { organizerScope } from '../data/api.ts';

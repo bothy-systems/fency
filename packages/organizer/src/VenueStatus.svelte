@@ -41,7 +41,7 @@
 	const machinesUrl = $derived(
 		competition.place
 			? '/venues/' + competition.place + '/machines'
-			: '/competitions/' + competition.id + '/machines'
+			: '/tournaments/' + competition.id + '/machines'
 	);
 </script>
 

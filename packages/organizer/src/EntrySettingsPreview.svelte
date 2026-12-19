@@ -28,7 +28,7 @@
 			<a
 				class="button"
 				href={pagePath(
-					`/sign-in?next=${encodeURIComponent(`/competitions/${competitionId}#entries`)}`
+					`/sign-in?next=${encodeURIComponent(`/tournaments/${competitionId}#entries`)}`
 				)}
 			>
 				{t('entries_preview_sign_in')}

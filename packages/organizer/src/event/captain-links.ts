@@ -37,7 +37,7 @@ export async function fetchAllCaptainLinks(
 	try {
 		const res = await call(
 			organizer,
-			`/competitions/${competitionId}/captain-link?${new URLSearchParams({ event })}`
+			`/tournaments/${competitionId}/captain-link?${new URLSearchParams({ event })}`
 		);
 		if (!res.ok) return null;
 		const body: { portalUrl?: string; teams?: CaptainLinksMap } = await res.json();
@@ -57,7 +57,7 @@ export async function fetchOneCaptainLink(
 	try {
 		const res = await call(
 			organizer,
-			`/competitions/${competitionId}/captain-link?${new URLSearchParams({
+			`/tournaments/${competitionId}/captain-link?${new URLSearchParams({
 				event,
 				team: teamId,
 				code
@@ -77,7 +77,7 @@ export async function sendCaptainInviteEmail(
 	payload: { event: string; team: string; email: string; code: string }
 ): Promise<boolean> {
 	try {
-		const res = await call(organizer, `/competitions/${competitionId}/captain-link`, {
+		const res = await call(organizer, `/tournaments/${competitionId}/captain-link`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(payload)

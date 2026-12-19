@@ -1,4 +1,4 @@
-// Reactive Svelte 5 controller for Competition.svelte (/competitions/[id]).
+// Reactive Svelte 5 controller for Competition.svelte (/tournaments/[id]).
 // Owns competition & venue Resources, the shared competition session,
 // hash-backed tab navigation, and typed form actions backed by OrganizerApi and DesktopGateway.
 import { rememberSetup } from '../event-setup.ts';
@@ -180,7 +180,7 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 			if (action === 'delete' && organizer.desktop.available) {
 				await organizer.desktop.vault.deleteCompetition(currentId).catch(() => {});
 			}
-			return organizer.goto(pagePath('/competitions'));
+			return organizer.goto(pagePath('/tournaments'));
 		}
 		if (saved) await Promise.all([competitionResource.settled(), venuesResource.settled()]);
 		if (currentId !== id) return;

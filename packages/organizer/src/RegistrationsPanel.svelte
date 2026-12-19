@@ -89,7 +89,7 @@
 				<h2 id="registrations-heading">{t('org_reg_heading')}</h2>
 				<a
 					class="button quiet small"
-					href={`${organizer.base}/api/competitions/${id}/registrations?format=csv`}
+					href={`${organizer.base}/api/tournaments/${id}/registrations?format=csv`}
 					download
 				>
 					{t('org_reg_csv_download')}

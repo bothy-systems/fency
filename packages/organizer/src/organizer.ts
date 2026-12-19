@@ -135,7 +135,7 @@ async function publishRoster(client: OrganizerClient, lan: LanConnection | null,
 	if (!lan) {
 		// Event pages can take a pre-draw Vault snapshot before the overview
 		// mounts again. Keep the roster current before committing the assignment.
-		if (competition?.id && path === `/competitions/${competition.id}` && Array.isArray(referees))
+		if (competition?.id && isTournamentRootPath(competition.id, path) && Array.isArray(referees))
 			await client.desktop?.vault.syncMeta(competition.id, {
 				competition,
 				events,
@@ -157,20 +157,30 @@ async function publishRoster(client: OrganizerClient, lan: LanConnection | null,
 	pendingRosters.delete(client);
 }
 
+function isTournamentRootPath(competitionId: string, path: string): boolean {
+	return path === `/tournaments/${competitionId}` || path === `/competitions/${competitionId}`;
+}
+
 function isHostLogRoute(competitionId: string, path: string): boolean {
-	return path === `/competitions/${competitionId}/log`;
+	return (
+		path === `/tournaments/${competitionId}/log` || path === `/competitions/${competitionId}/log`
+	);
 }
 
 function isHostOfflineGetRoute(competitionId: string, path: string): boolean {
-	const prefix = `/competitions/${competitionId}`;
-	if (path === prefix) return true;
-	const eventPrefix = `${prefix}/events/`;
-	return path.startsWith(eventPrefix) && !path.slice(eventPrefix.length).includes('/');
+	if (isTournamentRootPath(competitionId, path)) return true;
+	for (const eventPrefix of [
+		`/tournaments/${competitionId}/competitions/`,
+		`/competitions/${competitionId}/events/`
+	]) {
+		if (path.startsWith(eventPrefix) && !path.slice(eventPrefix.length).includes('/')) return true;
+	}
+	return false;
 }
 
 function isHostOfflinePostRoute(competitionId: string, path: string, init?: RequestInit): boolean {
 	const method = (init?.method ?? 'GET').toUpperCase();
-	if (method !== 'POST' || path !== `/competitions/${competitionId}`) return false;
+	if (method !== 'POST' || !isTournamentRootPath(competitionId, path)) return false;
 	if (!(init?.body instanceof FormData)) return false;
 	const action = init.body.get('action');
 	return typeof action === 'string' && LOCAL_SERVER_HOST_ACTIONS.has(action);
@@ -219,19 +229,19 @@ export async function call(
 		(init.method ?? 'GET') === 'GET' &&
 		isHostOfflineGetRoute(host.competitionId, path)
 	) {
-		await publishRoster(organizer, host, '/competitions/' + host.competitionId).catch(() => {});
+		await publishRoster(organizer, host, '/tournaments/' + host.competitionId).catch(() => {});
 	}
 	const response = await routeRequest(organizer, path, init);
 	if (
 		response.ok &&
 		host?.mode !== 'client' &&
-		/^\/competitions\/[^/]+$/.test(path) &&
+		/^\/(?:tournaments|competitions)\/[^/]+$/.test(path) &&
 		init.body instanceof FormData &&
 		ROSTER_ACTIONS.has(String(init.body.get('action')))
 	) {
 		// A transport failure here must not cause a second POST. Event refresh
 		// detects stale choices, and opening the local server resyncs metadata.
-		const activeHost = host && path === `/competitions/${host.competitionId}` ? host : null;
+		const activeHost = host && isTournamentRootPath(host.competitionId, path) ? host : null;
 		if (activeHost) pendingRosters.set(organizer, activeHost.token);
 		if (activeHost || organizer.desktop?.available)
 			await publishRoster(organizer, activeHost, path).catch(() => {});
@@ -242,7 +252,12 @@ export async function call(
 function routeRequest(organizer: OrganizerClient, path: string, init: RequestInit) {
 	const lan = lanTarget(organizer, path, init);
 	if (lan) return fetchLan(lan, path, init);
-	if (!organizer.account() && (path.startsWith('/competitions') || path.startsWith('/venues')))
+	if (
+		!organizer.account() &&
+		(path.startsWith('/tournaments') ||
+			path.startsWith('/competitions') ||
+			path.startsWith('/venues'))
+	)
 		return local(path, init, organizer.i18n);
 	const token = organizer.token();
 	const request = fetch(`${organizer.base}/api${path}`, {
@@ -326,7 +341,7 @@ export function notifyChanged(organizer: OrganizerClient, ...tags: string[]) {
 
 /** Passes a competition's log to and fro (./laptop.ts), as its organiser. */
 export const logOf = (organizer: OrganizerClient, competition: string) => (init: RequestInit) =>
-	call(organizer, `/competitions/${competition}/log`, init);
+	call(organizer, `/tournaments/${competition}/log`, init);
 
 /** Active LAN devicePrefix for `competition`, if connected to or hosting a fency.local. */
 export function devicePrefixOf(

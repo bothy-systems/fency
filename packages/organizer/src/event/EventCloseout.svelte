@@ -57,7 +57,7 @@
 		(competition.published ? t('published_2ef42e') : t('not_published_c65200')) +
 			(competition.test ? ' · ' + t('competition_test') : '')
 	);
-	const backups = $derived(path('/competitions/' + competition.id) + '#competition-backups');
+	const backups = $derived(path('/tournaments/' + competition.id) + '#competition-backups');
 	let snapshot = $state<string | null>();
 	let manual = $state(false);
 	let retry = $state(0);

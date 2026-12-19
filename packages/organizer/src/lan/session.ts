@@ -157,7 +157,7 @@ export function subscribeLocalServerStream(
 ): () => void {
 	if (typeof EventSource === 'undefined' || !token) return () => {};
 	const cleanBase = base.replace(/\/+$/, '');
-	const url = `${cleanBase}/api/lan/competitions/${competitionId}/stream?token=${encodeURIComponent(token)}`;
+	const url = `${cleanBase}/api/lan/tournaments/${competitionId}/stream?token=${encodeURIComponent(token)}`;
 	const source = new EventSource(url);
 	source.addEventListener('log', (ev) => {
 		if (!(ev instanceof MessageEvent) || typeof ev.data !== 'string') return;

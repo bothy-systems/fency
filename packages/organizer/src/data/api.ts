@@ -38,7 +38,7 @@ export type EventSummary = {
 	format?: EventFormat;
 };
 
-/** An event as its page has it from the API (GET /competitions/[id]/events/[event]). */
+/** A competition as its page has it from the API (GET /tournaments/[id]/competitions/[competition]). */
 export type EventData = {
 	competition: Competition;
 	event: EventSummary;
@@ -307,35 +307,37 @@ export function createOrganizerApi(transport: OrganizerApiTransport) {
 	return {
 		syncDirectory: (body: Exchange) => jsonRequest<Exchange>(transport, '/me/referees', body),
 		competitions: {
-			list: () => transport.read<CompetitionsListData>('/competitions'),
-			get: (id: string) => transport.read<CompetitionDetailData>(`/competitions/${id}`),
+			list: () => transport.read<CompetitionsListData>('/tournaments'),
+			get: (id: string) => transport.read<CompetitionDetailData>(`/tournaments/${id}`),
 			getEvent: (competitionId: string, eventId: string) =>
-				transport.read<EventData>(`/competitions/${competitionId}/events/${eventId}`),
+				transport.read<EventData>(`/tournaments/${competitionId}/competitions/${eventId}`),
 			prefetchEvents: (competitionId: string, eventIds: readonly string[]) => {
 				for (const eventId of eventIds) {
-					void transport.read(`/competitions/${competitionId}/events/${eventId}`).catch(() => {});
+					void transport
+						.read(`/tournaments/${competitionId}/competitions/${eventId}`)
+						.catch(() => {});
 				}
 			},
 			create: (body: FormData) =>
-				transport.post<CreateCompetitionAnswer>('/competitions', body, ['competitions']),
+				transport.post<CreateCompetitionAnswer>('/tournaments', body, ['competitions']),
 			action: (id: string, action: string, body: FormData) =>
 				transport.post<CompetitionActionAnswer>(
-					`/competitions/${id}`,
+					`/tournaments/${id}`,
 					withExtra(body, { action }),
 					(answer) =>
 						answer?.gone
 							? ['competitions', 'venues']
 							: ['competitions', `competition:${id}`, 'venues']
 				),
-			getEntries: (id: string) => transport.read<EntrySettingsData>(`/competitions/${id}/entries`),
+			getEntries: (id: string) => transport.read<EntrySettingsData>(`/tournaments/${id}/entries`),
 			saveEntries: (id: string, action: string, body: FormData, extra?: Record<string, string>) =>
 				transport.post<SimpleActionAnswer>(
-					`/competitions/${id}/entries`,
+					`/tournaments/${id}/entries`,
 					withExtra(body, { action, ...extra }),
 					[`entries:${id}`, `competition:${id}`]
 				),
 			getRegistrations: (id: string) =>
-				transport.read<RegistrationsData>(`/competitions/${id}/registrations`),
+				transport.read<RegistrationsData>(`/tournaments/${id}/registrations`),
 			registrationAction: (
 				id: string,
 				action: string,
@@ -343,7 +345,7 @@ export function createOrganizerApi(transport: OrganizerApiTransport) {
 				extra?: Record<string, string>
 			) =>
 				transport.post<SimpleActionAnswer>(
-					`/competitions/${id}/registrations`,
+					`/tournaments/${id}/registrations`,
 					withExtra(body, { action, ...extra }),
 					[`registrations:${id}`, `entries:${id}`, `competition:${id}`]
 				)

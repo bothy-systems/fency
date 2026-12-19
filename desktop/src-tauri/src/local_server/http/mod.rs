@@ -73,6 +73,23 @@ pub fn router(state: Arc<LocalServerState>) -> Router {
         .route("/api/lan/referee/{id}", get(lan_referee_page))
         .route("/api/lan/captain/{id}", get(lan_captain_portal))
         .route("/api/lan/captain/{id}/unlock", post(lan_captain_unlock))
+        .route("/api/lan/tournaments/{id}/pistes", get(lan_pistes))
+        .route(
+            "/api/lan/tournaments/{id}/pistes/stream",
+            get(lan_pistes_stream),
+        )
+        .route("/api/lan/tournaments/{id}/stream", get(lan_event_stream))
+        .route("/api/tournaments", get(list_competitions))
+        .route(
+            "/api/tournaments/{id}",
+            get(get_competition).post(post_competition),
+        )
+        .route(
+            "/api/tournaments/{id}/competitions/{event}",
+            get(get_competition_event),
+        )
+        .route("/api/tournaments/{id}/log", post(organizer_log_exchange))
+        // Legacy aliases for deployed LAN peers until auto-update rolls through.
         .route("/api/lan/competitions/{id}/pistes", get(lan_pistes))
         .route(
             "/api/lan/competitions/{id}/pistes/stream",
@@ -1036,5 +1053,29 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(bad_event.status(), StatusCode::FORBIDDEN);
+
+        // Canonical /api/tournaments/* routes serve the exact same LAN responses as legacy /api/competitions/*.
+        let tourney_res = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/tournaments/{COMP}"))
+                    .header(header::AUTHORIZATION, format!("Bearer {org_token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(tourney_res.status(), StatusCode::OK);
+        let comp_res = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/tournaments/{COMP}/competitions/{utf8_id}"))
+                    .header(header::AUTHORIZATION, format!("Bearer {org_token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(comp_res.status(), StatusCode::OK);
     }
 }

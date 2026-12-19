@@ -52,13 +52,13 @@ describe('QueryCache', () => {
 			.mockImplementationOnce(() => second.promise);
 
 		// Concurrent callers with same key share one load.
-		const a = cache.dedup('scope|/competitions/c1', loader);
-		const b = cache.dedup('scope|/competitions/c1', loader);
+		const a = cache.dedup('scope|/tournaments/c1', loader);
+		const b = cache.dedup('scope|/tournaments/c1', loader);
 		expect(loader).toHaveBeenCalledTimes(1);
 
 		// Invalidation clears in-flight map so post-mutation refresh starts a fresh load.
 		cache.invalidate('competition:c1');
-		const c = cache.dedup('scope|/competitions/c1', loader);
+		const c = cache.dedup('scope|/tournaments/c1', loader);
 		expect(loader).toHaveBeenCalledTimes(2);
 
 		first.resolve('old');

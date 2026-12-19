@@ -36,9 +36,9 @@ export function startHostUplink(config: {
 	const cloudKnownIds = new Set<string>();
 	const localEntries: Entry[] = [];
 	const localSeen = new Set<string>();
-	const hubUrl = `http://127.0.0.1:${config.hubPort}/api/competitions/${config.competitionId}/log`;
-	const cloudUrl = `${config.cloudBase.replace(/\/+$/, '')}/api/competitions/${config.competitionId}/log`;
-	const cloudMetaUrl = `${config.cloudBase.replace(/\/+$/, '')}/api/competitions/${config.competitionId}`;
+	const hubUrl = `http://127.0.0.1:${config.hubPort}/api/tournaments/${config.competitionId}/log`;
+	const cloudUrl = `${config.cloudBase.replace(/\/+$/, '')}/api/tournaments/${config.competitionId}/log`;
+	const cloudMetaUrl = `${config.cloudBase.replace(/\/+$/, '')}/api/tournaments/${config.competitionId}`;
 	let lastSyncedAt: number | null = null;
 
 	const shouldUpload = (entry: Entry) =>

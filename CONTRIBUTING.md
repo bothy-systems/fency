@@ -1,6 +1,6 @@
 # Contributing to Fency
 
-[Try the competition UI online](https://fency.events/competitions/new) with the [sample entry list](examples/competition.csv). You can run through a draw without signing in.
+[Try the competition UI online](https://fency.events/tournaments/new) with the [sample entry list](examples/competition.csv). You can run through a draw without signing in.
 
 ## Replay the rules with Node.js
 

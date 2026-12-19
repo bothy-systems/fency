@@ -23,7 +23,7 @@
 		<p class="error" role="alert">{t('organizer_unreachable')}</p>
 		<p class="tools">
 			<button type="button" class="button" onclick={retry}>{t('try_again_5b5ded')}</button>
-			<a class="button quiet" href={path('/competitions')}>{t('your_competitions_f7d095')}</a>
+			<a class="button quiet" href={path('/tournaments')}>{t('your_competitions_f7d095')}</a>
 			{#if app}
 				<a class="button quiet" href={path('/join')}>{t('local_server_join_title')}</a>
 			{/if}
@@ -39,7 +39,7 @@
 					>{t('local_sign_in')}</a
 				>
 			{/if}
-			<a class="button quiet" href={path('/competitions')}>{t('your_competitions_f7d095')}</a>
+			<a class="button quiet" href={path('/tournaments')}>{t('your_competitions_f7d095')}</a>
 			{#if app}
 				<a class="button quiet" href={path('/join')}>{t('local_server_join_title')}</a>
 			{/if}

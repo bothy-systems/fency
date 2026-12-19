@@ -262,7 +262,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 	const [, , id, , event] = path.split(/[/?]/);
 	const competition = competitions().find((one) => one.id === id);
 
-	if (path === '/competitions') {
+	if (path === '/tournaments' || path === '/competitions') {
 		if (!posted)
 			return answer({
 				competitions: competitions().map(listedCompetition),
@@ -651,7 +651,7 @@ export async function claimLocal(
 							batch.map(({ transferId, id, ...person }) => ({ ...person, id: transferId ?? id }))
 						)
 					);
-				const response = await post('/competitions', body).catch(() => null);
+				const response = await post('/tournaments', body).catch(() => null);
 				if (!response?.ok) return false;
 				if (!offset) await store.rename(`${LOCAL}.`, `${account}.`);
 				if (!batch.length) return true;

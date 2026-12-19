@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A competition, for its organisers: /competitions/[id]. Split into real, hash-backed tabs
+	// A competition, for its organisers: /tournaments/[id]. Split into real, hash-backed tabs
 	// (Events, Online entries, Registrations, Staff, Venue, Settings) so each concern stays focused
 	// and balanced.
 	import { eventTasks, phase } from './event/event-list.ts';
@@ -234,7 +234,7 @@
 									>{t('local_sign_in')}</button
 								>
 							{:else}
-								<a class="button quiet small" href={pagePath('/sign-in?next=/competitions')}
+								<a class="button quiet small" href={pagePath('/sign-in?next=/tournaments')}
 									>{t('local_sign_in')}</a
 								>
 							{/if}

@@ -199,7 +199,7 @@
 	{/if}
 	{#if !pick}
 		{#if !inline && organizer.account()}<a
-				href={path('/competitions/' + competitionId) + '#referees'}>{t('comp_tab_staff')} →</a
+				href={path('/tournaments/' + competitionId) + '#referees'}>{t('comp_tab_staff')} →</a
 			>{/if}
 		{#each people as person (person.id)}
 			{@const identity = [person.label, person.club, person.nation, person.licence]

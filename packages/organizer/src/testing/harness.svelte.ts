@@ -73,7 +73,7 @@ export function createStubOrganizer(options: StubOrganizerOptions = {}) {
 	const paidEntries = createSignal<boolean>(options.paidEntries ?? false);
 	const lan = createSignal<LanConnection | null>(options.lan ?? null);
 	const uplink = createSignal<UplinkState | null>(options.uplink ?? null);
-	const currentPath = createSignal<string>(options.path ?? '/competitions');
+	const currentPath = createSignal<string>(options.path ?? '/tournaments');
 
 	const desktop = options.desktop ?? createDesktopGateway(false);
 	const transport: OrganizerApiTransport = {

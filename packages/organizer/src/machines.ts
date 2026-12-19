@@ -549,7 +549,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			pushTimer = undefined;
 			const snapshots = allMachineSnapshots();
 			if (!snapshots.length) return;
-			void call(organizer, `/competitions/${activeId}/machines`, {
+			void call(organizer, `/tournaments/${activeId}/machines`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ pistes: snapshots })
@@ -738,7 +738,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	}
 
 	function loadCompetitionMeta(activeId: string) {
-		void read<MachinesCompetition>(organizer, `/competitions/${activeId}`).then(
+		void read<MachinesCompetition>(organizer, `/tournaments/${activeId}`).then(
 			(loaded) => {
 				if (stopped || competitionId !== activeId) return;
 				data = loaded;

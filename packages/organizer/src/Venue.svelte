@@ -320,13 +320,13 @@
 					{#each linkedCompetitions as competition (competition.id)}
 						<li>
 							<div>
-								<a href={pagePath(`/competitions/${competition.id}`)}>
+								<a href={pagePath(`/tournaments/${competition.id}`)}>
 									<strong>{competition.name}</strong>
 								</a>
 								<small>{dates(competition)}</small>
 							</div>
 							<div class="actions">
-								<a class="link-button" href={pagePath(`/competitions/${competition.id}#venue`)}>
+								<a class="link-button" href={pagePath(`/tournaments/${competition.id}#venue`)}>
 									{t('comp_tab_venue')}
 								</a>
 							</div>

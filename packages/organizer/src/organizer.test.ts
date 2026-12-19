@@ -34,9 +34,9 @@ describe('organizer call() and read() routing', () => {
 		});
 		organizer.base = 'https://fency.events';
 
-		await call(organizer, '/competitions');
+		await call(organizer, '/tournaments');
 		expect(fetchSpy).toHaveBeenLastCalledWith(
-			'https://fency.events/api/competitions',
+			'https://fency.events/api/tournaments',
 			expect.objectContaining({
 				headers: expect.objectContaining({ authorization: 'Bearer cloud-tok' })
 			})
@@ -49,9 +49,9 @@ describe('organizer call() and read() routing', () => {
 			competitionId: 'c1',
 			devicePrefix: 'desk-1'
 		};
-		await call(organizer, '/competitions/c1');
+		await call(organizer, '/tournaments/c1');
 		expect(fetchSpy).toHaveBeenLastCalledWith(
-			'http://192.168.1.9:50180/api/competitions/c1',
+			'http://192.168.1.9:50180/api/tournaments/c1',
 			expect.objectContaining({
 				headers: expect.objectContaining({ authorization: 'Bearer lan-tok' })
 			})
@@ -71,7 +71,7 @@ describe('organizer call() and read() routing', () => {
 		body.set('action', 'add_roster_referee');
 		body.set('id', id);
 		body.set('name', 'Rae');
-		const post = () => call(organizer, '/competitions/c1', { method: 'POST', body });
+		const post = () => call(organizer, '/tournaments/c1', { method: 'POST', body });
 		expect((await post()).ok).toBe(true);
 		expect(sync).toHaveBeenLastCalledWith(
 			'c1',
@@ -107,7 +107,7 @@ describe('organizer call() and read() routing', () => {
 		const network = vi.fn(async () => Response.json({}));
 		vi.stubGlobal('fetch', network);
 		const id = '11111111-1111-4111-8111-111111111111';
-		const path = '/competitions/c1';
+		const path = '/tournaments/c1';
 		const body = new FormData();
 		body.set('action', 'add_roster_referee');
 		body.set('id', id);
@@ -161,9 +161,9 @@ describe('organizer call() and read() routing', () => {
 		organizer.base = 'https://fency.events';
 
 		// CRDT log always goes directly to host loopback.
-		await call(organizer, '/competitions/c1/log', { method: 'POST', body: '{}' });
+		await call(organizer, '/tournaments/c1/log', { method: 'POST', body: '{}' });
 		expect(fetchSpy).toHaveBeenLastCalledWith(
-			'http://127.0.0.1:50180/api/competitions/c1/log',
+			'http://127.0.0.1:50180/api/tournaments/c1/log',
 			expect.objectContaining({
 				headers: expect.objectContaining({ authorization: 'Bearer host-tok' })
 			})
@@ -172,7 +172,7 @@ describe('organizer call() and read() routing', () => {
 		// Signed-in GET prefers cloud, then falls back to loopback when offline.
 		const loaded = await read<{ competition: { id: string; name: string } }>(
 			organizer,
-			'/competitions/c1'
+			'/tournaments/c1'
 		);
 		expect(loaded.competition.name).toBe('Local Copy');
 	});

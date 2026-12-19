@@ -197,7 +197,7 @@ describe('createCompetitionController', () => {
 			const deleteSub = makeSubmitEvent();
 			await ctrl.act('delete')(deleteSub.event);
 			expect(deleteCompetition).toHaveBeenCalledWith('c1');
-			expect(goto).toHaveBeenCalledWith('/competitions');
+			expect(goto).toHaveBeenCalledWith('/tournaments');
 		} finally {
 			globalThis.HTMLFormElement = prevForm;
 			globalThis.FormData = prevFormData;
@@ -600,10 +600,10 @@ describe('createShellController', () => {
 		const venueId = '22222222-2222-2222-2222-222222222222';
 		const { organizer, signals } = createStubOrganizer({
 			desktop,
-			path: `/competitions/${compId}`,
+			path: `/tournaments/${compId}`,
 			transport: {
 				read: async (path) => {
-					if (path === '/competitions') {
+					if (path === '/tournaments') {
 						return {
 							competitions: [{ ...sampleCompetition(compId), place: venueId }],
 							refereeing: []
@@ -616,7 +616,7 @@ describe('createShellController', () => {
 							]
 						} as never;
 					}
-					if (path === `/competitions/${compId}`) {
+					if (path === `/tournaments/${compId}`) {
 						return {
 							competition: sampleCompetition(compId),
 							events: [],
@@ -646,12 +646,12 @@ describe('createShellController', () => {
 		ctrl.syncWindowTitle();
 		expect(setWindowTitle).toHaveBeenCalledWith('Spring Open · fency.events');
 
-		signals.path.value = '/competitions';
+		signals.path.value = '/tournaments';
 		flushSync();
 		expect(ctrl.open).toBeUndefined();
 		expect(ctrl.activeCompetition?.id).toBe(compId);
 		expect(ctrl.activeVenue?.id).toBe(venueId);
-		expect(ctrl.here('/competitions')).toBe('page');
+		expect(ctrl.here('/tournaments')).toBe('page');
 
 		stopComps();
 		stopVenues();

@@ -111,7 +111,7 @@
 								role="menuitem"
 								class="menu-item"
 								class:selected
-								href={pagePath(`/competitions/${comp.id}`)}
+								href={pagePath(`/tournaments/${comp.id}`)}
 								title={comp.name}
 							>
 								<span class="truncate">{comp.name}</span>
@@ -123,20 +123,20 @@
 					{/each}
 				</ul>
 				<div class="menu-divider"></div>
-				<a role="menuitem" class="menu-item muted" href={pagePath('/competitions')}
+				<a role="menuitem" class="menu-item muted" href={pagePath('/tournaments')}
 					>{t('your_competitions_f7d095')}</a
 				>
-				<a role="menuitem" class="menu-item accent" href={pagePath('/competitions/new')}
+				<a role="menuitem" class="menu-item accent" href={pagePath('/tournaments/new')}
 					>+ {t('set_up_a_acd45b')}</a
 				>
 			</div>
 		{/if}
 	</div>
-{:else if !ctrl.app || !(ctrl.here('/competitions') || ctrl.path === '/' || ctrl.here('/competitions/new'))}
+{:else if !ctrl.app || !(ctrl.here('/tournaments') || ctrl.path === '/' || ctrl.here('/tournaments/new'))}
 	<a
 		class="switcher-empty"
-		href={pagePath('/competitions/new')}
-		aria-current={ctrl.here('/competitions/new')}>+ {t('set_up_a_acd45b')}</a
+		href={pagePath('/tournaments/new')}
+		aria-current={ctrl.here('/tournaments/new')}>+ {t('set_up_a_acd45b')}</a
 	>
 {/if}
 

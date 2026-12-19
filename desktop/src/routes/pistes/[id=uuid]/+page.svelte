@@ -134,10 +134,10 @@
 	initialSelected={selected}
 	initialMirror={mirror}
 	kiosk={desktopDisplayClient ? false : kiosk}
-	feedUrl={directDesktop ? '' : `${base}/api/lan/competitions/${competitionId}/pistes${tokenQuery}`}
+	feedUrl={directDesktop ? '' : `${base}/api/lan/tournaments/${competitionId}/pistes${tokenQuery}`}
 	streamUrl={directDesktop
 		? ''
-		: `${base}/api/lan/competitions/${competitionId}/pistes/stream${tokenQuery}`}
+		: `${base}/api/lan/tournaments/${competitionId}/pistes/stream${tokenQuery}`}
 	onurlchange={updateQuery}
 	onback={desktopDisplayClient ? leaveDisplay : undefined}
 />

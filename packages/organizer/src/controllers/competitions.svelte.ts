@@ -1,4 +1,4 @@
-// Reactive Svelte 5 controller for Competitions.svelte (/competitions).
+// Reactive Svelte 5 controller for Competitions.svelte (/tournaments).
 // Owns the competitions list Resource (scoped to active auth/LAN) and `.fency` backup archive
 // import flow so Competitions.svelte stays purely presentational.
 import { parseAndVerifyBackupArchive, type FencyBackupArchive } from '@fency/rules/backup';
@@ -71,7 +71,7 @@ export function createCompetitionsController(organizer: Provided) {
 			upsertLocalCompetition(archive.meta.competition, archive.meta.events, archive.meta.referees);
 			pendingImport = null;
 			notifyChanged(organizer);
-			await organizer.goto(pagePath(`/competitions/${archive.competitionId}`));
+			await organizer.goto(pagePath(`/tournaments/${archive.competitionId}`));
 		} catch (err) {
 			importProblem = err instanceof Error ? err.message : String(err);
 		} finally {

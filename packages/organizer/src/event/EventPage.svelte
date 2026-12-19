@@ -95,9 +95,9 @@
 	});
 	const organizer = useOrganizer();
 	const competitionId = $derived(data.competition.id);
-	const pistesHref = $derived(pagePath('/competitions/' + competitionId) + '#pistes');
+	const pistesHref = $derived(pagePath('/tournaments/' + competitionId) + '#pistes');
 	const visibilityUrl = $derived(
-		pagePath('/competitions/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
+		pagePath('/tournaments/' + competitionId) + (organizer.account() ? '#visibility' : '#account')
 	);
 	// A roster refresh must keep the active draw, assignment fields and undo history mounted.
 	const sessionEventId = $derived(data.event.id);
@@ -276,8 +276,7 @@
 		{:else}
 			<span class="hint"
 				>{t('no_free_pistes')} ·
-				<a href={pagePath('/competitions/' + competitionId) + '#timetable'}
-					>{t('timetable_title')}</a
+				<a href={pagePath('/tournaments/' + competitionId) + '#timetable'}>{t('timetable_title')}</a
 				></span
 			>
 		{/if}
@@ -333,7 +332,7 @@
 	{#if ctrl.removed}
 		<p class="error clash" role="alert">
 			{t('this_event_has_054e23')}
-			<a href={pagePath('/competitions/' + data.competition.id)}
+			<a href={pagePath('/tournaments/' + data.competition.id)}
 				>{t('the_competitions_page_5f93bf')}</a
 			>
 			{t('to_bring_it_5bea16')}

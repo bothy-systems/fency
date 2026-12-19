@@ -181,7 +181,7 @@
 	<ul>
 		{#each visible as event (event.id)}
 			{@const task = tasks.get(event.id)}
-			{@const url = pagePath('/competitions/' + competition.id + '/events/' + event.id)}
+			{@const url = pagePath('/tournaments/' + competition.id + '/competitions/' + event.id)}
 			{@const confirming = ctrl.form?.removing === event.id}
 			{@const flag = schedule.events.get(event.id)}
 			{@const slot = flag?.row ?? (schedule.next?.eventId === event.id ? schedule.next : undefined)}

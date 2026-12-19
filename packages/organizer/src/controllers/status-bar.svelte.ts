@@ -166,7 +166,7 @@ export function createStatusBarController(
 
 	const jumpToCompHash = (ev: MouseEvent, compId: string, hash: string): void => {
 		if (!compId || typeof window === 'undefined') return;
-		const expectedPath = pagePath(`/competitions/${compId}`);
+		const expectedPath = pagePath(`/tournaments/${compId}`);
 		if (organizer.path() === expectedPath) {
 			ev.preventDefault();
 			if (window.location.hash !== hash) {

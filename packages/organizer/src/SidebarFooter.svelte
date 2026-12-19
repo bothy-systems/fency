@@ -26,8 +26,8 @@
 				<a
 					href={pagePath(
 						status.localServerCompId
-							? '/competitions/' + status.localServerCompId + '#local-server'
-							: '/competitions'
+							? '/tournaments/' + status.localServerCompId + '#local-server'
+							: '/tournaments'
 					)}
 					onclick={(ev) => status.jumpToCompHash(ev, status.localServerCompId, '#local-server')}
 				>
@@ -66,7 +66,7 @@
 						{#if ctrl.canSignIn}<button type="button" onclick={ctrl.signIn}
 								>{t('local_sign_in')}</button
 							>
-						{:else}<a href={pagePath('/sign-in?next=/competitions')}>{t('local_sign_in')}</a>{/if}
+						{:else}<a href={pagePath('/sign-in?next=/tournaments')}>{t('local_sign_in')}</a>{/if}
 					{:else if signOut}
 						<button type="button" onclick={signOut}>{t('sign_out_48f0d3')}</button>
 					{/if}

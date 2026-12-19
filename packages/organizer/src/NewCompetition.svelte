@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Setting up a competition: /competitions/new.
+	// Setting up a competition: /tournaments/new.
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, label: say, title, t } = useI18n();
 	import { formPayload, organizerScope, type CreateCompetitionAnswer } from './data/api.ts';
@@ -89,7 +89,7 @@
 				copied.push(row.id);
 				selected = selected.filter((id) => id !== row.id);
 			}
-			await organizer.goto(pagePath('/competitions/' + created));
+			await organizer.goto(pagePath('/tournaments/' + created));
 		} catch {
 			failed = true;
 		} finally {
@@ -166,7 +166,7 @@
 						>
 					{/if}
 				</div>
-			{:else}<a href={pagePath('/competitions/' + created)}>{t('sidebar_overview')}</a>{/if}
+			{:else}<a href={pagePath('/tournaments/' + created)}>{t('sidebar_overview')}</a>{/if}
 		{/if}
 	</div>
 	{#if running}{#if failed}<p role="alert" class="error">{t('try_again_5b5ded')}</p>{/if}

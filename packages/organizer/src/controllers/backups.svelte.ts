@@ -127,7 +127,7 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 					competition.id,
 					deadLetterOps,
 					(form) =>
-						call(organizer, `/competitions/${competition.id}`, { method: 'POST', body: form })
+						call(organizer, `/tournaments/${competition.id}`, { method: 'POST', body: form })
 				);
 				if (result.succeeded > 0) notifyChanged(organizer);
 				if (result.problem) problem = result.problem;

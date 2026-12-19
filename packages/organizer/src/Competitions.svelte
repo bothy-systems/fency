@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The organiser's competitions, and those they referee at: /competitions.
+	// The organiser's competitions, and those they referee at: /tournaments.
 	import { lastVisit, localDay, isToday } from './competition-start.ts';
 	import { readRememberedCompetition } from './machines.ts';
 	import { EmptyState } from '@fency/design/ui';
@@ -50,7 +50,7 @@
 		<div class="head-row">
 			<h1>{t('your_competitions_f7d095')}</h1>
 			<div class="import-actions">
-				{#if ctrl.app && listed.length}<a class="button quiet" href={pagePath('/competitions/new')}
+				{#if ctrl.app && listed.length}<a class="button quiet" href={pagePath('/tournaments/new')}
 						>{t('set_up_a_acd45b')}</a
 					>{/if}
 				{#if !ctrl.app || listed.length}
@@ -103,7 +103,7 @@
 				{#each listed as competition (competition.id)}
 					<li>
 						<div class="identity">
-							<h2><a href={pagePath('/competitions/' + competition.id)}>{competition.name}</a></h2>
+							<h2><a href={pagePath('/tournaments/' + competition.id)}>{competition.name}</a></h2>
 							{#if competition.venue}<span>{competition.venue}</span>{/if}
 							{#if competition.events?.length}
 								<span class="work-meta"
@@ -133,7 +133,7 @@
 									· {t('competition_test')}{/if}</span
 							>
 							{#if competition.id === lastId}
-								<a class="button compact" href={pagePath('/competitions/' + competition.id)}
+								<a class="button compact" href={pagePath('/tournaments/' + competition.id)}
 									>{t('screen_resume')}</a
 								>
 							{/if}
@@ -145,7 +145,7 @@
 			<EmptyState message={ctrl.app ? t('start_offline') : t('you_havent_set_accb50')}>
 				{#snippet action()}
 					<div class="import-actions">
-						<a class="button" href={pagePath('/competitions/new')}>{t('set_up_a_acd45b')}</a>
+						<a class="button" href={pagePath('/tournaments/new')}>{t('set_up_a_acd45b')}</a>
 						{#if ctrl.app}
 							<a class="button quiet" href={pagePath('/join')}>{t('local_server_join_title')}</a>
 							<button

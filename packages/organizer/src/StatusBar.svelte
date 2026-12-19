@@ -45,7 +45,7 @@
 				href={pagePath(
 					ctrl.openVenueId
 						? `/venues/${ctrl.openVenueId}/machines`
-						: `/competitions/${ctrl.machinesCompId}/machines`
+						: `/tournaments/${ctrl.machinesCompId}/machines`
 				)}
 			>
 				<span class="dot"></span>{ctrl.machinesErr
@@ -56,7 +56,7 @@
 		{#if ctrl.vStatus && ctrl.vStatus.deadLetterMetaCount > 0 && ctrl.targetCompId}
 			<a
 				class="pill warn"
-				href={pagePath(`/competitions/${ctrl.targetCompId}#competition-backups`)}
+				href={pagePath(`/tournaments/${ctrl.targetCompId}#competition-backups`)}
 				onclick={(ev) => ctrl.jumpToCompHash(ev, ctrl.targetCompId, '#competition-backups')}
 			>
 				<span class="dot"></span>{t('backups_dead_letter_ops', {

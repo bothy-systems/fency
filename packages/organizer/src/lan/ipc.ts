@@ -63,7 +63,7 @@ export async function syncHostPermissionsFromVault(
 	if (!app) return;
 	try {
 		const [res, entries] = await Promise.all([
-			fetch(`http://127.0.0.1:${port}/api/competitions/${competitionId}`, {
+			fetch(`http://127.0.0.1:${port}/api/tournaments/${competitionId}`, {
 				headers: { authorization: `Bearer ${hostToken}` }
 			}),
 			vaultLogAll(competitionId)

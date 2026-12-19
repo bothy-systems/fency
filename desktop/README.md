@@ -1,6 +1,6 @@
 # The fency.events app
 
-The organiser's side of fency.events, for Mac, Windows and Linux, made with [Tauri](https://tauri.app): their competitions, events and scoring machines, and none of the public pages. The pages are `@fency/organizer` (`packages/fency/organizer`), the same ones fency.events draws at `/competitions`, built here as files the app carries (`src`, a SvelteKit app with no server). They read and write through fency.events' JSON API (`apps/fency/events/src/routes/api`) with a bearer token, and keep what they last read for when the venue has no internet. An organiser signs in with the code in the sign-in email. Links out (the referees' page, live results) open in the browser.
+The organiser's side of fency.events, for Mac, Windows and Linux, made with [Tauri](https://tauri.app): their competitions, events and scoring machines, and none of the public pages. The pages are `@fency/organizer` (`packages/fency/organizer`), the same ones fency.events draws at `/tournaments`, built here as files the app carries (`src`, a SvelteKit app with no server). They read and write through fency.events' JSON API (`apps/fency/events/src/routes/api`) with a bearer token, and keep what they last read for when the venue has no internet. An organiser signs in with the code in the sign-in email. Links out (the referees' page, live results) open in the browser.
 
 The app adds three venue capabilities a browser doesn't have:
 

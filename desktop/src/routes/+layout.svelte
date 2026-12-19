@@ -124,7 +124,7 @@
 	function leaveLan() {
 		writeLanSession(null);
 		lanClient = null;
-		void goto(servedFromLocalServer ? '/join' : '/competitions');
+		void goto(servedFromLocalServer ? '/join' : '/tournaments');
 	}
 
 	function onLanChanged() {
@@ -273,8 +273,11 @@
 		keep('fency-token', given);
 		keep('fency-account', JSON.stringify(who));
 		signing = false;
-		if (!page.url.pathname.startsWith('/competitions/')) {
-			void goto('/competitions');
+		if (
+			!page.url.pathname.startsWith('/tournaments/') &&
+			!page.url.pathname.startsWith('/competitions/')
+		) {
+			void goto('/tournaments');
 		}
 	}
 	async function signOut() {
@@ -300,7 +303,7 @@
 				await vaultCacheClearPrefix(prefix).catch(() => {});
 			}
 		}
-		await goto('/competitions');
+		await goto('/tournaments');
 		keep('fency-machines-competition', null);
 		keep('fency-cyrano-competition', null);
 		notifyChanged(organizer);

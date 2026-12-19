@@ -44,7 +44,7 @@
 	function slotLink(row: TimetableEntry) {
 		const round = row.assignment?.ordinal ?? 1;
 		return (
-			path('/competitions/' + competition.id + '/events/' + row.eventId) +
+			path('/tournaments/' + competition.id + '/competitions/' + row.eventId) +
 			'#' +
 			(row.kind === 'pool' ? poolTab(round) : deTab(round)) +
 			'/' +

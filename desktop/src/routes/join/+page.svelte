@@ -60,7 +60,7 @@
 			writeLanSession(res.session);
 			const id = res.session.competitionId;
 			if (res.session.role === 'organizer') {
-				await goto(`/competitions/${id}`);
+				await goto(`/tournaments/${id}`);
 			} else if (res.session.role === 'desk' || res.session.role === 'referee') {
 				await goto(`/referee/${id}`);
 			} else {
@@ -80,7 +80,7 @@
 	onkeydown={(ev) => {
 		if (!ev.defaultPrevented && ev.key === 'Escape' && app && !servedFromHub) {
 			ev.preventDefault();
-			void goto('/competitions');
+			void goto('/tournaments');
 		}
 	}}
 />
@@ -138,7 +138,7 @@
 				{busy ? t('local_server_join_joining') : t('local_server_join_button')}
 			</button>
 			{#if app}
-				<a class="button quiet" href="/competitions">{t('card_cancel')}</a>
+				<a class="button quiet" href="/tournaments">{t('card_cancel')}</a>
 			{/if}
 		</p>
 	</form>

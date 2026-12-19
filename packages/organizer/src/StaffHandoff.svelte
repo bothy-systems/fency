@@ -68,7 +68,9 @@
 		work.matches.find((m) => m.event.id === selected?.event && m.match.matchId === selected?.id)
 	);
 	function href(d: Duty) {
-		return path('/competitions/' + data.competition.id + '/events/' + d.event.id) + '#' + d.tab;
+		return (
+			path('/tournaments/' + data.competition.id + '/competitions/' + d.event.id) + '#' + d.tab
+		);
 	}
 	function duty(d: Duty) {
 		return [
