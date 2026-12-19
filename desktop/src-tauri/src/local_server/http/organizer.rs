@@ -262,7 +262,7 @@ pub(super) async fn post_competition(
                 if duplicate {
                     return Err((
                         StatusCode::BAD_REQUEST,
-                        Json(json!({ "problem": "This competition already has that event" })),
+                        Json(json!({ "problem": "This tournament already has that competition" })),
                     ));
                 }
                 let new_id = fields
@@ -349,7 +349,7 @@ pub(super) async fn post_competition(
                 if duplicate {
                     return Err((
                         StatusCode::BAD_REQUEST,
-                        Json(json!({ "problem": "This competition already has that event" })),
+                        Json(json!({ "problem": "This tournament already has that competition" })),
                     ));
                 }
                 if let Some(ev) = store

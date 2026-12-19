@@ -644,7 +644,6 @@
 	"ranking_fourth": "第四顺位排名",
 	"ranking_fifth": "第五顺位排名",
 	"year_entries_tile": "参赛人次",
-	"year_competitions_tile": "场赛事",
 	"pool_box_unread": "无法识别“{value1}”：请输入 V 或 D 加得分，例如 V5 或 D3。",
 	"pool_box_label": "{value1} 对 {value2}",
 	"pool_all_in": "全部 {value1} 场已完成",

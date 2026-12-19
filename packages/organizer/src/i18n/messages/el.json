@@ -663,7 +663,6 @@
 	"ranking_fourth": "Τέταρτη κατάταξη",
 	"ranking_fifth": "Πέμπτη κατάταξη",
 	"year_entries_tile": "συμμετοχές",
-	"year_competitions_tile": "διοργανώσεις",
 	"pool_box_unread": "Δεν αναγνωρίζεται η τιμή «{value1}». Πληκτρολογήστε V ή D και τον αριθμό των χτυπημάτων, π.χ. V5 ή D3.",
 	"pool_box_label": "{value1} εναντίον {value2}",
 	"pool_all_in": "Ολοκληρώθηκαν και οι {value1} αγώνες",

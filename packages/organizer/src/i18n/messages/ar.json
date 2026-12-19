@@ -663,7 +663,6 @@
 	"ranking_fourth": "التصنيف الرابع",
 	"ranking_fifth": "التصنيف الخامس",
 	"year_entries_tile": "تسجيلات",
-	"year_competitions_tile": "بطولات",
 	"pool_box_unread": "تعذّرت قراءة «{value1}». أدخل V أو D ثم عدد اللمسات، مثل V5 أو D3.",
 	"pool_box_label": "{value1} ضد {value2}",
 	"pool_all_in": "اكتملت جميع المباريات وعددها {value1}",

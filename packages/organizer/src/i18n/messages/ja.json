@@ -644,7 +644,6 @@
 	"ranking_fourth": "第4ランキング",
 	"ranking_fifth": "第5ランキング",
 	"year_entries_tile": "エントリー",
-	"year_competitions_tile": "大会",
 	"pool_box_unread": "「{value1}」は読み取れません。V5 や D3 のように V か D と得点を入力してください。",
 	"pool_box_label": "{value1} 対 {value2}",
 	"pool_all_in": "全{value1}試合完了",

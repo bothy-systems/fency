@@ -699,7 +699,6 @@
 	"ranking_fourth": "Четвёртый рейтинг",
 	"ranking_fifth": "Пятый рейтинг",
 	"year_entries_tile": "заявок",
-	"year_competitions_tile": "соревнований",
 	"pool_box_unread": "«{value1}» не распознано: введите V или D и число уколов, например V5 или D3.",
 	"pool_box_label": "{value1} против {value2}",
 	"pool_all_in": "Все {value1} боёв завершены",

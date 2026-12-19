@@ -62,7 +62,7 @@ pub(super) async fn lan_captain_portal(
     let Some(event) = event else {
         return Err((
             StatusCode::NOT_FOUND,
-            Json(json!({ "problem": "No team event found" })),
+            Json(json!({ "problem": "No team competition found" })),
         ));
     };
     let event_id = event

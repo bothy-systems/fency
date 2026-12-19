@@ -476,7 +476,7 @@ pub async fn local_server_start(
         vault_open.open_with_meta(&comp_id, meta, initial_entries)
     })
     .await
-    .map_err(|err| format!("Could not open competition vault: {err}"))??;
+    .map_err(|err| format!("Could not open tournament vault: {err}"))??;
 
     let wanted = args.port.unwrap_or(DEFAULT_LOCAL_SERVER_PORT);
     let status = start_with_store(
@@ -558,7 +558,7 @@ pub fn local_server_sync_meta(
     let guard = manager.running.lock();
     let server = guard.as_ref().ok_or("Local server is not running")?;
     if server.state.competition_id != competition_id {
-        return Err("Different competition is hosted".into());
+        return Err("Different tournament is hosted".into());
     }
     let meta_version = {
         let mut store = server.state.store.lock();

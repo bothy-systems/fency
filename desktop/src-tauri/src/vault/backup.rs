@@ -121,7 +121,7 @@ pub fn verify_archive(archive: &FencyBackupArchive) -> Result<(), String> {
         return Err(format!("Unsupported backup version: {}", archive.version));
     }
     if archive.competition_id.is_empty() {
-        return Err("Backup is missing competition ID".into());
+        return Err("Backup is missing tournament ID".into());
     }
     if archive.entry_count != archive.entries.len() {
         return Err("Backup entry count does not match contents".into());

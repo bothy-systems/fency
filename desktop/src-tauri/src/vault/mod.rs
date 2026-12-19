@@ -314,7 +314,7 @@ impl VaultManager {
 
     fn competition_dir(&self, competition_id: &str) -> Result<PathBuf, String> {
         if !is_safe_id(competition_id) {
-            return Err("Invalid competition ID".into());
+            return Err("Invalid tournament ID".into());
         }
         let target = self.vault_dir.join(competition_id);
         // Seamless one-time migration from legacy `<app_data_dir>/local-server/<id>`.
@@ -348,7 +348,7 @@ impl VaultManager {
         }
         let dir = self.competition_dir(competition_id)?;
         let store = LocalServerStore::open_vault(dir, competition_id)
-            .map_err(|err| format!("Could not open competition vault: {err}"))?;
+            .map_err(|err| format!("Could not open tournament vault: {err}"))?;
         if store.repair_report.quarantined_lines > 0 || store.repair_report.recovered_from_backup {
             diag::log_warn(
                 "vault_recovered_data",
@@ -376,7 +376,7 @@ impl VaultManager {
             let mut store = arc.lock();
             let _ = store
                 .refresh_meta(initial_meta)
-                .map_err(|err| format!("Could not save competition metadata: {err}"))?;
+                .map_err(|err| format!("Could not save tournament metadata: {err}"))?;
             if !initial_entries.is_empty() {
                 let _ = store
                     .append_entries(initial_entries)
@@ -582,7 +582,7 @@ impl VaultManager {
 
         if dir.exists() {
             fs::remove_dir_all(&dir)
-                .map_err(|err| format!("Could not remove competition vault: {err}"))?;
+                .map_err(|err| format!("Could not remove tournament vault: {err}"))?;
         }
         // Also clean up any legacy local-server/<id> directory so competition_dir never re-migrates it.
         let legacy = self.app_data_dir.join("local-server").join(competition_id);
@@ -715,7 +715,7 @@ pub fn vault_delete_competition(
     competition_id: String,
 ) -> Result<(), String> {
     if local_server.is_hosting(&competition_id) {
-        return Err("Stop the local server before deleting this competition".into());
+        return Err("Stop the local server before deleting this tournament".into());
     }
     vault.delete_competition(&competition_id)
 }

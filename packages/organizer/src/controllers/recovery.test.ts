@@ -64,7 +64,7 @@ it('reviews the actual rollback, preserves current entries and refuses stale or 
 	confirm.mockResolvedValueOnce(false);
 	await ctrl.restoreSnapshot(snap, confirm);
 	expect(confirm.mock.calls[0]?.[1].join(' ')).toContain(
-		'Events in snapshot · 2. Events affected · 1. Changes to undo · 1'
+		'Competitions in snapshot · 2. Competitions affected · 1. Changes to undo · 1'
 	);
 	expect(snapshotNow).not.toHaveBeenCalled();
 	snapshotNow.mockResolvedValueOnce(null);

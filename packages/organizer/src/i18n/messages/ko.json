@@ -644,7 +644,6 @@
 	"ranking_fourth": "네 번째 순위표",
 	"ranking_fifth": "다섯 번째 순위표",
 	"year_entries_tile": "참가 신청",
-	"year_competitions_tile": "대회",
 	"pool_box_unread": "‘{value1}’을 읽을 수 없습니다. V5 또는 D3처럼 V나 D 뒤에 점수를 입력하세요.",
 	"pool_box_label": "{value1} 대 {value2}",
 	"pool_all_in": "{value1}경기 모두 완료",
