@@ -13,7 +13,7 @@ import {
 	type Fencer,
 	type Where
 } from '@fency/rules/competition';
-import type { EventFormat, Gender, Weapon } from '@fency/rules/events';
+import type { CompetitionFormat, Gender, Weapon } from '@fency/rules/events';
 import type { State } from '@fency/rules/kept';
 import { sure } from '@fency/rules/sure';
 
@@ -22,7 +22,7 @@ export type RefereeEvent = {
 	weapon: Weapon;
 	gender: Gender;
 	category: string;
-	format?: EventFormat;
+	format?: CompetitionFormat;
 	uploaded?: unknown;
 };
 

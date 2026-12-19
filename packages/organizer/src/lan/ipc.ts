@@ -187,16 +187,16 @@ export function syncHostLocalServerEvent(
 		event: {
 			id: string;
 			weapon: string;
-			participants?: import('@fency/rules/events').EventParticipants;
-			format?: import('@fency/rules/events').EventFormat;
+			participants?: import('@fency/rules/events').CompetitionParticipants;
+			format?: import('@fency/rules/events').CompetitionFormat;
 			category?: string;
 			gender?: string;
 		};
 		events?: {
 			id: string;
 			weapon: string;
-			participants?: import('@fency/rules/events').EventParticipants;
-			format?: import('@fency/rules/events').EventFormat;
+			participants?: import('@fency/rules/events').CompetitionParticipants;
+			format?: import('@fency/rules/events').CompetitionFormat;
 			category?: string;
 			gender?: string;
 		}[];

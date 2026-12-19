@@ -1,5 +1,5 @@
 import type { ChangeLine } from '@fency/design/ui';
-import { stages, tableauBouts, type EventStage } from '@fency/rules/competition';
+import { stages, tableauBouts, type CompetitionStage } from '@fency/rules/competition';
 import { kindOf, type State } from '@fency/rules/kept';
 import { sparringBouts, sparringStandings } from '@fency/rules/sparring';
 import type { Provided } from '../organizer.ts';
@@ -31,7 +31,12 @@ function compact(items: string[]) {
 	return items.slice(0, 3).join(' · ') + (items.length > 3 ? ' · +' + (items.length - 3) : '');
 }
 
-function consequences(i18n: I18n, before: EventStage[], after: EventStage[], key: string) {
+function consequences(
+	i18n: I18n,
+	before: CompetitionStage[],
+	after: CompetitionStage[],
+	key: string
+) {
 	const { t } = i18n;
 	const lines: ChangeLine[] = [];
 	const totalDe = before.filter((s) => s.kind === 'de').length;

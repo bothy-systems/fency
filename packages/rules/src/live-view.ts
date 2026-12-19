@@ -9,7 +9,11 @@ import {
 	type Fencer,
 	type standings
 } from './competition.ts';
-import { isTeamEvent, type EventFormat, type EventParticipants } from './events.ts';
+import {
+	isTeamCompetition,
+	type CompetitionFormat,
+	type CompetitionParticipants
+} from './events.ts';
 import type { State } from './kept.ts';
 import { pistesGiven } from './pistes.ts';
 import { parseClock, type TimetableEntry } from './schedule.ts';
@@ -44,7 +48,7 @@ export type LiveBoutScore = {
 	clock: string;
 };
 
-export type LiveEventRating = {
+export type LiveCompetitionRating = {
 	group: string;
 	potential: boolean;
 };
@@ -136,9 +140,13 @@ export function evaluateLiveUsfa(
 	drawnIn: ReadonlySet<string>,
 	results: ReturnType<typeof standings>,
 	competition: { country: string | null; starts: string | null },
-	event: { category: string; participants?: EventParticipants | null; format?: EventFormat | null }
-): { eventRating: LiveEventRating | null; earned: Map<string, string> } {
-	if (isTeamEvent(event)) return { eventRating: null, earned: new Map() };
+	event: {
+		category: string;
+		participants?: CompetitionParticipants | null;
+		format?: CompetitionFormat | null;
+	}
+): { eventRating: LiveCompetitionRating | null; earned: Map<string, string> } {
+	if (isTeamCompetition(event)) return { eventRating: null, earned: new Map() };
 	const hasRatings = allFencers.some((f) => Boolean(normalizeClassification(f.rating)));
 	if ((competition.country ?? '').toUpperCase() !== 'USA' && !hasRatings) {
 		return { eventRating: null, earned: new Map() };
@@ -204,13 +212,13 @@ export function liveBarrageView(
 export const relayAnchorId = (matchId: string) =>
 	`relay-${matchId.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 
-export type LiveCompetitionEvent = {
+export type LiveTournamentCompetition = {
 	id: string;
 	name: string;
 	address: string;
 	weapon?: string;
-	participants?: EventParticipants | null;
-	format?: EventFormat | null;
+	participants?: CompetitionParticipants | null;
+	format?: CompetitionFormat | null;
 	date?: string;
 };
 
@@ -263,7 +271,7 @@ const visibleNation = (fencer: Fencer) => (fencer.hidden ? '' : fencer.nation);
  */
 export function stripAssignments(
 	state: State,
-	events: readonly LiveCompetitionEvent[],
+	events: readonly LiveTournamentCompetition[],
 	livePistes: readonly LiveMachinePiste[] = [],
 	options: {
 		defaultDate?: string;
@@ -325,7 +333,7 @@ export function stripAssignments(
 						const nextBout = slotBouts.find((b) => !b.result);
 						const pairing = nextBout
 							? `${nameOf(nextBout.right)} vs ${nameOf(nextBout.left)}`
-							: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`;
+							: `${pool.fencers.length} ${isTeamCompetition(ev) ? 'teams' : 'fencers'}`;
 						const sides = nextBout
 							? [
 									{ name: nameOf(nextBout.right), nation: visibleNation(nextBout.right) },
@@ -524,7 +532,7 @@ const parseRefWeapons = (raw?: string) =>
  */
 export function publicRefereeRoster(
 	state: State,
-	events: readonly LiveCompetitionEvent[],
+	events: readonly LiveTournamentCompetition[],
 	roster: readonly PublicRefereeInput[] = [],
 	options: { defaultDate?: string; nameOfFencer?: (fencer: Fencer) => string } = {}
 ): PublicReferee[] {
@@ -606,7 +614,7 @@ export function publicRefereeRoster(
 							eventAddress: ev.address,
 							kind: 'pool',
 							label: `${roundPrefix}Pool ${index + 1}${slot.suffix}`,
-							detail: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`,
+							detail: `${pool.fencers.length} ${isTeamCompetition(ev) ? 'teams' : 'fencers'}`,
 							role: 'P',
 							done
 						});

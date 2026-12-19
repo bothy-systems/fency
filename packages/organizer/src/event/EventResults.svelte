@@ -6,7 +6,7 @@
 	import type {
 		Card,
 		DeStage,
-		EventStage,
+		CompetitionStage,
 		Fencer,
 		PoolStage,
 		standings
@@ -54,7 +54,7 @@
 		results: ReturnType<typeof standings>;
 		poolStages: PoolStage[];
 		deStages: DeStage[];
-		eventStages: EventStage[];
+		eventStages: CompetitionStage[];
 		entrySeeds: Map<string, number>;
 		given: Card[];
 		entered: Fencer[];

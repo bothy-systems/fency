@@ -3,22 +3,22 @@ import { test } from 'node:test';
 import {
 	categoriesForCountry,
 	dates,
-	eventAddresses,
+	competitionAddresses,
 	preferredLicence,
 	fencerKey,
-	isCompetitionScope,
-	isEventMode,
+	isTournamentScope,
+	isCompetitionMode,
 	isMultiWeaponFormat,
 	isSeatedCategory,
 	isSparringFormat,
-	isTeamEvent,
+	isTeamCompetition,
 	isTeamFormat,
 	isTenTouchCategory,
 	kindOf,
 	licenceOf,
 	mostly,
 	nationOfKey,
-	normalizeEventFormat,
+	normalizeCompetitionFormat,
 	slug,
 	title
 } from './events.ts';
@@ -66,7 +66,7 @@ test('date ranges accept the display locale and a translated connector', () => {
 });
 
 test('repeated categories retain separate addresses and removed slots keep their old link', () => {
-	const slots = eventAddresses([
+	const slots = competitionAddresses([
 		{ ...event, id: 'first', removed: true },
 		{ ...event, id: 'second', removed: false },
 		{ ...event, id: 'third', category: 'Cadet', removed: false }
@@ -102,9 +102,9 @@ test('licenceOf extracts storable licences that round-trip through fencerKey', (
 });
 
 test('event mode enum defaults to standing, accepts seated, and detects seated categories', () => {
-	assert.equal(isEventMode('standing'), true);
-	assert.equal(isEventMode('seated'), true);
-	assert.equal(isEventMode('wheelchair'), false);
+	assert.equal(isCompetitionMode('standing'), true);
+	assert.equal(isCompetitionMode('seated'), true);
+	assert.equal(isCompetitionMode('wheelchair'), false);
 	assert.equal(isSeatedCategory('Seated'), true);
 	assert.equal(isSeatedCategory('Cat A'), true);
 	assert.equal(isSeatedCategory('Wheelchair Cat B'), true);
@@ -153,9 +153,9 @@ test('event mode enum defaults to standing, accepts seated, and detects seated c
 });
 
 test('participants, match-engine format, and competition scope stay orthogonal', () => {
-	assert.equal(isCompetitionScope('tournament'), true);
-	assert.equal(isCompetitionScope('club'), true);
-	assert.equal(isCompetitionScope('league'), false);
+	assert.equal(isTournamentScope('tournament'), true);
+	assert.equal(isTournamentScope('club'), true);
+	assert.equal(isTournamentScope('league'), false);
 
 	assert.equal(isTeamFormat('standard'), false);
 	assert.equal(isTeamFormat('sparring'), false);
@@ -169,29 +169,29 @@ test('participants, match-engine format, and competition scope stay orthogonal',
 	assert.equal(isMultiWeaponFormat('winton_6w'), true);
 	assert.equal(isMultiWeaponFormat('relay'), false);
 
-	assert.equal(isTeamEvent({ participants: 'individual', format: 'sparring' }), false);
-	assert.equal(isTeamEvent({ participants: 'team', format: 'relay' }), true);
-	assert.equal(isTeamEvent({ format: 'team_relay' }), true);
-	assert.equal(isTeamEvent({ format: 'sparring' }), false);
-	assert.equal(isTeamEvent({ category: 'Senior Team' }), true);
+	assert.equal(isTeamCompetition({ participants: 'individual', format: 'sparring' }), false);
+	assert.equal(isTeamCompetition({ participants: 'team', format: 'relay' }), true);
+	assert.equal(isTeamCompetition({ format: 'team_relay' }), true);
+	assert.equal(isTeamCompetition({ format: 'sparring' }), false);
+	assert.equal(isTeamCompetition({ category: 'Senior Team' }), true);
 
-	assert.deepEqual(normalizeEventFormat(undefined, 'individual'), {
+	assert.deepEqual(normalizeCompetitionFormat(undefined, 'individual'), {
 		participants: 'individual',
 		format: 'standard'
 	});
-	assert.deepEqual(normalizeEventFormat(undefined, 'team_bucs_3w'), {
+	assert.deepEqual(normalizeCompetitionFormat(undefined, 'team_bucs_3w'), {
 		participants: 'team',
 		format: 'bucs_3w'
 	});
-	assert.deepEqual(normalizeEventFormat('team', 'standard'), {
+	assert.deepEqual(normalizeCompetitionFormat('team', 'standard'), {
 		participants: 'team',
 		format: 'relay'
 	});
-	assert.deepEqual(normalizeEventFormat('individual', 'relay'), {
+	assert.deepEqual(normalizeCompetitionFormat('individual', 'relay'), {
 		participants: 'individual',
 		format: 'standard'
 	});
-	assert.deepEqual(normalizeEventFormat('individual', 'sparring'), {
+	assert.deepEqual(normalizeCompetitionFormat('individual', 'sparring'), {
 		participants: 'individual',
 		format: 'sparring'
 	});

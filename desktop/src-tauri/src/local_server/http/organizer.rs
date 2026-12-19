@@ -146,7 +146,7 @@ pub(super) async fn get_competition_event(
     })))
 }
 
-/// Matches `@fency/rules/events::normalizeEventFormat` so offline-created events have identical
+/// Matches `@fency/rules/events::normalizeCompetitionFormat` so offline-created events have identical
 /// `(mode, participants, format)` fields to cloud-created events.
 pub(super) fn normalize_event_format(
     raw_mode: Option<&str>,

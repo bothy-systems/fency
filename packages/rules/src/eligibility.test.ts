@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
 	FORMAT_PRESETS,
 	LOCAL_RULES,
-	eventRegulations,
+	competitionRegulations,
 	formatWrite,
 	matchingPreset,
 	fencers
@@ -53,13 +53,13 @@ test('saved properties control reviews, never a preset name, including on old fi
 	for (const preset of FORMAT_PRESETS.filter((p) => p.regulations?.entryChecks)) {
 		const log = new Log('test');
 		log.write(...formatWrite(event, preset.rounds, preset.regulations));
-		const policy = eventRegulations(log.read(), event);
+		const policy = competitionRegulations(log.read(), event);
 		assert.equal(matchingPreset(preset.rounds, policy), preset.id);
 		assert.equal(policy.entryChecks?.perNation, 12);
 		log.write(...formatWrite(event, preset.rounds, { ...policy, entryChecks: undefined }));
 		log.write(...put('fencer', event, 'p', entrant));
 		assert.equal(reviews(log).length, 0);
-		assert.equal(matchingPreset(preset.rounds, eventRegulations(log.read(), event)), null);
+		assert.equal(matchingPreset(preset.rounds, competitionRegulations(log.read(), event)), null);
 	}
 	const log = desk({ minAge: 14 });
 	log.write(...put('fencer', event, 'p', entrant));
@@ -190,7 +190,7 @@ test('team presets round trip all regulations and recognise custom checks', () =
 		const log = desk();
 		const rounds = p.rounds.map((r) => ({ ...r }));
 		log.write(...formatWrite(event, rounds, p.regulations));
-		const saved = eventRegulations(log.read(), event);
+		const saved = competitionRegulations(log.read(), event);
 		assert.equal(matchingTeamPreset(rounds, saved), p.id);
 		assert.equal(matchingTeamPreset(rounds, { ...saved, entryChecks: { minAge: 9 } }), null);
 	}

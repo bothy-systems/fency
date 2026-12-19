@@ -6,15 +6,15 @@
 	import { useI18n } from './i18n/index.ts';
 	const { label: say, t, title } = useI18n();
 	import {
-		EVENT_MODES,
-		EVENT_PARTICIPANTS,
+		COMPETITION_MODES,
+		COMPETITION_PARTICIPANTS,
 		GENDERS,
 		WEAPONS,
 		isSeatedCategory,
-		type CompetitionScope,
-		type EventFormat,
-		type EventMode,
-		type EventParticipants
+		type TournamentScope,
+		type CompetitionFormat,
+		type CompetitionMode,
+		type CompetitionParticipants
 	} from '@fency/rules/events';
 	import { eventOptions, readSetup } from './event-setup.ts';
 	import type { EventSummary } from './data/api.ts';
@@ -37,21 +37,25 @@
 		desktop: boolean;
 		categories: string[];
 		country?: string | null;
-		scope?: CompetitionScope;
+		scope?: TournamentScope;
 		onsubmit: (submitted: SubmitEvent) => unknown;
 	} = $props();
 
 	const previous = untrack(() => (desktop ? readSetup(competitionId) : undefined));
 	const defaultCategory = $derived(previous?.category ?? categories[0] ?? 'Senior');
-	const defaultIndividualFormat = $derived<EventFormat>(scope === 'club' ? 'sparring' : 'standard');
+	const defaultIndividualFormat = $derived<CompetitionFormat>(
+		scope === 'club' ? 'sparring' : 'standard'
+	);
 	const categoryOptions = $derived(orderedCategories(country, categories));
 	let category = $state(untrack(() => defaultCategory));
-	let mode = $state<EventMode>(previous?.mode ?? 'standing');
+	let mode = $state<CompetitionMode>(previous?.mode ?? 'standing');
 	let pickedMode = $state(false);
-	let participants = $state<EventParticipants>(previous?.participants ?? 'individual');
+	let participants = $state<CompetitionParticipants>(previous?.participants ?? 'individual');
 	let pickedParticipants = $state(previous?.participants === 'team');
-	let format = $state<EventFormat>(previous?.format ?? untrack(() => defaultIndividualFormat));
-	let individual = $state<EventFormat>(
+	let format = $state<CompetitionFormat>(
+		previous?.format ?? untrack(() => defaultIndividualFormat)
+	);
+	let individual = $state<CompetitionFormat>(
 		untrack(() => (format === 'relay' ? defaultIndividualFormat : format))
 	);
 
@@ -69,7 +73,7 @@
 		}
 	}
 
-	function onParticipantsChange(next: EventParticipants) {
+	function onParticipantsChange(next: CompetitionParticipants) {
 		participants = next;
 		pickedParticipants = true;
 		format = next === 'team' ? 'relay' : individual;
@@ -196,7 +200,7 @@
 							onParticipantsChange(changed.currentTarget.value === 'team' ? 'team' : 'individual');
 						}}
 					>
-						{#each Object.keys(EVENT_PARTICIPANTS) as value (value)}
+						{#each Object.keys(COMPETITION_PARTICIPANTS) as value (value)}
 							<option {value}
 								>{t(
 									value === 'team' ? 'event_participants_team' : 'event_participants_individual'
@@ -241,7 +245,7 @@
 							pickedMode = true;
 						}}
 					>
-						{#each Object.keys(EVENT_MODES) as value (value)}
+						{#each Object.keys(COMPETITION_MODES) as value (value)}
 							<option {value}
 								>{t(value === 'seated' ? 'event_mode_seated' : 'event_mode_standing')}</option
 							>

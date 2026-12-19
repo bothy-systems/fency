@@ -324,7 +324,7 @@ export function restUntilByFencer(
 }
 
 /** Events present in the competition log. */
-const eventsIn = (state: State) =>
+const competitionsIn = (state: State) =>
 	new Set([...state.keys()].flatMap((key) => /^event\/([^/]+)\//.exec(key)?.[1] ?? []));
 
 /**
@@ -336,7 +336,7 @@ const eventsIn = (state: State) =>
  */
 function liveBusyPistes(state: State): Set<string> {
 	const busy = new Set<string>();
-	for (const ev of eventsIn(state)) {
+	for (const ev of competitionsIn(state)) {
 		for (const stage of stages(state, ev)) {
 			if (stage.kind === 'pools') {
 				for (const pool of stage.drawn?.pools ?? []) {
@@ -366,7 +366,7 @@ function liveBusyPistes(state: State): Set<string> {
 
 const teamClubMap = (state: State, event?: string): Map<string, Set<string>> => {
 	const out = new Map<string, Set<string>>();
-	const events = event ? [event] : [...eventsIn(state)];
+	const events = event ? [event] : [...competitionsIn(state)];
 	for (const ev of events) {
 		for (const team of teams(state, ev)) {
 			const clubs = new Set(
@@ -482,7 +482,7 @@ function refereeActivity(
 		}
 	}
 
-	for (const ev of eventsIn(state)) {
+	for (const ev of competitionsIn(state)) {
 		for (const stage of stages(state, ev)) {
 			if (stage.kind === 'pools') {
 				for (const pool of stage.drawn?.pools ?? []) {

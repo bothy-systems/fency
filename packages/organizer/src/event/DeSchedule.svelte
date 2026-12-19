@@ -14,7 +14,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { DrawnTableau, Where } from '@fency/rules/competition';
-	import type { EventFormat } from '@fency/rules/events';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import { put } from '@fency/rules/kept';
 	import { drawTableReferees, parseWeapons } from '@fency/rules/referee-draw';
 	import { defaultBoutMinutes, scheduleTableau } from '@fency/rules/schedule';
@@ -41,7 +41,7 @@
 		candidateIds?: ReadonlySet<string>;
 		restMinutes: number;
 		weapon?: 'foil' | 'epee' | 'sabre';
-		format?: EventFormat | null;
+		format?: CompetitionFormat | null;
 		eventDate?: string;
 		videoFrom?: number;
 		onwrites: (writes: [string, unknown][], silent?: boolean) => unknown;

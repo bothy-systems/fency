@@ -11,7 +11,7 @@ import {
 	keys,
 	plan,
 	put,
-	eventRegulations,
+	competitionRegulations,
 	formatWrite,
 	drawBasis,
 	type Regulations,
@@ -24,13 +24,13 @@ import {
 	type Card,
 	type DeStage,
 	type DrawnPools,
-	type EventStage,
+	type CompetitionStage,
 	type PoolStage,
 	type Round,
 	type SourceSlice,
 	type Where
 } from '@fency/rules/competition';
-import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
+import { isSeatedCategory, isSparringFormat, isTeamCompetition } from '@fency/rules/events';
 import { readAs } from '@fency/rules/kept';
 import { randomId } from '@fency/rules/id';
 import { freePistes, onFreePistes } from '@fency/rules/pistes';
@@ -89,7 +89,7 @@ export function createEventController(
 	const pistesPerPool = $state<Record<number, 1 | 2>>({});
 	const refused = $state<Record<string, string>>({});
 
-	const isTeam = $derived(isTeamEvent(data.event));
+	const isTeam = $derived(isTeamCompetition(data.event));
 	const isSparring = $derived(isSparringFormat(data.event.format));
 	const entered = $derived(fencers(session.log, eventId));
 	const present = $derived(entered.filter((fencer) => fencer.present));
@@ -235,10 +235,10 @@ export function createEventController(
 	const poolPistes = (stage: PoolStage): 1 | 2 =>
 		pistesPerPool[stage.ordinal] ?? (stage.spec.wheelchair || seated ? 2 : 1);
 	const split = (count: number, round: number) => splitPoolSizes(count, round, chosen);
-	const regulations = $derived(eventRegulations(session.log, eventId));
+	const regulations = $derived(competitionRegulations(session.log, eventId));
 	const reshape = (next: Round[], policy: Regulations = regulations): Promise<void> =>
 		write([formatWrite(eventId, next, policy)]);
-	const basis = (stage: EventStage) =>
+	const basis = (stage: CompetitionStage) =>
 		drawBasis(
 			session.log,
 			eventId,
@@ -373,7 +373,7 @@ export function createEventController(
 		open(deTab(stage.ordinal));
 	};
 	const createDerived = async (
-		stage: EventStage,
+		stage: CompetitionStage,
 		childId: string,
 		slice: SourceSlice,
 		selected: string[]

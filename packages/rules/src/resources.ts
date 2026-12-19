@@ -1,10 +1,10 @@
 // Local civil minutes, like the published timetable. No host time zone or wall clock.
 import { fencers, type Where } from './competition.ts';
-import { fencerKey, fullDate, isTeamEvent } from './events.ts';
+import { fencerKey, fullDate, isTeamCompetition } from './events.ts';
 import type { State } from './kept.ts';
 import { resourceLabel } from './pistes.ts';
 import { teamMembers } from './team.ts';
-import { parseClock, type TimetableEvent, type TimetableEntry } from './schedule.ts';
+import { parseClock, type TimetableCompetition, type TimetableEntry } from './schedule.ts';
 
 export type Slot = { date?: string; time?: string; minutes: number };
 export type Resource = {
@@ -68,7 +68,7 @@ export function assignedResources(where: Where, venue?: string): Resource[] {
 }
 
 /** Resolve roster links only in memory. A bare number or a name is not a competition identity. */
-function rosterLinks(state: State, events: readonly TimetableEvent[]) {
+function rosterLinks(state: State, events: readonly TimetableCompetition[]) {
 	const people = new Map<string, Resource[]>();
 	const byKey = new Map<string, string>();
 	// Link components before returning any IDs. The last event can bridge two earlier rosters.
@@ -82,7 +82,7 @@ function rosterLinks(state: State, events: readonly TimetableEvent[]) {
 		return id;
 	}
 	for (const event of events) {
-		const team = isTeamEvent(event);
+		const team = isTeamCompetition(event);
 		const entries = team ? teamMembers(state, event.id) : fencers(state, event.id);
 		for (const entry of entries) {
 			const local = JSON.stringify(
@@ -114,7 +114,7 @@ function rosterLinks(state: State, events: readonly TimetableEvent[]) {
 
 export type ResourceContext = {
 	state: State;
-	events: readonly TimetableEvent[];
+	events: readonly TimetableCompetition[];
 	venue?: string | null;
 };
 

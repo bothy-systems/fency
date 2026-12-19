@@ -1,5 +1,5 @@
 import { stages, type Where } from '@fency/rules/competition';
-import { isTeamEvent } from '@fency/rules/events';
+import { isTeamCompetition } from '@fency/rules/events';
 import { get, readAs, type State } from '@fency/rules/kept';
 import type { Entry } from '@fency/rules/log';
 import type { CompetitionEventSummary } from './data/api.ts';
@@ -71,7 +71,7 @@ export function handoff(
 	const matches: Match[] = [];
 	for (const event of events) {
 		if (event.uploaded) continue;
-		const team = isTeamEvent(event);
+		const team = isTeamCompetition(event);
 		function addMatch(match: OpenTeamMatch | null) {
 			if (match) matches.push({ event, match, locked: lineupLocks(log, event.id, match.matchId) });
 		}

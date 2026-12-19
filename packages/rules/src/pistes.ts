@@ -87,12 +87,12 @@ export function writePistes(pistes: string[]) {
 }
 
 /** The events the log has anything for. */
-export const eventsIn = (state: State) =>
+export const competitionsIn = (state: State) =>
 	new Set([...state.keys()].flatMap((key) => /^event\/([^/]+)\//.exec(key)?.[1] ?? []));
 
 /** Every pool and tableau bout in the log, with its piste and whether it's still to be fenced. */
 function placesIn(state: State) {
-	return [...eventsIn(state)].flatMap((event) =>
+	return [...competitionsIn(state)].flatMap((event) =>
 		stages(state, event).flatMap((stage) => {
 			if (stage.kind === 'pools') {
 				return (

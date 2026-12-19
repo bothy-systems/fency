@@ -8,7 +8,7 @@
 	import { Autocomplete, InputAction } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { t, locale } = useI18n();
-	import { meant, type EventFormat, type Gender, type Weapon } from '@fency/rules/events';
+	import { meant, type CompetitionFormat, type Gender, type Weapon } from '@fency/rules/events';
 	import type { State } from '@fency/rules/kept';
 	import { parseWeapons } from '@fency/rules/referee-draw';
 	import { nationAutocompleteOptions } from './autocomplete.ts';
@@ -39,7 +39,7 @@
 			weapon: Weapon;
 			gender: Gender;
 			category: string;
-			format?: EventFormat;
+			format?: CompetitionFormat;
 		}[];
 		log?: State;
 		inviting?: string;

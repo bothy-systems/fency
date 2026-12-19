@@ -1,7 +1,11 @@
 // Live piste scoreboard snapshots for StripView and multi-piste venue displays: protocol-agnostic
 // types and log-derived state shared by @fency/cyrano, @fency/opp2, and @fency/organizer.
 import { stages, tableauBouts } from '@fency/rules/competition';
-import { isTeamEvent, type EventFormat, type EventParticipants } from '@fency/rules/events';
+import {
+	isTeamCompetition,
+	type CompetitionFormat,
+	type CompetitionParticipants
+} from '@fency/rules/events';
 import { get, type MatchMeta, type State, type TeamLineup } from '@fency/rules/kept';
 import {
 	legFencers,
@@ -143,8 +147,8 @@ export function fromLog(
 		id: string;
 		weapon: string;
 		title?: string;
-		participants?: EventParticipants;
-		format?: EventFormat;
+		participants?: CompetitionParticipants;
+		format?: CompetitionFormat;
 	}[],
 	updatedAt = Date.now()
 ): LivePiste[] {
@@ -160,7 +164,7 @@ export function fromLog(
 	for (const event of events) {
 		const weapon = WEAPONS[event.weapon] ?? '';
 		const prefix = event.title ? `${event.title} · ` : '';
-		const team = isTeamEvent({ participants: event.participants, format: event.format });
+		const team = isTeamCompetition({ participants: event.participants, format: event.format });
 		for (const stage of stages(state, event.id)) {
 			if (stage.kind === 'pools') {
 				const drawn = stage.drawn;

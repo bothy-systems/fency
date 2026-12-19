@@ -13,7 +13,7 @@
 		canMoveRound,
 		insertRoundAt,
 		moveRound,
-		type EventStage,
+		type CompetitionStage,
 		type Regulations,
 		type Round
 	} from '@fency/rules/competition';
@@ -37,7 +37,7 @@
 		event: string;
 		list: Round[];
 		regulations: Regulations;
-		eventStages: EventStage[];
+		eventStages: CompetitionStage[];
 		team?: boolean;
 		country?: string;
 		reshape: (next: Round[], policy?: Regulations) => unknown;

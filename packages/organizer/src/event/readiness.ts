@@ -9,7 +9,7 @@ import {
 	stages,
 	standings,
 	unassignedArrivals,
-	type EventStage,
+	type CompetitionStage,
 	type Fencer
 } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
@@ -19,20 +19,20 @@ import { exemptFrom, stageTab } from './bouts.ts';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
-export function minimumFor(stage: EventStage) {
+export function minimumFor(stage: CompetitionStage) {
 	return stage.kind === 'pools' ? 3 : 2;
 }
-export function canStart(stage: EventStage, eligible: number) {
+export function canStart(stage: CompetitionStage, eligible: number) {
 	return (stage.stage === 1 || !!stage.before?.complete) && eligible >= minimumFor(stage);
 }
 
-export function stageProgression(list: readonly EventStage[], present: Fencer[]) {
+export function stageProgression(list: readonly CompetitionStage[], present: Fencer[]) {
 	const unassigned = unassignedArrivals(list[0], present);
 	const stale = firstStaleStage(list);
 	return {
 		unassigned,
 		stale,
-		blocked: (stage: EventStage) =>
+		blocked: (stage: CompetitionStage) =>
 			(stage.stage > 1 && unassigned.length > 0) || (!!stale && stale.stage < stage.stage)
 	};
 }
@@ -48,7 +48,7 @@ export type Readiness = {
 	target?: 'score' | 'draw' | 'check' | 'add' | 'barrage' | 'late' | 'redraw';
 	pool?: number;
 };
-export function redrawMessage(stage: EventStage, t: Translate) {
+export function redrawMessage(stage: CompetitionStage, t: Translate) {
 	const name =
 		stage.kind === 'pools'
 			? t('round_value1_e7071d', { value1: stage.ordinal })
@@ -62,7 +62,7 @@ export function readiness(
 	id: string,
 	sparring: boolean,
 	t: Translate,
-	projected?: EventStage[],
+	projected?: CompetitionStage[],
 	team = false
 ): Readiness {
 	const clashes = conflicts(log, id).length;

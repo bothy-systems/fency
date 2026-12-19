@@ -9,7 +9,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, title, t } = useI18n();
 	import { get, keys, printed, put } from '@fency/rules/competition';
-	import { isTeamEvent } from '@fency/rules/events';
+	import { isTeamCompetition } from '@fency/rules/events';
 	import { localDay } from '../event/event-helpers.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
 	import Bout from './Bout.svelte';
@@ -67,7 +67,7 @@
 	const refused = $derived(session.refused);
 	const receipt = $derived(session.receipt);
 	function send(run: Run, hits: [number, number], winner: 0 | 1) {
-		const team = isTeamEvent(run.event);
+		const team = isTeamCompetition(run.event);
 		const sides = team ? run.teamSides : run.sides;
 		const label = sides[0].name + ' ' + hits[0] + '–' + hits[1] + ' ' + sides[1].name;
 		return session.result(team ? run.sendTeam(hits, winner) : run.send(hits, winner), label);
@@ -198,7 +198,7 @@
 			/>{/if}
 	{:else if open}
 		{#key open.id}
-			{#if isTeamEvent(open.event)}
+			{#if isTeamCompetition(open.event)}
 				<TeamBout
 					eventId={open.event.id}
 					matchId={open.matchId}

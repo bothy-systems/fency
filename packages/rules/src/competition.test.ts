@@ -28,7 +28,7 @@ import {
 	conflicts,
 	explain,
 	fencers,
-	fileEvent,
+	fileCompetition,
 	keys,
 	names as twoNames,
 	mergeEntries,
@@ -444,8 +444,8 @@ test('entries come from the FIE’s XML, and from a CSV file with quoted cells',
 		]
 	);
 
-	assert.deepEqual(fileEvent(xml), { weapon: 'epee', gender: 'women' });
-	assert.deepEqual(fileEvent('<BaseCompetitionIndividuelle Arme ="S" Sexe="H">'), {
+	assert.deepEqual(fileCompetition(xml), { weapon: 'epee', gender: 'women' });
+	assert.deepEqual(fileCompetition('<BaseCompetitionIndividuelle Arme ="S" Sexe="H">'), {
 		weapon: 'sabre',
 		gender: 'men'
 	});

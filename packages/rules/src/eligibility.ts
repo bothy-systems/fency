@@ -1,6 +1,6 @@
 // Organisation o.29, o.57–62. These checks identify evidence to review.
 // They never infer a suspension, refuse an entry or change who is in a draw.
-import { eventRegulations, fencers } from './competition.ts';
+import { competitionRegulations, fencers } from './competition.ts';
 import { sha256Hex } from './backup.ts';
 import { fullDate as day, federationSnapshot, fencerKey } from './events.ts';
 import { get, keyOf, put, type State, type Regulations } from './kept.ts';
@@ -52,7 +52,7 @@ export function ageIssues(raw: string | undefined, start: string, policy: EntryC
 
 const code = (s: string) => s.trim().toUpperCase();
 export function entryReviews(state: State, event: string, start: string, team: boolean) {
-	const policy = eventRegulations(state, event).entryChecks;
+	const policy = competitionRegulations(state, event).entryChecks;
 	if (!policy) return [];
 	const entries = fencers(state, event);
 	const groups = new Map<string, string[]>();

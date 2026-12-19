@@ -1,7 +1,7 @@
 // Giving the pools and bouts that have no referee yet one (EventPage's button): what to write
 // for each, `where` it is with them. Pistes are given the same way by @fency/rules/pistes.
 import { clubKey, nationKey, type PoolStage, type Where } from '@fency/rules/competition';
-import type { EventFormat, Weapon } from '@fency/rules/events';
+import type { CompetitionFormat, Weapon } from '@fency/rules/events';
 import { drawPoolReferees, parseWeapons } from '@fency/rules/referee-draw';
 import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
 import { at, sure } from '@fency/rules/sure';
@@ -67,7 +67,7 @@ export function giveReferees(
 	working: Referee[],
 	wanting: Place[],
 	weapon?: Weapon,
-	format?: EventFormat | null
+	format?: CompetitionFormat | null
 ) {
 	const poolDrawId = wanting[0]?.place.startsWith('pool/') ? wanting[0].place.split('/')[1] : '';
 	const poolStage = poolDrawId

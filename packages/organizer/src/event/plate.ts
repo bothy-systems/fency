@@ -1,4 +1,4 @@
-import { normalizeEventFormat, type Gender, type Weapon } from '@fency/rules/events';
+import { normalizeCompetitionFormat, type Gender, type Weapon } from '@fency/rules/events';
 import type { EventSummary } from '../data/api.ts';
 
 /** Derived events are individual standard events. The event index ignores fencing mode. */
@@ -9,7 +9,7 @@ export function takenCategories(events: EventSummary[], weapon: Weapon, gender: 
 				(one) =>
 					one.weapon === weapon &&
 					one.gender === gender &&
-					normalizeEventFormat(one.participants, one.format).format === 'standard'
+					normalizeCompetitionFormat(one.participants, one.format).format === 'standard'
 			)
 			.map((one) => one.category)
 	);

@@ -1,6 +1,6 @@
 import type { WhereWrite } from '@fency/rules/pods';
 import { createContext } from 'svelte';
-import { eventsIn } from '@fency/rules/pistes';
+import { competitionsIn } from '@fency/rules/pistes';
 import type { Where, DrawnTableau } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
 import {
@@ -10,7 +10,7 @@ import {
 	scheduleBouts,
 	formatClock,
 	parseClock,
-	type TimetableEvent
+	type TimetableCompetition
 } from '@fency/rules/schedule';
 
 import {
@@ -39,10 +39,10 @@ const intersects = (where: Where, minutes: number, other: Where, duration: numbe
 export function otherReservations(
 	log: State,
 	event: string,
-	events: TimetableEvent[],
+	events: TimetableCompetition[],
 	date: string
 ) {
-	const others = [...eventsIn(log)]
+	const others = [...competitionsIn(log)]
 		.filter((id) => id !== event)
 		.map((id) => events.find((e) => e.id === id) ?? { id, name: '' });
 	return timetableReservations(

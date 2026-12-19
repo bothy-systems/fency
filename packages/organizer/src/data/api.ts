@@ -4,10 +4,10 @@ import type { Exchange } from '../referee-sync.ts';
 // with strongly typed methods and automatic QueryCache invalidation.
 import type { ActivePrice, PriceTier } from '@fency/rules/entry-pricing';
 import type {
-	CompetitionScope,
-	EventFormat,
-	EventMode,
-	EventParticipants,
+	TournamentScope,
+	CompetitionFormat,
+	CompetitionMode,
+	CompetitionParticipants,
 	Gender,
 	Weapon
 } from '@fency/rules/events';
@@ -33,9 +33,9 @@ export type EventSummary = {
 	weapon: Weapon;
 	gender: Gender;
 	category: string;
-	mode?: EventMode;
-	participants?: EventParticipants;
-	format?: EventFormat;
+	mode?: CompetitionMode;
+	participants?: CompetitionParticipants;
+	format?: CompetitionFormat;
 };
 
 /** A competition as its page has it from the API (GET /tournaments/[id]/competitions/[competition]). */
@@ -105,7 +105,7 @@ export type CreateCompetitionAnswer = {
 	name?: string;
 	venue?: string;
 	country?: string | null;
-	scope?: CompetitionScope;
+	scope?: TournamentScope;
 	starts?: string;
 	ends?: string;
 	over?: boolean;

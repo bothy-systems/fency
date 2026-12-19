@@ -4,7 +4,11 @@
 	import { Autocomplete, SegmentedTabs, type SegmentedTab } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, path: pagePath, t, title } = useI18n();
-	import { stageCandidates, type EventStage, type SourceSlice } from '@fency/rules/competition';
+	import {
+		stageCandidates,
+		type CompetitionStage,
+		type SourceSlice
+	} from '@fency/rules/competition';
 	import { CATEGORIES, GENDERS, WEAPONS, type Gender, type Weapon } from '@fency/rules/events';
 	import { orderedCategories } from '@fency/rules/regions';
 	import { plateCategory, takenCategories } from './plate.ts';
@@ -18,7 +22,7 @@
 		oncreate,
 		onclose
 	}: {
-		stage: EventStage;
+		stage: CompetitionStage;
 		stageLabel: string;
 		data: EventData;
 		oncreate: (childId: string, slice: SourceSlice, selected: string[]) => Promise<void>;

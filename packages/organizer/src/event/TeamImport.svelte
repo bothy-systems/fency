@@ -9,9 +9,9 @@
 	const { title, t } = useI18n();
 	import { fencers, put } from '@fency/rules/competition';
 	import {
-		isTeamEvent,
-		type EventFormat,
-		type EventParticipants,
+		isTeamCompetition,
+		type CompetitionFormat,
+		type CompetitionParticipants,
 		type Gender,
 		type Weapon
 	} from '@fency/rules/events';
@@ -29,8 +29,8 @@
 		weapon: Weapon;
 		gender: Gender;
 		category: string;
-		participants?: EventParticipants;
-		format?: EventFormat;
+		participants?: CompetitionParticipants;
+		format?: CompetitionFormat;
 	};
 
 	let {
@@ -53,7 +53,7 @@
 
 	const sourceEvents = $derived(
 		events
-			.filter((one) => one.id !== event && !isTeamEvent(one))
+			.filter((one) => one.id !== event && !isTeamCompetition(one))
 			.map((one) => ({ ...one, entered: fencers(log, one.id) }))
 			.filter((one) => one.entered.length > 0)
 	);

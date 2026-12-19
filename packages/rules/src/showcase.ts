@@ -801,7 +801,7 @@ export function showcaseSparringLog(event: string, device: string) {
 }
 
 /** Combined log entries for the full 5-event Fency Demo Open competition. */
-export function showcaseCompetitionLogs(
+export function showcaseTournamentLogs(
 	events: { foil: string; epee: string; sabre: string; teamEpee: string; sparring: string },
 	device: string
 ) {

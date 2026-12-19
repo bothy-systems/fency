@@ -32,10 +32,10 @@ import {
 	stages as stagesOf,
 	standings as standingsOf,
 	tableauRounds,
-	type EventStage,
+	type CompetitionStage,
 	type Fencer
 } from '@fency/rules/competition';
-import { isTeamEvent } from '@fency/rules/events';
+import { isTeamCompetition } from '@fency/rules/events';
 import type { State } from '@fency/rules/kept';
 import { pistesGiven } from '@fency/rules/pistes';
 import {
@@ -290,7 +290,7 @@ function derivePhaseStatus(
 }
 
 function deriveCompetitionStatus(
-	stages: readonly EventStage[],
+	stages: readonly CompetitionStage[],
 	finalStandings: ReturnType<typeof standingsOf>,
 	anyMatchRunning: boolean
 ): Level3Status {
@@ -395,7 +395,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 
 	for (const ev of data.events) {
 		const competitionId = safeSegment(ev.id, 'event');
-		const isTeam = isTeamEvent(ev);
+		const isTeam = isTeamCompetition(ev);
 		const weapon = toLevel3Weapon(ev.weapon) ?? 'E';
 		const sex = toLevel3Sex(ev.gender);
 		const eventStages = stagesOf(state, ev.id);

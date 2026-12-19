@@ -1,20 +1,20 @@
 import {
 	GENDERS,
 	WEAPONS,
-	isEventMode,
+	isCompetitionMode,
 	kindOf,
-	normalizeEventFormat,
-	type EventMode,
-	type EventParticipants,
-	type EventFormat
+	normalizeCompetitionFormat,
+	type CompetitionMode,
+	type CompetitionParticipants,
+	type CompetitionFormat
 } from '@fency/rules/events';
 import type { EventSummary } from './data/api.ts';
 
 export type Setup = {
 	category: string;
-	participants: EventParticipants;
-	format: EventFormat;
-	mode: EventMode;
+	participants: CompetitionParticipants;
+	format: CompetitionFormat;
+	mode: CompetitionMode;
 };
 
 export function eventOptions(setup: Setup, events: EventSummary[]) {
@@ -23,7 +23,7 @@ export function eventOptions(setup: Setup, events: EventSummary[]) {
 	const existing = new Set(
 		events
 			.filter((e) => {
-				const kind = normalizeEventFormat(e.participants, e.format);
+				const kind = normalizeCompetitionFormat(e.participants, e.format);
 				return (
 					e.category === category &&
 					kind.format === setup.format &&
@@ -48,14 +48,14 @@ export function readSetup(id: string): Setup | undefined {
 			typeof value?.category !== 'string' ||
 			!value.category.trim() ||
 			value.category.length > 40 ||
-			!isEventMode(value.mode)
+			!isCompetitionMode(value.mode)
 		)
 			return;
 		if (!['standard', 'sparring', 'relay'].includes(value.format)) return;
 		return {
 			category: value.category,
 			mode: value.mode,
-			...normalizeEventFormat(undefined, value.format)
+			...normalizeCompetitionFormat(undefined, value.format)
 		};
 	} catch {
 		return undefined;

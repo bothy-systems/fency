@@ -10,16 +10,16 @@ import {
 	type DeStage,
 	type DrawnPools,
 	type DrawnTableau,
-	type EventStage,
+	type CompetitionStage,
 	type Fencer,
 	type PoolStage
 } from '@fency/rules/competition';
 import {
 	isSparringFormat,
-	isTeamEvent,
-	type EventFormat,
-	type EventMode,
-	type EventParticipants,
+	isTeamCompetition,
+	type CompetitionFormat,
+	type CompetitionMode,
+	type CompetitionParticipants,
 	type Gender,
 	type Weapon
 } from '@fency/rules/events';
@@ -119,7 +119,7 @@ function extractLegs(state: State, eventId: string, matchId: string): TeamXmlLeg
 function buildTeamExportData(
 	state: State,
 	details: ExportDetails,
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	results: ReturnType<typeof standings>,
 	seeds: Map<string, number>
 ): { equipes: TeamXmlTeam[]; phases: TeamXmlPhase[] } {
@@ -314,7 +314,9 @@ export function buildTeamXml(
 	deStages: DeStage[],
 	results: ReturnType<typeof standings>,
 	seeds: Map<string, number>,
-	eventStages: EventStage[] = [...poolStages, ...deStages].toSorted((a, b) => a.stage - b.stage)
+	eventStages: CompetitionStage[] = [...poolStages, ...deStages].toSorted(
+		(a, b) => a.stage - b.stage
+	)
 ): string {
 	const { equipes, phases } = buildTeamExportData(state, details, eventStages, results, seeds);
 	return fieTeamXml(details, equipes, phases);
@@ -327,7 +329,9 @@ export function buildTeamFrd(
 	deStages: DeStage[],
 	results: ReturnType<typeof standings>,
 	seeds: Map<string, number>,
-	eventStages: EventStage[] = [...poolStages, ...deStages].toSorted((a, b) => a.stage - b.stage)
+	eventStages: CompetitionStage[] = [...poolStages, ...deStages].toSorted(
+		(a, b) => a.stage - b.stage
+	)
 ): string {
 	const { equipes, phases } = buildTeamExportData(state, details, eventStages, results, seeds);
 	return askFredTeamFrd(details, equipes, phases);
@@ -343,7 +347,7 @@ export function buildEventXml(
 	},
 	poolStages: PoolStage[],
 	deStages: DeStage[],
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	results: NonNullable<ReturnType<typeof standings>>,
 	entrySeeds: Map<string, number>
 ): string {
@@ -368,7 +372,7 @@ export function buildEventFrd(
 	},
 	poolStages: PoolStage[],
 	deStages: DeStage[],
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	results: NonNullable<ReturnType<typeof standings>>,
 	entrySeeds: Map<string, number>
 ): string {
@@ -391,14 +395,14 @@ export function buildEventUsfaResults(
 			weapon: Weapon;
 			gender: Gender;
 			category: string;
-			mode?: EventMode;
+			mode?: CompetitionMode;
 		};
 		referees: ExportReferee[];
 	},
 	eventTitle: string,
 	poolStages: PoolStage[],
 	deStages: DeStage[],
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	results: NonNullable<ReturnType<typeof standings>>
 ): UsfaResultsOutput {
 	return usfaResultsXml(
@@ -424,9 +428,9 @@ export function buildCompetitionUsfaResults(
 		weapon: Weapon;
 		gender: Gender;
 		category: string;
-		mode?: EventMode;
-		participants?: EventParticipants;
-		format?: EventFormat;
+		mode?: CompetitionMode;
+		participants?: CompetitionParticipants;
+		format?: CompetitionFormat;
 		uploaded?: boolean;
 	}[],
 	referees: readonly ExportReferee[],
@@ -434,7 +438,7 @@ export function buildCompetitionUsfaResults(
 ): UsfaResultsOutput {
 	const inputs: UsfaResultsEventInput[] = [];
 	for (const ev of events) {
-		if (ev.uploaded || isSparringFormat(ev.format) || isTeamEvent(ev)) continue;
+		if (ev.uploaded || isSparringFormat(ev.format) || isTeamCompetition(ev)) continue;
 		const eventResults = standings(log, ev.id);
 		if (!eventResults?.final) continue;
 		const eventStages = stages(log, ev.id);
@@ -462,7 +466,7 @@ export function buildCompetitionUsfaResults(
 export function buildEventAudit(
 	data: { competition: { name: string; venue: string; starts: string } },
 	eventTitle: string,
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	cards: readonly Card[],
 	results: NonNullable<ReturnType<typeof standings>>,
 	fencers: readonly Fencer[]

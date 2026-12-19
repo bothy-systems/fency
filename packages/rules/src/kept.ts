@@ -1,9 +1,11 @@
-// What a competition's log keeps: each kind of key, where it sits, and the shape of its value.
+// What a tournament's log keeps: each kind of key, where it sits, and the shape of its value.
 // A value is `unknown` in the log (log.ts), since it came from another laptop or from years ago,
 // so every one is read through its kind's reader here, which takes nothing on trust: what isn't
 // the shape it should be reads as nothing kept. Writing goes through `put`, which takes only a
 // value of the kind's shape. Shapes the log kept before (a fencer's one `name`, the `format` and
-// `targets` an event had before its rounds were a list) are read here and nowhere else.
+// `targets` a competition had before its rounds were a list) are read here and nowhere else.
+// Storage invariant: per-competition keys use the stable `event/<uuid>/<kind>/...` prefix across
+// Postgres (`events.log`), Desktop (`log.ndjson`), `.fency` backups, and LAN sync; never rename it.
 import { federationSnapshot } from './events.ts';
 import { readRatingReport, type RatingReport } from './classification.ts';
 import type { Entry } from './log.ts';
@@ -926,7 +928,7 @@ export type SeedingConfig = Kept<'seeding'>;
 export type SeedingOrder = NonNullable<SeedingConfig['order']>;
 export type TableauSwap = Kept<'swap'>[number];
 export type SourceSlice = Kept<'source'>['slice'];
-export type EventSource = Kept<'source'>;
+export type CompetitionSource = Kept<'source'>;
 export type DispatchConfig = Kept<'dispatch'>;
 export type TeamLineup = Kept<'lineup'>;
 export type MatchMeta = Kept<'matchMeta'>;

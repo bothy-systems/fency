@@ -1,6 +1,6 @@
 // Changing the language reloads an event's page with no address for a tab: the tab open then is
 // kept for that one reload, and otherwise the page opens where the event is up to.
-import type { EventStage } from '@fency/rules/competition';
+import type { CompetitionStage } from '@fency/rules/competition';
 import { deTab, stageTab } from './bouts.ts';
 
 const key = (event: string) => `fency-tab:${event}`;
@@ -37,7 +37,7 @@ export function keepTab(submitted: SubmitEvent, event: string, showing: string) 
 /** The tab where the event is up to when no tab is chosen. */
 export function upToTab(
 	over: boolean,
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	sparring?: { bouts: number }
 ): string {
 	if (sparring) return sparring.bouts > 0 ? 'sparring' : 'entries';

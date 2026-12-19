@@ -17,11 +17,11 @@ import {
 	isTenTouchCategory,
 	isWeapon,
 	kindOf,
-	normalizeEventFormat,
+	normalizeCompetitionFormat,
 	slug,
-	type EventFormat,
-	type EventMode,
-	type EventParticipants,
+	type CompetitionFormat,
+	type CompetitionMode,
+	type CompetitionParticipants,
 	type Gender,
 	type Weapon
 } from '@fency/rules/events';
@@ -37,9 +37,9 @@ type Event = {
 	weapon: Weapon;
 	gender: Gender;
 	category: string;
-	mode?: EventMode;
-	participants?: EventParticipants;
-	format?: EventFormat;
+	mode?: CompetitionMode;
+	participants?: CompetitionParticipants;
+	format?: CompetitionFormat;
 };
 type LocalOfficial = Omit<CompetitionPerson, 'email' | 'lost' | 'desk' | 'club'> & {
 	club: string;
@@ -54,7 +54,7 @@ type Kept = Competition & {
 
 // As in the server's event index, changing the fencing mode does not create another event.
 const sameEvent = (one: Event, kind: NonNullable<ReturnType<typeof kindOf>>) => {
-	const norm = normalizeEventFormat(one.participants, one.format);
+	const norm = normalizeCompetitionFormat(one.participants, one.format);
 	return (
 		one.weapon === kind.weapon &&
 		one.gender === kind.gender &&

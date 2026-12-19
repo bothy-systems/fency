@@ -1,5 +1,5 @@
 import { fencers, stages, put } from '@fency/rules/competition';
-import { fencerKey, federationSnapshot, isTeamEvent, licenceOf } from '@fency/rules/events';
+import { fencerKey, federationSnapshot, isTeamCompetition, licenceOf } from '@fency/rules/events';
 import type { State } from '@fency/rules/kept';
 import { teamMembers } from '@fency/rules/team';
 import type { EventSummary } from './data/api.ts';
@@ -30,7 +30,7 @@ function* arrivals(log: State, events: RosterEvent[]) {
 					: (stage.table?.seeds ?? []).map((seed) => seed.fencer.id)
 			)
 		);
-		const people = isTeamEvent(event) ? teamMembers(log, event.id) : entered;
+		const people = isTeamCompetition(event) ? teamMembers(log, event.id) : entered;
 		for (const person of people) {
 			const team =
 				'teamId' in person && typeof person.teamId === 'string' ? person.teamId : undefined;

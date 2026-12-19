@@ -6,7 +6,7 @@ import {
 	tableauBouts,
 	type Card,
 	type Where,
-	type EventStage,
+	type CompetitionStage,
 	type Fencer,
 	type pools,
 	type standings,
@@ -214,7 +214,7 @@ function collectIndividualData(
 	rounds: Pools[],
 	table: Tableau | null,
 	results: Standings,
-	allStages?: EventStage[],
+	allStages?: CompetitionStage[],
 	refereeDetails: ExportReferee[] = []
 ) {
 	const phases: Phase[] = allStages
@@ -300,7 +300,7 @@ export function fieXml(
 	rounds: Pools[],
 	table: Tableau | null,
 	results: Standings,
-	allStages?: EventStage[],
+	allStages?: CompetitionStage[],
 	refereeDetails?: ExportReferee[]
 ) {
 	const { phases, everyone, left, referees, numberOf } = collectIndividualData(
@@ -1148,7 +1148,7 @@ export function askFredFrd(
 	rounds: Pools[],
 	table: Tableau | null,
 	results: Standings,
-	allStages?: EventStage[],
+	allStages?: CompetitionStage[],
 	options: AskFredOptions = {}
 ): string {
 	const { phases, everyone, left, referees } = collectIndividualData(
@@ -1679,7 +1679,7 @@ export type UsfaResultsEventInput = {
 	rounds: Pools[];
 	table: Tableau | null;
 	results: Standings;
-	allStages?: EventStage[];
+	allStages?: CompetitionStage[];
 };
 
 export type UsfaValidationIssue = {
@@ -2117,13 +2117,13 @@ export type DtAuditOptions = {
 	venue?: string;
 	date?: string;
 	eventTitle: string;
-	stages: EventStage[];
+	stages: CompetitionStage[];
 	cards?: readonly Card[];
 	results: Standings;
 	fencers?: readonly Fencer[];
 };
 
-const describeStageFormula = (stage: EventStage): string => {
+const describeStageFormula = (stage: CompetitionStage): string => {
 	if (stage.kind === 'pools') {
 		const parts = [`Pools to ${stage.spec.hits} hits`];
 		if (stage.cut && stage.cut.keep !== null) {
@@ -2176,7 +2176,7 @@ export function dtAuditReport(options: DtAuditOptions): string {
 	];
 
 	const poolStages = stages.filter(
-		(stage): stage is Extract<EventStage, { kind: 'pools' }> => stage.kind === 'pools'
+		(stage): stage is Extract<CompetitionStage, { kind: 'pools' }> => stage.kind === 'pools'
 	);
 	lines.push('', '2. Pool Draws, Separation & Tie-Break Lots');
 	if (!poolStages.some((s) => s.drawn)) {
@@ -2207,7 +2207,7 @@ export function dtAuditReport(options: DtAuditOptions): string {
 	}
 
 	const deStages = stages.filter(
-		(stage): stage is Extract<EventStage, { kind: 'de' }> => stage.kind === 'de'
+		(stage): stage is Extract<CompetitionStage, { kind: 'de' }> => stage.kind === 'de'
 	);
 	lines.push('', '3. Direct Elimination Summary');
 	if (!deStages.some((s) => s.table)) {

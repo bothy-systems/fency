@@ -1,7 +1,7 @@
 // A competition's details as an organiser types them: checked the same on fency.events' server
 // and, signed out, on the organiser's own device (@fency/organizer's local.ts).
 
-import { isCompetitionScope, type CompetitionScope } from './events.ts';
+import { isTournamentScope, type TournamentScope } from './events.ts';
 import { isDescendant, resolveJurisdiction } from './geography.ts';
 
 const isDate = (text: string) =>
@@ -9,7 +9,7 @@ const isDate = (text: string) =>
 
 /** Compare the organizer's calendar day using server time and the browser's UTC offset.
  * Date.getTimezoneOffset() is positive west of UTC. Old clients use UTC. */
-export function competitionToday(form: FormData, now = Date.now()) {
+export function tournamentToday(form: FormData, now = Date.now()) {
 	const offset = Number(form.get('timezoneOffset'));
 	const minutes = Number.isInteger(offset) && offset >= -840 && offset <= 720 ? offset : 0;
 	return new Date(now - minutes * 60000).toISOString().slice(0, 10);
@@ -29,11 +29,11 @@ export function readDetails(
 			| 'choose_the_day_d5a07f'
 			| 'that_day_has_34b035'
 	) => string,
-	earliest = competitionToday(form)
+	earliest = tournamentToday(form)
 ) {
 	const text = (name: string) => String(form.get(name) ?? '').trim();
 	const rawScope = text('scope');
-	const scope: CompetitionScope = isCompetitionScope(rawScope) ? rawScope : 'tournament';
+	const scope: TournamentScope = isTournamentScope(rawScope) ? rawScope : 'tournament';
 	const country = /^[A-Z]{3}$/.test(text('country')) ? text('country') : null;
 	const rawJurisdiction = text('jurisdiction');
 	const matchedJurisdiction = rawJurisdiction

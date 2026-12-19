@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isTeamEvent, isSparringFormat, isSeatedCategory } from '@fency/rules/events';
+	import { isTeamCompetition, isSparringFormat, isSeatedCategory } from '@fency/rules/events';
 	import { Disclosure, Notice } from '@fency/design/ui';
 	import type { CompetitionEventSummary } from './data/api.ts';
 	import { useI18n } from './i18n/index.ts';
@@ -112,7 +112,7 @@
 							<tr
 								><th scope="row"
 									>{title(event)}
-									{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}
+									{#if isTeamCompetition(event) && !/\bteam\b/i.test(event.category)}
 										· {t('event_format_team_badge')}{/if}
 									{#if isSparringFormat(event.format)}
 										· {t('event_format_sparring')}{/if}

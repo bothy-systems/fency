@@ -10,7 +10,7 @@ import {
 	stages,
 	standings,
 	tableauBouts,
-	type EventStage
+	type CompetitionStage
 } from './competition.ts';
 import { fieXml } from './export.ts';
 import {
@@ -495,7 +495,7 @@ describe('FIE mathematical invariants', () => {
 			w(put('pools', eventId, 1, { id: drawId, sizes, order: fencerIds }));
 
 			const poolStage = stages(log.read(), eventId).find(
-				(s): s is Extract<EventStage, { kind: 'pools' }> => s.kind === 'pools'
+				(s): s is Extract<CompetitionStage, { kind: 'pools' }> => s.kind === 'pools'
 			);
 			assert.ok(poolStage?.drawn);
 
@@ -518,7 +518,7 @@ describe('FIE mathematical invariants', () => {
 			log.merge(deviceB.entries);
 
 			const scoredPool = stages(log.read(), eventId).find(
-				(s): s is Extract<EventStage, { kind: 'pools' }> => s.kind === 'pools'
+				(s): s is Extract<CompetitionStage, { kind: 'pools' }> => s.kind === 'pools'
 			)?.drawn;
 			assert.ok(scoredPool);
 			const deSeeds = promoted(scoredPool.ranking, cutKeep).map((l) => l.id);
@@ -535,7 +535,7 @@ describe('FIE mathematical invariants', () => {
 
 			for (let pass = 0; pass < 16; pass++) {
 				const deStage = stages(log.read(), eventId).find(
-					(s): s is Extract<EventStage, { kind: 'de' }> => s.kind === 'de'
+					(s): s is Extract<CompetitionStage, { kind: 'de' }> => s.kind === 'de'
 				);
 				if (!deStage?.table) break;
 				let progressed = false;
@@ -580,16 +580,16 @@ describe('FIE mathematical invariants', () => {
 			const xml1 = fieXml(
 				meta,
 				stages1.flatMap((s) => (s.kind === 'pools' && s.drawn ? [s.drawn] : [])),
-				stages1.find((s): s is Extract<EventStage, { kind: 'de' }> => s.kind === 'de')?.table ??
-					null,
+				stages1.find((s): s is Extract<CompetitionStage, { kind: 'de' }> => s.kind === 'de')
+					?.table ?? null,
 				s1,
 				stages1
 			);
 			const xml2 = fieXml(
 				meta,
 				stages2.flatMap((s) => (s.kind === 'pools' && s.drawn ? [s.drawn] : [])),
-				stages2.find((s): s is Extract<EventStage, { kind: 'de' }> => s.kind === 'de')?.table ??
-					null,
+				stages2.find((s): s is Extract<CompetitionStage, { kind: 'de' }> => s.kind === 'de')
+					?.table ?? null,
 				s2,
 				stages2
 			);

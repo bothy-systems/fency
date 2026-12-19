@@ -4,8 +4,8 @@
 	const { t } = useI18n();
 	import {
 		slug,
-		type EventFormat,
-		type EventParticipants,
+		type CompetitionFormat,
+		type CompetitionParticipants,
 		type Gender,
 		type Weapon
 	} from '@fency/rules/events';
@@ -28,8 +28,8 @@
 			weapon: Weapon;
 			gender: Gender;
 			category: string;
-			participants?: EventParticipants;
-			format?: EventFormat;
+			participants?: CompetitionParticipants;
+			format?: CompetitionFormat;
 		}[];
 		referees: CompetitionPerson[];
 	} = $props();

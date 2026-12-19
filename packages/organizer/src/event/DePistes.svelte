@@ -4,7 +4,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, t } = useI18n();
 	import type { DrawnTableau } from '@fency/rules/competition';
-	import type { EventFormat } from '@fency/rules/events';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import type { State } from '@fency/rules/kept';
 	import { deSectionCount, deSectionLabel } from './bouts.ts';
 	import { createDePistesController } from './de-pistes.svelte.ts';
@@ -35,7 +35,7 @@
 		venuePistes?: string[];
 		workingRefs?: EventRef[];
 		weapon?: 'foil' | 'epee' | 'sabre';
-		format?: EventFormat | null;
+		format?: CompetitionFormat | null;
 		eventDate?: string;
 		videoFrom?: number;
 		open?: boolean;

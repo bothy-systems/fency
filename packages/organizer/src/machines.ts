@@ -17,7 +17,7 @@ import {
 } from '@fency/opp2/opp2';
 import { onPiste } from '@fency/piste/bout';
 import { fromLog, mergeLive, type LivePiste } from '@fency/piste/live';
-import type { EventFormat, EventParticipants } from '@fency/rules/events';
+import type { CompetitionFormat, CompetitionParticipants } from '@fency/rules/events';
 import { pistesGiven } from '@fency/rules/pistes';
 import { attachCompetition, type CompetitionSession } from './coordinator.ts';
 import { localServerPushPistes, setLivePisteOwner } from './lan.ts';
@@ -108,8 +108,8 @@ export type MachinesCompetition = {
 	events: {
 		id: string;
 		weapon: string;
-		participants?: EventParticipants;
-		format?: EventFormat;
+		participants?: CompetitionParticipants;
+		format?: CompetitionFormat;
 		category?: string;
 		gender?: string;
 	}[];

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ActionMenu, SegmentedTabs, WeaponIcon, type SegmentedTab } from '@fency/design/ui';
-	import { isSeatedCategory, isSparringFormat, isTeamEvent } from '@fency/rules/events';
+	import { isSeatedCategory, isSparringFormat, isTeamCompetition } from '@fency/rules/events';
 	import type { UsfaResultsOutput } from '@fency/rules/export';
 	import { usfaResultsFilename } from '@fency/rules/usfa';
 	import { tick } from 'svelte';
@@ -39,7 +39,7 @@
 			events.some(
 				(e) =>
 					!e.uploaded &&
-					!isTeamEvent(e) &&
+					!isTeamCompetition(e) &&
 					!isSparringFormat(e.format) &&
 					tasks.get(e.id)?.part === 'results'
 			)
@@ -186,7 +186,7 @@
 			{@const flag = schedule.events.get(event.id)}
 			{@const slot = flag?.row ?? (schedule.next?.eventId === event.id ? schedule.next : undefined)}
 			{@const context =
-				title(event) + (isTeamEvent(event) ? ' · ' + t('event_format_team_badge') : '')}
+				title(event) + (isTeamCompetition(event) ? ' · ' + t('event_format_team_badge') : '')}
 			{@const [primary, ...secondary] = actions(task, slot)}
 			<li
 				class:created={ctrl.createdIds.has(event.id)}
@@ -205,8 +205,8 @@
 									>{t('added_aa4a51')}</span
 								>
 							{/if}
-							{#if isTeamEvent(event) && !/\bteam\b/i.test(event.category)}<span class="mode-tag"
-									>{t('event_format_team_badge')}</span
+							{#if isTeamCompetition(event) && !/\bteam\b/i.test(event.category)}<span
+									class="mode-tag">{t('event_format_team_badge')}</span
 								>{/if}
 							{#if isSparringFormat(event.format)}<span class="mode-tag"
 									>{t('event_format_sparring')}</span

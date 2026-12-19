@@ -12,10 +12,10 @@ import {
 } from './competition.ts';
 import {
 	fullDate,
-	isTeamEvent,
+	isTeamCompetition,
 	isTeamFormat,
-	type EventFormat,
-	type EventParticipants
+	type CompetitionFormat,
+	type CompetitionParticipants
 } from './events.ts';
 import { distinctPistes } from './pistes.ts';
 import type { State } from './kept.ts';
@@ -46,7 +46,7 @@ export function slotMinutes(where: Where, fallback: number) {
 }
 
 /** Wall-clock planning estimates include changeovers, not just fencing time. */
-export function defaultBoutMinutes(weapon?: string, format?: EventFormat | null): number {
+export function defaultBoutMinutes(weapon?: string, format?: CompetitionFormat | null): number {
 	const isSabre = weapon === 'sabre';
 	if (format === 'bucs_3w' || format === 'winton_6w') return 90;
 	if (format === 'best_of_9') return isSabre ? 45 : 60;
@@ -60,7 +60,7 @@ export function defaultBoutMinutes(weapon?: string, format?: EventFormat | null)
 export function defaultPoolWaveMinutes(
 	maxPoolSize: number,
 	weapon?: string,
-	format?: EventFormat | null
+	format?: CompetitionFormat | null
 ): number {
 	if (isTeamFormat(format)) return maxPoolSize >= 4 ? 180 : 120;
 	// Beyond the standard pool sizes, budget at the seven-person pace (21 bouts).
@@ -365,12 +365,12 @@ export function scheduleTableau(
 	return writes;
 }
 
-export type TimetableEvent = {
+export type TimetableCompetition = {
 	id: string;
 	name: string;
 	weapon?: string;
-	participants?: EventParticipants | null;
-	format?: EventFormat | null;
+	participants?: CompetitionParticipants | null;
+	format?: CompetitionFormat | null;
 	date?: string;
 	address?: string;
 };
@@ -419,7 +419,7 @@ const timeKey = (t: string) => parseClock(t) ?? 9999;
  */
 export function buildTimetable(
 	state: State,
-	events: TimetableEvent[],
+	events: TimetableCompetition[],
 	options: {
 		defaultDate?: string;
 		includeUnscheduled?: boolean;
@@ -506,7 +506,7 @@ export function buildTimetable(
 									}
 								: {}),
 							label: `${roundPrefix}Pool ${index + 1}${slot.suffix}`,
-							detail: `${pool.fencers.length} ${isTeamEvent(ev) ? 'teams' : 'fencers'}`,
+							detail: `${pool.fencers.length} ${isTeamCompetition(ev) ? 'teams' : 'fencers'}`,
 							referee: slot.where.referee.trim(),
 							// The desk can free one piste while the other half of a split pool continues.
 							done: options.includeAssignments ? !remaining.length : done

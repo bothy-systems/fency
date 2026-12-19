@@ -396,7 +396,7 @@ export type Competition = {
 	jurisdiction?: string | null;
 	published: boolean;
 	test: boolean;
-	scope?: import('@fency/rules/events').CompetitionScope;
+	scope?: import('@fency/rules/events').TournamentScope;
 	/** Its venue's pistes, where the organiser has saved them. */
 	pistes?: string[];
 };

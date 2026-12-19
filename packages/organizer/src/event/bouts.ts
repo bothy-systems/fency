@@ -18,8 +18,8 @@ import {
 	type Details,
 	type DrawnPools,
 	type DrawnTableau,
-	type EventSource,
-	type EventStage,
+	type CompetitionSource,
+	type CompetitionStage,
 	type Fencer,
 	type PoolStage,
 	type Round,
@@ -41,7 +41,7 @@ export const poolTab = (round: number) => (round === 1 ? 'pools' : `pools-${roun
 export const deTab = (round: number) => (round === 1 ? 'elimination' : `elimination-${round}`);
 
 /** The tab id for any playable stage. */
-export const stageTab = (stage: Pick<EventStage, 'kind' | 'ordinal'>) =>
+export const stageTab = (stage: Pick<CompetitionStage, 'kind' | 'ordinal'>) =>
 	stage.kind === 'pools' ? poolTab(stage.ordinal) : deTab(stage.ordinal);
 
 /** A pool's name as cards record it: "Pool 1", or "Round 2, pool 1" in multi-round events. */
@@ -87,7 +87,7 @@ export type BoutChoice = {
 /** Every active pool, DE, or sparring bout in the event, for attaching a card on the Cards tab. */
 export function boutChoices(
 	i18n: I18n,
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	sparring: SparringBout[] = []
 ): BoutChoice[] {
 	if (sparring.length) {
@@ -141,7 +141,7 @@ export function boutChoices(
 }
 
 /** Derived sets and places across all stages of an event. */
-export function stageSummary(eventStages: EventStage[]) {
+export function stageSummary(eventStages: CompetitionStage[]) {
 	const drawnIn = new Set(
 		eventStages.flatMap((stage) =>
 			stage.kind === 'pools'
@@ -202,7 +202,7 @@ const WHAT: [RegExp, Parameters<I18n['t']>[0]][] = [
 export function scoreSubject(
 	i18n: I18n,
 	key: string,
-	stages: EventStage[],
+	stages: CompetitionStage[],
 	sparring: SparringBout[]
 ) {
 	const friendly = sparring.find((b) => b.key === key);
@@ -259,7 +259,7 @@ export function undoLabel(
 	i18n: I18n,
 	last: [string, unknown][] | undefined,
 	people: Fencer[],
-	stages: EventStage[],
+	stages: CompetitionStage[],
 	sparring: SparringBout[],
 	cards: { id: string; name: string }[] = [],
 	applied?: State
@@ -362,7 +362,7 @@ export function undoLabel(
 /** Log entries to populate a newly created derived event from a parent stage. */
 export function derivedWrites(
 	parentEvent: string,
-	stage: EventStage,
+	stage: CompetitionStage,
 	childId: string,
 	slice: SourceSlice,
 	selected: string[]
@@ -389,7 +389,7 @@ export function derivedWrites(
 export function refreshWrites(
 	event: string,
 	entered: Fencer[],
-	source: EventSource,
+	source: CompetitionSource,
 	currentDraw: string,
 	currentOrder: string[],
 	currentFencers: { id: string; details: Details }[]
@@ -418,7 +418,7 @@ export function refreshWrites(
 /** Log writes to exclude a fencer from their active ready DE bout or latest drawn pool. */
 export function excludeWrites(
 	event: string,
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	fencer: string
 ): [string, unknown][] {
 	for (const stage of eventStages.toReversed()) {
@@ -455,7 +455,7 @@ export function excludeWrites(
 /** Visible navigation tabs for an event, in order. */
 export function eventParts(
 	t: I18n['t'],
-	eventStages: EventStage[],
+	eventStages: CompetitionStage[],
 	hasPresent: boolean,
 	hasResults: boolean,
 	isTeam = false,
@@ -539,7 +539,11 @@ export function moveWrites(
 }
 
 /** Top-ranked entered fencers exempt from stage 1, kept regardless of Wave 1 check-in. */
-export function exemptFrom(list: Round[], eventStages: EventStage[], entered: Fencer[]): string[] {
+export function exemptFrom(
+	list: Round[],
+	eventStages: CompetitionStage[],
+	entered: Fencer[]
+): string[] {
 	const count = exemptCount(list);
 	if (!count || eventStages.length < 2) return [];
 	return entered

@@ -93,7 +93,7 @@ export {
 	type DrawBasis,
 	type Details,
 	type EntryGender,
-	type EventSource,
+	type CompetitionSource,
 	type Out,
 	type Place,
 	type Round,
@@ -803,7 +803,11 @@ export function formatWrite(
 }
 
 /** Missing metadata identifies old files, never a preset inferred from a display label. */
-export function eventRegulations(state: State, event: string, poolOrdinal?: number): Regulations {
+export function competitionRegulations(
+	state: State,
+	event: string,
+	poolOrdinal?: number
+): Regulations {
 	const saved = get(state, 'rounds', event)?.[0]?.regulations;
 	if (saved) return saved;
 	// Legacy 0.1.492 and earlier inferred this rule from the Formula A geometry.
@@ -848,7 +852,7 @@ export function drawBasis(
 	before: StageHandoff | null = null,
 	poolOrdinal?: number
 ): DrawBasis {
-	const regulations = eventRegulations(state, event, poolOrdinal);
+	const regulations = competitionRegulations(state, event, poolOrdinal);
 	const byNation = separatesNations(regulations, rankingSources);
 	const poolDraw =
 		poolOrdinal !== undefined || (!before && plan(state, event)[0]?.kind === 'pools');
@@ -1261,7 +1265,7 @@ export const sheetGroup = (fencer: Pick<Fencer, 'nation' | 'club'>, byNation: bo
 
 /** Whether an event separates pools by nation ahead of club (FIE o.68.2): FIE-seeded events. */
 export const separateByNation = (state: State, event: string) =>
-	separatesNations(eventRegulations(state, event), get(state, 'rankings', event) ?? []);
+	separatesNations(competitionRegulations(state, event), get(state, 'rankings', event) ?? []);
 
 export type Card = Kept<'card'>;
 
@@ -1379,7 +1383,7 @@ export function recordIncident(
 		const { active, repeat } = medicalStatus(rows, item.fencer, item.day);
 		if (active || (repeat && !differentReason)) return;
 		if (repeat) item.differentReason = true;
-		item.limit = (eventRegulations(state, event).medicalMinutes ?? 5) * 60;
+		item.limit = (competitionRegulations(state, event).medicalMinutes ?? 5) * 60;
 	}
 	return put('incident', event, id, item);
 }
@@ -1869,7 +1873,7 @@ export type EntryFormat = 'xml' | 'fff' | 'csv' | 'tsv';
 /** A parsed preview of an entry list or file, before committing it to an event. */
 export type InspectedEntries =
 	| { format: 'empty' }
-	| { format: 'xml'; entries: Details[]; event: ReturnType<typeof fileEvent> }
+	| { format: 'xml'; entries: Details[]; event: ReturnType<typeof fileCompetition> }
 	| {
 			format: 'fff' | 'csv' | 'tsv';
 			delimiter: ',' | ';' | '\t';
@@ -2070,7 +2074,7 @@ export function inspectEntries(raw: string): InspectedEntries {
 	const text = raw.replace(/^\uFEFF/, '');
 	if (!text.trim()) return { format: 'empty' };
 	if (text.trimStart().startsWith('<'))
-		return { format: 'xml', entries: fromXml(text), event: fileEvent(text) };
+		return { format: 'xml', entries: fromXml(text), event: fileCompetition(text) };
 
 	const lines = text.split(/\r?\n/);
 	const delimiter = detectDelimiter(lines.filter((line) => line.trim()));
@@ -2333,7 +2337,7 @@ export function fileBouts(text: string) {
 }
 
 /** The weapon and gender one of the FIE's XML files says it's for, where it says. */
-export function fileEvent(text: string) {
+export function fileCompetition(text: string) {
 	const root = /<(?:Base)?Competition\w*\s[^>]*>/.exec(text)?.[0] ?? '';
 	const said = (name: string) => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`).exec(root)?.[1];
 	return {
@@ -3087,7 +3091,7 @@ export type DeStage = {
 	before: StageHandoff | null;
 };
 
-export type EventStage = PoolStage | DeStage;
+export type CompetitionStage = PoolStage | DeStage;
 
 function poolHandoff(
 	drawn: DrawnPools,
@@ -3147,9 +3151,9 @@ function deHandoff(table: DrawnTableau, poolOut: PoolOut[]): StageHandoff {
  * Every playable stage of an event in order (pools and direct elimination rounds), chaining each
  * stage's output into the next via a uniform `StageHandoff`.
  */
-export function stages(state: State, event: string): EventStage[] {
+export function stages(state: State, event: string): CompetitionStage[] {
 	const list = plan(state, event);
-	const out: EventStage[] = [];
+	const out: CompetitionStage[] = [];
 	const carry: { before: StageHandoff | null } = { before: null };
 	let poolOrdinal = 0;
 	let deOrdinal = 0;
@@ -3170,7 +3174,8 @@ export function stages(state: State, event: string): EventStage[] {
 					? drawnRound(state, event, savedPools, round, upstream)
 					: null;
 			const prelim = list[index + (cut ? 2 : 1)];
-			const rules = savedPools?.basis?.regulations ?? eventRegulations(state, event, poolOrdinal);
+			const rules =
+				savedPools?.basis?.regulations ?? competitionRegulations(state, event, poolOrdinal);
 			const bypass = prelim?.kind === 'de' ? (prelim.bypass ?? 0) : 0;
 			const exemption =
 				drawn &&
@@ -3214,8 +3219,8 @@ export function stages(state: State, event: string): EventStage[] {
 				kind: 'de',
 				stage: stageNumber,
 				ordinal: deOrdinal,
-				...(stageNumber === 1 && eventRegulations(state, event).teamDraw
-					? { teamDraw: eventRegulations(state, event).teamDraw }
+				...(stageNumber === 1 && competitionRegulations(state, event).teamDraw
+					? { teamDraw: competitionRegulations(state, event).teamDraw }
 					: {}),
 				spec: round,
 				table,
@@ -3232,7 +3237,7 @@ export function stages(state: State, event: string): EventStage[] {
  * here vs continue waiting for a later stage, and any top pool qualifiers bypassing a prelim DE.
  */
 export function stageSeeds(
-	stage: EventStage,
+	stage: CompetitionStage,
 	present: Fencer[],
 	exemptNow: string[],
 	random: () => number = Math.random,
@@ -3369,7 +3374,7 @@ export function tableScore(
 
 /** Only the opening draw admits late arrivals. Exempt entrants join at a later stage. */
 export function unassignedArrivals(
-	first: EventStage | undefined,
+	first: CompetitionStage | undefined,
 	present: readonly Fencer[]
 ): Fencer[] {
 	if (!first) return [];
@@ -3385,7 +3390,7 @@ export function unassignedArrivals(
 }
 
 /** A completed later round cannot validate a draw based on superseded seeding. */
-export function firstStaleStage(list: readonly EventStage[]) {
+export function firstStaleStage(list: readonly CompetitionStage[]) {
 	return list.find((s) => (s.kind === 'pools' ? s.drawn : s.table)?.stale);
 }
 
@@ -3535,7 +3540,7 @@ export type StageCandidate = {
  * Ordered candidates available to seed a derived event from a drawn stage (pools or DE),
  * best-first, tagged with whether each fencer advanced or was eliminated in this stage.
  */
-export function stageCandidates(stage: EventStage): {
+export function stageCandidates(stage: CompetitionStage): {
 	draw: string;
 	complete: boolean;
 	candidates: StageCandidate[];
@@ -3606,7 +3611,7 @@ export function stageCandidates(stage: EventStage): {
 
 /** Filters and orders candidates from a stage into entries for a derived event. */
 export function deriveFromStage(
-	stage: EventStage,
+	stage: CompetitionStage,
 	slice: SourceSlice,
 	selected?: string[]
 ): {

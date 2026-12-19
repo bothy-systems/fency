@@ -1,5 +1,7 @@
 // Portable .fency backup archive format, deterministic SHA-256 verification, and
 // CRDT-convergent point-in-time rollback planning. Shared by desktop and web.
+// Wire-format invariant: v1 archive JSON keys (`competitionId`, `meta.competition`, `meta.events`)
+// are hashed into `sha256` and shared with Rust's vault backup reader; keep them stable for v1.
 import { cleanEntry, Log, type Entry } from './log.ts';
 
 export const FENCY_BACKUP_FORMAT = 'fency-backup';

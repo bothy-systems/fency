@@ -8,7 +8,7 @@ import {
 	type Round,
 	compareRank,
 	written,
-	eventRegulations,
+	competitionRegulations,
 	initialSeeds,
 	stages,
 	tableauBouts
@@ -216,7 +216,7 @@ export function relaySpecForMatch(
 		if (!draw) continue;
 		const prefix = round.kind === 'pools' ? `event/${event}/bout/${draw.id ?? ''}/` : `${draw.id}/`;
 		if (!matchId.startsWith(prefix)) continue;
-		const policy = draw.basis?.regulations ?? eventRegulations(state, event);
+		const policy = draw.basis?.regulations ?? competitionRegulations(state, event);
 		return { ...relaySpecForHits(round.hits), tacticalReturn: policy.tacticalReturn ?? false };
 	}
 	return relaySpecForHits(fallbackHits);

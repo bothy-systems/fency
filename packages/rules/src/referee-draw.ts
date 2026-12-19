@@ -10,7 +10,11 @@ import {
 	type DrawnTableau,
 	type Where
 } from './competition.ts';
-import { isTeamEvent, type EventFormat, type EventParticipants } from './events.ts';
+import {
+	isTeamCompetition,
+	type CompetitionFormat,
+	type CompetitionParticipants
+} from './events.ts';
 import type { State } from './kept.ts';
 import { crewRounds, principalFields } from './pods.ts';
 import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
@@ -706,11 +710,11 @@ export function drawPoolReferees(
 	return { writes: best.writes, conflicts: best.conflicts };
 }
 
-export type RefereeUsageEvent = {
+export type RefereeUsageCompetition = {
 	id: string;
 	weapon?: string;
-	participants?: EventParticipants | null;
-	format?: EventFormat | null;
+	participants?: CompetitionParticipants | null;
+	format?: CompetitionFormat | null;
 	date?: string;
 };
 
@@ -737,7 +741,7 @@ export type RefereeUsageRow = {
  */
 export function refereeUsage(
 	state: State,
-	events: RefereeUsageEvent[],
+	events: RefereeUsageCompetition[],
 	referees: FieReferee[] = [],
 	defaultDate = ''
 ): RefereeUsageRow[] {
@@ -782,7 +786,7 @@ export function refereeUsage(
 
 	for (const ev of events) {
 		const evDate = ev.date?.trim() || defaultDate.trim();
-		const isTeam = isTeamEvent(ev);
+		const isTeam = isTeamCompetition(ev);
 		const boutMin = defaultBoutMinutes(ev.weapon, ev.format);
 
 		for (const stage of stages(state, ev.id)) {

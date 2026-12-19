@@ -9,7 +9,7 @@ import {
 	stages,
 	standings,
 	tableauBouts,
-	type EventStage
+	type CompetitionStage
 } from './competition.ts';
 import { fieXml } from './export.ts';
 import {
@@ -328,7 +328,7 @@ function runReplayOnce(comp: FieCompetition, aloneSecondRound: boolean): ReplayR
 		}
 
 		const stageAfter = stages(log.read(), EVENT_ID).find(
-			(s): s is Extract<EventStage, { kind: 'pools' }> =>
+			(s): s is Extract<CompetitionStage, { kind: 'pools' }> =>
 				s.kind === 'pools' && s.ordinal === ordinal
 		);
 		const drawn = stageAfter?.drawn;
@@ -477,7 +477,8 @@ function runReplayOnce(comp: FieCompetition, aloneSecondRound: boolean): ReplayR
 		// Iteratively feed every bout whose two fencers are currently paired in @fency/rules.
 		for (let pass = 0; pass < 32; pass++) {
 			const stage = stages(log.read(), EVENT_ID).find(
-				(s): s is Extract<EventStage, { kind: 'de' }> => s.kind === 'de' && s.ordinal === ordinal
+				(s): s is Extract<CompetitionStage, { kind: 'de' }> =>
+					s.kind === 'de' && s.ordinal === ordinal
 			);
 			const table = stage?.table;
 			if (!table) break;
@@ -565,10 +566,10 @@ function runReplayOnce(comp: FieCompetition, aloneSecondRound: boolean): ReplayR
 	// 5. Verify FIE XML export round-trip through both parseFieXml() and fileResults()/fileBouts().
 	if (engineStandings) {
 		const poolStages = finalStages
-			.filter((s): s is Extract<EventStage, { kind: 'pools' }> => s.kind === 'pools')
+			.filter((s): s is Extract<CompetitionStage, { kind: 'pools' }> => s.kind === 'pools')
 			.flatMap((s) => (s.drawn ? [s.drawn] : []));
 		const lastDeStage = finalStages.findLast(
-			(s): s is Extract<EventStage, { kind: 'de' }> => s.kind === 'de'
+			(s): s is Extract<CompetitionStage, { kind: 'de' }> => s.kind === 'de'
 		);
 		const lastDeTable = lastDeStage?.table ?? null;
 

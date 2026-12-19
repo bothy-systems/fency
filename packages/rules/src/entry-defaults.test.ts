@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entryDefaults, entrySuggestions, type EntryProfile } from './entry-defaults.ts';
-import { FORMAT_PRESETS, LOCAL_RULES, eventRegulations, formatWrite } from './competition.ts';
+import { FORMAT_PRESETS, LOCAL_RULES, competitionRegulations, formatWrite } from './competition.ts';
 import { TEAM_FORMAT_PRESETS } from './team.ts';
 import { ageIssues } from './eligibility.ts';
 import { Log } from './log.ts';
@@ -106,11 +106,14 @@ test('a different federation, season and cutoff use only configuration and save 
 		entryDefaults({ ...ctx, start: '2027-10-01' }, [], [profile])[0]?.checks.cutoff,
 		'2028-03-31'
 	);
-	assert.deepEqual(eventRegulations(new Log('second', log.entries).read(), 'event').entryChecks, {
-		under: 16,
-		issuer: 'CAN',
-		cutoff: '2027-03-31'
-	});
+	assert.deepEqual(
+		competitionRegulations(new Log('second', log.entries).read(), 'event').entryChecks,
+		{
+			under: 16,
+			issuer: 'CAN',
+			cutoff: '2027-03-31'
+		}
+	);
 });
 
 test('a season correction changes only the cutoff, even with a bespoke minimum and membership', () => {

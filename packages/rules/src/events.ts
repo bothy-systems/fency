@@ -23,17 +23,17 @@ export const GENDERS = {
 	mixed: 'Mixed'
 } as const;
 /** Whether an event is fenced standing or seated (wheelchair / para). */
-export const EVENT_MODES = {
+export const COMPETITION_MODES = {
 	standing: 'Standing',
 	seated: 'Seated'
 } as const;
 /** Whether a competition is a public tournament or a club session (excluded from global Elo & public discovery). */
-export const COMPETITION_SCOPES = {
+export const TOURNAMENT_SCOPES = {
 	tournament: 'Tournament',
 	club: 'Club session'
 } as const;
 /** Whether an event's entrants are individual fencers or teams. */
-export const EVENT_PARTICIPANTS = {
+export const COMPETITION_PARTICIPANTS = {
 	individual: 'Individual',
 	team: 'Team'
 } as const;
@@ -49,13 +49,16 @@ export const TEAM_FORMATS = {
 	bucs_3w: 'BUCS 3-Weapon (135-touch)',
 	winton_6w: 'Winton Cup (6-Weapon)'
 } as const;
-/** Supported event match-engine formats (paired with `EVENT_PARTICIPANTS`). */
-export const EVENT_FORMATS = {
+/** Supported event match-engine formats (paired with `COMPETITION_PARTICIPANTS`). */
+export const COMPETITION_FORMATS = {
 	...INDIVIDUAL_FORMATS,
 	...TEAM_FORMATS
 } as const;
 
-const LEGACY_FORMATS: Record<string, { participants: EventParticipants; format: EventFormat }> = {
+const LEGACY_FORMATS: Record<
+	string,
+	{ participants: CompetitionParticipants; format: CompetitionFormat }
+> = {
 	individual: { participants: 'individual', format: 'standard' },
 	team_relay: { participants: 'team', format: 'relay' },
 	team_best_of_9: { participants: 'team', format: 'best_of_9' },
@@ -65,25 +68,27 @@ const LEGACY_FORMATS: Record<string, { participants: EventParticipants; format: 
 
 export const isWeapon = (value: unknown): value is keyof typeof WEAPONS =>
 	typeof value === 'string' && Object.hasOwn(WEAPONS, value);
-export const isEventWeapon = (value: unknown): value is keyof typeof ALL_WEAPONS =>
+export const isCompetitionWeapon = (value: unknown): value is keyof typeof ALL_WEAPONS =>
 	typeof value === 'string' && Object.hasOwn(ALL_WEAPONS, value);
 export const isGender = (value: unknown): value is keyof typeof GENDERS =>
 	typeof value === 'string' && Object.hasOwn(GENDERS, value);
-export const isEventMode = (value: unknown): value is keyof typeof EVENT_MODES =>
-	typeof value === 'string' && Object.hasOwn(EVENT_MODES, value);
-export const isCompetitionScope = (value: unknown): value is keyof typeof COMPETITION_SCOPES =>
-	typeof value === 'string' && Object.hasOwn(COMPETITION_SCOPES, value);
-export const isEventParticipants = (value: unknown): value is keyof typeof EVENT_PARTICIPANTS =>
-	typeof value === 'string' && Object.hasOwn(EVENT_PARTICIPANTS, value);
+export const isCompetitionMode = (value: unknown): value is keyof typeof COMPETITION_MODES =>
+	typeof value === 'string' && Object.hasOwn(COMPETITION_MODES, value);
+export const isTournamentScope = (value: unknown): value is keyof typeof TOURNAMENT_SCOPES =>
+	typeof value === 'string' && Object.hasOwn(TOURNAMENT_SCOPES, value);
+export const isCompetitionParticipants = (
+	value: unknown
+): value is keyof typeof COMPETITION_PARTICIPANTS =>
+	typeof value === 'string' && Object.hasOwn(COMPETITION_PARTICIPANTS, value);
 export const isIndividualFormat = (value: unknown): value is keyof typeof INDIVIDUAL_FORMATS =>
 	typeof value === 'string' && Object.hasOwn(INDIVIDUAL_FORMATS, value);
 export const isTeamFormat = (value: unknown): value is keyof typeof TEAM_FORMATS =>
 	typeof value === 'string' && Object.hasOwn(TEAM_FORMATS, value);
-export const isEventFormat = (value: unknown): value is keyof typeof EVENT_FORMATS =>
-	typeof value === 'string' && Object.hasOwn(EVENT_FORMATS, value);
-export const isSparringFormat = (format: EventFormat | undefined | null): boolean =>
+export const isCompetitionFormat = (value: unknown): value is keyof typeof COMPETITION_FORMATS =>
+	typeof value === 'string' && Object.hasOwn(COMPETITION_FORMATS, value);
+export const isSparringFormat = (format: CompetitionFormat | undefined | null): boolean =>
 	format === 'sparring';
-export const isMultiWeaponFormat = (format: EventFormat | undefined | null): boolean =>
+export const isMultiWeaponFormat = (format: CompetitionFormat | undefined | null): boolean =>
 	format === 'bucs_3w' || format === 'winton_6w';
 
 /**
@@ -91,15 +96,15 @@ export const isMultiWeaponFormat = (format: EventFormat | undefined | null): boo
  * (`individual`, `team_relay`, etc.) from older offline devices or cached localStorage.
  * Always produces a valid `(participants, format)` pair matching the database CHECK constraint.
  */
-export function normalizeEventFormat(
+export function normalizeCompetitionFormat(
 	participants?: unknown,
 	format?: unknown
-): { participants: EventParticipants; format: EventFormat } {
+): { participants: CompetitionParticipants; format: CompetitionFormat } {
 	if (typeof format === 'string' && Object.hasOwn(LEGACY_FORMATS, format)) {
 		const mapped = LEGACY_FORMATS[format];
 		if (mapped) return mapped;
 	}
-	const resolvedParticipants: EventParticipants = isEventParticipants(participants)
+	const resolvedParticipants: CompetitionParticipants = isCompetitionParticipants(participants)
 		? participants
 		: isTeamFormat(format)
 			? 'team'
@@ -117,8 +122,8 @@ export function normalizeEventFormat(
 }
 
 /** Whether an event is a team event (prefers explicit `participants`, falls back to `format` and legacy `'… Team'` suffix). */
-export const isTeamEvent = (event: {
-	participants?: EventParticipants | null;
+export const isTeamCompetition = (event: {
+	participants?: CompetitionParticipants | null;
 	format?: string | null;
 	category?: string;
 }): boolean =>
@@ -142,8 +147,8 @@ export function kindOf(
 	participants?: unknown
 ) {
 	const named = typeof category === 'string' ? category.trim() : '';
-	const resolvedMode = isEventMode(mode) ? mode : 'standing';
-	const resolved = normalizeEventFormat(participants, format);
+	const resolvedMode = isCompetitionMode(mode) ? mode : 'standing';
+	const resolved = normalizeCompetitionFormat(participants, format);
 	return isWeapon(weapon) && isGender(gender) && named && named.length <= 40
 		? {
 				weapon,
@@ -225,18 +230,18 @@ export const isTenTouchCategory = (category: string): boolean =>
 	);
 
 export type Weapon = keyof typeof WEAPONS;
-export type EventWeapon = keyof typeof ALL_WEAPONS;
+export type CompetitionWeapon = keyof typeof ALL_WEAPONS;
 export type Gender = keyof typeof GENDERS;
-export type EventMode = keyof typeof EVENT_MODES;
-export type CompetitionScope = keyof typeof COMPETITION_SCOPES;
-export type EventParticipants = keyof typeof EVENT_PARTICIPANTS;
+export type CompetitionMode = keyof typeof COMPETITION_MODES;
+export type TournamentScope = keyof typeof TOURNAMENT_SCOPES;
+export type CompetitionParticipants = keyof typeof COMPETITION_PARTICIPANTS;
 export type IndividualFormat = keyof typeof INDIVIDUAL_FORMATS;
 export type TeamFormat = keyof typeof TEAM_FORMATS;
-export type EventFormat = keyof typeof EVENT_FORMATS;
+export type CompetitionFormat = keyof typeof COMPETITION_FORMATS;
 
 /** Senior Men’s Foil. */
 export const title = (
-	event: { weapon: EventWeapon; gender: Gender; category: string },
+	event: { weapon: CompetitionWeapon; gender: Gender; category: string },
 	say = (word: string) => word
 ) => `${say(event.category)} ${say(GENDERS[event.gender])} ${say(ALL_WEAPONS[event.weapon])}`;
 
@@ -405,7 +410,7 @@ export const slug = (name: string) =>
 		.slice(0, 60);
 
 /** Keep friendly links for the first occurrence and stable IDs for repeated source categories. */
-export function eventAddresses<
+export function competitionAddresses<
 	T extends { id: string; weapon: Weapon; gender: Gender; category: string }
 >(events: T[]) {
 	const used = new Set<string>();

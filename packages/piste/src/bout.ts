@@ -11,7 +11,11 @@ import {
 	tableauBouts,
 	tableScore
 } from '@fency/rules/competition';
-import { isTeamEvent, type EventFormat, type EventParticipants } from '@fency/rules/events';
+import {
+	isTeamCompetition,
+	type CompetitionFormat,
+	type CompetitionParticipants
+} from '@fency/rules/events';
 import {
 	get,
 	keyOf,
@@ -562,8 +566,8 @@ export function onPiste(
 	events: {
 		id: string;
 		weapon: string;
-		participants?: EventParticipants;
-		format?: EventFormat;
+		participants?: CompetitionParticipants;
+		format?: CompetitionFormat;
 		category?: string;
 	}[],
 	piste: string,
@@ -571,7 +575,7 @@ export function onPiste(
 ) {
 	return events.flatMap((event) => {
 		const weapon = WEAPONS[event.weapon] ?? '';
-		const team = isTeamEvent({
+		const team = isTeamCompetition({
 			participants: event.participants,
 			format: event.format,
 			category: event.category

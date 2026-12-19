@@ -1,10 +1,10 @@
-import { eventRegulations, stages } from '@fency/rules/competition';
+import { competitionRegulations, stages } from '@fency/rules/competition';
 import { formatDefaults, anyStageDrawn } from './entry-context.ts';
 import { entrySuggestions } from '@fency/rules/entry-defaults';
 import { entryReviews } from '@fency/rules/eligibility';
 import type { Competition } from '../organizer.ts';
 import type { State } from '@fency/rules/kept';
-import { isSparringFormat, isTeamEvent } from '@fency/rules/events';
+import { isSparringFormat, isTeamCompetition } from '@fency/rules/events';
 import type { CompetitionEventSummary } from '../data/api.ts';
 import type { useI18n } from '../i18n/index.ts';
 import { readiness, type Readiness } from './readiness.ts';
@@ -47,7 +47,7 @@ export function eventTasks(t: ReturnType<typeof useI18n>['t']) {
 		for (const event of events) {
 			if (event.uploaded) continue;
 			const sparring = isSparringFormat(event.format);
-			const team = isTeamEvent(event);
+			const team = isTeamCompetition(event);
 			const revision =
 				JSON.stringify([
 					team,
@@ -59,7 +59,7 @@ export function eventTasks(t: ReturnType<typeof useI18n>['t']) {
 			const saved = previous.get(event.id);
 			function project() {
 				if (!competition || sparring) return readiness(log, event.id, sparring, t, undefined, team);
-				const rules = eventRegulations(log, event.id);
+				const rules = competitionRegulations(log, event.id);
 				const policy = rules.entryChecks;
 				if (!policy) return readiness(log, event.id, false, t, undefined, team);
 				const list = stages(log, event.id);

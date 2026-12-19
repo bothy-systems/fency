@@ -4,7 +4,7 @@
 	import { useI18n } from './i18n/index.ts';
 	import { guessNation, orderedNations } from '@fency/rules/nations';
 	const { t, locale, dates, nameOf } = useI18n();
-	import { COMPETITION_SCOPES, type CompetitionScope } from '@fency/rules/events';
+	import { TOURNAMENT_SCOPES, type TournamentScope } from '@fency/rules/events';
 	import { filterJurisdictionOptions } from '@fency/rules/geography';
 	import { useOrganizer, type Venue } from './organizer.ts';
 	type Values = {
@@ -12,7 +12,7 @@
 		venue?: string;
 		country?: string | null;
 		jurisdiction?: string | null;
-		scope?: CompetitionScope;
+		scope?: TournamentScope;
 		starts?: string;
 		ends?: string;
 	};
@@ -47,8 +47,8 @@
 		pickedJurisdiction !== null ? pickedJurisdiction : (details?.jurisdiction ?? '')
 	);
 	const jurisdictionOptions = $derived(countryValue ? filterJurisdictionOptions(countryValue) : []);
-	let pickedScope = $state<CompetitionScope | null>(null);
-	const scopeValue = $derived<CompetitionScope>(
+	let pickedScope = $state<TournamentScope | null>(null);
+	const scopeValue = $derived<TournamentScope>(
 		pickedScope ?? (details?.scope === 'club' ? 'club' : 'tournament')
 	);
 	// Keep a past date entered before the validation prompt. Null requests the rolling shortcut.
@@ -144,7 +144,7 @@
 				pickedScope = changed.currentTarget.value === 'club' ? 'club' : 'tournament';
 			}}
 		>
-			{#each Object.keys(COMPETITION_SCOPES) as value (value)}
+			{#each Object.keys(TOURNAMENT_SCOPES) as value (value)}
 				<option {value}
 					>{t(value === 'club' ? 'competition_scope_club' : 'competition_scope_tournament')}</option
 				>

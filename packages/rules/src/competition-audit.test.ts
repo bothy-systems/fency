@@ -15,7 +15,7 @@ import {
 	LOCAL_RULES,
 	put,
 	drawBasis,
-	eventRegulations,
+	competitionRegulations,
 	formatWrite,
 	get,
 	matchingPreset,
@@ -224,7 +224,7 @@ test('one format supports different policies, independently of class, ranking so
 	assert.ok(gp.regulations);
 	desk.write(...formatWrite(event, list, gp.regulations));
 	assert.equal(
-		matchingPreset(plan(desk.read(), event), eventRegulations(desk.read(), event)),
+		matchingPreset(plan(desk.read(), event), competitionRegulations(desk.read(), event)),
 		gp.id
 	);
 	assert.equal(separateByNation(desk.read(), event), true);
@@ -236,7 +236,7 @@ test('one format supports different policies, independently of class, ranking so
 	assert.deepEqual(plan(desk.read(), event), list);
 	assert.equal(separateByNation(desk.read(), event), false);
 	assert.equal(pool().barrage, null);
-	assert.equal(matchingPreset(list, eventRegulations(desk.read(), event)), null);
+	assert.equal(matchingPreset(list, competitionRegulations(desk.read(), event)), null);
 	// A local preliminary round can use the same decision at an arbitrary boundary.
 	const custom: Round[] = [
 		{ kind: 'pools', hits: 5 },
@@ -285,12 +285,12 @@ test('o.82.4.b: saved pre-lot places, attendance and policy survive log replay a
 test('a frozen pool policy decides a bye after a conflicting live format edit', () => {
 	const { desk, pool } = exemptionPools('fie_world_cup', 5);
 	const before = desk.read();
-	const rules = eventRegulations(before, event);
+	const rules = competitionRegulations(before, event);
 	assert.equal(rules.bypassTie, 'barrage');
 	const basis = drawBasis(before, event, 'Senior', fencers(before, event), [], []);
 	desk.write(keys.pools(event, 1), { ...get(before, 'pools', event, 1), basis });
 	desk.write(...formatWrite(event, plan(before, event)));
-	assert.equal(eventRegulations(desk.read(), event).bypassTie, 'lot');
+	assert.equal(competitionRegulations(desk.read(), event).bypassTie, 'lot');
 	assert.equal(pool().barrage?.spots, 1);
 });
 

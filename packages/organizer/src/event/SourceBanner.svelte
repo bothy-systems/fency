@@ -3,7 +3,7 @@
 	// them if the parent round's scores changed before this event's first draw.
 	import { useI18n } from '../i18n/index.ts';
 	const { path: pagePath, title, t } = useI18n();
-	import type { EventStage, sourceStatus } from '@fency/rules/competition';
+	import type { CompetitionStage, sourceStatus } from '@fency/rules/competition';
 	import type { Gender, Weapon } from '@fency/rules/events';
 
 	type Status = NonNullable<ReturnType<typeof sourceStatus>>;
@@ -23,7 +23,7 @@
 
 	const parentName = $derived(parentEvent ? title(parentEvent) : t('the_pools_ce5934'));
 	const stageName = $derived.by(() => {
-		const stage: EventStage | null = status.parentStage;
+		const stage: CompetitionStage | null = status.parentStage;
 		if (!stage) return t('round_value1_e7071d', { value1: status.source.stage });
 		return stage.kind === 'pools'
 			? t('round_value1_e7071d', { value1: stage.ordinal })

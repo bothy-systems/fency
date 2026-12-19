@@ -3,13 +3,13 @@ import {
 	standings,
 	formatWrite,
 	plan,
-	eventRegulations,
+	competitionRegulations,
 	type Fencer
 } from '@fency/rules/competition';
 import {
-	isTeamEvent,
-	type EventFormat,
-	type EventParticipants,
+	isTeamCompetition,
+	type CompetitionFormat,
+	type CompetitionParticipants,
 	type Gender,
 	type Weapon
 } from '@fency/rules/events';
@@ -30,8 +30,8 @@ export type SiblingEvent = {
 	weapon: Weapon;
 	gender: Gender;
 	category: string;
-	participants?: EventParticipants;
-	format?: EventFormat;
+	participants?: CompetitionParticipants;
+	format?: CompetitionFormat;
 };
 
 export type TeamEntriesControllerOptions = {
@@ -87,7 +87,7 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 	const individualSources = $derived(
 		options
 			.events()
-			.filter((one) => one.id !== options.event() && !isTeamEvent(one))
+			.filter((one) => one.id !== options.event() && !isTeamCompetition(one))
 			.map((one) => ({ event: one, results: standings(options.log(), one.id) }))
 			.filter((one) => (one.results?.places.length ?? 0) > 0)
 	);
@@ -98,7 +98,7 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 	let expanded = $state<Record<string, boolean>>({});
 	let accessOpen = $state(false);
 	let seedSourceEvent = $state('');
-	const rules = $derived(eventRegulations(options.log(), options.event()));
+	const rules = $derived(competitionRegulations(options.log(), options.event()));
 	const fallbackSource = $derived(
 		individualSources.find((s) => s.event.id === rules.teamDraw?.source)
 	);

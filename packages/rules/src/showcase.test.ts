@@ -8,7 +8,7 @@ import {
 	SHOWCASE_PISTES,
 	SHOWCASE_REFEREES,
 	showcaseBarrageLog,
-	showcaseCompetitionLogs,
+	showcaseTournamentLogs,
 	showcaseLog,
 	showcaseRepechageLog,
 	showcaseSparringLog,
@@ -108,7 +108,7 @@ test('Open Sparring showcase records 12 bouts with rematches and live standings'
 
 test('combined showcase populates strip queues, referee roster, and competition timetable', () => {
 	const ids = { foil: 'e1', epee: 'e2', sabre: 'e3', teamEpee: 'e4', sparring: 'e5' };
-	const state = new Log('server', showcaseCompetitionLogs(ids, 'desk')).read();
+	const state = new Log('server', showcaseTournamentLogs(ids, 'desk')).read();
 	const liveEvents = [
 		{ id: 'e1', name: 'Senior Men’s Foil', address: 'senior-mens-foil', weapon: 'foil' },
 		{ id: 'e2', name: 'Senior Women’s Épée', address: 'senior-womens-epee', weapon: 'epee' },

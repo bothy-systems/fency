@@ -19,7 +19,7 @@
 		type Where
 	} from '@fency/rules/competition';
 	import type { State } from '@fency/rules/kept';
-	import type { EventFormat } from '@fency/rules/events';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import type { WorkingReferee } from '@fency/rules/pods';
 	import BoutSlips from './BoutSlips.svelte';
 	import CallRoom from './CallRoom.svelte';
@@ -84,7 +84,7 @@
 			weapons?: string;
 		})[];
 		weapon?: 'foil' | 'epee' | 'sabre';
-		format?: EventFormat | null;
+		format?: CompetitionFormat | null;
 		eventDate?: string;
 		/** The event's name, for the bout slips. */
 		heading: string;
