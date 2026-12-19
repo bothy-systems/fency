@@ -22,3 +22,16 @@ Each change here on main is a release: the Desktop workflow (`.github/workflows/
 An installed app looks for a newer release each time it opens, before its pages are shown: a small window (`static/splash.html`) opens first, and if there's a release it comes in there, with a bar for how far it's got, and the app opens on it (`update` in `src-tauri/src/main.rs`). So it never restarts once open, under a competition or not. With no connection it waits five seconds at most. Updates are signed with the key in the `TAURI_SIGNING_PRIVATE_KEY` secret, a copy of which is Parameter Store's `/fency/desktop/updater-key`; `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` is its other half, and an app refuses an update it didn't sign. A new key means every app installed before it needs installing again.
 
 The installers themselves aren't signed yet (#1067): macOS asks to open the app from System Settings › Privacy & Security, Windows SmartScreen asks once, and Linux users mark the `.AppImage` executable (`chmod +x`).
+
+## Native OpenPiste release tests
+
+The Linux release runs the packaged executable with WebKitWebDriver, its normal Tauri permissions and a fresh offline profile. A separate Mosquitto broker receives federation traffic. The tournament starts with two drawn pools and no results. The test drives the organizer and MQTT peers, restarts the app against the same vault, and checks the winner in Results. The Desktop workflow requires Linux to succeed before publishing any platform.
+
+To repeat the gate from this directory with a built Linux executable and workspace dependencies installed, run
+
+```sh
+docker build --platform linux/amd64 -t fency-desktop-linux - <linux.Dockerfile
+sh tests/gate.sh fency-desktop-linux /absolute/path/to/release/fency
+```
+
+The network is isolated during the run. The builder pins [Piet’s host serializer test](https://github.com/pietwauters/esp32scoringdeviceMqtt/tree/ac648ef/test/host_opp2_json), ArduinoJson 6 and his OpenPiste library revision. The C++ receiver decodes the actual assignment bytes. The peer simulates controls and fencing in Python. Radio, ESP32 timing and the full board firmware remain hardware checks.

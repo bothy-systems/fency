@@ -16,6 +16,7 @@
 		"@fency/organizer": "workspace:*"
 	},
 	"devDependencies": {
+		"@fency/rules": "workspace:*",
 		"@sveltejs/adapter-static": "4.0.1",
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",

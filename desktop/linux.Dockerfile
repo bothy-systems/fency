@@ -20,8 +20,14 @@ RUN apt-get update \
 		libssl-dev \
 		libwebkit2gtk-4.1-dev \
 		libxdo-dev \
+		mosquitto \
 		patchelf \
 		pkg-config \
+		dbus-x11 \
+		python3-paho-mqtt \
+		webkit2gtk-driver \
+		xauth \
+		xvfb \
 		xdg-utils \
 	&& rm -rf /var/lib/apt/lists/*
 
@@ -34,3 +40,12 @@ RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-to
 	&& echo "${TAURI_CLI_SHA256}  /tmp/cargo-tauri.tgz" | sha256sum -c - \
 	&& tar -xzf /tmp/cargo-tauri.tgz -C /usr/local/cargo/bin cargo-tauri \
 	&& rm -f /tmp/cargo-tauri.tgz
+
+# Test inputs only, never linked into Fency. The OPP2 revision is the one pinned
+# in pietwauters/esp32scoringdeviceMqtt at ac648ef (PlatformIO, ArduinoJson 6).
+ADD --checksum=sha256:b2f80d4585611993455bb5bebd203582c51ac54eaaf3ab204d7cdc16d47ee99a \
+	https://codeload.github.com/OpenPiste/opp2-library/tar.gz/49b876452c1cd7c4c267d1eaa045c88cffbe905e /compat/opp2.tgz
+ADD --checksum=sha256:fa61667bc6d7cdd38d1bd72e5837efdac9f3a01d1198dc3268db721cb04b7a47 \
+	https://codeload.github.com/bblanchon/ArduinoJson/tar.gz/40ee05c065ce248192c47eb37af7a70a6935dfa6 /compat/json.tgz
+ADD --checksum=sha256:d403e27a1f8a2145b435e0034ba0b75b5eaaf0872b7b7b3a24c337622b4321b5 \
+	https://raw.githubusercontent.com/pietwauters/esp32scoringdeviceMqtt/ac648efc2a7a1582afb203f080f49a680de67e62/test/host_opp2_json/test_opp2_json_heap.cpp /compat/host.cpp
