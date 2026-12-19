@@ -17,6 +17,7 @@
 		"allow-opp2-connect",
 		"allow-opp2-disconnect",
 		"allow-opp2-publish",
+		"allow-opp2-publish-batch",
 		"allow-opp2-replay-retained",
 		"allow-local-server-start",
 		"allow-local-server-stop",

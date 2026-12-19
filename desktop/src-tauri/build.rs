@@ -22,6 +22,7 @@ fn main() {
                 "opp2_connect",
                 "opp2_disconnect",
                 "opp2_publish",
+                "opp2_publish_batch",
                 "opp2_replay_retained",
                 "local_server_start",
                 "local_server_stop",
