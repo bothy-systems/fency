@@ -36,6 +36,7 @@
 		"allow-vault-log-all",
 		"allow-vault-log-append",
 		"allow-vault-log-rename",
+		"allow-vault-delete-tournament",
 		"allow-vault-delete-competition",
 		"allow-vault-cache-read",
 		"allow-vault-cache-write",

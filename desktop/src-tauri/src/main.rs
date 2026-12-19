@@ -941,3 +941,70 @@ fn main() {
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn tauri_commands_match_build_manifest_and_capabilities() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let main_rs = std::fs::read_to_string(root.join("src/main.rs")).unwrap();
+        let build_rs = std::fs::read_to_string(root.join("build.rs")).unwrap();
+
+        let handler_block = main_rs
+            .split("tauri::generate_handler![")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect("generate_handler! block in src/main.rs");
+        let handler_cmds: BTreeSet<String> = handler_block
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or("").trim().trim_end_matches(','))
+            .filter(|s| !s.is_empty())
+            .map(|s| s.rsplit("::").next().unwrap_or(s).to_string())
+            .collect();
+
+        let manifest_block = build_rs
+            .split(".commands(&[")
+            .nth(1)
+            .and_then(|rest| rest.split("])").next())
+            .expect(".commands(&[...]) block in build.rs");
+        let manifest_cmds: BTreeSet<String> = manifest_block
+            .lines()
+            .filter_map(|line| {
+                let s = line.trim().trim_end_matches(',');
+                s.strip_prefix('"').and_then(|v| v.strip_suffix('"'))
+            })
+            .map(ToString::to_string)
+            .collect();
+
+        assert_eq!(
+            handler_cmds, manifest_cmds,
+            "src/main.rs generate_handler! and build.rs AppManifest::commands must match 1:1"
+        );
+
+        let mut granted: BTreeSet<String> = BTreeSet::new();
+        for entry in std::fs::read_dir(root.join("capabilities")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let json: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            if let Some(perms) = json.get("permissions").and_then(|v| v.as_array()) {
+                for perm in perms.iter().filter_map(|v| v.as_str()) {
+                    granted.insert(perm.to_string());
+                }
+            }
+        }
+
+        for cmd in &handler_cmds {
+            let perm = format!("allow-{}", cmd.replace('_', "-"));
+            assert!(
+                granted.contains(&perm),
+                "Tauri command `{cmd}` is missing capability permission `{perm}` in capabilities/*.json"
+            );
+        }
+    }
+}

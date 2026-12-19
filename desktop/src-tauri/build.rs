@@ -41,6 +41,7 @@ fn main() {
                 "vault_log_all",
                 "vault_log_append",
                 "vault_log_rename",
+                "vault_delete_tournament",
                 "vault_delete_competition",
                 "vault_cache_read",
                 "vault_cache_write",
