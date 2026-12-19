@@ -260,13 +260,146 @@ const day = (date: string, options: Intl.DateTimeFormatOptions, locale = 'en-GB'
 		new Date(`${date}T00:00:00Z`)
 	);
 
+const CYRILLIC: Record<string, string> = {
+	а: 'a',
+	б: 'b',
+	в: 'v',
+	г: 'g',
+	ґ: 'g',
+	ѓ: 'gj',
+	д: 'd',
+	ђ: 'dj',
+	е: 'e',
+	ё: 'yo',
+	ж: 'zh',
+	з: 'z',
+	ѕ: 'dz',
+	и: 'i',
+	і: 'i',
+	й: 'y',
+	ј: 'j',
+	к: 'k',
+	ќ: 'kj',
+	л: 'l',
+	љ: 'lj',
+	м: 'm',
+	н: 'n',
+	њ: 'nj',
+	о: 'o',
+	п: 'p',
+	р: 'r',
+	с: 's',
+	т: 't',
+	ћ: 'c',
+	у: 'u',
+	ў: 'u',
+	ф: 'f',
+	х: 'h',
+	ц: 'ts',
+	ч: 'ch',
+	џ: 'dz',
+	ш: 'sh',
+	щ: 'shch',
+	ы: 'y',
+	ь: '',
+	э: 'e',
+	ю: 'yu',
+	я: 'ya'
+};
+
+const GREEK: Record<string, string> = {
+	α: 'a',
+	β: 'v',
+	γ: 'g',
+	δ: 'd',
+	ε: 'e',
+	ζ: 'z',
+	η: 'i',
+	θ: 'th',
+	ι: 'i',
+	κ: 'k',
+	λ: 'l',
+	μ: 'm',
+	ν: 'n',
+	ξ: 'x',
+	ο: 'o',
+	π: 'p',
+	ρ: 'r',
+	σ: 's',
+	ς: 's',
+	τ: 't',
+	υ: 'y',
+	φ: 'f',
+	χ: 'ch',
+	ψ: 'ps',
+	ω: 'o'
+};
+
+/** Transliterates Cyrillic (Ukrainian-aware) before NFD so й/ї/ё/ў keep their identity. */
+function transliterateCyrillic(input: string): string {
+	if (!/[\u0400-\u04FF]/.test(input)) return input;
+	const uk = /[єїіґ]/.test(input);
+	let out = '';
+	for (let i = 0; i < input.length; i++) {
+		const ch = input[i] ?? '';
+		const prev = input[i - 1] ?? '';
+		const next = input[i + 1] ?? '';
+		const start = i === 0 || !/[\p{L}'’]/u.test(prev);
+		if (ch === 'ъ') {
+			out += /[еёюя]/.test(next) ? '' : 'a';
+			continue;
+		}
+		if (ch === 'є') {
+			out += start ? 'ye' : 'ie';
+			continue;
+		}
+		if (ch === 'ї') {
+			out += start ? 'yi' : 'i';
+			continue;
+		}
+		if (uk) {
+			if (ch === 'г') {
+				out += prev === 'з' ? 'gh' : 'h';
+				continue;
+			}
+			if (ch === 'и') {
+				out += 'y';
+				continue;
+			}
+			if (ch === 'й') {
+				out += start ? 'y' : 'i';
+				continue;
+			}
+			if (ch === 'х') {
+				out += 'kh';
+				continue;
+			}
+			if (ch === 'ю') {
+				out += start ? 'yu' : 'iu';
+				continue;
+			}
+			if (ch === 'я') {
+				out += start ? 'ya' : 'ia';
+				continue;
+			}
+		}
+		out += CYRILLIC[ch] ?? ch;
+	}
+	return out;
+}
+
 /** A name as part of an address: "Cambridge Winter Open 2026" is cambridge-winter-open-2026. */
 export const slug = (name: string) =>
-	name
+	transliterateCyrillic(
+		name
+			.normalize('NFC')
+			.replaceAll(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+			.toLowerCase()
+	)
 		.normalize('NFD')
 		// An accent or an apostrophe is dropped, not turned into a dash: Men’s Épée is mens-epee.
 		.replaceAll(/\p{M}|['’]/gu, '')
-		.toLowerCase()
+		.replaceAll(/[α-ως]/g, (ch) => GREEK[ch] ?? ch)
 		.replaceAll(/[^a-z0-9]+/g, '-')
 		.replaceAll(/^-|-$/g, '')
 		.slice(0, 60);

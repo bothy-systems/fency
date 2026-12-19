@@ -34,6 +34,21 @@ test('display vocabulary leaves the canonical event title and slug unchanged', (
 	assert.equal(mostly([{ ...event, starts: '2026-10-03' }], say), 'Hommes Fleuret, 2026');
 });
 
+test('slug transliterates Cyrillic, Greek, and fullwidth ASCII cleanly', () => {
+	assert.equal(slug('Новорічний Турнір'), 'novorichnyi-turnir');
+	assert.equal(slug('Євген Хромов'), 'yevhen-khromov');
+	assert.equal(slug('Легкоатлетичний Манеж'), 'legkoatletichniy-manezh');
+	assert.equal(slug('Київ 2026'), 'kyiv-2026');
+	assert.equal(slug("Олександра Дев'яткіна"), 'oleksandra-deviatkina');
+	assert.equal(slug('Купа България Сабя/Шпага'), 'kupa-balgariya-sabya-shpaga');
+	assert.equal(slug('Купа "СТАРА ЗАГОРА"'), 'kupa-stara-zagora');
+	assert.equal(slug('Трофеј града Крушевца'), 'trofej-grada-krushevtsa');
+	assert.equal(slug('Объект 2026'), 'obekt-2026');
+	assert.equal(slug('ΚΥΠΕΛΛΟ + ΑΓΩΝΕΣ ΑΝΑΠΤΥΞΗΣ'), 'kypello-agones-anaptyxis');
+	assert.equal(slug('Κύπελλο Ελλάδας'), 'kypello-elladas');
+	assert.equal(slug('ＪＯＣ ２０２６'), 'joc-2026');
+});
+
 test('date ranges accept the display locale and a translated connector', () => {
 	const weekend = { starts: '2026-10-03', ends: '2026-10-04' };
 	assert.equal(dates(weekend), '3 to 4 October 2026');
