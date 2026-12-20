@@ -223,6 +223,27 @@ const SUB_NATIONS: Record<string, { flag: string; flagCode?: string; name: strin
 		GGY: { flag: '🇬🇬', flagCode: 'gg', name: 'Guernsey', iso: 'GG' }
 	};
 
+// Results retain the delegation at the time of competition. These codes have no
+// current federation, flag or ISO mapping here. See the IOC country-code history
+// (https://en.wikipedia.org/wiki/List_of_IOC_country_codes) and the delegation
+// tables at https://en.wikipedia.org/wiki/New_Zealand_at_the_1958_British_Empire_and_Commonwealth_Games#Fencing.
+const HISTORICAL: Record<string, string> = {
+	BOH: 'Bohemia',
+	EUA: 'United Team of Germany',
+	EUN: 'Unified Team',
+	FRG: 'West Germany',
+	GDR: 'East Germany',
+	IOP: 'Independent Olympic Participants',
+	SCG: 'FR Yugoslavia / Serbia and Montenegro',
+	SIN: 'Singapore (SIN)',
+	SRH: 'Southern Rhodesia',
+	TCH: 'Czechoslovakia',
+	UAR: 'United Arab Republic',
+	URS: 'Soviet Union',
+	YUG: 'Yugoslavia',
+	ZZX: 'Mixed team'
+};
+
 const ISO_FLAG_CODES = new Set(Object.values(ISO).map((code) => code.toLowerCase()));
 const SUB_FLAG_CODES = new Set(
 	Object.values(SUB_NATIONS)
@@ -261,7 +282,7 @@ export const isoOf = (code: string) => {
 	const up = code.trim().toUpperCase();
 	return ISO[up] || SUB_NATIONS[up]?.iso || (Object.values(ISO).includes(up) ? up : '');
 };
-/** A nation's name in English by its three letters, or the letters where it has no flag. */
+/** A delegation’s name, falling back to its original label for an unknown code. */
 export function nameOf(nation: string, locale = 'en-GB') {
 	const up = nation.trim().toUpperCase();
 	const sub = SUB_NATIONS[up];
@@ -277,6 +298,7 @@ export function nameOf(nation: string, locale = 'en-GB') {
 	}
 	const iso = ISO[up];
 	return (
+		HISTORICAL[up] ||
 		(iso &&
 			(locale === 'en-GB' ? regions : new Intl.DisplayNames([locale], { type: 'region' })).of(
 				iso
@@ -663,10 +685,12 @@ export function findNations(typed: string, locale = 'en-GB') {
 	const asked = typed.trim().toLowerCase();
 	if (asked.length < 2) return [];
 	const named = new Map(
-		Object.keys(ISO).flatMap((code) => [
-			[nameOf(code, locale), code],
-			[nameOf(code), code]
-		])
+		[...Object.keys(ISO), ...Object.keys(SUB_NATIONS), ...Object.keys(HISTORICAL)].flatMap(
+			(code) => [
+				[nameOf(code, locale), code],
+				[nameOf(code), code]
+			]
+		)
 	);
 	return [...named]
 		.map(([name, code]) => ({
@@ -685,7 +709,12 @@ export function findNations(typed: string, locale = 'en-GB') {
 							: 3
 		}))
 		.filter((one) => one.near < 3)
-		.toSorted((a, b) => a.near - b.near || a.name.localeCompare(b.name))
+		.toSorted(
+			(a, b) =>
+				a.near - b.near ||
+				Number(!!HISTORICAL[a.code]) - Number(!!HISTORICAL[b.code]) ||
+				a.name.localeCompare(b.name)
+		)
 		.filter((one, index, all) => all.findIndex((other) => other.code === one.code) === index)
 		.map(({ code }) => ({ code, name: nameOf(code, locale) }));
 }

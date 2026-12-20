@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+	ALL_IOC_CODES,
 	findNations,
+	isoOf,
 	flag,
 	flagCode,
 	guessNation,
@@ -26,6 +28,32 @@ test('a nation by its three letters has a flag and a name, where the IOC’s and
 	assert.equal(nameOf('GER'), 'Germany');
 	assert.equal(nameOf('sui'), 'Switzerland');
 	assert.equal(nameOf('AIN'), 'AIN');
+});
+
+test('results can find historical delegations and home nations without changing federation choices', () => {
+	const current = orderedNations();
+	for (const [code, name] of [
+		['SRH', 'Southern Rhodesia'],
+		['URS', 'Soviet Union'],
+		['EUA', 'United Team of Germany'],
+		['ZZX', 'Mixed team']
+	] as const) {
+		assert.equal(nameOf(code), name);
+		assert.deepEqual(findNations(name)[0], { code, name });
+		assert.equal(findNations(code)[0]?.name, name);
+		assert.equal(isoOf(code), '');
+		assert.equal(flagCode(code), '');
+		assert.equal(ALL_IOC_CODES.includes(code), false);
+		assert.equal(
+			current.some((option) => option.code === code),
+			false
+		);
+	}
+	assert.equal(findNations('England')[0]?.code, 'ENG');
+	assert.equal(findNations('Scotland')[0]?.code, 'SCO');
+	assert.equal(findNations('Germany')[0]?.code, 'GER');
+	assert.equal(findNations('Singapore')[0]?.code, 'SGP');
+	assert.equal(findNations('SIN')[0]?.code, 'SIN');
 });
 
 test('a nation is found by its letters or the start of a word of its name', () => {
