@@ -100,6 +100,7 @@ fn cap_meta_str(raw: &str) -> String {
 pub struct Opp2ClientInfo {
     pub conn_id: u64,
     pub client_id: String,
+    pub username: Option<String>,
     pub ip: String,
     pub piste: Option<String>,
     pub apparatus: bool,
@@ -142,6 +143,13 @@ struct BrokerClient {
 }
 
 impl BrokerClient {
+    fn delivery<'a>(&self, topic: &str, payload: &'a [u8]) -> Option<std::borrow::Cow<'a, [u8]>> {
+        match &self.user {
+            None => Some(std::borrow::Cow::Borrowed(payload)),
+            Some(user) => user.delivery(topic, payload),
+        }
+    }
+
     fn next_packet_id(&self) -> u16 {
         loop {
             let current = self.next_pid.load(Ordering::Relaxed);
@@ -240,7 +248,7 @@ pub struct BrokerRouter {
     retained: Mutex<RetainedStore>,
     bridge_tap: broadcast::Sender<BrokerTapEvent>,
     shutdown_rx: watch::Receiver<bool>,
-    credentials: Option<Credentials>,
+    credentials: Mutex<Option<Credentials>>,
     on_local_message: Arc<dyn Fn(Opp2Incoming) + Send + Sync>,
     on_client_count_changed: Arc<dyn Fn() + Send + Sync>,
 }
@@ -260,7 +268,7 @@ impl BrokerRouter {
             retained: Mutex::new(RetainedStore::default()),
             bridge_tap,
             shutdown_rx,
-            credentials,
+            credentials: Mutex::new(credentials),
             on_local_message,
             on_client_count_changed,
         })
@@ -298,6 +306,7 @@ impl BrokerRouter {
             .map(|(&conn_id, c)| Opp2ClientInfo {
                 conn_id,
                 client_id: c.client_id.clone(),
+                username: c.user.as_ref().map(|u| u.username.clone()),
                 ip: c.ip.clone(),
                 piste: c.piste.clone(),
                 apparatus: c.apparatus,
@@ -407,6 +416,51 @@ impl BrokerRouter {
             .collect()
     }
 
+    // Authentication through insertion and policy changes use the same lock
+    // order (credentials, clients). No socket awaits while holding either.
+    pub fn replace_credentials(&self, next: Option<Credentials>) {
+        {
+            let mut current = self.credentials.lock();
+            let mut clients = self.clients.lock();
+            clients.retain(|_, client| {
+                let keep = match (&*current, &next, &client.user) {
+                    (Some(old), Some(new), Some(user)) => old.unchanged(new, user),
+                    (None, None, None) => true,
+                    _ => false,
+                };
+                if !keep {
+                    let _ = client.kick.send(true);
+                }
+                keep
+            });
+            *current = next;
+        }
+        (self.on_client_count_changed)();
+    }
+
+    fn admit(
+        &self,
+        connect: &DecodedConnect,
+        ip: String,
+    ) -> Result<(Option<User>, RegisteredClient), u8> {
+        let credentials = self.credentials.lock();
+        let user = match &*credentials {
+            None => None,
+            Some(policy) => policy
+                .authenticate(connect.username.as_deref(), connect.password.as_deref())
+                .map_err(|_| 4u8)?,
+        };
+        if let (Some(user), Some(will)) = (&user, &connect.will)
+            && !user.allows(&will.topic, true)
+        {
+            return Err(5);
+        }
+        let session = self
+            .register_client(user.clone(), connect.client_id.clone(), ip)
+            .map_err(|_| 3u8)?;
+        Ok((user, session))
+    }
+
     fn register_client(
         &self,
         user: Option<User>,
@@ -508,22 +562,17 @@ impl BrokerRouter {
         if !accepted_filters.is_empty() {
             let retained = self.retained.lock();
             for (topic, payload) in &retained.map {
-                if client
-                    .user
-                    .as_ref()
-                    .is_some_and(|user| !user.allows(topic, false))
-                {
-                    continue;
-                }
                 let mut best_qos: Option<u8> = None;
                 for (filter, q) in &accepted_filters {
                     if match_topic_filter(filter, topic) {
                         best_qos = Some(best_qos.map_or(*q, |prev| prev.max(*q)));
                     }
                 }
-                if let Some(q) = best_qos {
+                if let Some(q) = best_qos
+                    && let Some(payload) = client.delivery(topic, payload)
+                {
                     let pid = if q > 0 { client.next_packet_id() } else { 0 };
-                    retained_packets.push(encode_publish(topic, payload, q, true, pid));
+                    retained_packets.push(encode_publish(topic, &payload, q, true, pid));
                 }
             }
         }
@@ -541,12 +590,23 @@ impl BrokerRouter {
         Ok(encode_unsuback(unsub_pid).to_vec())
     }
 
-    fn fan_out(&self, topic: &str, payload: &[u8], pub_qos: u8, retain: bool) {
+    fn fan_out(
+        &self,
+        sender: Option<u64>,
+        topic: &str,
+        payload: &[u8],
+        pub_qos: u8,
+        retain: bool,
+    ) -> bool {
         let mut retained_limit_hit = false;
         // Hold `clients` before `retained` (matching `subscribe` lock order) so live publishes,
         // retained replays, and Cloud Bridge tap events never reorder across a lock gap.
         {
             let clients = self.clients.lock();
+            // A revoked session may still have packets buffered, including its will.
+            if sender.is_some_and(|id| !clients.contains_key(&id)) {
+                return false;
+            }
             if retain || self.bridge_tap.receiver_count() > 0 {
                 let mut retained = self.retained.lock();
                 if retain {
@@ -562,13 +622,6 @@ impl BrokerRouter {
                 }
             }
             for client in clients.values() {
-                if client
-                    .user
-                    .as_ref()
-                    .is_some_and(|user| !user.allows(topic, false))
-                {
-                    continue;
-                }
                 let mut matched_qos: Option<u8> = None;
                 for (filter, &sub_qos) in &client.subscriptions {
                     if match_topic_filter(filter, topic) {
@@ -578,6 +631,9 @@ impl BrokerRouter {
                 let Some(sub_qos) = matched_qos else {
                     continue;
                 };
+                let Some(payload) = client.delivery(topic, payload) else {
+                    continue;
+                };
                 let eff_qos = pub_qos.min(sub_qos).min(1);
                 let pid = if eff_qos > 0 {
                     client.next_packet_id()
@@ -585,7 +641,7 @@ impl BrokerRouter {
                     0
                 };
                 // Live forwarded messages always have retain=false per MQTT 3.1.1 §3.3.1.3.
-                let pkt = encode_publish(topic, payload, eff_qos, false, pid);
+                let pkt = encode_publish(topic, &payload, eff_qos, false, pid);
                 if let Err(mpsc::error::TrySendError::Full(_)) = client.tx.try_send(pkt) {
                     // Slow or wedged peer: drop packet so healthy pistes are never stalled.
                 }
@@ -609,17 +665,25 @@ impl BrokerRouter {
                 );
             }
         }
+        true
     }
 
     /// Publishes a message originating from Fency Desktop itself (`openpiste/*/software/*`).
     pub fn publish_local(&self, topic: &str, payload: &[u8], qos: u8, retain: bool) {
-        self.fan_out(topic, payload, qos, retain);
+        self.fan_out(None, topic, payload, qos, retain);
     }
 
     /// Publishes a message received from a connected TCP client (or its LWT on abrupt drop).
-    fn publish_from_client(&self, topic: &str, payload: &[u8], qos: u8, retain: bool) {
-        self.fan_out(topic, payload, qos, retain);
-        if is_local_bridge_topic(topic) {
+    fn publish_from_client(
+        &self,
+        conn_id: u64,
+        topic: &str,
+        payload: &[u8],
+        qos: u8,
+        retain: bool,
+    ) {
+        if self.fan_out(Some(conn_id), topic, payload, qos, retain) && is_local_bridge_topic(topic)
+        {
             (self.on_local_message)(Opp2Incoming {
                 topic: topic.to_string(),
                 payload: String::from_utf8_lossy(payload).into_owned(),
@@ -1205,31 +1269,12 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
         }
     };
 
-    let user = match &router.credentials {
-        None => None,
-        Some(credentials) => match credentials
-            .authenticate(connect.username.as_deref(), connect.password.as_deref())
-        {
-            Ok(user) => user,
-            Err(()) => {
-                let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x04]).await;
-                return;
-            }
-        },
-    };
-    if let (Some(user), Some(will)) = (&user, &connect.will)
-        && !user.allows(&will.topic, true)
-    {
-        let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x05]).await;
-        return;
-    }
-
-    // Register (and kick any duplicate client_id) BEFORE sending CONNACK per MQTT 3.1.1 §3.1.4.
-    let Ok((conn_id, mut outbound_rx, mut kick_rx)) =
-        router.register_client(user.clone(), connect.client_id, peer_ip)
-    else {
-        let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x03]).await; // Server Unavailable
-        return;
+    let (user, (conn_id, mut outbound_rx, mut kick_rx)) = match router.admit(&connect, peer_ip) {
+        Ok(session) => session,
+        Err(code) => {
+            let _ = write_bounded(&mut stream, &[0x20, 0x02, 0x00, code]).await;
+            return;
+        }
     };
 
     if write_bounded(&mut stream, &[0x20, 0x02, 0x00, 0x00])
@@ -1261,6 +1306,9 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
     tokio::pin!(idle_deadline);
 
     loop {
+        if *kick_rx.borrow() {
+            break;
+        }
         tokio::select! {
             _ = broker_shutdown.changed() => {
                 if *broker_shutdown.borrow() {
@@ -1334,7 +1382,7 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
                             );
                             if msg.qos == 1 {
                                 // MQTT 3.1.1 §4.3.2: store and route PUBLISH before acknowledging with PUBACK.
-                                router.publish_from_client(&msg.topic, &msg.payload, msg.qos, msg.retain);
+                                router.publish_from_client(conn_id, &msg.topic, &msg.payload, msg.qos, msg.retain);
                                 if let Some(pid) = msg.packet_id {
                                     pending_outbound.push_back(encode_puback(pid).to_vec());
                                 }
@@ -1345,11 +1393,11 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
                                 };
                                 // Deduplicate QoS 2 retries until PUBREL releases `pid`, routing before PUBREC.
                                 if qos2_inflight.insert(pid) {
-                                    router.publish_from_client(&msg.topic, &msg.payload, msg.qos, msg.retain);
+                                    router.publish_from_client(conn_id, &msg.topic, &msg.payload, msg.qos, msg.retain);
                                 }
                                 pending_outbound.push_back(encode_pubrec(pid).to_vec());
                             } else {
-                                router.publish_from_client(&msg.topic, &msg.payload, msg.qos, msg.retain);
+                                router.publish_from_client(conn_id, &msg.topic, &msg.payload, msg.qos, msg.retain);
                             }
                         }
                         6 => {
@@ -1457,14 +1505,14 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
         .await;
     }
 
-    router.remove_client(conn_id);
     if !graceful
         && !*kick_rx.borrow()
         && !*broker_shutdown.borrow()
         && let Some(will) = connect.will
     {
-        router.publish_from_client(&will.topic, &will.payload, will.qos, will.retain);
+        router.publish_from_client(conn_id, &will.topic, &will.payload, will.qos, will.retain);
     }
+    router.remove_client(conn_id);
     let _ = writer.shutdown().await;
 }
 

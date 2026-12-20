@@ -38,28 +38,34 @@ The network is isolated during the run. The builder pins [Piet’s host serializ
 
 ## Built-in MQTT broker users
 
-In Machines → OpenPiste → Built-in broker, stop the broker, open Broker users and add
-one username per device. Copy its generated password before hiding it. Restart the
-broker and configure the device with those credentials and a unique MQTT client ID.
+In Machines → OpenPiste → Built-in broker, open Broker users and add
+one username per device. Copy the password before closing the dialog, then configure the device with those credentials and a unique MQTT client ID.
 Use a trusted venue network. TCP (1883) and WebSockets (9001) share the same access
 policy and neither transport encrypts credentials or messages.
 
 The first account disables anonymous access for **all** clients. Removing the last
 account keeps the broker locked until you add a user or explicitly allow anonymous
-access. Stop the broker before editing permissions, resetting passwords or removing
-users. Edits preserve the password. Settings are local to this desktop profile and
+access. The first account disconnects anonymous sessions. Later changes disconnect
+only sessions whose credentials or permissions changed. Reconnect those clients with
+their new settings. Edits preserve the password. The broker and federation bridge stay up.
+Settings are local to this desktop profile and
 survive restarts. Only password digests are saved.
 
 Piste IDs match MQTT topic segments exactly, including case and leading zeros.
 Choose All pistes explicitly to include future pistes. For topics of the form
 `openpiste/{piste}/{publisher}/{type}` the permissions are
 
-| Role              | Publish        | Subscribe                                                               |
-| ----------------- | -------------- | ----------------------------------------------------------------------- |
-| Scoring machine   | apparatus      | software and remote                                                     |
-| E-scoresheet      | scoresheet     | apparatus and software                                                  |
-| Spectator display | None           | apparatus and software score, lights, clock, state, uw2f and connection |
-| Administrator     | All publishers | All publishers                                                          |
+| Role              | Publish        | Subscribe                                          |
+| ----------------- | -------------- | -------------------------------------------------- |
+| Scoring machine   | apparatus      | software and remote                                |
+| E-scoresheet      | scoresheet     | apparatus and software                             |
+| Spectator display | None           | live board, scoring data and apparatus bout events |
+| Administrator     | All publishers | All publishers                                     |
+
+The spectator role reads local and federation tournament discovery, officials and
+competition metadata. Scoped displays receive only selected piste IDs, scores and
+matches. Select All pistes for tournament-wide rosters, results, tables and rankings.
+The board omits licence fields from athlete lists.
 
 An administrator with All pistes can also use arbitrary MQTT topics. MQTT access
 never grants desktop management permissions. Wildcard subscriptions only deliver

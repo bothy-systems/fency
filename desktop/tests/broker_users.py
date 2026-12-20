@@ -1,7 +1,8 @@
-"""MQTT 3.1.1 §§3.1–3.4, 3.8–3.9 and OpenPiste Level 2 (https://openpiste.org/).
+"""MQTT 3.1.1 §§3.1–3.4, 3.8–3.9 and OpenPiste Levels 2 and 3 (§§8–20) (https://openpiste.org/).
 Use an independent Paho client against the shipping TCP and WebSocket listeners.
 """
 
+import json
 from contextlib import contextmanager
 from queue import Queue
 from threading import Event
@@ -16,16 +17,11 @@ def change(app, action, **fields):
 
 def provision(app):
     assert app.invoke("opp2_users")["anonymous"]
-    try:
-        change(app, "create", user=dict(username="unsafe", role="admin", pistes=[]))
-    except RuntimeError:
-        pass
-    else:
-        raise AssertionError("Access changed with active sessions")
-    app.invoke("opp2_disconnect")
-    passwords = {}
+    with session() as anonymous:
+        first = change(app, "create", user=dict(username="desk", role="admin", pistes=[]))
+        assert anonymous[3].wait(5)
+    passwords = {"desk": first["password"]}
     for name, role, pistes in [
-        ("desk", "admin", []),
         ("box", "machine", ["007"]),
         ("tablet", "scoresheet", ["007", "Green"]),
         ("screen", "display", ["007"]),
@@ -112,11 +108,27 @@ def check(app, passwords):
         send(desk, score, b"marker")
         assert desk[2].get(timeout=5) == (score, b"marker")
 
-    app.invoke("opp2_disconnect")
-    fresh = change(app, "rotate", username="tablet")["password"]
-    change(app, "edit", user=dict(username="local", role="machine", pistes=["007"]))
-    change(app, "remove", username="box")
-    app.invoke("opp2_host")
+    with session("desk", passwords["desk"]) as desk:
+        board(desk, passwords)
+        with session("box", passwords["box"]) as box, session(
+            "tablet", passwords["tablet"], ws=True
+        ) as tablet, session("local", passwords["local"]) as local:
+            box[0].subscribe("openpiste/007/software/#", qos=1)
+            assert box[1].get(timeout=5) == [1]
+            assert box[2].get(timeout=5) == (private, b"live")
+            fresh = change(app, "rotate", username="tablet")["password"]
+            assert tablet[3].wait(5)
+            change(app, "edit", user=dict(username="local", role="machine", pistes=["007"]))
+            assert local[3].wait(5)
+            # Paho reconnect is off. These original sessions and subscriptions must survive.
+            send(desk, private, b"still connected")
+            assert box[2].get(timeout=5) == (private, b"still connected")
+            change(app, "remove", username="box")
+            assert box[3].wait(5)
+        # Retained messages survive user changes. Clear this test's fixtures
+        # before the real tournament reuses the same pistes.
+        for topic in (private, other, "openpiste/test-cup/meta", "openpiste/test-cup/match/hidden"):
+            send(desk, topic, b"", retain=True)
     with session("local", passwords["local"]) as moved:
         send(moved, score)
         moved[0].publish(control, b"denied", qos=1)
@@ -125,15 +137,81 @@ def check(app, passwords):
         pass
     with session("box", passwords["box"], expected=4):
         pass
-    app.invoke("opp2_disconnect")
     for name in passwords:
         if name != "box":
             result = change(app, "remove", username=name)
     assert not result["anonymous"] and not result["users"]
-    app.invoke("opp2_host")
     with session(expected=4):
         pass
-    app.invoke("opp2_disconnect")
     change(app, "anonymous")
-    app.invoke("opp2_host")
     print("PASS broker accounts, restart, TCP/WS roles, piste isolation, rotation and revocation")
+
+def board(desk, passwords):
+    root = "openpiste/test-cup"
+    cloud = "openpiste/BEL/2026/01/16/test-cup"
+    send(desk, root + "/meta", b'{"name":"Cup"}', retain=True)
+    send(desk, root + "/match/hidden", b'{"piste":"Green"}', retain=True)
+    with session("screen", passwords["screen"], ws=True) as display:
+        filters = [
+            "openpiste/+/meta", "openpiste/+/+/+/+/+/meta",
+            root + "/competition/#", root + "/match/+", root + "/pistes",
+            root + "/officials", cloud + "/match/+", cloud + "/007/apparatus/score",
+        ]
+        display[0].subscribe([(topic, 1) for topic in filters])
+        assert display[1].get(timeout=5) == [1] * len(filters)
+        assert display[2].get(timeout=5) == (root + "/meta", b'{"name":"Cup"}')
+        send(desk, root + "/pistes", b'{"pistes":["007","Green"]}')
+        topic, payload = display[2].get(timeout=5)
+        assert topic == root + "/pistes" and json.loads(payload)["pistes"] == ["007"]
+        send(desk, root + "/competition/foil/phase/1/ranking")
+        for prefix in [root, cloud]:
+            send(desk, prefix + "/match/other", b'{"piste":"Green"}')
+            send(desk, prefix + "/match/current", b'{"piste":"007"}')
+            assert display[2].get(timeout=5) == (prefix + "/match/current", b'{"piste":"007"}')
+        send(desk, cloud + "/007/apparatus/score")
+        assert display[2].get(timeout=5) == (cloud + "/007/apparatus/score", b"live")
+    print("PASS read-only board discovery, scoped local and federation feeds")
+
+
+def setup_tablet(app):
+    """Provision a tablet through the visible organizer, then sign in over WebSocket."""
+    from desktop import wait_for
+
+    app.click("Venue")
+    app.click("Review", 'a[aria-label="Scoring machines"]')
+    app.click("OpenPiste")
+    wait_for("anonymous broker", lambda: app.js("""
+        const label = [...document.querySelectorAll('summary')].find(el =>
+            el.innerText.includes('Broker users') && el.innerText.includes('Anonymous access'));
+        if (!label) return false;
+        label.click();
+        return true;
+    """))
+    app.click("Add user")
+    dialog = '[role="dialog"]'
+    wait_for("account editor", lambda: app.js("""
+        const form = document.querySelector('[role="dialog"]');
+        if (!form || !form.contains(document.activeElement)) return false;
+        const field = [...form.querySelectorAll('input')].find(input =>
+            [...input.labels].some(label => label.textContent.trim() === 'Username'));
+        if (!field) return false;
+        field.value = 'ref-tablet';
+        field.dispatchEvent(new Event('input', {bubbles:true}));
+        return true;
+    """))
+    for piste in ["007", "Green"]:
+        app.click(piste, dialog + " label")
+    app.click("Add user", dialog + " button")
+    password = wait_for("one-time password", lambda: app.js(
+        "return document.querySelector('[role=dialog] code')?.textContent"
+    ))
+    app.click("Hide password", dialog + " button")
+    with session("ref-tablet", password, ws=True) as tablet:
+        tablet[0].subscribe([(f"openpiste/{p}/software/#", 1) for p in ["007", "Green", "Blue"]])
+        assert tablet[1].get(timeout=5) == [1, 1, 128]
+        wait_for("connected tablet", lambda: app.js("""
+            return [...document.querySelectorAll('tr')].some(row =>
+                row.innerText.includes('ref-tablet') && row.innerText.includes('Connected'));
+        """))
+        assert app.js("return !document.body.innerText.includes(arguments[0])", password)
+    print("PASS organizer account dialog, multi-piste selection and connected tablet")

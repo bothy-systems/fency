@@ -48,6 +48,7 @@ export type Opp2ClientInfo = {
 	connId: number;
 	apparatus?: boolean;
 	clientId: string;
+	username?: string | null;
 	ip: string;
 	piste: string | null;
 	device: string | null;

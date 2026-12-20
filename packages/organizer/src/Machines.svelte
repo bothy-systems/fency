@@ -332,6 +332,11 @@
 						/>
 					{:else}
 						<Opp2Panel
+							pistes={[
+								...ctrl.saved,
+								...ctrl.displayPistes,
+								...ctrl.machineRows.map((row) => row.piste)
+							]}
 							bridge={ctrl.bridge}
 							status={ctrl.opp2Status}
 							bridgeStatus={ctrl.opp2BridgeStatus}

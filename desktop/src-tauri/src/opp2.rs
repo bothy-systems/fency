@@ -377,7 +377,7 @@ pub fn opp2_replay_retained(manager: State<Opp2Manager>) -> Vec<Opp2Incoming> {
 }
 
 // Serialize settings edits with the entire bind, including the gap before
-// the new broker becomes active. Stopping it closes every existing session.
+// the new broker becomes active. Never hold the manager lock during callbacks.
 #[tauri::command]
 pub async fn opp2_users(
     manager: State<'_, Opp2Manager>,
@@ -385,11 +385,14 @@ pub async fn opp2_users(
     change: Option<Change>,
 ) -> Result<Settings, String> {
     let _access = manager.access.lock().await;
-    if change.is_some() && matches!(manager.inner.lock().active, ActiveMode::Broker(_)) {
-        return Err("Stop the built-in broker before changing users.".into());
-    }
     let dir = vault.app_data_dir();
-    Access::load(dir)?.settings(dir, change)
+    let mut access = Access::load(dir)?;
+    let changed = change.is_some();
+    let settings = access.settings(dir, change)?;
+    if changed && let Some(router) = manager.broker_router() {
+        router.replace_credentials(access.credentials());
+    }
+    Ok(settings)
 }
 
 /// Starts the built-in OpenPiste MQTT 3.1.1 broker on this laptop so scoring boxes, displays,

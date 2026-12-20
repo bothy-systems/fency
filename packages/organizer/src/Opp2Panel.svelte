@@ -27,6 +27,7 @@
 		status,
 		bridgeStatus = undefined,
 		opp3TopicCount = 0,
+		pistes = [],
 		competition = undefined,
 		selectedHost = '',
 		onOpenBoard = undefined
@@ -35,6 +36,7 @@
 		status: Opp2Status | undefined;
 		bridgeStatus?: Opp2BridgeStatus | undefined;
 		opp3TopicCount?: number;
+		pistes?: string[];
 		competition?: Competition | undefined;
 		selectedHost?: string;
 		onOpenBoard?: ((wsEndpoint: string) => void | Promise<void>) | undefined;
@@ -285,7 +287,11 @@
 			</button>
 		</form>
 
-		{#if bridge}<BrokerUsers {bridge} running={brokerRunning} />{/if}
+		{#if bridge}<BrokerUsers
+				{bridge}
+				{pistes}
+				clients={brokerRunning ? connectedClients : []}
+			/>{/if}
 
 		{#if brokerRunning && connectedClients.length}
 			<details class="devices-box">

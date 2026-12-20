@@ -31,6 +31,11 @@ def bridge(app):
     with closing(Peer(1884, "openpiste/#", "federation")) as federation:
         app.invoke("opp2_bridge_start", config=config)
         wait_for("bridge connection", lambda: status()["state"] == "connected")
+        # Changing authentication must leave this live federation connection up.
+        broker_users.change(app, "create", user=dict(username="tv", role="display", pistes=[]))
+        broker_users.change(app, "remove", username="tv")
+        broker_users.change(app, "anonymous")
+        assert status()["state"] == "connected"
         with closing(Apparatus("Blue")) as box:
             prefix = f"openpiste/BEL/2026/01/16/{tournament}/Blue/apparatus/"
             box.send("clock", time_ms=123000, running=False)
@@ -166,3 +171,8 @@ with Desktop(binary) as app:
         """),
         )
         print("PASS pool to semifinals, moved final, referee assignment and champion")
+
+with Desktop(binary) as app:
+    ready(app)
+    app.click(cup["name"], "a")
+    broker_users.setup_tablet(app)
