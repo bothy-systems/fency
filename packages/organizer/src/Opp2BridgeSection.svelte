@@ -1,13 +1,14 @@
 <script lang="ts">
 	// §20 Federation Cloud Bridge section inside Opp2Panel.svelte.
-	// Relays local OpenPiste Level 3 (and optional Level 2) topics upstream over MQTT/MQTTS
-	// under `openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`.
+	// Supports one-click streaming to Fency's hosted Cloud OPP3 broker (fency.events)
+	// as well as custom Federation / FIE / Mosquitto MQTT/MQTTS/WSS brokers under
+	// `openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`.
 	import { CopyButton } from '@fency/design/ui';
 	import { iocNation } from '@fency/opp2/level3';
 	import { useI18n } from './i18n/index.ts';
 	import type { MachinesBridge, Opp2BridgeStatus } from './machines.ts';
 	import { extractIsoDate, tournamentIdForCompetition } from './opp3-publisher.ts';
-	import type { Competition } from './organizer.ts';
+	import { openOutside, useOrganizer, type Competition } from './organizer.ts';
 
 	const STORAGE_KEY = 'fency-opp2-cloud-bridge';
 
@@ -16,6 +17,23 @@
 		country: string;
 		forwardLevel2: boolean;
 		username: string;
+		useWebSocket?: boolean;
+		liveBoardUrl?: string;
+		liveBoardPrefix?: string;
+	};
+
+	type MintedOpp3Bridge = {
+		brokerUrl: string;
+		wsBrokerUrl: string;
+		publicWsUrl: string;
+		country: string;
+		startDate: string;
+		tournamentId: string;
+		prefix: string;
+		username: string;
+		password: string;
+		expiresAt: string;
+		liveBoardUrl: string;
 	};
 
 	function loadSaved(): SavedBridgeSettings | null {
@@ -29,7 +47,12 @@
 				url: typeof rec.get('url') === 'string' ? String(rec.get('url')) : '',
 				country: typeof rec.get('country') === 'string' ? String(rec.get('country')) : '',
 				forwardLevel2: rec.get('forwardLevel2') !== false,
-				username: typeof rec.get('username') === 'string' ? String(rec.get('username')) : ''
+				username: typeof rec.get('username') === 'string' ? String(rec.get('username')) : '',
+				useWebSocket: rec.get('useWebSocket') === true,
+				liveBoardUrl:
+					typeof rec.get('liveBoardUrl') === 'string' ? String(rec.get('liveBoardUrl')) : '',
+				liveBoardPrefix:
+					typeof rec.get('liveBoardPrefix') === 'string' ? String(rec.get('liveBoardPrefix')) : ''
 			};
 		} catch {
 			return null;
@@ -44,10 +67,15 @@
 		}
 	}
 
-	const URL_PLACEHOLDER = 'mqtts://broker.example.org:8883';
+	function trimTrailingSlash(value: string): string {
+		return value.replace(/\/+$/, '');
+	}
+
+	const URL_PLACEHOLDER = 'mqtts://broker.fency.events:8883';
 	const COUNTRY_PLACEHOLDER = 'GBR';
 
 	const { t } = useI18n();
+	const organizer = useOrganizer();
 
 	let {
 		bridge,
@@ -65,6 +93,9 @@
 	let forwardLevel2 = $state(saved?.forwardLevel2 ?? true);
 	let username = $state(saved?.username ?? '');
 	let password = $state('');
+	let useWebSocket = $state(saved?.useWebSocket ?? false);
+	let liveBoardUrl = $state(saved?.liveBoardUrl ?? '');
+	let liveBoardPrefix = $state(saved?.liveBoardPrefix ?? '');
 	let userEditedCountry = $state(Boolean(saved?.country));
 	let open = $state(false);
 	let busy = $state(false);
@@ -85,15 +116,91 @@
 	);
 	const effectiveCountry = $derived(iocNation(country));
 	const countryValid = $derived(effectiveCountry.length === 3);
+	const canStreamFency = $derived(Boolean(!active && competition?.id && countryValid));
 	const prefixPreview = $derived.by(() => {
 		const [yyyy, mm, dd] = startDate.split('-');
 		return `openpiste/${effectiveCountry || 'XXX'}/${yyyy ?? '2026'}/${mm ?? '01'}/${dd ?? '01'}/${tournamentId}`;
+	});
+	const activeLiveBoardUrl = $derived.by(() => {
+		if (!active || !status || !liveBoardUrl) return '';
+		if (!liveBoardPrefix) return liveBoardUrl;
+		return trimTrailingSlash(status.prefix) === trimTrailingSlash(liveBoardPrefix)
+			? liveBoardUrl
+			: '';
 	});
 	const problem = $derived(localError || status?.problem || '');
 
 	$effect(() => {
 		if (active || problem) open = true;
 	});
+
+	async function streamToFency() {
+		if (!bridge || busy || !competition?.id || !countryValid) return;
+		busy = true;
+		localError = '';
+		try {
+			const token = organizer?.token?.() ?? null;
+			const base = organizer?.base ?? '';
+			const response = await fetch(`${base}/api/tournaments/${competition.id}/opp3-bridge`, {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json',
+					...(token ? { authorization: `Bearer ${token}` } : {})
+				},
+				body: JSON.stringify({
+					country: effectiveCountry,
+					startDate,
+					tournamentId
+				})
+			});
+			let payload: unknown = null;
+			try {
+				payload = await response.json();
+			} catch {
+				payload = null;
+			}
+			if (!response.ok) {
+				const errMsg =
+					typeof payload === 'object' && payload !== null
+						? (Reflect.get(payload, 'error') ?? Reflect.get(payload, 'message'))
+						: null;
+				throw new Error(
+					typeof errMsg === 'string' && errMsg.trim()
+						? errMsg
+						: `fency.events answered ${response.status}`
+				);
+			}
+			const minted = payload as MintedOpp3Bridge;
+			const chosenUrl = useWebSocket ? minted.wsBrokerUrl || minted.publicWsUrl : minted.brokerUrl;
+			url = chosenUrl;
+			username = minted.username;
+			password = '';
+			liveBoardUrl = minted.liveBoardUrl;
+			liveBoardPrefix = minted.prefix;
+			await bridge.startOpp2Bridge({
+				url: chosenUrl,
+				country: minted.country,
+				startDate: minted.startDate,
+				tournamentId: minted.tournamentId,
+				forwardLevel2,
+				username: minted.username,
+				password: minted.password
+			});
+			saveSettings({
+				url: chosenUrl,
+				country: userEditedCountry ? minted.country : '',
+				forwardLevel2,
+				username: minted.username,
+				useWebSocket,
+				liveBoardUrl: minted.liveBoardUrl,
+				liveBoardPrefix: minted.prefix
+			});
+		} catch (err) {
+			localError = err instanceof Error ? err.message : String(err);
+		} finally {
+			busy = false;
+		}
+	}
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -107,6 +214,8 @@
 				const cleanUrl = url.trim();
 				const cleanCountry = effectiveCountry;
 				const cleanUser = username.trim();
+				liveBoardUrl = '';
+				liveBoardPrefix = '';
 				await bridge.startOpp2Bridge({
 					url: cleanUrl,
 					country: cleanCountry,
@@ -120,7 +229,8 @@
 					url: cleanUrl,
 					country: userEditedCountry ? cleanCountry : '',
 					forwardLevel2,
-					username: cleanUser
+					username: cleanUser,
+					useWebSocket
 				});
 			}
 		} catch (err) {
@@ -167,12 +277,61 @@
 							/>
 						{/key}
 					</div>
+					{#if activeLiveBoardUrl}
+						<div class="prefix-row">
+							<small>{t('opp2_bridge_live_board')}</small>
+							<code class="board-url">{activeLiveBoardUrl}</code>
+							{#key activeLiveBoardUrl}
+								<CopyButton
+									value={activeLiveBoardUrl}
+									compact
+									label={t('opp2_copy')}
+									copiedLabel={t('opp2_copied')}
+								/>
+							{/key}
+							{#if organizer?.desktop?.available}
+								<button
+									type="button"
+									class="link-button"
+									onclick={() => void openOutside(activeLiveBoardUrl)}
+								>
+									{t('opp2_open_board')}
+								</button>
+							{:else}
+								<a
+									class="link-button"
+									href={activeLiveBoardUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{t('opp2_open_board')}
+								</a>
+							{/if}
+						</div>
+					{/if}
 				</div>
 				<button type="submit" class="button compact quiet" disabled={busy || !bridge}>
 					{t('opp2_bridge_stop')}
 				</button>
 			</div>
 		{:else}
+			{#if canStreamFency}
+				<div class="fency-stream-bar">
+					<button
+						type="button"
+						class="button compact"
+						disabled={busy || !bridge}
+						onclick={() => void streamToFency()}
+					>
+						{t('opp2_bridge_stream_fency')}
+					</button>
+					<label class="checkbox-row">
+						<input type="checkbox" bind:checked={useWebSocket} />
+						<span>{t('opp2_bridge_use_wss')}</span>
+					</label>
+				</div>
+			{/if}
+
 			<div class="bridge-fields">
 				<div class="field url-field">
 					<label for="opp2-bridge-url">{t('opp2_bridge_url')}</label>
@@ -183,6 +342,7 @@
 						bind:value={url}
 						placeholder={URL_PLACEHOLDER}
 					/>
+					<small class="field-hint">{t('opp2_bridge_url_hint')}</small>
 				</div>
 				<div class="field country-field">
 					<label for="opp2-bridge-country">{t('opp2_bridge_country')}</label>
@@ -222,6 +382,7 @@
 				<button
 					type="submit"
 					class="button compact"
+					class:quiet={canStreamFency}
 					disabled={busy || !bridge || !url.trim() || !countryValid}
 				>
 					{t('opp2_bridge_start')}
@@ -262,6 +423,14 @@
 		gap: var(--space-2);
 		margin-top: var(--space-2);
 	}
+	.fency-stream-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		padding-bottom: var(--space-2);
+		border-bottom: 1px solid var(--rule);
+	}
 	.bridge-active {
 		display: flex;
 		flex-wrap: wrap;
@@ -285,7 +454,7 @@
 	.bridge-fields {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
+		align-items: flex-start;
 		gap: var(--space-2);
 	}
 	.bridge-fields .field {
@@ -298,6 +467,10 @@
 	}
 	.bridge-fields .country-field {
 		flex: 0 1 6.5rem;
+	}
+	.field-hint {
+		display: block;
+		margin-top: 0.25rem;
 	}
 	.bridge-meta {
 		display: grid;
@@ -314,6 +487,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.45rem;
+	}
+	.board-url {
+		word-break: break-all;
 	}
 	.bridge-actions {
 		display: flex;
