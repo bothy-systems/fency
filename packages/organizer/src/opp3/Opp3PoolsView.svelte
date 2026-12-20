@@ -8,8 +8,8 @@
 		Level3ResultStatus,
 		Level3Status,
 		Level3TournamentView
-	} from '@fency/opp2/level3';
-	import { formatAthleteName, type JoinedLiveMatch } from '@fency/opp2/level3-feed';
+	} from '@fency/openpiste/level3';
+	import { formatAthleteName, type JoinedLiveMatch } from '@fency/openpiste/feed';
 	import { useI18n } from '../i18n/index.ts';
 
 	const { t } = useI18n();

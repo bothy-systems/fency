@@ -1,6 +1,6 @@
 # packages/fency/cyrano
 
-Scoring machines on fency.events over the FIE's Cyrano protocol ([the spec](https://superfencingsystem.com/CyranoProtocol-1-1.pdf), EFP1 and EFP1.1 over UDP). Shares `@fency/piste` with `@fency/opp2` for competition bout ordering, typed FIE scoring validation, and live venue displays.
+Scoring machines on fency.events over the FIE's Cyrano protocol ([the spec](https://superfencingsystem.com/CyranoProtocol-1-1.pdf), EFP1 and EFP1.1 over UDP). Shares `@fency/piste` with `@fency/openpiste` for competition bout ordering, typed FIE scoring validation, and live venue displays.
 
 | File              | What                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------- |

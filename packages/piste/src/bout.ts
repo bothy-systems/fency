@@ -1,5 +1,5 @@
 // Protocol-agnostic piste bout schedule and FIE bout-ending validation, shared by
-// @fency/cyrano (EFP1/EFP1.1 over UDP) and @fency/opp2 (OpenPiste Level 2 over MQTT).
+// @fency/cyrano (EFP1/EFP1.1 over UDP) and @fency/openpiste (OpenPiste Level 2/3 over MQTT).
 import { resourceLabel } from '@fency/rules/pistes';
 import { checkScore } from '@fency/rules';
 import {

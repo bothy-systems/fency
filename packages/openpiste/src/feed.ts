@@ -32,7 +32,7 @@ import {
 	type Opp2ScorePayload,
 	type Opp2ScoreSide,
 	type Opp2Uw2fPayload
-} from './opp2.ts';
+} from './level2.ts';
 
 const decoder = new TextDecoder();
 

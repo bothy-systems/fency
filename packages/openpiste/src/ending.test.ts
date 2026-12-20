@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Bout } from '@fency/piste/bout';
-import { Opp2Session, softwareMatch, softwareRecord, softwareScore } from './opp2.ts';
+import { Opp2Session, softwareMatch, softwareRecord, softwareScore } from './level2.ts';
 
 const fencer = (id: string) => ({ id, given: id, family: 'Test', name: id, nation: 'GBR' });
 

@@ -8,8 +8,8 @@
 		Level3PhaseView,
 		Level3ResultStatus,
 		Level3Team
-	} from '@fency/opp2/level3';
-	import { formatAthleteFullName } from '@fency/opp2/level3-feed';
+	} from '@fency/openpiste/level3';
+	import { formatAthleteFullName } from '@fency/openpiste/feed';
 	import { useI18n } from '../i18n/index.ts';
 
 	const { t } = useI18n();

@@ -18,7 +18,7 @@ import {
 	toCloudTopic,
 	type CloudBridgePrefix
 } from './level3.ts';
-import { Level3LiveFeed, formatInterpolatedClock, joinMatchWithLivePiste } from './level3-feed.ts';
+import { Level3LiveFeed, formatInterpolatedClock, joinMatchWithLivePiste } from './feed.ts';
 import type { WebSocketLike } from './mqtt-ws.ts';
 
 // ---------------------------------------------------------------------------

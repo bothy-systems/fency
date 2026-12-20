@@ -4,7 +4,7 @@
 	// as well as custom Federation / FIE / Mosquitto MQTT/MQTTS/WSS brokers under
 	// `openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`.
 	import { CopyButton } from '@fency/design/ui';
-	import { iocNation } from '@fency/opp2/level3';
+	import { iocNation } from '@fency/openpiste/level3';
 	import { useI18n } from './i18n/index.ts';
 	import type { MachinesBridge, Opp2BridgeStatus } from './machines.ts';
 	import { extractIsoDate, tournamentIdForCompetition } from './opp3-publisher.ts';

@@ -1,6 +1,6 @@
 // Unit tests for Fency CRDT-to-OPP3 tournament snapshot builder (opp3-publisher.ts).
 import { expect, test } from 'vitest';
-import { Level3Publisher, Level3Store, verifyLevel3Consistency } from '@fency/opp2/level3';
+import { Level3Publisher, Level3Store, verifyLevel3Consistency } from '@fency/openpiste/level3';
 import { keys, pools, put, score, tableau, tableScore } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { teamKeys } from '@fency/rules/team';

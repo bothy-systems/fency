@@ -4,7 +4,7 @@
 // enumerations, §22 forward compatibility, incremental Level3Publisher diffing, and Level3Store.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OPP2_PROTOCOL, OPP2_VERSION } from './opp2.ts';
+import { OPP2_PROTOCOL, OPP2_VERSION } from './level2.ts';
 import {
 	Level3Publisher,
 	Level3Store,
@@ -922,7 +922,7 @@ test('§19 cross-layer join: real Opp2Session Level 2 fencers & match align 1:1 
 	const { keys, pools, put } = await import('@fency/rules/competition');
 	const { Log } = await import('@fency/rules/log');
 	const { onPiste } = await import('@fency/piste/bout');
-	const { Opp2Session } = await import('./opp2.ts');
+	const { Opp2Session } = await import('./level2.ts');
 
 	const eventId = 'senior-men-epee-individual-2026';
 	const desk = new Log('desk');

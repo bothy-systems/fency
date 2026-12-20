@@ -1,5 +1,5 @@
 // Live piste scoreboard snapshots for StripView and multi-piste venue displays: protocol-agnostic
-// types and log-derived state shared by @fency/cyrano, @fency/opp2, and @fency/organizer.
+// types and log-derived state shared by @fency/cyrano, @fency/openpiste, and @fency/organizer.
 import { initialSeeds, stages, tableauBouts } from '@fency/rules/competition';
 import {
 	isTeamCompetition,

@@ -25,7 +25,7 @@
 		"@fency/cyrano": "workspace:*",
 		"@fency/design": "workspace:*",
 		"@fency/i18n": "workspace:*",
-		"@fency/opp2": "workspace:*",
+		"@fency/openpiste": "workspace:*",
 		"@fency/piste": "workspace:*",
 		"@fency/rules": "workspace:*",
 		"fflate": "0.8.3"

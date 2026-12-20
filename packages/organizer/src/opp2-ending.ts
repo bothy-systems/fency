@@ -1,4 +1,4 @@
-import type { Opp2Publish, Opp2Result } from '@fency/opp2/opp2';
+import type { Opp2Publish, Opp2Result } from '@fency/openpiste/level2';
 import type { Bout } from '@fency/piste/bout';
 import type { CompetitionSession } from './laptop.ts';
 

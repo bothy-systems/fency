@@ -6,7 +6,7 @@
 	import { CopyButton, SegmentedTabs } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
-	import { OPP2_DEFAULT_HOST, OPP2_DEFAULT_PORT } from '@fency/opp2/opp2';
+	import { OPP2_DEFAULT_HOST, OPP2_DEFAULT_PORT } from '@fency/openpiste/level2';
 	import {
 		loadOpp2Settings,
 		type MachinesBridge,

@@ -1,4 +1,4 @@
-import { Opp2Session, type Opp2Publish } from '@fency/opp2/opp2';
+import { Opp2Session, type Opp2Publish } from '@fency/openpiste/level2';
 import type { Bout } from '@fency/piste/bout';
 import { createEndResponder } from './opp2-ending.ts';
 import { Log, type Entry } from '@fency/rules/log';

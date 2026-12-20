@@ -12,7 +12,7 @@ import {
 	level3CompetitionId,
 	parseTopic,
 	type Opp2Publish
-} from './opp2.ts';
+} from './level2.ts';
 
 export { iocNation, level3CompetitionId };
 

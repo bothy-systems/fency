@@ -6,7 +6,7 @@ import { displaySources } from './piste-monitor.ts';
 import { answer as cyranoAnswer } from '@fency/cyrano/piste';
 import { hello as cyranoHello, parse as parseCyrano, type Message } from '@fency/cyrano/protocol';
 import { createEndResponder } from './opp2-ending.ts';
-import { Level3Publisher } from '@fency/opp2/level3';
+import { Level3Publisher } from '@fency/openpiste/level3';
 import {
 	OPP2_DEFAULT_HOST,
 	OPP2_DEFAULT_PORT,
@@ -14,7 +14,7 @@ import {
 	opp2ToLivePiste,
 	parseTopic,
 	type Opp2Publish
-} from '@fency/opp2/opp2';
+} from '@fency/openpiste/level2';
 import { onPiste } from '@fency/piste/bout';
 import { fromLog, mergeLive, type LivePiste } from '@fency/piste/live';
 import type { CompetitionFormat, CompetitionParticipants } from '@fency/rules/events';

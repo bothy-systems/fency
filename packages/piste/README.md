@@ -1,6 +1,6 @@
 # packages/fency/piste
 
-Protocol-agnostic piste layer shared by scoring-machine protocols (`@fency/cyrano` and `@fency/opp2`) and live venue displays (`@fency/organizer`).
+Protocol-agnostic piste layer shared by scoring-machine protocols (`@fency/cyrano` and `@fency/openpiste`) and live venue displays (`@fency/organizer`).
 
 | File          | What                                                                                                              |
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |

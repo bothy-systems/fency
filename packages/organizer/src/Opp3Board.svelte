@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Standalone OpenPiste Level 3 + Level 2 live browser scoreboard & OBS broadcast overlay.
-	// Connects directly via MQTT-over-WebSockets (`@fency/opp2/mqtt-ws`) with zero REST calls,
+	// Connects directly via MQTT-over-WebSockets (`@fency/openpiste/mqtt-ws`) with zero REST calls,
 	// works against Fency Desktop (:9001), Mosquitto (:9001), or §20 federation cloud brokers.
 	import { onMount } from 'svelte';
 	import {
@@ -11,8 +11,8 @@
 		acquireWakeLock,
 		type SegmentedTab
 	} from '@fency/design/ui';
-	import type { Level3Status, Level3Weapon } from '@fency/opp2/level3';
-	import { sanitizeHttpUrl } from '@fency/opp2/level3-feed';
+	import type { Level3Status, Level3Weapon } from '@fency/openpiste/level3';
+	import { sanitizeHttpUrl } from '@fency/openpiste/feed';
 	import { useI18n } from './i18n/index.ts';
 	import PisteStrip from './PisteStrip.svelte';
 	import Opp3ConnectBar from './opp3/Opp3ConnectBar.svelte';

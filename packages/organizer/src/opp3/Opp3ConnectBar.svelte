@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Collapsible MQTT-over-WebSockets broker connection bar for Opp3Board.
-	import type { MqttWsState } from '@fency/opp2/mqtt-ws';
+	import type { MqttWsState } from '@fency/openpiste/mqtt-ws';
 	import { useI18n } from '../i18n/index.ts';
 
 	const { t } = useI18n();

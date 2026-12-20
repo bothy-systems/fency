@@ -25,7 +25,7 @@ import {
 	type PhaseRankingEntry,
 	type PoolResultEntry,
 	type TableauMatchEntry
-} from '@fency/opp2/level3';
+} from '@fency/openpiste/level3';
 import type { LivePiste } from '@fency/piste/live';
 import {
 	fencers as fencersOf,

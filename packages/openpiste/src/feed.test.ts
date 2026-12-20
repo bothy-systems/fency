@@ -14,8 +14,8 @@ import {
 	sanitizeHttpUrl,
 	stripBrokerUrlQuery,
 	telemetryToLivePiste
-} from './level3-feed.ts';
-import { OPP2_PROTOCOL, OPP2_VERSION, parseAnyLevel2Topic } from './opp2.ts';
+} from './feed.ts';
+import { OPP2_PROTOCOL, OPP2_VERSION, parseAnyLevel2Topic } from './level2.ts';
 import type { WebSocketLike } from './mqtt-ws.ts';
 
 const noopListener: WebSocketLike['addEventListener'] = () => {};

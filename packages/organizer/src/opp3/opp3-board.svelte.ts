@@ -1,7 +1,7 @@
 // Reactive Svelte 5 controller for Opp3Board: manages the MQTT-over-WebSockets Level 3 + Level 2
 // feed, monotonic interpolated clock ticks only while an online clock is running, and §19 live piste joins.
 import { untrack } from 'svelte';
-import type { Level3CompetitionView, Level3TournamentView } from '@fency/opp2/level3';
+import type { Level3CompetitionView, Level3TournamentView } from '@fency/openpiste/level3';
 import {
 	Level3LiveFeed,
 	buildRefereeIndex,
@@ -14,8 +14,8 @@ import {
 	telemetryToLivePiste,
 	type CompetitionRosterIndex,
 	type JoinedLiveMatch
-} from '@fency/opp2/level3-feed';
-import type { MqttWsState } from '@fency/opp2/mqtt-ws';
+} from '@fency/openpiste/feed';
+import type { MqttWsState } from '@fency/openpiste/mqtt-ws';
 import type { LivePiste } from '@fency/piste/live';
 
 export type Opp3ViewTab = 'live' | 'pools' | 'tableau' | 'ranking' | 'roster';

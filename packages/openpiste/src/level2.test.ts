@@ -20,7 +20,7 @@ import {
 	softwareRecord,
 	timestampMs,
 	topicFor
-} from './opp2.ts';
+} from './level2.ts';
 import { onPiste } from '@fency/piste/bout';
 
 function envelope(seq: number | null, ts: number, body: Record<string, unknown>) {

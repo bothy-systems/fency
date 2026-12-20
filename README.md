@@ -28,7 +28,7 @@ Import entries from CSV, FIE XML or Engarde `.fff` files. Export results as FIE 
 
 - **One laptop.** The desktop app journals changes to disk and takes automatic snapshots. You can also save backups to a USB drive.
 - **Referees and displays.** Start the local server on the laptop. Join phones, check-in desks and TVs by QR code on the same network. A router works without internet. Guest Wi-Fi that isolates devices will block local connections.
-- **Scoring machines.** The app supports [Cyrano](packages/cyrano) over UDP and [OpenPiste OPP2](packages/opp2) over MQTT. Test a complete bout with your box and firmware before the event.
+- **Scoring machines.** The app supports [Cyrano](packages/cyrano) over UDP and [OpenPiste](packages/openpiste) over MQTT. Test a complete bout with your box and firmware before the event.
 
 Local competitions have no licence fee or fencer limit. Sign in for optional online entries, sync and live publishing. Paid online entries incur a service fee and payment processing charges. See [fees and event-day support](https://fency.events/run).
 
