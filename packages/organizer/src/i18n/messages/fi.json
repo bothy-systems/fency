@@ -1527,7 +1527,7 @@
 	"ruling_reason": "Perustelu",
 	"review_classification": "Tarkista sijoitukset",
 	"points_received": "Saadut pisteet",
-	"points_help": "Valitse vain tässä kilpailussa pisteitä saaneet miekkailijat. Muut säilyttävät sijoituksensa.",
+	"points_help": "Valitse vain tässä sarjassa pisteitä saaneet miekkailijat. Muut säilyttävät sijoituksensa.",
 	"higher_third": "Paremmin sijoittunut pronssimitalisti",
 	"pool_separation": "Erota erissä perusteella",
 	"pool_separation_auto": "Automaattinen (rankinglähde)",
@@ -2053,5 +2053,6 @@
 	"opp3_team_round": "Jakso {value1}",
 	"opp3_bye": "Vapaakierros",
 	"opp3_prefix_invalid": "Syötä turnaustunnus tai pilvietuliite (CCC/VVVV/KK/PP/id).",
-	"opp3_col_team": "Joukkue"
+	"opp3_col_team": "Joukkue",
+	"refund_allow_substitutions_label": "Salli miekkailijan vaihto ennen alkuerien arvontaa"
 }

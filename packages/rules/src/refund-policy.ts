@@ -22,11 +22,13 @@ export type RefundPolicy =
 	| {
 			kind: 'no_refunds';
 			allowWithdraw: boolean;
+			allowSubstitutions?: boolean;
 			cutoff?: Deadline;
 			note?: string;
 	  }
 	| {
 			kind: 'organiser_approval';
+			allowSubstitutions?: boolean;
 			cutoff: Deadline;
 			suggestedTiers?: RefundTier[];
 			deductFee: FeeDeduction;
@@ -35,11 +37,16 @@ export type RefundPolicy =
 	| {
 			kind: 'tiered';
 			mode: 'automatic' | 'manual_approval';
+			allowSubstitutions?: boolean;
 			cutoff: Deadline;
 			tiers: RefundTier[];
 			deductFee: FeeDeduction;
 			note?: string;
 	  };
+
+/** Self-service fencer substitution is enabled by default unless the organiser explicitly disables it. */
+export const substitutionsAllowed = (policy: RefundPolicy): boolean =>
+	policy.allowSubstitutions !== false;
 
 export const REFUND_PRESETS = [
 	'full_until_close',
@@ -193,6 +200,13 @@ export function validateRefundPolicy(
 	const note = cleanNote(raw.note);
 	if (raw.note !== undefined && raw.note !== null && typeof raw.note !== 'string')
 		return { ok: false, reason: 'policy_note' };
+	if (
+		raw.allowSubstitutions !== undefined &&
+		raw.allowSubstitutions !== null &&
+		typeof raw.allowSubstitutions !== 'boolean'
+	)
+		return { ok: false, reason: 'allow_substitutions' };
+	const subPatch = raw.allowSubstitutions === false ? { allowSubstitutions: false as const } : {};
 
 	if (raw.kind === 'no_refunds') {
 		if (typeof raw.allowWithdraw !== 'boolean') return { ok: false, reason: 'allow_withdraw' };
@@ -205,6 +219,7 @@ export function validateRefundPolicy(
 			policy: {
 				kind: 'no_refunds',
 				allowWithdraw: raw.allowWithdraw,
+				...subPatch,
 				...(cutoff ? { cutoff } : {}),
 				...(note ? { note } : {})
 			}
@@ -226,6 +241,7 @@ export function validateRefundPolicy(
 			ok: true,
 			policy: {
 				kind: 'organiser_approval',
+				...subPatch,
 				cutoff,
 				...(suggestedTiers ? { suggestedTiers } : {}),
 				deductFee,
@@ -248,6 +264,7 @@ export function validateRefundPolicy(
 			policy: {
 				kind: 'tiered',
 				mode: raw.mode,
+				...subPatch,
 				cutoff,
 				tiers,
 				deductFee,
@@ -406,6 +423,7 @@ export type PolicySummary = {
 	kind: RefundPolicy['kind'];
 	mode: 'automatic' | 'manual_approval' | 'none';
 	allowWithdraw: boolean;
+	allowSubstitutions: boolean;
 	cutoffAt: string | null;
 	tiers: { percent: number; until: string }[];
 	deductFee: FeeDeduction;
@@ -414,6 +432,7 @@ export type PolicySummary = {
 
 /** Resolves a policy into concrete dates and clauses for localised UI and email receipts. */
 export function describeRefundPolicy(policy: RefundPolicy, context: PolicyContext): PolicySummary {
+	const allowSubstitutions = substitutionsAllowed(policy);
 	const resolveList = (tiers: RefundTier[]) =>
 		tiers
 			.flatMap((tier) => {
@@ -429,6 +448,7 @@ export function describeRefundPolicy(policy: RefundPolicy, context: PolicyContex
 			kind: 'no_refunds',
 			mode: 'none',
 			allowWithdraw: policy.allowWithdraw,
+			allowSubstitutions,
 			cutoffAt: cutoffAt?.toISOString() ?? null,
 			tiers: [],
 			deductFee: { kind: 'none' },
@@ -442,6 +462,7 @@ export function describeRefundPolicy(policy: RefundPolicy, context: PolicyContex
 			kind: 'organiser_approval',
 			mode: 'manual_approval',
 			allowWithdraw: true,
+			allowSubstitutions,
 			cutoffAt: cutoffAt?.toISOString() ?? null,
 			tiers: policy.suggestedTiers ? resolveList(policy.suggestedTiers) : [],
 			deductFee: policy.deductFee,
@@ -453,6 +474,7 @@ export function describeRefundPolicy(policy: RefundPolicy, context: PolicyContex
 		kind: 'tiered',
 		mode: policy.mode,
 		allowWithdraw: true,
+		allowSubstitutions,
 		cutoffAt: cutoffAt?.toISOString() ?? null,
 		tiers: resolveList(policy.tiers),
 		deductFee: policy.deductFee,

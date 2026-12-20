@@ -145,9 +145,29 @@ test('fee deduction never produces a negative refund and describeRefundPolicy or
 	const summary = describeRefundPolicy(presetRefundPolicy('tiered_14_7'), context);
 	assert.equal(summary.kind, 'tiered');
 	assert.equal(summary.mode, 'automatic');
+	assert.equal(summary.allowSubstitutions, true);
 	assert.equal(summary.cutoffAt, '2027-05-15T23:59:59.000Z');
 	assert.deepEqual(summary.tiers, [
 		{ percent: 100, until: '2027-05-06T00:00:00.000Z' },
 		{ percent: 50, until: '2027-05-13T00:00:00.000Z' }
 	]);
+});
+
+test('allowSubstitutions defaults to true and validates explicit false cleanly', () => {
+	const disabled = validateRefundPolicy({
+		...presetRefundPolicy('no_refunds'),
+		allowSubstitutions: false
+	});
+	assert.equal(disabled.ok, true);
+	if (disabled.ok) {
+		assert.equal(disabled.policy.allowSubstitutions, false);
+		assert.equal(describeRefundPolicy(disabled.policy, context).allowSubstitutions, false);
+	}
+	assert.equal(
+		validateRefundPolicy({
+			...presetRefundPolicy('no_refunds'),
+			allowSubstitutions: 'no'
+		}).ok,
+		false
+	);
 });

@@ -222,7 +222,7 @@
 	"ref_enable": "المزامنة بين الأجهزة",
 	"ref_limit": "حد المزامنة 2000 حكم و256 حرفًا لكل حقل.",
 	"ref_forget": "حذف من المحفوظات",
-	"ref_scope": "الحكام متاحون لكل فعاليات هذه البطولة. لن يتم إرسال دعوة.",
+	"ref_scope": "الحكام متاحون لكل مسابقات هذه البطولة. لن يتم إرسال دعوة.",
 	"ref_add_assign": "إضافة وتعيين",
 	"ref_once": "استخدام «{value1}» مرة واحدة",
 	"ref_refresh": "تم الحفظ. حدّث قائمة الحكام لرؤية التغيير.",
@@ -1645,10 +1645,10 @@
 	"backups_last_snapshot": "آخر لقطة: {value1}",
 	"backups_crash_recovered": "نجحت الاستعادة بعد إيقاف تشغيل غير متوقع. كل السجلات المحلية سليمة.",
 	"backups_repaired_lines": "عدد أسطر السجل التالفة التي أُصلحت من نسخة القرص الاحتياطية: {value1}.",
-	"backups_dead_letter_ops": "تغييرات الفعاليات غير المتزامنة · {value1}",
+	"backups_dead_letter_ops": "تغييرات المسابقات غير المتزامنة · {value1}",
 	"backups_retry_sync": "إعادة محاولة المزامنة",
 	"backups_discard_all": "تجاهل الكل…",
-	"backups_discard_title": "تجاهل كل تغييرات الفعاليات غير المتزامنة؟",
+	"backups_discard_title": "تجاهل كل تغييرات المسابقات غير المتزامنة؟",
 	"backups_discard_hint": "ستُحذف نهائيًا جميع التغييرات التي فشلت مزامنتها لهذه البطولة من قائمة إعادة المحاولة.",
 	"backups_queue_changed": "تغيّرت القائمة. راجعها من جديد.",
 	"backups_save_now": "حفظ لقطة الآن",
@@ -1975,7 +1975,7 @@
 	"usfa_results_download_anyway": "تنزيل على أي حال",
 	"usfa_results_exported": "عدد المسابقات المصدّرة إلى {value2}: {value1}.",
 	"usfa_results_tournament_button": "تصدير بصيغة USA Fencing (.results)",
-	"offer_blocked_live": "التسجيل عبر الإنترنت مخفي، بما في ذلك الفعاليات المجانية.",
+	"offer_blocked_live": "التسجيل عبر الإنترنت مخفي، بما في ذلك المسابقات المجانية.",
 	"offer_payout_draft": "أعدّ استلام المدفوعات قبل فرض الرسوم لإبقاء التسجيل المجاني متاحًا.",
 	"staff_assignments": "التكليفات",
 	"staff_assignments_filled": "تم شغل {value1} من {value2}",
@@ -2057,5 +2057,6 @@
 	"opp3_team_round": "الجولة {value1}",
 	"opp3_bye": "تأهل تلقائي",
 	"opp3_prefix_invalid": "أدخل معرّف البطولة أو بادئة السحابة (CCC/YYYY/MM/DD/id).",
-	"opp3_col_team": "الفريق"
+	"opp3_col_team": "الفريق",
+	"refund_allow_substitutions_label": "السماح باستبدال المبارزين قبل قرعة المجموعات"
 }

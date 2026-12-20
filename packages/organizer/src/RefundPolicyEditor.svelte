@@ -32,13 +32,13 @@
 
 	let policy = $state<RefundPolicy>(untrack(() => structuredClone($state.snapshot(initial))));
 
-	const stripNote = (p: RefundPolicy) => {
-		const { note: _ignored, ...rest } = p;
+	const stripMeta = (p: RefundPolicy) => {
+		const { note: _ignored, allowSubstitutions: _sub, ...rest } = p;
 		return JSON.stringify(rest);
 	};
 
 	const activePreset = $derived(
-		REFUND_PRESETS.find((preset) => stripNote(presetRefundPolicy(preset)) === stripNote(policy)) ??
+		REFUND_PRESETS.find((preset) => stripMeta(presetRefundPolicy(preset)) === stripMeta(policy)) ??
 			null
 	);
 
@@ -51,7 +51,12 @@
 
 	const applyPreset = (preset: RefundPreset) => {
 		const note = policy.note;
-		policy = { ...presetRefundPolicy(preset), ...(note ? { note } : {}) };
+		const allowSubstitutions = policy.allowSubstitutions;
+		policy = {
+			...presetRefundPolicy(preset),
+			...(allowSubstitutions === false ? { allowSubstitutions: false } : {}),
+			...(note ? { note } : {})
+		};
 	};
 
 	const presetLabel = (preset: RefundPreset) => {
@@ -281,6 +286,19 @@
 			{/if}
 		</div>
 	{/if}
+
+	<label class="check">
+		<input
+			type="checkbox"
+			checked={policy.allowSubstitutions !== false}
+			onchange={(e) => {
+				const allowed = e.currentTarget.checked;
+				const { allowSubstitutions: _ignored, ...rest } = policy;
+				policy = allowed ? rest : { ...rest, allowSubstitutions: false };
+			}}
+		/>
+		{t('refund_allow_substitutions_label')}
+	</label>
 
 	<div class="field">
 		<label for="refund-note">{t('refund_note_label')}</label>
