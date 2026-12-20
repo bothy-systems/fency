@@ -43,7 +43,14 @@ export type Out = 'withdrew' | 'excluded';
 export type CardColour = 'yellow' | 'red' | 'black' | 'p-yellow' | 'p-red' | 'p-black';
 export type PCardColour = 'p-yellow' | 'p-red' | 'p-black';
 export type MachineCard = { fencer: string; colour: CardColour };
-export type Fencer = { id: string; given: string; family: string; name: string; nation: string };
+export type Fencer = {
+	id: string;
+	given: string;
+	family: string;
+	name: string;
+	nation: string;
+	hidden?: boolean;
+};
 
 export type EndingExtra = {
 	priority?: 'right' | 'left' | null;
@@ -64,6 +71,8 @@ export type TeamBoutInfo = {
 	pCard?: RelayLegRecord['pCard'];
 	rightTeam: string;
 	leftTeam: string;
+	rightTeamHidden?: boolean;
+	leftTeamHidden?: boolean;
 	pBlackAdvantage: 'right' | 'left' | null;
 	/** Unused nominated reserve fencer for each side (for mid-match reserve substitutions). */
 	rightReserve?: Fencer;
@@ -213,18 +222,23 @@ export function sideOrientation(
 }
 
 const memberFencer = (
-	members: Map<string, { id: string; given: string; family: string; name: string; nation: string }>,
+	members: Map<
+		string,
+		{ id: string; given: string; family: string; name: string; nation: string; hidden?: boolean }
+	>,
 	memberId: string | null,
 	fallback: Fencer
 ): Fencer => {
 	const found = memberId ? members.get(memberId) : undefined;
+	const hidden = Boolean(fallback.hidden || found?.hidden);
 	return found
 		? {
 				id: found.id,
 				given: found.given,
 				family: found.family,
 				name: found.name,
-				nation: found.nation || fallback.nation
+				nation: found.nation || fallback.nation,
+				...(hidden ? { hidden: true } : {})
 			}
 		: fallback;
 };
@@ -438,6 +452,8 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 				pCard: rec?.pCard,
 				rightTeam: ctx.rightTeam.name,
 				leftTeam: ctx.leftTeam.name,
+				...(ctx.rightTeam.hidden ? { rightTeamHidden: true } : {}),
+				...(ctx.leftTeam.hidden ? { leftTeamHidden: true } : {}),
 				pBlackAdvantage:
 					meta.pBlackAdvantage === null ? null : meta.pBlackAdvantage === 0 ? 'right' : 'left',
 				rightReserve,

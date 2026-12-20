@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "Bruk HTTPS WebSocket (port 443)",
 	"opp2_bridge_url_hint": "Støtter mqtts:// og wss://",
 	"opp2_bridge_live_board": "Offentlig livetavle",
+	"opp2_bridge_sync_required": "Logg inn og synkroniser denne turneringen med fency.events før strømming.",
 	"opp2_open_board": "Åpne livetavle",
 	"opp3_board_title": "OpenPiste livetavle",
 	"opp3_broker_url": "WebSocket-broker-URL",

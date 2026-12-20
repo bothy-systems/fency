@@ -2008,6 +2008,7 @@
 	"opp2_bridge_use_wss": "استخدام HTTPS WebSocket (المنفذ 443)",
 	"opp2_bridge_url_hint": "يدعم mqtts:// و wss://",
 	"opp2_bridge_live_board": "لوحة النتائج المباشرة العامة",
+	"opp2_bridge_sync_required": "سجّل الدخول وزامن هذه البطولة مع fency.events قبل البث.",
 	"opp2_open_board": "فتح لوحة النتائج المباشرة",
 	"opp3_board_title": "لوحة OpenPiste المباشرة",
 	"opp3_broker_url": "رابط وسيط WebSocket",

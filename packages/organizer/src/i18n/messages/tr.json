@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "HTTPS WebSocket kullan (bağlantı noktası 443)",
 	"opp2_bridge_url_hint": "mqtts:// ve wss:// desteklenir",
 	"opp2_bridge_live_board": "Herkese açık canlı pano",
+	"opp2_bridge_sync_required": "Yayınlamadan önce oturum açın ve bu turnuvayı fency.events ile eşitleyin.",
 	"opp2_open_board": "Canlı panoyu aç",
 	"opp3_board_title": "OpenPiste canlı pano",
 	"opp3_broker_url": "WebSocket broker URL",

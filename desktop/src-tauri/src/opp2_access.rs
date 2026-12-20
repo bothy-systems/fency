@@ -192,10 +192,12 @@ impl User {
         if self.role == Role::Display {
             let levels: Vec<_> = topic.split('/').collect();
             if let Some(path) = self.board_path(&levels) {
-                if payload.is_empty() {
-                    return Some(Cow::Borrowed(payload));
-                }
                 match path {
+                    ["competition", _, "meta"] | ["competition", _, "phase", _, "meta"] => {
+                        return Some(Cow::Borrowed(payload));
+                    }
+                    ["competition", ..] if !self.pistes.is_empty() => return None,
+                    _ if payload.is_empty() => return Some(Cow::Borrowed(payload)),
                     ["pistes"] if !self.pistes.is_empty() => {
                         let mut data: serde_json::Value = serde_json::from_slice(payload).ok()?;
                         data.get_mut("pistes")?
@@ -210,8 +212,6 @@ impl User {
                             return None;
                         }
                     }
-                    ["competition", _, "meta"] | ["competition", _, "phase", _, "meta"] => {}
-                    ["competition", ..] if !self.pistes.is_empty() => return None,
                     ["competition", _, "athletes"] => {
                         let mut data: serde_json::Value = serde_json::from_slice(payload).ok()?;
                         strip_licences(&mut data);
@@ -470,7 +470,10 @@ impl Credentials {
                 accounts,
                 anonymous_read,
             } => {
-                if *anonymous_read && name.is_none() && password.is_none() {
+                if *anonymous_read
+                    && name.is_none_or(str::is_empty)
+                    && password.is_none_or(str::is_empty)
+                {
                     return Ok(Some(User::anonymous_display()));
                 }
                 let digest = sha256_hex(password.ok_or(())?.as_bytes());
@@ -864,8 +867,22 @@ mod tests {
         assert!(!anon_user.allows("openpiste/4/apparatus/score", true));
         assert!(anon_user.can_subscribe("openpiste/#"));
 
+        // Empty username/password strings also authenticate as anonymous display when anonymous_read is enabled
+        for (u, p) in [(Some(""), None), (Some(""), Some("")), (None, Some(""))] {
+            let empty_anon = creds
+                .authenticate(u, p)
+                .expect("empty credentials treated as anonymous read")
+                .expect("returns synthetic display user");
+            assert!(empty_anon.is_anonymous_reader());
+            assert_eq!(empty_anon.role, Role::Display);
+        }
+        assert!(strict_creds.authenticate(Some(""), None).is_err());
+        assert!(strict_creds.authenticate(Some(""), Some("")).is_err());
+
         // Supplied wrong credentials MUST NOT downgrade to anonymous read-only
         assert!(creds.authenticate(Some("cms"), Some("wrong")).is_err());
+        assert!(creds.authenticate(Some("cms"), Some("")).is_err());
+        assert!(creds.authenticate(Some(""), Some(pass)).is_err());
         assert!(creds.authenticate(Some("unknown"), None).is_err());
         // Valid credentials authenticate as the configured Software publisher
         let authed = creds
@@ -874,6 +891,47 @@ mod tests {
             .expect("returns cms user");
         assert_eq!(authed.role, Role::Software);
         assert!(authed.allows("openpiste/cup/meta", true));
+    }
+
+    #[test]
+    fn scoped_display_blocks_empty_clear_on_out_of_scope_competition_topics() {
+        let scoped = make_user("piste4", Role::Display, &["4"]);
+        let unscoped = make_user("hall", Role::Display, &[]);
+
+        for topic in [
+            "openpiste/paris2026/competition/smf/athletes",
+            "openpiste/paris2026/competition/smf/phase/1/ranking",
+            "openpiste/paris2026/competition/smf/phase/1/tableau",
+            "openpiste/paris2026/competition/smf/phase/1/pool/A1/composition",
+            "openpiste/paris2026/competition/smf/phase/1/pool/A1/results",
+            "openpiste/FRA/2026/01/16/paris2026/competition/smf/athletes",
+            "openpiste/FRA/2026/01/16/paris2026/competition/smf/phase/1/ranking",
+        ] {
+            assert!(
+                scoped.delivery(topic, b"").is_none(),
+                "scoped display must not receive empty clear on {topic}"
+            );
+            assert_eq!(
+                unscoped.delivery(topic, b"").as_deref(),
+                Some(&b""[..]),
+                "unscoped display should receive empty clear on {topic}"
+            );
+        }
+
+        // In-scope metadata and piste clears remain allowed for scoped displays
+        for allowed in [
+            "openpiste/paris2026/competition/smf/meta",
+            "openpiste/paris2026/competition/smf/phase/1/meta",
+            "openpiste/FRA/2026/01/16/paris2026/competition/smf/meta",
+            "openpiste/paris2026/pistes",
+            "openpiste/paris2026/match/m1",
+        ] {
+            assert_eq!(
+                scoped.delivery(allowed, b"").as_deref(),
+                Some(&b""[..]),
+                "scoped display should still receive empty clear on {allowed}"
+            );
+        }
     }
 
     #[tokio::test]

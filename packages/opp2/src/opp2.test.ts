@@ -15,6 +15,7 @@ import {
 	level3CompetitionId,
 	opp2ToLivePiste,
 	parseTopic,
+	softwareFencers,
 	softwareMatch,
 	softwareRecord,
 	timestampMs,
@@ -1078,4 +1079,164 @@ test('M6: softwareMatch and softwareRecord sanitize competition via level3Compet
 	const recordFrame = softwareRecord('3', 'slot-1', bouts, 1, 2, 1000);
 	assert.equal(JSON.parse(matchFrame.payload).competition, expectedComp);
 	assert.equal(JSON.parse(recordFrame.payload).competition, expectedComp);
+});
+
+test('hidden minors and hidden teams emit WITHHELD on software/fencers, retained software/record, and opp2ToLivePiste', () => {
+	// 1. Individual pool bout with one hidden minor and one public fencer
+	const indEvent = 'youth-foil-2026';
+	const indDesk = new Log('desk');
+	indDesk.write(keys.fencer(indEvent, 'minor-1'), {
+		given: 'Alice',
+		family: 'Secret',
+		nation: 'GBR',
+		club: 'Private Club',
+		licence: 'GBR999',
+		hidden: true
+	});
+	indDesk.write(keys.fencer(indEvent, 'adult-2'), {
+		given: 'Bruno',
+		family: 'Public',
+		nation: 'FRA'
+	});
+	indDesk.write(keys.fencer(indEvent, 'adult-3'), {
+		given: 'Claire',
+		family: 'Open',
+		nation: 'ITA'
+	});
+	for (const id of ['minor-1', 'adult-2', 'adult-3']) {
+		indDesk.write(keys.present(indEvent, id), true);
+	}
+	indDesk.write(keys.rounds(indEvent), [{ kind: 'pools', hits: 5 }]);
+	indDesk.write(keys.pools(indEvent, 1), {
+		id: 'p1',
+		sizes: [3],
+		order: ['minor-1', 'adult-2', 'adult-3']
+	});
+	const drawn = pools(indDesk.read(), indEvent, 1)!;
+	indDesk.write(...put('where', indEvent, drawn.pools[0]!.place, { piste: '4' }));
+
+	const indBouts = onPiste(indDesk.read(), [{ id: indEvent, weapon: 'foil' }], '4');
+	const minorBout = indBouts.find((b) => b.right.id === 'minor-1' || b.left.id === 'minor-1')!;
+	assert.ok(minorBout);
+	const minorSide = minorBout.right.id === 'minor-1' ? 'right' : 'left';
+	assert.equal(minorBout[minorSide].hidden, true);
+	// Local Bout object keeps real name for the organiser's own UI while marking hidden: true.
+	assert.match(minorBout[minorSide].name, /Secret/i);
+
+	const fencersFrame = softwareFencers('4', minorBout, 1, 1000);
+	const fencersJson = JSON.parse(fencersFrame.payload);
+	assert.equal(fencersJson[minorSide].fencer.name, 'WITHHELD');
+	assert.equal(fencersFrame.payload.includes('Secret'), false);
+	assert.equal(fencersFrame.payload.includes('Alice'), false);
+
+	const recordFrame = softwareRecord('4', 'slot-ind', indBouts, 1, 2, 1000);
+	assert.equal(recordFrame.retain, true);
+	assert.equal(recordFrame.payload.includes('Secret'), false);
+	assert.equal(recordFrame.payload.includes('Alice'), false);
+	const recordJson = JSON.parse(recordFrame.payload);
+	const minorRecordEntry = recordJson.bouts.find(
+		(b: { left: { id: string }; right: { id: string } }) =>
+			b.left.id === 'minor-1' || b.right.id === 'minor-1'
+	);
+	assert.ok(minorRecordEntry);
+	assert.equal(
+		minorRecordEntry.left.id === 'minor-1'
+			? minorRecordEntry.left.name
+			: minorRecordEntry.right.name,
+		'WITHHELD'
+	);
+
+	// 2. Team relay bout with a hidden team and a public team containing a hidden member
+	const teamEvent = 'youth-team-2026';
+	const teamDesk = new Log('desk');
+	teamDesk.write(`event/${teamEvent}/team/teamHidden`, {
+		name: 'Secret Academy',
+		nation: 'GBR',
+		rank: 1,
+		hidden: true
+	});
+	teamDesk.write(`event/${teamEvent}/team/teamPublic`, {
+		name: 'Public Club',
+		nation: 'FRA',
+		rank: 2
+	});
+	teamDesk.write(keys.present(teamEvent, 'teamHidden'), true);
+	teamDesk.write(keys.present(teamEvent, 'teamPublic'), true);
+	for (const [idx, m] of [
+		{ id: 'h1', given: 'Hidden', family: 'One', nation: 'GBR' },
+		{ id: 'h2', given: 'Hidden', family: 'Two', nation: 'GBR' },
+		{ id: 'h3', given: 'Hidden', family: 'Three', nation: 'GBR' }
+	].entries()) {
+		teamDesk.write(`event/${teamEvent}/member/teamHidden/${m.id}`, { ...m, order: idx + 1 });
+	}
+	for (const [idx, m] of [
+		{ id: 'p1', given: 'Public', family: 'One', nation: 'FRA' },
+		{ id: 'p2', given: 'Public', family: 'Two', nation: 'FRA' },
+		{ id: 'p3', given: 'Minor', family: 'Masked', nation: 'FRA', hidden: true }
+	].entries()) {
+		teamDesk.write(`event/${teamEvent}/member/teamPublic/${m.id}`, { ...m, order: idx + 1 });
+	}
+	teamDesk.write(keys.rounds(teamEvent), [{ kind: 'de', hits: 45, third: false }]);
+	teamDesk.write(keys.tableau(teamEvent, 1), {
+		id: 't1',
+		pools: '',
+		seeds: ['teamHidden', 'teamPublic'],
+		third: false
+	});
+	teamDesk.write(keys.where(teamEvent, 'de/t1/2/1'), { piste: '5', referee: 'Ref' });
+	teamDesk.write(`event/${teamEvent}/lineup/t1/2/1/0`, {
+		starters: ['h1', 'h2', 'h3'],
+		reserve: null,
+		locked: true
+	});
+	teamDesk.write(`event/${teamEvent}/lineup/t1/2/1/1`, {
+		starters: ['p1', 'p2', 'p3'],
+		reserve: null,
+		locked: true
+	});
+
+	const teamBouts = onPiste(
+		teamDesk.read(),
+		[{ id: teamEvent, weapon: 'epee', participants: 'team' as const, format: 'relay' as const }],
+		'5'
+	);
+	assert.equal(teamBouts.length, 1);
+	const leg1 = teamBouts[0]!;
+	assert.equal(leg1.right.hidden, true);
+	assert.equal(leg1.left.hidden, true);
+	assert.equal(leg1.team?.rightTeamHidden, true);
+	assert.equal(leg1.team?.leftTeamHidden, undefined);
+
+	const teamFencers = softwareFencers('5', leg1, 3, 2000);
+	const teamFencersJson = JSON.parse(teamFencers.payload);
+	assert.equal(teamFencersJson.right.fencer.name, 'WITHHELD');
+	assert.equal(teamFencersJson.left.fencer.name, 'WITHHELD');
+	assert.equal(teamFencers.payload.includes('Secret'), false);
+	assert.equal(teamFencers.payload.includes('Masked'), false);
+
+	const teamRecord = softwareRecord('5', 'slot-team', teamBouts, 1, 4, 2000);
+	const teamRecordJson = JSON.parse(teamRecord.payload);
+	assert.equal(teamRecordJson.bouts[0].right.name, 'WITHHELD');
+	assert.equal(teamRecordJson.bouts[0].left.name, 'WITHHELD');
+	assert.equal(teamRecord.payload.includes('Secret'), false);
+	assert.equal(teamRecord.payload.includes('Masked'), false);
+
+	const session = new Opp2Session();
+	session.onMessage(
+		'openpiste/5/apparatus/connection',
+		envelope(1, 2000, { online: true }),
+		teamBouts,
+		2000
+	);
+	session.onMessage(
+		'openpiste/5/apparatus/control',
+		envelope(2, 2001, { command: 'NEXT' }),
+		teamBouts,
+		2001
+	);
+	const live = opp2ToLivePiste(session.getPiste('5')!);
+	assert.equal(live.right.name, 'WITHHELD');
+	assert.equal(live.left.name, 'WITHHELD');
+	assert.equal(live.team?.rightTeam, 'WITHHELD');
+	assert.equal(live.team?.leftTeam, 'Public Club');
 });

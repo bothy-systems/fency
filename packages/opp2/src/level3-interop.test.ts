@@ -12,6 +12,8 @@ import { test } from 'node:test';
 import {
 	Level3Store,
 	buildMatch,
+	buildTournamentIdentity,
+	buildTournamentMeta,
 	parseLevel3Message,
 	toCloudTopic,
 	type CloudBridgePrefix
@@ -624,7 +626,9 @@ test('CMS reboot seq reset across >20 topics accepts all topics 1..25 without dr
 	const store = new Level3Store();
 	const tid = 'wc-paris-2026';
 
-	// Session 1: publish 25 match topics with seq 1..25, then update them to seq 51..75
+	// Session 1: tournament_meta at seq 50 followed by 25 match topics at seq 51..75 (no timestamps)
+	const meta1 = buildTournamentMeta({ tournament_id: tid, name: 'Paris 2026', year: 2026 }, 50);
+	assert.equal(store.ingest(meta1.topic, meta1.payload), true);
 	for (let i = 1; i <= 25; i++) {
 		const m = buildMatch(
 			tid,
@@ -664,7 +668,9 @@ test('CMS reboot seq reset across >20 topics accepts all topics 1..25 without dr
 	assert.equal(store.ingest(dup.topic, dup.payload), false);
 	assert.equal(store.tournaments.get(tid)?.matches.get('m-10')?.score_left, 1);
 
-	// Session 2 (after CMS reboot, NO timestamps): seq restarts from 1..25 across all 25 topics!
+	// Session 2 (after CMS reboot, NO timestamps): tournament_meta restarts at seq 1, followed by 25 matches (seq 2..26)
+	const meta2 = buildTournamentMeta({ tournament_id: tid, name: 'Paris 2026', year: 2026 }, 1);
+	assert.equal(store.ingest(meta2.topic, meta2.payload), true);
 	for (let i = 1; i <= 25; i++) {
 		const m = buildMatch(
 			tid,
@@ -680,12 +686,12 @@ test('CMS reboot seq reset across >20 topics accepts all topics 1..25 without dr
 				score_right: 3,
 				winner_id: '32'
 			},
-			i
+			i + 1
 		);
 		assert.equal(
 			store.ingest(m.topic, m.payload),
 			true,
-			`post-reboot topic #${i} (seq=${i}) must be accepted`
+			`post-reboot topic #${i} (seq=${i + 1}) must be accepted`
 		);
 	}
 
@@ -710,13 +716,148 @@ test('CMS reboot seq reset across >20 topics accepts all topics 1..25 without dr
 			score_left: 0,
 			score_right: 0
 		},
-		20
+		21
 	);
 	assert.equal(store.ingest(dupSession2.topic, dupSession2.payload), false);
 	assert.equal(view.matches.get('m-20')?.status, 'F');
 });
 
-test('§31.7 stale retained cloud clock stops ticking and does not interpolate countdown', () => {
+test('Level3Store isolates identity seq, does not wipe tournament on equal-seq update, and rejects delayed ts-less non-meta seq <= 5', () => {
+	const store = new Level3Store();
+	const tid = 'wc-paris-2026';
+
+	const m1 = buildMatch(
+		tid,
+		{
+			match_id: 'm-01',
+			competition_id: 'mens-epee-individual',
+			phase_id: '1',
+			phase_type: 'pool',
+			status: 'F',
+			athlete_left_id: '32',
+			athlete_right_id: '28',
+			score_left: 5,
+			score_right: 2,
+			winner_id: '32'
+		},
+		100,
+		10_000
+	);
+	const m2 = buildMatch(
+		tid,
+		{
+			match_id: 'm-02',
+			competition_id: 'mens-epee-individual',
+			phase_id: '1',
+			phase_type: 'pool',
+			status: 'F',
+			athlete_left_id: '32',
+			athlete_right_id: '28',
+			score_left: 5,
+			score_right: 4,
+			winner_id: '32'
+		},
+		101,
+		10_000
+	);
+	assert.equal(store.ingest(m1.topic, m1.payload), true);
+	assert.equal(store.ingest(m2.topic, m2.payload), true);
+
+	// 1. Delayed ts-less QoS 1 non-meta topic with seq <= 5 MUST NOT overwrite seq 100 or wipe m-02's watermark.
+	const delayedNonMeta = buildMatch(
+		tid,
+		{
+			match_id: 'm-01',
+			competition_id: 'mens-epee-individual',
+			phase_id: '1',
+			phase_type: 'pool',
+			status: 'R',
+			athlete_left_id: '32',
+			athlete_right_id: '28',
+			score_left: 1,
+			score_right: 0
+		},
+		3
+	);
+	assert.equal(store.ingest(delayedNonMeta.topic, delayedNonMeta.payload), false);
+	assert.equal(store.tournaments.get(tid)?.matches.get('m-01')?.score_left, 5);
+
+	// 2. Identity update with lower/restarted seq and newer ISO ts MUST NOT wipe Level 3 watermarks.
+	const id1 = buildTournamentIdentity({
+		seq: 10,
+		ts: '2026-04-12T10:00:00Z',
+		tournament: {
+			id: tid,
+			name: 'Paris 2026',
+			city: 'Paris',
+			country: 'FRA',
+			start_date: '2026-04-12',
+			end_date: '2026-04-14'
+		},
+		competitions: []
+	});
+	const id2 = buildTournamentIdentity({
+		seq: 1,
+		ts: '2026-04-12T10:05:00Z',
+		tournament: {
+			id: tid,
+			name: 'Paris 2026 Updated',
+			city: 'Paris',
+			country: 'FRA',
+			start_date: '2026-04-12',
+			end_date: '2026-04-14'
+		},
+		competitions: []
+	});
+	assert.equal(store.ingest(id1.topic, id1.payload), true);
+	assert.equal(store.ingest(id2.topic, id2.payload), true);
+
+	// Stale m-02 (seq 50) MUST still be rejected because identity did NOT clear tourneySeq.
+	const staleM2 = buildMatch(
+		tid,
+		{
+			match_id: 'm-02',
+			competition_id: 'mens-epee-individual',
+			phase_id: '1',
+			phase_type: 'pool',
+			status: 'R',
+			athlete_left_id: '32',
+			athlete_right_id: '28',
+			score_left: 0,
+			score_right: 0
+		},
+		50,
+		9_000
+	);
+	assert.equal(store.ingest(staleM2.topic, staleM2.payload), false);
+	assert.equal(store.tournaments.get(tid)?.matches.get('m-02')?.score_left, 5);
+
+	// 3. Equal seq with strictly newer ts on m-01 updates ONLY m-01 and MUST NOT wipe m-02's watermark.
+	const sameSeqNewerTs = buildMatch(
+		tid,
+		{
+			match_id: 'm-01',
+			competition_id: 'mens-epee-individual',
+			phase_id: '1',
+			phase_type: 'pool',
+			status: 'F',
+			athlete_left_id: '32',
+			athlete_right_id: '28',
+			score_left: 5,
+			score_right: 3,
+			winner_id: '32'
+		},
+		100,
+		20_000
+	);
+	assert.equal(store.ingest(sameSeqNewerTs.topic, sameSeqNewerTs.payload), true);
+	assert.equal(store.tournaments.get(tid)?.matches.get('m-01')?.score_right, 3);
+	// m-02 watermark (seq 101) is still intact, so stale seq 50 is still rejected.
+	assert.equal(store.ingest(staleM2.topic, staleM2.payload), false);
+	assert.equal(store.tournaments.get(tid)?.matches.get('m-02')?.score_left, 5);
+});
+
+test('§31.7 stale retained cloud clock stops ticking while live non-retained cloud ticks tolerate >10s clock skew', () => {
 	const feed = new Level3LiveFeed({
 		url: 'wss://broker.openpiste.org/mqtt',
 		createSocket: noopSocket
@@ -740,7 +881,7 @@ test('§31.7 stale retained cloud clock stops ticking and does not interpolate c
 	);
 	assert.equal(feed.getSelectedTournament()?.meta?.name, 'European Fencing Championships 2026');
 
-	// Venue bridge disconnected 30s ago: cloud broker replays retained clock with running: true & ts 30s old
+	// 1. Venue bridge disconnected 30s ago: cloud broker replays RETAINED clock with running: true & ts 30s old
 	feed.ingestMessage(
 		'openpiste/ITA/2026/06/15/eur-champ-2026/17/apparatus/clock',
 		JSON.stringify({
@@ -760,5 +901,28 @@ test('§31.7 stale retained cloud clock stops ticking and does not interpolate c
 	assert.equal(tel.clockStale, true);
 	// Even 5 seconds later, displayed clock remains frozen at 1:52 (no countdown interpolation)
 	assert.equal(formatInterpolatedClock(tel.clock, tel.clockReceivedAt, now + 5_000), '1:52');
+
+	// 2. LIVE (retained: false) cloud clock tick with >10s device clock skew MUST stay running and interpolate
+	feed.ingestMessage(
+		'openpiste/ITA/2026/06/15/eur-champ-2026/17/apparatus/clock',
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			ts: now - 30_000,
+			running: true,
+			time_ms: 112_000,
+			time: '1:52'
+		}),
+		now,
+		false
+	);
+
+	const liveTel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(liveTel.clock?.running, true);
+	assert.equal(liveTel.clockStale, false);
+	assert.equal(
+		formatInterpolatedClock(liveTel.clock, liveTel.clockReceivedAt, now + 5_000),
+		'1:47'
+	);
 	feed.close();
 });

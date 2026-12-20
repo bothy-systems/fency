@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "HTTPS WebSocket gebruiken (poort 443)",
 	"opp2_bridge_url_hint": "Ondersteunt mqtts:// en wss://",
 	"opp2_bridge_live_board": "Openbaar live-bord",
+	"opp2_bridge_sync_required": "Log in en synchroniseer dit toernooi met fency.events voordat je gaat streamen.",
 	"opp2_open_board": "Live-bord openen",
 	"opp3_board_title": "OpenPiste live-bord",
 	"opp3_broker_url": "WebSocket-broker-URL",

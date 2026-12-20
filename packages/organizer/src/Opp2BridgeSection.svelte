@@ -108,6 +108,7 @@
 	});
 
 	const active = $derived(status?.state === 'connected' || status?.state === 'connecting');
+	const signedIn = $derived(Boolean(organizer?.account()));
 	const startDate = $derived(
 		extractIsoDate(competition?.starts) ?? new Date().toISOString().slice(0, 10)
 	);
@@ -116,7 +117,7 @@
 	);
 	const effectiveCountry = $derived(iocNation(country));
 	const countryValid = $derived(effectiveCountry.length === 3);
-	const canStreamFency = $derived(Boolean(!active && competition?.id && countryValid));
+	const canStreamFency = $derived(Boolean(!active && signedIn && competition?.id && countryValid));
 	const prefixPreview = $derived.by(() => {
 		const [yyyy, mm, dd] = startDate.split('-');
 		return `openpiste/${effectiveCountry || 'XXX'}/${yyyy ?? '2026'}/${mm ?? '01'}/${dd ?? '01'}/${tournamentId}`;
@@ -135,7 +136,7 @@
 	});
 
 	async function streamToFency() {
-		if (!bridge || busy || !competition?.id || !countryValid) return;
+		if (!bridge || busy || !signedIn || !competition?.id || !countryValid) return;
 		busy = true;
 		localError = '';
 		try {
@@ -160,6 +161,12 @@
 				payload = null;
 			}
 			if (!response.ok) {
+				if (response.status === 401 || response.status === 404) {
+					throw new Error(t('opp2_bridge_sync_required'));
+				}
+				if (response.status === 400) {
+					bridge.reloadMeta?.();
+				}
 				const errMsg =
 					typeof payload === 'object' && payload !== null
 						? (Reflect.get(payload, 'error') ?? Reflect.get(payload, 'message'))
@@ -171,6 +178,12 @@
 				);
 			}
 			const minted = payload as MintedOpp3Bridge;
+			if (minted.tournamentId !== tournamentId) {
+				bridge.reloadMeta?.();
+				throw new Error(
+					`Tournament ID changed (${tournamentId} -> ${minted.tournamentId}). Refreshing tournament metadata; please try again.`
+				);
+			}
 			const chosenUrl = useWebSocket ? minted.wsBrokerUrl || minted.publicWsUrl : minted.brokerUrl;
 			url = chosenUrl;
 			username = minted.username;
@@ -329,6 +342,15 @@
 						<input type="checkbox" bind:checked={useWebSocket} />
 						<span>{t('opp2_bridge_use_wss')}</span>
 					</label>
+				</div>
+			{:else if !signedIn && competition?.id}
+				<div class="fency-stream-bar">
+					<small>{t('opp2_bridge_sync_required')}</small>
+					{#if organizer?.signIn}
+						<button type="button" class="link-button" onclick={() => organizer.signIn?.()}>
+							{t('local_sign_in')}
+						</button>
+					{/if}
 				</div>
 			{/if}
 

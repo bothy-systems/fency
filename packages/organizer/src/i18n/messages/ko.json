@@ -1973,6 +1973,7 @@
 	"opp2_bridge_use_wss": "HTTPS WebSocket 사용 (포트 443)",
 	"opp2_bridge_url_hint": "mqtts:// 및 wss:// 지원",
 	"opp2_bridge_live_board": "공개 라이브 보드",
+	"opp2_bridge_sync_required": "스트리밍하기 전에 로그인하여 이 대회를 fency.events에 동기화하세요.",
 	"opp2_open_board": "라이브 보드 열기",
 	"opp3_board_title": "OpenPiste 라이브 보드",
 	"opp3_broker_url": "WebSocket 브로커 URL",

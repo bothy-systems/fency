@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "HTTPS-WebSocket verwenden (Port 443)",
 	"opp2_bridge_url_hint": "Unterstützt mqtts:// und wss://",
 	"opp2_bridge_live_board": "Öffentliche Live-Anzeige",
+	"opp2_bridge_sync_required": "Melde dich an und synchronisiere dieses Turnier mit fency.events, bevor du streamst.",
 	"opp2_open_board": "Live-Anzeige öffnen",
 	"opp3_board_title": "OpenPiste Live-Anzeige",
 	"opp3_broker_url": "WebSocket-Broker-URL",

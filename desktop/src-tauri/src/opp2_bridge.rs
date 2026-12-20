@@ -412,22 +412,23 @@ impl IdentitySynthesizer {
     }
 
     /// Updates internal state from a local retained or live message. Returns `true` when
-    /// tournament or competition metadata changed and a new synthesized identity may be emitted.
+    /// tournament or competition metadata changed and a new synthesized identity (or tombstone)
+    /// may be emitted.
     fn observe(&mut self, local_topic: &str, payload: &[u8]) -> bool {
         if local_topic == self.identity_topic {
-            if payload.is_empty() {
-                self.cms_identity_active = false;
-                self.last_published = None;
-            } else {
-                self.cms_identity_active = true;
-            }
+            self.cms_identity_active = !payload.is_empty();
+            self.last_published = None;
             return false;
         }
         if local_topic == self.meta_topic {
             if payload.is_empty() {
                 self.tournament_meta = None;
-                self.last_published = None;
-                return false;
+                self.competitions.clear();
+                if self.cms_identity_active {
+                    self.last_published = None;
+                    return false;
+                }
+                return self.last_published.is_some();
             }
             if let Ok(val) = serde_json::from_slice::<serde_json::Value>(payload)
                 && val.is_object()
@@ -459,7 +460,12 @@ impl IdentitySynthesizer {
         if self.cms_identity_active {
             return None;
         }
-        let meta = self.tournament_meta.as_ref()?;
+        let Some(meta) = self.tournament_meta.as_ref() else {
+            if self.last_published.take().is_some() {
+                return Some((self.cloud_identity_topic.clone(), Vec::new()));
+            }
+            return None;
+        };
         let start_date = non_empty_str(meta, "start_date")
             .unwrap_or(&self.default_start_date)
             .to_string();
@@ -469,7 +475,9 @@ impl IdentitySynthesizer {
             .to_string();
         let tournament = IdentityTournament {
             id: self.tournament_id.clone(),
-            name: non_empty_str(meta, "name").unwrap_or("").to_string(),
+            name: non_empty_str(meta, "name")
+                .unwrap_or(&self.tournament_id)
+                .to_string(),
             city: non_empty_str(meta, "city")
                 .or_else(|| non_empty_str(meta, "venue"))
                 .unwrap_or("")
@@ -630,6 +638,14 @@ async fn read_server_ws_frame<R: AsyncReadExt + Unpin>(
     }
 }
 
+async fn write_and_flush<W: AsyncWrite + Unpin>(
+    writer: &mut W,
+    bytes: &[u8],
+) -> std::io::Result<()> {
+    writer.write_all(bytes).await?;
+    writer.flush().await
+}
+
 async fn connect_ws_client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
     mut stream: S,
     host_header: &str,
@@ -651,7 +667,7 @@ async fn connect_ws_client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
 
     tokio::time::timeout(
         Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-        stream.write_all(request.as_bytes()),
+        write_and_flush(&mut stream, request.as_bytes()),
     )
     .await
     .map_err(|_| "Timed out sending WebSocket upgrade request".to_string())?
@@ -767,7 +783,7 @@ async fn connect_ws_client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
                     let Some((is_close, frame)) = ctrl else { break; };
                     let res = tokio::time::timeout(
                         Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-                        ws_writer.write_all(&frame),
+                        write_and_flush(&mut ws_writer, &frame),
                     ).await;
                     if !matches!(res, Ok(Ok(()))) || is_close {
                         break;
@@ -779,7 +795,7 @@ async fn connect_ws_client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
                             let close_frame = encode_client_ws_frame(0x08, &[]);
                             let _ = tokio::time::timeout(
                                 Duration::from_secs(1),
-                                ws_writer.write_all(&close_frame),
+                                write_and_flush(&mut ws_writer, &close_frame),
                             ).await;
                             break;
                         }
@@ -787,7 +803,7 @@ async fn connect_ws_client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
                             let frame = encode_client_ws_frame(0x02, &out_buf[..n]);
                             let res = tokio::time::timeout(
                                 Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-                                ws_writer.write_all(&frame),
+                                write_and_flush(&mut ws_writer, &frame),
                             ).await;
                             if !matches!(res, Ok(Ok(()))) {
                                 break;
@@ -1003,14 +1019,17 @@ fn update_bridge_status(
     relayed_delta: u64,
     problem: Option<String>,
     force_emit: bool,
-) {
+) -> bool {
     let maybe_emit = {
         let mut guard = inner.lock();
         if guard.generation != generation {
-            return;
+            return false;
         }
         let state_changed = guard.status.state != state || guard.status.problem != problem;
         guard.status.state = state.to_string();
+        if state == "disconnected" {
+            guard.shutdown = None;
+        }
         guard.status.relayed_count = guard.status.relayed_count.saturating_add(relayed_delta);
         guard.status.problem = problem;
         let now = Instant::now();
@@ -1028,12 +1047,32 @@ fn update_bridge_status(
     if let Some(next) = maybe_emit {
         let _ = app.emit("opp2-bridge-status", next);
     }
+    true
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum SessionExit {
+enum SessionOutcome {
     Shutdown,
     BrokerStopped,
+    Transient(String),
+    Fatal(String),
+}
+
+enum SessionEvent {
+    Connected,
+    ReplayComplete,
+    Relayed(u64),
+}
+
+fn is_fatal_connack(code: u8) -> bool {
+    matches!(code, 1 | 2 | 4 | 5)
+}
+
+fn publish_remaining_len(topic: &str, payload: &[u8], qos: u8) -> usize {
+    2usize
+        .saturating_add(topic.len())
+        .saturating_add(if qos > 0 { 2 } else { 0 })
+        .saturating_add(payload.len())
 }
 
 fn allocate_pid(next_pid: &mut u16, inflight: &HashSet<u16>) -> Option<u16> {
@@ -1057,33 +1096,51 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
     prefix: &CloudPrefix,
     shutdown: &mut watch::Receiver<bool>,
     router_shutdown: &mut watch::Receiver<bool>,
-    mut on_connected: impl FnMut(),
-    mut on_replay_complete: impl FnMut(),
-    mut on_relayed: impl FnMut(u64),
-) -> Result<SessionExit, String> {
+    mut on_event: impl FnMut(SessionEvent),
+) -> SessionOutcome {
     let connect_pkt = encode_bridge_connect(client_id, username, password);
-    tokio::time::timeout(
+    match tokio::time::timeout(
         Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-        stream.write_all(&connect_pkt),
+        write_and_flush(&mut stream, &connect_pkt),
     )
     .await
-    .map_err(|_| "Timed out writing CONNECT to cloud broker".to_string())?
-    .map_err(|e| e.to_string())?;
+    {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => return SessionOutcome::Transient(e.to_string()),
+        Err(_) => {
+            return SessionOutcome::Transient(
+                "Timed out writing CONNECT to cloud broker".to_string(),
+            );
+        }
+    }
 
-    let (hdr, body) = tokio::time::timeout(Duration::from_secs(6), read_packet(&mut stream))
+    let (hdr, body) = match tokio::time::timeout(Duration::from_secs(6), read_packet(&mut stream))
         .await
-        .map_err(|_| "Timed out waiting for cloud CONNACK".to_string())??;
+    {
+        Ok(Ok(pkt)) => pkt,
+        Ok(Err(e)) => return SessionOutcome::Transient(e),
+        Err(_) => {
+            return SessionOutcome::Transient("Timed out waiting for cloud CONNACK".to_string());
+        }
+    };
     if (hdr >> 4) != 2 || body.len() < 2 {
-        return Err("Unexpected response instead of CONNACK from cloud broker".to_string());
+        return SessionOutcome::Transient(
+            "Unexpected response instead of CONNACK from cloud broker".to_string(),
+        );
     }
     if body[1] != 0 {
-        return Err(connack_error(body[1]));
+        let msg = connack_error(body[1]);
+        return if is_fatal_connack(body[1]) {
+            SessionOutcome::Fatal(msg)
+        } else {
+            SessionOutcome::Transient(msg)
+        };
     }
 
     // Atomically subscribe to live broker tap + snapshot retained topics under one lock.
     let (mut tap_rx, initial_retained) = router.subscribe_tap_with_snapshot();
 
-    on_connected();
+    on_event(SessionEvent::Connected);
 
     let (mut reader, mut writer) = tokio::io::split(stream);
     let mut next_pid: u16 = 1;
@@ -1103,7 +1160,7 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
     let mut replay_done_notified = false;
     if replay_remaining == 0 {
         replay_done_notified = true;
-        on_replay_complete();
+        on_event(SessionEvent::ReplayComplete);
     }
 
     let mut ping = tokio::time::interval(Duration::from_secs(BRIDGE_PING_INTERVAL_SECS));
@@ -1111,6 +1168,8 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
     let mut awaiting_pingresp = false;
     let mut read_buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
+    let mut oversized_skipped: u64 = 0;
+    let mut last_oversized_warn: Option<Instant> = None;
 
     loop {
         // Fill the bounded QoS 1 in-flight window from `pending_queue` without blocking reader.
@@ -1121,9 +1180,33 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
             let Some((cloud_topic, payload, qos, retain)) = pending_queue.pop_front() else {
                 break;
             };
+            let remaining_len = publish_remaining_len(&cloud_topic, &payload, qos);
+            if remaining_len > MAX_PACKET_BYTES {
+                oversized_skipped = oversized_skipped.saturating_add(1);
+                let now = Instant::now();
+                let should_log = last_oversized_warn
+                    .is_none_or(|prev| now.duration_since(prev) >= Duration::from_secs(30));
+                if should_log {
+                    last_oversized_warn = Some(now);
+                    crate::diag::log_warn(
+                        "opp2_bridge_oversized_packet_skipped",
+                        serde_json::json!({
+                            "topicLen": cloud_topic.len(),
+                            "payloadLen": payload.len(),
+                            "remainingLen": remaining_len,
+                            "limit": MAX_PACKET_BYTES,
+                            "skippedTotal": oversized_skipped,
+                        }),
+                    );
+                }
+                replay_remaining = replay_remaining.saturating_sub(1);
+                continue;
+            }
             let pid = if qos > 0 {
                 let Some(id) = allocate_pid(&mut next_pid, &inflight) else {
-                    return Err("Exhausted QoS 1 packet identifiers".to_string());
+                    return SessionOutcome::Transient(
+                        "Exhausted QoS 1 packet identifiers".to_string(),
+                    );
                 };
                 inflight.insert(id);
                 id
@@ -1131,51 +1214,73 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
                 0
             };
             let pkt = encode_publish(&cloud_topic, &payload, qos, retain, pid);
-            tokio::time::timeout(
+            match tokio::time::timeout(
                 Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-                writer.write_all(&pkt),
+                write_and_flush(&mut writer, &pkt),
             )
             .await
-            .map_err(|_| "Timed out relaying message to cloud broker".to_string())?
-            .map_err(|e| e.to_string())?;
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => return SessionOutcome::Transient(e.to_string()),
+                Err(_) => {
+                    return SessionOutcome::Transient(
+                        "Timed out relaying message to cloud broker".to_string(),
+                    );
+                }
+            }
             if qos == 0 {
-                on_relayed(1);
+                on_event(SessionEvent::Relayed(1));
             }
             replay_remaining = replay_remaining.saturating_sub(1);
         }
 
         if !replay_done_notified && replay_remaining == 0 && inflight.is_empty() {
             replay_done_notified = true;
-            on_replay_complete();
+            on_event(SessionEvent::ReplayComplete);
         }
 
         tokio::select! {
             _ = shutdown.changed() => {
                 if *shutdown.borrow() {
-                    let _ = tokio::time::timeout(Duration::from_secs(1), writer.write_all(&[0xE0, 0x00])).await;
+                    let _ = tokio::time::timeout(
+                        Duration::from_secs(1),
+                        write_and_flush(&mut writer, &[0xE0, 0x00]),
+                    )
+                    .await;
                     let _ = writer.shutdown().await;
-                    return Ok(SessionExit::Shutdown);
+                    return SessionOutcome::Shutdown;
                 }
             }
             _ = router_shutdown.changed() => {
                 if *router_shutdown.borrow() {
-                    let _ = tokio::time::timeout(Duration::from_secs(1), writer.write_all(&[0xE0, 0x00])).await;
+                    let _ = tokio::time::timeout(
+                        Duration::from_secs(1),
+                        write_and_flush(&mut writer, &[0xE0, 0x00]),
+                    )
+                    .await;
                     let _ = writer.shutdown().await;
-                    return Ok(SessionExit::BrokerStopped);
+                    return SessionOutcome::BrokerStopped;
                 }
             }
             _ = ping.tick() => {
                 if awaiting_pingresp {
-                    return Err("Cloud broker keep-alive timeout".to_string());
+                    return SessionOutcome::Transient("Cloud broker keep-alive timeout".to_string());
                 }
                 awaiting_pingresp = true;
-                tokio::time::timeout(
+                match tokio::time::timeout(
                     Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
-                    writer.write_all(&[0xC0, 0x00]),
+                    write_and_flush(&mut writer, &[0xC0, 0x00]),
                 )
                 .await
-                .map_err(|_| "Timed out writing PINGREQ to cloud broker".to_string())?
-                .map_err(|e| e.to_string())?;
+                {
+                    Ok(Ok(())) => {}
+                    Ok(Err(e)) => return SessionOutcome::Transient(e.to_string()),
+                    Err(_) => {
+                        return SessionOutcome::Transient(
+                            "Timed out writing PINGREQ to cloud broker".to_string(),
+                        );
+                    }
+                }
             }
             tap = tap_rx.recv(), if pending_queue.len() < 4_096 => {
                 match tap {
@@ -1191,37 +1296,162 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
                     }
                     Err(broadcast::error::RecvError::Lagged(_)) => {
                         // Force clean reconnect + full retained re-sync when lagged.
-                        return Err("Bridge lagged behind local burst; re-syncing".to_string());
+                        return SessionOutcome::Transient(
+                            "Bridge lagged behind local burst; re-syncing".to_string(),
+                        );
                     }
                     Err(broadcast::error::RecvError::Closed) => {
-                        return Ok(SessionExit::BrokerStopped);
+                        return SessionOutcome::BrokerStopped;
                     }
                 }
             }
             read_res = reader.read(&mut chunk) => {
-                let n = read_res.map_err(|e| e.to_string())?;
+                let n = match read_res {
+                    Ok(n) => n,
+                    Err(e) => return SessionOutcome::Transient(e.to_string()),
+                };
                 if n == 0 {
-                    return Err("Cloud broker closed connection".to_string());
+                    return SessionOutcome::Transient("Cloud broker closed connection".to_string());
                 }
                 read_buf.extend_from_slice(&chunk[..n]);
                 let mut acked = 0u64;
-                while let Some((pkt_hdr, pkt_body)) = try_take_packet(&mut read_buf)? {
-                    awaiting_pingresp = false;
-                    // PUBACK (4): release in-flight slot and count confirmed delivery.
-                    if (pkt_hdr >> 4) == 4 && pkt_body.len() == 2 {
-                        let pid = u16::from_be_bytes([pkt_body[0], pkt_body[1]]);
-                        if inflight.remove(&pid) {
-                            acked += 1;
+                loop {
+                    match try_take_packet(&mut read_buf) {
+                        Ok(Some((pkt_hdr, pkt_body))) => {
+                            awaiting_pingresp = false;
+                            // PUBACK (4): release in-flight slot and count confirmed delivery.
+                            if (pkt_hdr >> 4) == 4 && pkt_body.len() == 2 {
+                                let pid = u16::from_be_bytes([pkt_body[0], pkt_body[1]]);
+                                if inflight.remove(&pid) {
+                                    acked += 1;
+                                }
+                            }
                         }
+                        Ok(None) => break,
+                        Err(e) => return SessionOutcome::Transient(e),
                     }
                 }
                 if read_buf.len() > MAX_PACKET_BYTES + 5 {
-                    return Err("Cloud broker packet exceeded limit".to_string());
+                    return SessionOutcome::Transient(
+                        "Cloud broker packet exceeded limit".to_string(),
+                    );
                 }
                 if acked > 0 {
-                    on_relayed(acked);
+                    on_event(SessionEvent::Relayed(acked));
                 }
             }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_bridge_loop(
+    target: ParsedBrokerUrl,
+    tls_connector: Option<TlsConnector>,
+    client_id: String,
+    username: Option<String>,
+    password: Option<String>,
+    router: Arc<BrokerRouter>,
+    prefix: CloudPrefix,
+    mut shutdown_rx: watch::Receiver<bool>,
+    mut router_shutdown: watch::Receiver<bool>,
+    mut on_status: impl FnMut(&str, u64, Option<String>, bool),
+    mut on_release_wakelock: impl FnMut(),
+) {
+    let mut backoff_secs = 1u64;
+    loop {
+        if *shutdown_rx.borrow() {
+            break;
+        }
+        if *router_shutdown.borrow() {
+            on_status("disconnected", 0, None, true);
+            on_release_wakelock();
+            break;
+        }
+        on_status("connecting", 0, None, false);
+
+        let stream_res = tokio::select! {
+            _ = shutdown_rx.changed() => break,
+            _ = router_shutdown.changed() => {
+                on_status("disconnected", 0, None, true);
+                on_release_wakelock();
+                break;
+            }
+            res = connect_upstream(&target, tls_connector.as_ref()) => res,
+        };
+
+        let stream = match stream_res {
+            Ok(s) => s,
+            Err(err) => {
+                on_status("connecting", 0, Some(err), true);
+                let delay = Duration::from_secs(backoff_secs);
+                backoff_secs = (backoff_secs * 2).min(30);
+                tokio::select! {
+                    _ = shutdown_rx.changed() => break,
+                    _ = router_shutdown.changed() => {
+                        on_status("disconnected", 0, None, true);
+                        on_release_wakelock();
+                        break;
+                    }
+                    _ = tokio::time::sleep(delay) => continue,
+                }
+            }
+        };
+
+        let session_outcome = run_bridge_session(
+            stream,
+            &client_id,
+            username.as_deref(),
+            password.as_deref(),
+            &router,
+            &prefix,
+            &mut shutdown_rx,
+            &mut router_shutdown,
+            |ev| match ev {
+                SessionEvent::Connected => {
+                    on_status("connected", 0, None, true);
+                }
+                SessionEvent::ReplayComplete => {
+                    backoff_secs = 1;
+                    on_status("connected", 0, None, true);
+                }
+                SessionEvent::Relayed(delta) => {
+                    on_status("connected", delta, None, false);
+                }
+            },
+        )
+        .await;
+
+        if *shutdown_rx.borrow() || matches!(session_outcome, SessionOutcome::Shutdown) {
+            break;
+        }
+        if *router_shutdown.borrow() || matches!(session_outcome, SessionOutcome::BrokerStopped) {
+            on_status("disconnected", 0, None, true);
+            on_release_wakelock();
+            break;
+        }
+        if let SessionOutcome::Fatal(problem) = session_outcome {
+            on_status("disconnected", 0, Some(problem), true);
+            on_release_wakelock();
+            break;
+        }
+        let problem = match session_outcome {
+            SessionOutcome::Transient(err) => err,
+            SessionOutcome::Shutdown | SessionOutcome::BrokerStopped | SessionOutcome::Fatal(_) => {
+                unreachable!()
+            }
+        };
+        on_status("connecting", 0, Some(problem), true);
+        let delay = Duration::from_secs(backoff_secs);
+        backoff_secs = (backoff_secs * 2).min(30);
+        tokio::select! {
+            _ = shutdown_rx.changed() => break,
+            _ = router_shutdown.changed() => {
+                on_status("disconnected", 0, None, true);
+                on_release_wakelock();
+                break;
+            }
+            _ = tokio::time::sleep(delay) => {}
         }
     }
 }
@@ -1260,7 +1490,7 @@ pub fn opp2_bridge_start(
         "Start the built-in OpenPiste broker before enabling the Federation Cloud Bridge"
             .to_string()
     })?;
-    let mut router_shutdown = router.shutdown_receiver();
+    let router_shutdown = router.shutdown_receiver();
     if *router_shutdown.borrow() {
         return Err(
             "Start the built-in OpenPiste broker before enabling the Federation Cloud Bridge"
@@ -1276,7 +1506,7 @@ pub fn opp2_bridge_start(
         return Err("Username is required when a password is set".to_string());
     }
 
-    let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let (generation, next_status) = {
         let mut guard = bridge.inner.lock();
         guard.generation = guard.generation.wrapping_add(1);
@@ -1302,7 +1532,6 @@ pub fn opp2_bridge_start(
     let app_clone = app.clone();
     let wakelock_clone = wakelock.inner().clone();
     tauri::async_runtime::spawn(async move {
-        let mut backoff_secs = 1u64;
         let client_id = format!("fency-bridge-{:08x}", rand::random::<u32>());
 
         // Load OS root certificates once off the Tokio async runtime thread if TLS is required.
@@ -1310,7 +1539,7 @@ pub fn opp2_bridge_start(
             match tokio::task::spawn_blocking(build_tls_connector).await {
                 Ok(Ok(conn)) => Some(conn),
                 Ok(Err(err)) => {
-                    update_bridge_status(
+                    if update_bridge_status(
                         &app_clone,
                         &inner,
                         generation,
@@ -1318,12 +1547,13 @@ pub fn opp2_bridge_start(
                         0,
                         Some(err),
                         true,
-                    );
-                    wakelock_clone.set_reason("opp2-bridge", false);
+                    ) {
+                        wakelock_clone.set_reason("opp2-bridge", false);
+                    }
                     return;
                 }
                 Err(_) => {
-                    update_bridge_status(
+                    if update_bridge_status(
                         &app_clone,
                         &inner,
                         generation,
@@ -1331,8 +1561,9 @@ pub fn opp2_bridge_start(
                         0,
                         Some("Failed to load TLS root certificates".to_string()),
                         true,
-                    );
-                    wakelock_clone.set_reason("opp2-bridge", false);
+                    ) {
+                        wakelock_clone.set_reason("opp2-bridge", false);
+                    }
                     return;
                 }
             }
@@ -1340,147 +1571,26 @@ pub fn opp2_bridge_start(
             None
         };
 
-        loop {
-            if *shutdown_rx.borrow() {
-                break;
-            }
-            if *router_shutdown.borrow() {
-                update_bridge_status(
-                    &app_clone,
-                    &inner,
-                    generation,
-                    "disconnected",
-                    0,
-                    None,
-                    true,
-                );
-                wakelock_clone.set_reason("opp2-bridge", false);
-                break;
-            }
-            update_bridge_status(&app_clone, &inner, generation, "connecting", 0, None, false);
-
-            let stream_res = tokio::select! {
-                _ = shutdown_rx.changed() => break,
-                _ = router_shutdown.changed() => {
-                    update_bridge_status(&app_clone, &inner, generation, "disconnected", 0, None, true);
+        run_bridge_loop(
+            target,
+            tls_connector,
+            client_id,
+            username,
+            password,
+            router,
+            prefix,
+            shutdown_rx,
+            router_shutdown,
+            |state, delta, problem, force| {
+                update_bridge_status(&app_clone, &inner, generation, state, delta, problem, force);
+            },
+            || {
+                if inner.lock().generation == generation {
                     wakelock_clone.set_reason("opp2-bridge", false);
-                    break;
                 }
-                res = connect_upstream(&target, tls_connector.as_ref()) => res,
-            };
-
-            let stream = match stream_res {
-                Ok(s) => s,
-                Err(err) => {
-                    update_bridge_status(
-                        &app_clone,
-                        &inner,
-                        generation,
-                        "connecting",
-                        0,
-                        Some(err),
-                        true,
-                    );
-                    let delay = Duration::from_secs(backoff_secs);
-                    backoff_secs = (backoff_secs * 2).min(30);
-                    tokio::select! {
-                        _ = shutdown_rx.changed() => break,
-                        _ = router_shutdown.changed() => {
-                            update_bridge_status(&app_clone, &inner, generation, "disconnected", 0, None, true);
-                            wakelock_clone.set_reason("opp2-bridge", false);
-                            break;
-                        }
-                        _ = tokio::time::sleep(delay) => continue,
-                    }
-                }
-            };
-
-            let session_res = run_bridge_session(
-                stream,
-                &client_id,
-                username.as_deref(),
-                password.as_deref(),
-                &router,
-                &prefix,
-                &mut shutdown_rx,
-                &mut router_shutdown,
-                || {
-                    update_bridge_status(
-                        &app_clone,
-                        &inner,
-                        generation,
-                        "connected",
-                        0,
-                        None,
-                        true,
-                    );
-                },
-                || {
-                    backoff_secs = 1;
-                    update_bridge_status(
-                        &app_clone,
-                        &inner,
-                        generation,
-                        "connected",
-                        0,
-                        None,
-                        true,
-                    );
-                },
-                |delta| {
-                    update_bridge_status(
-                        &app_clone,
-                        &inner,
-                        generation,
-                        "connected",
-                        delta,
-                        None,
-                        false,
-                    );
-                },
-            )
-            .await;
-
-            if *shutdown_rx.borrow() || matches!(session_res, Ok(SessionExit::Shutdown)) {
-                break;
-            }
-            if *router_shutdown.borrow() || matches!(session_res, Ok(SessionExit::BrokerStopped)) {
-                update_bridge_status(
-                    &app_clone,
-                    &inner,
-                    generation,
-                    "disconnected",
-                    0,
-                    None,
-                    true,
-                );
-                wakelock_clone.set_reason("opp2-bridge", false);
-                break;
-            }
-            let problem = session_res
-                .err()
-                .unwrap_or_else(|| "Cloud bridge disconnected".to_string());
-            update_bridge_status(
-                &app_clone,
-                &inner,
-                generation,
-                "connecting",
-                0,
-                Some(problem),
-                true,
-            );
-            let delay = Duration::from_secs(backoff_secs);
-            backoff_secs = (backoff_secs * 2).min(30);
-            tokio::select! {
-                _ = shutdown_rx.changed() => break,
-                _ = router_shutdown.changed() => {
-                    update_bridge_status(&app_clone, &inner, generation, "disconnected", 0, None, true);
-                    wakelock_clone.set_reason("opp2-bridge", false);
-                    break;
-                }
-                _ = tokio::time::sleep(delay) => {}
-            }
-        }
+            },
+        )
+        .await;
     });
 
     Ok(next_status)
@@ -1851,20 +1961,21 @@ mod tests {
                 &prefix,
                 &mut shutdown_rx,
                 &mut router_shutdown,
-                || {
-                    if let Some(tx) = ready_tx.take() {
-                        let _ = tx.send(());
+                |ev| match ev {
+                    SessionEvent::Connected => {
+                        if let Some(tx) = ready_tx.take() {
+                            let _ = tx.send(());
+                        }
                     }
-                },
-                || {
-                    if let Some(tx) = replay_tx.take() {
-                        let _ = tx.send(());
+                    SessionEvent::ReplayComplete => {
+                        if let Some(tx) = replay_tx.take() {
+                            let _ = tx.send(());
+                        }
                     }
+                    SessionEvent::Relayed(_) => {}
                 },
-                |_| {},
             )
             .await
-            .unwrap()
         });
 
         ready_rx.await.unwrap();
@@ -1903,7 +2014,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(exit, SessionExit::BrokerStopped);
+        assert_eq!(exit, SessionOutcome::BrokerStopped);
         cloud.shutdown_async().await;
     }
 
@@ -1965,16 +2076,15 @@ mod tests {
                 &prefix,
                 &mut shutdown_rx,
                 &mut router_shutdown,
-                || {},
-                || {
-                    if let Some(tx) = replay_tx.take() {
+                |ev| {
+                    if matches!(ev, SessionEvent::ReplayComplete)
+                        && let Some(tx) = replay_tx.take()
+                    {
                         let _ = tx.send(());
                     }
                 },
-                |_| {},
             )
             .await
-            .unwrap()
         });
 
         tokio::time::timeout(Duration::from_secs(5), replay_rx)
@@ -2023,12 +2133,438 @@ mod tests {
         assert_eq!(comps[0]["id"], "smf");
         assert_eq!(comps[1]["id"], "swf");
 
+        // Clearing local tournament meta must publish an empty retained tombstone clearing cloud identity
+        local
+            .router
+            .publish_local("openpiste/london2026/meta", b"", 1, true);
+        let mut cleared_topics = HashSet::new();
+        for _ in 0..2 {
+            let (hdr, body) =
+                tokio::time::timeout(Duration::from_secs(3), read_packet(&mut cloud_sub))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            let (msg, _) = decode_publish(hdr, &body).unwrap();
+            assert!(
+                msg.payload.is_empty(),
+                "expected empty tombstone for {}",
+                msg.topic
+            );
+            cleared_topics.insert(msg.topic);
+        }
+        assert!(cleared_topics.contains("openpiste/GBR/2026/07/03/london2026/meta"));
+        assert!(cleared_topics.contains("openpiste/GBR/2026/07/03/london2026/identity"));
+
         let _ = shutdown_tx.send(true);
         let exit = tokio::time::timeout(Duration::from_secs(3), bridge_task)
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(exit, SessionExit::Shutdown);
+        assert_eq!(exit, SessionOutcome::Shutdown);
+        local.shutdown_async().await;
+        cloud.shutdown_async().await;
+    }
+
+    #[test]
+    fn identity_synthesizer_emits_tombstone_on_empty_meta_and_defaults_empty_name() {
+        let prefix = CloudPrefix::build("GBR", "2026-07-03", "london2026", true).unwrap();
+        let mut synth = IdentitySynthesizer::new(&prefix);
+
+        // Missing or whitespace-only meta.name defaults to tournament_id
+        let (topic, bytes) = synth
+            .observe_and_synthesize(
+                "openpiste/london2026/meta",
+                br#"{"protocol":"OPP2","version":"1.0","seq":1,"name":"   "}"#,
+            )
+            .expect("synthesizes identity with fallback name");
+        assert_eq!(topic, "openpiste/GBR/2026/07/03/london2026/identity");
+        let parsed: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(parsed["tournament"]["name"], "london2026");
+
+        // Add a competition, then clear tournament meta -> emits empty tombstone and clears comps
+        assert!(
+            synth
+                .observe_and_synthesize(
+                    "openpiste/london2026/competition/smf/meta",
+                    br#"{"title":"Men's Foil","weapon":"F","type":"I"}"#,
+                )
+                .is_some()
+        );
+        let tombstone = synth
+            .observe_and_synthesize("openpiste/london2026/meta", b"")
+            .expect("empty meta must emit identity tombstone");
+        assert_eq!(
+            tombstone,
+            (
+                "openpiste/GBR/2026/07/03/london2026/identity".to_string(),
+                Vec::new()
+            )
+        );
+        // Second empty meta does not re-emit tombstone
+        assert!(
+            synth
+                .observe_and_synthesize("openpiste/london2026/meta", b"")
+                .is_none()
+        );
+
+        // Re-publishing meta starts fresh with no stale competitions and fallback name when omitted
+        let (_, fresh_bytes) = synth
+            .observe_and_synthesize(
+                "openpiste/london2026/meta",
+                br#"{"protocol":"OPP2","version":"1.0","seq":2}"#,
+            )
+            .expect("re-synthesizes after tombstone");
+        let fresh: serde_json::Value = serde_json::from_slice(&fresh_bytes).unwrap();
+        assert_eq!(fresh["tournament"]["name"], "london2026");
+        assert!(fresh["competitions"].as_array().unwrap().is_empty());
+
+        // When CMS owns identity directly, clearing meta MUST NOT tombstone CMS's identity
+        assert!(
+            synth
+                .observe_and_synthesize(
+                    "openpiste/london2026/identity",
+                    br#"{"protocol":"OPP2","version":"1.0","tournament":{"id":"london2026","name":"CMS"},"competitions":[]}"#,
+                )
+                .is_none()
+        );
+        assert!(
+            synth
+                .observe_and_synthesize("openpiste/london2026/meta", b"")
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn fatal_connack_exits_bridge_loop_without_retrying_and_releases_wakelock() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::net::TcpListener;
+
+        let local = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+        let prefix = CloudPrefix::build("FRA", "2026-01-16", "paris2026", true).unwrap();
+
+        for code in [1u8, 2, 4, 5] {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let attempts = Arc::new(AtomicUsize::new(0));
+            let attempts_srv = attempts.clone();
+
+            let srv = tokio::spawn(async move {
+                while let Ok((mut sock, _)) = listener.accept().await {
+                    attempts_srv.fetch_add(1, Ordering::SeqCst);
+                    if read_packet(&mut sock).await.is_ok() {
+                        let _ = sock.write_all(&[0x20, 0x02, 0x00, code]).await;
+                    }
+                }
+            });
+
+            let target = parse_broker_url(&format!("mqtt://127.0.0.1:{port}")).unwrap();
+            let (_shutdown_tx, shutdown_rx) = watch::channel(false);
+            let router_shutdown = local.router.shutdown_receiver();
+            let statuses = Arc::new(Mutex::new(Vec::new()));
+            let statuses_cb = statuses.clone();
+            let wakelock_released = Arc::new(AtomicUsize::new(0));
+            let wl_cb = wakelock_released.clone();
+
+            tokio::time::timeout(
+                Duration::from_secs(3),
+                run_bridge_loop(
+                    target,
+                    None,
+                    "fatal-test".to_string(),
+                    Some("bridge".to_string()),
+                    Some("fcy_opp3_expired".to_string()),
+                    local.router.clone(),
+                    prefix.clone(),
+                    shutdown_rx,
+                    router_shutdown,
+                    move |state, _, problem, _| {
+                        statuses_cb.lock().push((state.to_string(), problem));
+                    },
+                    move || {
+                        wl_cb.fetch_add(1, Ordering::SeqCst);
+                    },
+                ),
+            )
+            .await
+            .expect("fatal CONNACK must exit bridge loop immediately");
+
+            srv.abort();
+            assert_eq!(
+                attempts.load(Ordering::SeqCst),
+                1,
+                "fatal CONNACK code {code} must not retry"
+            );
+            assert_eq!(wakelock_released.load(Ordering::SeqCst), 1);
+            let final_status = statuses.lock().last().cloned().unwrap();
+            assert_eq!(final_status.0, "disconnected");
+            assert_eq!(
+                final_status.1.as_deref(),
+                Some(connack_error(code).as_str())
+            );
+        }
+
+        // Verify CONNACK code 3 (broker unavailable) is classified as transient, not fatal.
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let srv = tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await
+                && read_packet(&mut sock).await.is_ok()
+            {
+                let _ = sock.write_all(&[0x20, 0x02, 0x00, 3]).await;
+            }
+        });
+        let stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let (_stx, mut srx) = watch::channel(false);
+        let mut rrx = local.router.shutdown_receiver();
+        let outcome = run_bridge_session(
+            stream,
+            "transient-test",
+            None,
+            None,
+            &local.router,
+            &prefix,
+            &mut srx,
+            &mut rrx,
+            |_| {},
+        )
+        .await;
+        assert_eq!(outcome, SessionOutcome::Transient(connack_error(3)));
+        srv.abort();
+
+        local.shutdown_async().await;
+    }
+
+    #[tokio::test]
+    async fn bridge_skips_oversized_rewritten_cloud_packet_without_disconnecting() {
+        let local = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+        let cloud = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+
+        let prefix = CloudPrefix::build("FRA", "2026-01-16", "paris2026", true).unwrap();
+        let local_big_topic = "openpiste/paris2026/competition/smf/athletes";
+        let cloud_big_topic = prefix.rewrite_topic(local_big_topic).unwrap();
+
+        // Pick a payload that fits under MAX_PACKET_BYTES locally, but exceeds MAX_PACKET_BYTES
+        // once prefixed with `openpiste/FRA/2026/01/16/paris2026/...` (QoS 1 adds 2-byte pid).
+        let payload_len = MAX_PACKET_BYTES - 2 - local_big_topic.len() - 2;
+        assert!(
+            publish_remaining_len(local_big_topic, &vec![b'a'; payload_len], 1) <= MAX_PACKET_BYTES
+        );
+        assert!(
+            publish_remaining_len(&cloud_big_topic, &vec![b'a'; payload_len], 1) > MAX_PACKET_BYTES
+        );
+
+        local
+            .router
+            .publish_local(local_big_topic, &vec![b'a'; payload_len], 1, true);
+        local.router.publish_local(
+            "openpiste/paris2026/meta",
+            br#"{"protocol":"OPP2","version":"1.0","seq":1,"name":"Paris Open"}"#,
+            1,
+            true,
+        );
+
+        let mut cloud_sub = TcpStream::connect(("127.0.0.1", cloud.port)).await.unwrap();
+        cloud_sub
+            .write_all(&encode_connect("cloud-oversize-viewer", None, None))
+            .await
+            .unwrap();
+        let _ = read_packet(&mut cloud_sub).await.unwrap();
+        cloud_sub
+            .write_all(&encode_subscribe(
+                1,
+                &[("openpiste/FRA/2026/01/16/paris2026/#", 1)],
+            ))
+            .await
+            .unwrap();
+        let _ = read_packet(&mut cloud_sub).await.unwrap();
+
+        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let local_router = local.router.clone();
+        let mut router_shutdown = local.router.shutdown_receiver();
+        let cloud_port = cloud.port;
+        let (replay_tx, replay_rx) = tokio::sync::oneshot::channel();
+        let mut replay_tx = Some(replay_tx);
+
+        let bridge_task = tokio::spawn(async move {
+            let tcp = TcpStream::connect(("127.0.0.1", cloud_port)).await.unwrap();
+            run_bridge_session(
+                tcp,
+                "oversize-bridge",
+                None,
+                None,
+                &local_router,
+                &prefix,
+                &mut shutdown_rx,
+                &mut router_shutdown,
+                |ev| {
+                    if matches!(ev, SessionEvent::ReplayComplete)
+                        && let Some(tx) = replay_tx.take()
+                    {
+                        let _ = tx.send(());
+                    }
+                },
+            )
+            .await
+        });
+
+        // Replay must complete cleanly even with the oversized retained message skipped
+        tokio::time::timeout(Duration::from_secs(5), replay_rx)
+            .await
+            .unwrap()
+            .unwrap();
+
+        // Also publish a live normal message after the skipped oversized retained message
+        local.router.publish_local(
+            "openpiste/paris2026/match/m1",
+            br#"{"protocol":"OPP2","version":"1.0","seq":1}"#,
+            1,
+            true,
+        );
+
+        let mut received = HashSet::new();
+        // Expect meta + synthesized identity + live match/m1 (oversized athletes skipped)
+        for _ in 0..3 {
+            let (hdr, body) =
+                tokio::time::timeout(Duration::from_secs(3), read_packet(&mut cloud_sub))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            let (msg, _) = decode_publish(hdr, &body).unwrap();
+            received.insert(msg.topic);
+        }
+        assert!(!received.contains(&cloud_big_topic));
+        assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/meta"));
+        assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/identity"));
+        assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/match/m1"));
+
+        let _ = shutdown_tx.send(true);
+        let outcome = tokio::time::timeout(Duration::from_secs(3), bridge_task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(outcome, SessionOutcome::Shutdown);
+        local.shutdown_async().await;
+        cloud.shutdown_async().await;
+    }
+
+    #[tokio::test]
+    async fn bridge_flushes_stream_after_connect_publish_and_disconnect() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct FlushCountingStream<S> {
+            inner: S,
+            flushes: Arc<AtomicUsize>,
+        }
+
+        impl<S: AsyncRead + Unpin> AsyncRead for FlushCountingStream<S> {
+            fn poll_read(
+                self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+                buf: &mut ReadBuf<'_>,
+            ) -> Poll<std::io::Result<()>> {
+                Pin::new(&mut self.get_mut().inner).poll_read(cx, buf)
+            }
+        }
+
+        impl<S: AsyncWrite + Unpin> AsyncWrite for FlushCountingStream<S> {
+            fn poll_write(
+                self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+                buf: &[u8],
+            ) -> Poll<std::io::Result<usize>> {
+                Pin::new(&mut self.get_mut().inner).poll_write(cx, buf)
+            }
+
+            fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+                let this = self.get_mut();
+                let res = Pin::new(&mut this.inner).poll_flush(cx);
+                if matches!(res, Poll::Ready(Ok(()))) {
+                    this.flushes.fetch_add(1, Ordering::SeqCst);
+                }
+                res
+            }
+
+            fn poll_shutdown(
+                self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+            ) -> Poll<std::io::Result<()>> {
+                Pin::new(&mut self.get_mut().inner).poll_shutdown(cx)
+            }
+        }
+
+        let local = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+        let cloud = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+
+        local.router.publish_local(
+            "openpiste/paris2026/meta",
+            br#"{"protocol":"OPP2","version":"1.0","seq":1,"name":"Paris"}"#,
+            1,
+            true,
+        );
+
+        let prefix = CloudPrefix::build("FRA", "2026-01-16", "paris2026", true).unwrap();
+        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let local_router = local.router.clone();
+        let mut router_shutdown = local.router.shutdown_receiver();
+        let flushes = Arc::new(AtomicUsize::new(0));
+        let flushes_stream = flushes.clone();
+        let cloud_port = cloud.port;
+        let (replay_tx, replay_rx) = tokio::sync::oneshot::channel();
+        let mut replay_tx = Some(replay_tx);
+
+        let bridge_task = tokio::spawn(async move {
+            let tcp = TcpStream::connect(("127.0.0.1", cloud_port)).await.unwrap();
+            let wrapped = FlushCountingStream {
+                inner: tcp,
+                flushes: flushes_stream,
+            };
+            run_bridge_session(
+                wrapped,
+                "flush-test",
+                None,
+                None,
+                &local_router,
+                &prefix,
+                &mut shutdown_rx,
+                &mut router_shutdown,
+                |ev| {
+                    if matches!(ev, SessionEvent::ReplayComplete)
+                        && let Some(tx) = replay_tx.take()
+                    {
+                        let _ = tx.send(());
+                    }
+                },
+            )
+            .await
+        });
+
+        tokio::time::timeout(Duration::from_secs(3), replay_rx)
+            .await
+            .unwrap()
+            .unwrap();
+        // CONNECT (1) + meta PUBLISH (1) + identity PUBLISH (1) = at least 3 flushes
+        assert!(flushes.load(Ordering::SeqCst) >= 3);
+
+        let before_shutdown = flushes.load(Ordering::SeqCst);
+        let _ = shutdown_tx.send(true);
+        let outcome = tokio::time::timeout(Duration::from_secs(3), bridge_task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(outcome, SessionOutcome::Shutdown);
+        // DISCONNECT flushes as well
+        assert!(flushes.load(Ordering::SeqCst) > before_shutdown);
+
         local.shutdown_async().await;
         cloud.shutdown_async().await;
     }

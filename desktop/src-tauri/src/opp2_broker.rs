@@ -479,8 +479,13 @@ impl BrokerRouter {
         let kicked_prev = {
             let mut clients = self.clients.lock();
             let mut prev_kick = None;
+            let is_anon = user.as_ref().is_some_and(User::is_anonymous_reader);
             if !client_id.is_empty()
-                && let Some((&old_id, old)) = clients.iter().find(|(_, c)| c.client_id == client_id)
+                && !is_anon
+                && let Some((&old_id, old)) = clients.iter().find(|(_, c)| {
+                    c.client_id == client_id
+                        && !c.user.as_ref().is_some_and(User::is_anonymous_reader)
+                })
             {
                 if old.user.as_ref().map(|u| &u.username) != user.as_ref().map(|u| &u.username) {
                     return Err(());
@@ -1965,6 +1970,128 @@ mod tests {
                 }
             }
         }
+        broker.shutdown_async().await;
+    }
+
+    #[tokio::test]
+    async fn anonymous_displays_with_same_client_id_coexist_without_kicking() {
+        let pass = "cms-secret";
+        let digest = crate::vault::io::sha256_hex(pass.as_bytes());
+        let access: crate::opp2_access::Access = serde_json::from_value(serde_json::json!({
+            "Restricted": {
+                "accounts": [{
+                    "user": { "username": "cms", "role": "software", "pistes": [] },
+                    "digest": digest,
+                }],
+                "anonymous_read": true,
+            }
+        }))
+        .unwrap();
+        let broker = start_embedded_broker(
+            0,
+            None,
+            access.credentials(),
+            Arc::new(|_| {}),
+            Arc::new(|| {}),
+        )
+        .await
+        .unwrap();
+        let port = broker.port;
+
+        fn connect_pkt(client_id: &str, user: Option<&str>, pass: Option<&str>) -> Vec<u8> {
+            let mut body = Vec::new();
+            crate::opp2::push_mqtt_str(&mut body, "MQTT");
+            body.push(4);
+            let mut flags = 0x02u8;
+            if user.is_some() {
+                flags |= 0x80;
+                if pass.is_some() {
+                    flags |= 0x40;
+                }
+            }
+            body.push(flags);
+            body.extend_from_slice(&30u16.to_be_bytes());
+            crate::opp2::push_mqtt_str(&mut body, client_id);
+            if let Some(u) = user {
+                crate::opp2::push_mqtt_str(&mut body, u);
+                if let Some(p) = pass {
+                    crate::opp2::push_mqtt_str(&mut body, p);
+                }
+            }
+            let mut pkt = vec![0x10];
+            encode_remaining_length(body.len(), &mut pkt);
+            pkt.extend_from_slice(&body);
+            pkt
+        }
+
+        // Two anonymous displays share the exact same client_id ("fency-display"):
+        // one with no credentials, one with empty string username/password.
+        let mut disp1 = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        disp1
+            .write_all(&connect_pkt("fency-display", None, None))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut disp1).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        let mut disp2 = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        disp2
+            .write_all(&connect_pkt("fency-display", Some(""), Some("")))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut disp2).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        // Both displays subscribe and must both stay connected and receive live traffic.
+        for disp in [&mut disp1, &mut disp2] {
+            disp.write_all(&encode_subscribe(1, &[("openpiste/4/software/score", 1)]))
+                .await
+                .unwrap();
+            let (hdr, body) = read_packet(disp).await.unwrap();
+            assert_eq!((hdr >> 4, body[2]), (9, 1));
+        }
+
+        // An authenticated client reusing the same client_id as an anonymous display MUST connect
+        // cleanly without being blocked by or kicking the anonymous displays.
+        let mut cms = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        cms.write_all(&connect_pkt("fency-display", Some("cms"), Some(pass)))
+            .await
+            .unwrap();
+        let (hdr, body) = read_packet(&mut cms).await.unwrap();
+        assert_eq!((hdr >> 4, body[1]), (2, 0));
+
+        let snap = broker.router.clients_snapshot();
+        assert_eq!(snap.len(), 3);
+        assert_eq!(
+            snap.iter()
+                .filter(|c| c.client_id == "fency-display")
+                .count(),
+            3
+        );
+
+        // Live publish from authenticated CMS reaches BOTH anonymous displays.
+        cms.write_all(&encode_publish(
+            "openpiste/4/software/score",
+            br#"{"left":7,"right":6}"#,
+            1,
+            false,
+            1,
+        ))
+        .await
+        .unwrap();
+        let (hdr, _) = read_packet(&mut cms).await.unwrap();
+        assert_eq!(hdr >> 4, 4);
+
+        for disp in [&mut disp1, &mut disp2] {
+            let (hdr, body) = tokio::time::timeout(Duration::from_secs(2), read_packet(disp))
+                .await
+                .unwrap()
+                .unwrap();
+            let (msg, _) = decode_publish(hdr, &body).unwrap();
+            assert_eq!(msg.topic, "openpiste/4/software/score");
+            assert_eq!(msg.payload, r#"{"left":7,"right":6}"#);
+        }
+
         broker.shutdown_async().await;
     }
 }

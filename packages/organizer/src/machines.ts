@@ -21,7 +21,11 @@ import type { CompetitionFormat, CompetitionParticipants } from '@fency/rules/ev
 import { pistesGiven } from '@fency/rules/pistes';
 import { attachCompetition, type CompetitionSession } from './coordinator.ts';
 import { localServerPushPistes, setLivePisteOwner } from './lan.ts';
-import { buildTournamentSnapshot, type ActivePisteBout } from './opp3-publisher.ts';
+import {
+	buildTournamentSnapshot,
+	tournamentIdForCompetition,
+	type ActivePisteBout
+} from './opp3-publisher.ts';
 import { desktopPushStripPistes, vaultConfigGet } from './vault.ts';
 import {
 	call,
@@ -163,6 +167,8 @@ export type MachinesBridge = {
 	attach: (competitionId: string) => void;
 	/** Re-sync the active competition binding when account or local server settings change. */
 	refresh: () => void;
+	/** Reload the active competition's metadata (e.g. after slug or date changes). */
+	reloadMeta?: () => void;
 	resendBout: (piste: string) => void;
 	/** Start or rebind the Cyrano UDP listener on `port` (default 50100). */
 	startCyrano: (port?: number) => Promise<void>;
@@ -750,10 +756,31 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		}
 	}
 
+	function bridgeTournamentId(bridgeStatus: Opp2BridgeStatus | undefined): string {
+		if (!bridgeStatus || bridgeStatus.state === 'disconnected') return '';
+		const parts = bridgeStatus.prefix.replace(/\/+$/, '').split('/');
+		return parts.length === 6 && parts[0] === 'openpiste' ? (parts[5] ?? '') : '';
+	}
+
 	function loadCompetitionMeta(activeId: string) {
 		void read<MachinesCompetition>(organizer, `/tournaments/${activeId}`).then(
 			(loaded) => {
 				if (stopped || competitionId !== activeId) return;
+				const nextTid = tournamentIdForCompetition(loaded.competition);
+				const activeBridgeTid = bridgeTournamentId(opp2BridgeStatus);
+				if (activeBridgeTid && activeBridgeTid !== nextTid) {
+					// Stop the active Cloud Bridge BEFORE scheduleOpp3Publish() emits old-ID retained clears
+					// so publishing/renaming a tournament slug never wipes the remote cloud feed.
+					clearOpp3Timers();
+					const core = app?.core;
+					opp3Queue = opp3Queue.then(async () => {
+						if (core) {
+							await core
+								.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
+								.then(applyOpp2BridgeStatus, () => {});
+						}
+					});
+				}
 				data = loaded;
 				given();
 				emit();
@@ -1044,6 +1071,9 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			);
 			if (competitionId) bindCompetition(competitionId);
 			else pushLocalServerPistes();
+		},
+		reloadMeta() {
+			if (competitionId) loadCompetitionMeta(competitionId);
 		},
 		resendBout(piste) {
 			const active = opp2.getPiste(piste)?.activeBout;

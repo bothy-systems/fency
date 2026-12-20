@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "Käytä HTTPS WebSocketia (portti 443)",
 	"opp2_bridge_url_hint": "Tukee mqtts:// ja wss://",
 	"opp2_bridge_live_board": "Julkinen tulostaulu",
+	"opp2_bridge_sync_required": "Kirjaudu sisään ja synkronoi tämä kilpailu fency.eventsiin ennen suoratoistoa.",
 	"opp2_open_board": "Avaa tulostaulu",
 	"opp3_board_title": "OpenPiste-tulostaulu",
 	"opp3_broker_url": "WebSocket-välittäjän URL",

@@ -1980,6 +1980,7 @@
 	"opp2_bridge_use_wss": "HTTPS WebSocket を使用 (ポート 443)",
 	"opp2_bridge_url_hint": "mqtts:// と wss:// に対応",
 	"opp2_bridge_live_board": "公開ライブボード",
+	"opp2_bridge_sync_required": "配信する前にサインインしてこの大会を fency.events と同期してください。",
 	"opp2_open_board": "ライブボードを開く",
 	"opp3_board_title": "OpenPiste ライブボード",
 	"opp3_broker_url": "WebSocket ブローカー URL",

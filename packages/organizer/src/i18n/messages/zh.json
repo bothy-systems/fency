@@ -1974,6 +1974,7 @@
 	"opp2_bridge_use_wss": "使用 HTTPS WebSocket（443 端口）",
 	"opp2_bridge_url_hint": "支持 mqtts:// 和 wss://",
 	"opp2_bridge_live_board": "公开实时记分板",
+	"opp2_bridge_sync_required": "开始直播前，请先登录并将此赛事同步到 fency.events。",
 	"opp2_open_board": "打开实时记分板",
 	"opp3_board_title": "OpenPiste 实时记分板",
 	"opp3_broker_url": "WebSocket 代理地址",

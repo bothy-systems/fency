@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "Χρήση HTTPS WebSocket (θύρα 443)",
 	"opp2_bridge_url_hint": "Υποστηρίζει mqtts:// και wss://",
 	"opp2_bridge_live_board": "Δημόσιος ζωντανός πίνακας",
+	"opp2_bridge_sync_required": "Συνδεθείτε και συγχρονίστε αυτό το τουρνουά με το fency.events πριν από τη μετάδοση.",
 	"opp2_open_board": "Άνοιγμα ζωντανού πίνακα",
 	"opp3_board_title": "Ζωντανός πίνακας OpenPiste",
 	"opp3_broker_url": "URL διαμεσολαβητή WebSocket",

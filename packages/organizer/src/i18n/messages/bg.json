@@ -2004,6 +2004,7 @@
 	"opp2_bridge_use_wss": "Използвай HTTPS WebSocket (порт 443)",
 	"opp2_bridge_url_hint": "Поддържа mqtts:// и wss://",
 	"opp2_bridge_live_board": "Публично табло на живо",
+	"opp2_bridge_sync_required": "Влезте и синхронизирайте този турнир с fency.events преди излъчване.",
 	"opp2_open_board": "Отвори таблото на живо",
 	"opp3_board_title": "Табло на живо OpenPiste",
 	"opp3_broker_url": "WebSocket URL на брокера",

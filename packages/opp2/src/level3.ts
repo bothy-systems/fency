@@ -2096,6 +2096,8 @@ export class Level3Store {
 	readonly tournaments = new Map<string, Level3TournamentView>();
 	/** Per-tournament topic sequence watermarks (`tournamentKey -> (topic -> { seq, ts })`). */
 	private readonly topicSeq = new Map<string, Map<string, { seq: number; ts?: number }>>();
+	/** Independent per-tournament `identity` sequence watermarks so identity updates never clear Level 3 watermarks. */
+	private readonly identitySeq = new Map<string, { seq: number; ts?: number }>();
 	private topicSeqCount = 0;
 	/** Tournament keys with authoritative Level 3 `tournament/meta` (§31.5 precedence). */
 	private readonly l3MetaKeys = new Set<string>();
@@ -2106,6 +2108,7 @@ export class Level3Store {
 	reset(): void {
 		this.tournaments.clear();
 		this.topicSeq.clear();
+		this.identitySeq.clear();
 		this.topicSeqCount = 0;
 		this.l3MetaKeys.clear();
 		this.l3CompMetaKeys.clear();
@@ -2116,6 +2119,7 @@ export class Level3Store {
 		const view = this.tournaments.get(key);
 		if (!view) return;
 		this.tournaments.delete(key);
+		this.identitySeq.delete(key);
 		this.l3MetaKeys.delete(key);
 		for (const compKey of this.l3CompMetaKeys) {
 			if (compKey.startsWith(`${key}\0`)) this.l3CompMetaKeys.delete(compKey);
@@ -2210,26 +2214,50 @@ export class Level3Store {
 		}
 	}
 
-	private acceptSeq(tournamentKey: string, topic: string, seq: number, ts?: number): boolean {
-		let tourneySeq = this.topicSeq.get(tournamentKey);
-		const prev = tourneySeq?.get(topic);
+	private acceptIdentitySeq(tournamentKey: string, seq: number, ts?: number): boolean {
+		const prev = this.identitySeq.get(tournamentKey);
 		if (prev) {
 			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
 			if (seq === prev.seq) {
 				if (!strictlyNewerTs) return false;
-				// Same seq with strictly newer timestamp -> CMS restarted at the same seq.
-				if (tourneySeq) {
-					this.topicSeqCount -= tourneySeq.size;
-					tourneySeq.clear();
-				}
 			} else if (seq < prev.seq) {
 				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
 				if (!uint32Wrap) {
 					const tsNotOlder = ts === undefined || prev.ts === undefined || ts >= prev.ts;
 					const rebootReset = strictlyNewerTs || (seq <= 5 && tsNotOlder);
 					if (!rebootReset) return false;
-					// Reboot reset detected for this tournament: clear all topic watermarks for this
-					// tournament so subsequent topics (`seq = 6..N`) in the new session are accepted.
+				}
+			}
+		}
+		this.identitySeq.set(tournamentKey, { seq, ...(ts !== undefined ? { ts } : {}) });
+		return true;
+	}
+
+	private acceptSeq(
+		tournamentKey: string,
+		topic: string,
+		routeKind: ParsedLevel3Topic['kind'],
+		seq: number,
+		ts?: number
+	): boolean {
+		let tourneySeq = this.topicSeq.get(tournamentKey);
+		const prev = tourneySeq?.get(topic);
+		if (prev) {
+			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
+			if (seq === prev.seq) {
+				if (!strictlyNewerTs) return false;
+				// Equal seq with strictly newer timestamp updates only this topic's watermark.
+			} else if (seq < prev.seq) {
+				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
+				if (!uint32Wrap) {
+					const metaTsLessReboot =
+						routeKind === 'tournament_meta' &&
+						(ts === undefined || prev.ts === undefined) &&
+						seq <= 5;
+					const rebootReset = strictlyNewerTs || metaTsLessReboot;
+					if (!rebootReset) return false;
+					// Genuine reboot reset detected for this tournament: clear all topic watermarks
+					// so subsequent topics in the new session are accepted.
 					if (tourneySeq) {
 						this.topicSeqCount -= tourneySeq.size;
 						tourneySeq.clear();
@@ -2291,7 +2319,11 @@ export class Level3Store {
 		const key = this.keyFor(msg.route.tournamentId, msg.route.cloud);
 
 		if (msg.kind === 'cleared') {
-			this.deleteTopicSeq(key, topic);
+			if (msg.route.kind === 'identity') {
+				this.identitySeq.delete(key);
+			} else {
+				this.deleteTopicSeq(key, topic);
+			}
 			const existing = this.tournaments.get(key);
 			if (!existing) return false;
 			let changed = false;
@@ -2435,10 +2467,11 @@ export class Level3Store {
 			if (msg.payload.seq !== undefined) {
 				const parsedTs = msg.payload.ts !== undefined ? Date.parse(msg.payload.ts) : undefined;
 				const validTs = parsedTs !== undefined && Number.isFinite(parsedTs) ? parsedTs : undefined;
-				if (!this.acceptSeq(key, topic, msg.payload.seq, validTs)) return false;
+				if (!this.acceptIdentitySeq(key, msg.payload.seq, validTs)) return false;
 			}
 		} else {
-			if (!this.acceptSeq(key, topic, msg.payload.seq, msg.payload.ts)) return false;
+			if (!this.acceptSeq(key, topic, msg.route.kind, msg.payload.seq, msg.payload.ts))
+				return false;
 		}
 
 		const tournament = this.ensureTournament(msg.route.tournamentId, msg.route.cloud);

@@ -283,9 +283,15 @@ export const iocNation = (nation: string) =>
 		.replaceAll(/[^A-Z]/g, '')
 		.slice(0, 3);
 
+const WITHHELD_NAME = 'WITHHELD';
+
 /** Full UTF-8 fencer display name (OPP2 §26.1 supports non-ASCII natively). */
 const fencerName = (fencer: Bout['right']) =>
-	fencer.given && fencer.family ? `${fencer.given[0]}. ${fencer.family}` : fencer.name;
+	fencer.hidden
+		? WITHHELD_NAME
+		: fencer.given && fencer.family
+			? `${fencer.given[0]}. ${fencer.family}`
+			: fencer.name;
 
 const phaseTypeOf = ({ poultab, isPool }: Bout): 'pool' | 'DE' | 'repechage' | 'classification' => {
 	if (isPool) return 'pool';
@@ -715,7 +721,7 @@ const liveSideFrom = (
 	white: boolean,
 	pCard: number | undefined
 ): LiveSide => ({
-	name: appFencer?.name || (fencer ? fencerName(fencer) : ''),
+	name: fencer?.hidden ? WITHHELD_NAME : appFencer?.name || (fencer ? fencerName(fencer) : ''),
 	nation: appFencer?.nation || (fencer ? iocNation(fencer.nation) : ''),
 	score: scoreSide !== undefined ? String(scoreSide.score) : '',
 	status: scoreSide?.black_card ? 'E' : (scoreSide?.status ?? ''),
@@ -738,8 +744,20 @@ export function opp2ToLivePiste(pisteState: Opp2PisteState, bout?: Bout | null):
 				leg: active.team.leg,
 				totalLegs: active.team.totalLegs,
 				target: active.target,
-				rightTeam: swapped ? active.team.leftTeam : active.team.rightTeam,
-				leftTeam: swapped ? active.team.rightTeam : active.team.leftTeam
+				rightTeam: swapped
+					? active.team.leftTeamHidden
+						? WITHHELD_NAME
+						: active.team.leftTeam
+					: active.team.rightTeamHidden
+						? WITHHELD_NAME
+						: active.team.rightTeam,
+				leftTeam: swapped
+					? active.team.rightTeamHidden
+						? WITHHELD_NAME
+						: active.team.rightTeam
+					: active.team.leftTeamHidden
+						? WITHHELD_NAME
+						: active.team.leftTeam
 			}
 		: undefined;
 

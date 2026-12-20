@@ -2031,6 +2031,7 @@
 	"opp2_bridge_use_wss": "Folosește HTTPS WebSocket (portul 443)",
 	"opp2_bridge_url_hint": "Acceptă mqtts:// și wss://",
 	"opp2_bridge_live_board": "Tabelă publică live",
+	"opp2_bridge_sync_required": "Conectează-te și sincronizează acest turneu cu fency.events înainte de a transmite.",
 	"opp2_open_board": "Deschide tabela live",
 	"opp3_board_title": "Tabelă live OpenPiste",
 	"opp3_broker_url": "URL broker WebSocket",

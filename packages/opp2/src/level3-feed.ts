@@ -1454,14 +1454,14 @@ function isStaleRunningClock(
 	isCloud: boolean,
 	refNowMs: number
 ): boolean {
-	if (!retained && !isCloud) return false;
+	if (!retained) return false;
 	if (rawTs === undefined) {
-		return retained && isCloud;
+		return isCloud;
 	}
 	if (typeof rawTs === 'number') {
 		const parsed = timestampMs(rawTs);
 		if (!parsed) return true;
-		if (parsed.kind === 'session') return retained && isCloud;
+		if (parsed.kind === 'session') return isCloud;
 		return refNowMs - parsed.ms > CLOCK_STALE_MS;
 	}
 	if (typeof rawTs === 'string') {
