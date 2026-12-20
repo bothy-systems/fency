@@ -2,6 +2,7 @@
 // evaluation, barrage projection, relay scorecard anchor IDs, competition-wide strip queues,
 // public referee rosters, timetable filters, and followed-fencer change alerts.
 import {
+	initialSeeds,
 	printed,
 	stages,
 	tableauBouts,
@@ -14,9 +15,10 @@ import {
 	type CompetitionFormat,
 	type CompetitionParticipants
 } from './events.ts';
-import type { State } from './kept.ts';
+import { get, type State } from './kept.ts';
 import { pistesGiven } from './pistes.ts';
 import { parseClock, type TimetableEntry } from './schedule.ts';
+import { initialPair, pBlackSide } from './tableau.ts';
 import { evaluateUsfaStandings, evaluateUsfaEvent, normalizeClassification } from './usfa.ts';
 
 /** A live classification supersedes stored results, including when first place is vacant. */
@@ -225,6 +227,7 @@ export type LiveTournamentCompetition = {
 export type StripQueueSide = {
 	name: string;
 	nation: string;
+	pBlack?: boolean;
 };
 
 export type StripQueueItem = {
@@ -245,9 +248,11 @@ export type StripQueueItem = {
 		rightName: string;
 		rightNation: string;
 		rightScore: string;
+		rightPBlack?: boolean;
 		leftName: string;
 		leftNation: string;
 		leftScore: string;
+		leftPBlack?: boolean;
 		clock: string;
 		state: string;
 	} | null;
@@ -311,6 +316,8 @@ export function stripAssignments(
 		const evDate = ev.date?.trim() || fallbackDate;
 		const evStages = stages(state, ev.id);
 		const poolCount = evStages.filter((s) => s.kind === 'pools').length;
+		const team = isTeamCompetition(ev);
+		const seeds = initialSeeds(state, ev.id);
 
 		for (const stage of evStages) {
 			if (stage.kind === 'pools' && stage.drawn) {
@@ -333,7 +340,7 @@ export function stripAssignments(
 						const nextBout = slotBouts.find((b) => !b.result);
 						const pairing = nextBout
 							? `${nameOf(nextBout.right)} vs ${nameOf(nextBout.left)}`
-							: `${pool.fencers.length} ${isTeamCompetition(ev) ? 'teams' : 'fencers'}`;
+							: `${pool.fencers.length} ${team ? 'teams' : 'fencers'}`;
 						const sides = nextBout
 							? [
 									{ name: nameOf(nextBout.right), nation: visibleNation(nextBout.right) },
@@ -368,10 +375,30 @@ export function stripAssignments(
 					const bottomName = bout.bottom ? nameOf(bout.bottom.fencer) : '';
 					const pairing =
 						topName && bottomName ? `${topName} vs ${bottomName}` : topName || bottomName || 'TBD';
+					const matchMeta =
+						team && bout.top && bout.bottom
+							? get(state, 'matchMeta', ev.id, `${stage.table.id}/${bout.key}`)
+							: undefined;
+					const fav =
+						bout.top && bout.bottom
+							? (matchMeta?.pBlackAdvantage ??
+								pBlackSide(initialPair(seeds, bout.top.fencer.id, bout.bottom.fencer.id)))
+							: null;
 					const sides: StripQueueSide[] = [];
-					if (bout.top) sides.push({ name: topName, nation: visibleNation(bout.top.fencer) });
-					if (bout.bottom)
-						sides.push({ name: bottomName, nation: visibleNation(bout.bottom.fencer) });
+					if (bout.top) {
+						sides.push({
+							name: topName,
+							nation: visibleNation(bout.top.fencer),
+							...(fav === 0 ? { pBlack: true } : {})
+						});
+					}
+					if (bout.bottom) {
+						sides.push({
+							name: bottomName,
+							nation: visibleNation(bout.bottom.fencer),
+							...(fav === 1 ? { pBlack: true } : {})
+						});
+					}
 					const ready = Boolean(topName && bottomName);
 					const video = (bout.where.assistants ?? [])
 						.filter((a) => a.role === 'V')
@@ -437,18 +464,22 @@ export function stripAssignments(
 			const pickedIndex = matchIndex >= 0 ? matchIndex : 0;
 			const picked = items[pickedIndex];
 			if (picked) {
-				const rightNation =
-					machineSnap.rightNation ||
-					picked.sides?.find((s) => matchesFencer(machineSnap.rightName, s.name))?.nation ||
-					'';
-				const leftNation =
-					machineSnap.leftNation ||
-					picked.sides?.find((s) => matchesFencer(machineSnap.leftName, s.name))?.nation ||
-					'';
+				const matchedRight = picked.sides?.find((s) =>
+					matchesFencer(machineSnap.rightName, s.name)
+				);
+				const matchedLeft = picked.sides?.find((s) => matchesFencer(machineSnap.leftName, s.name));
+				const rightNation = machineSnap.rightNation || matchedRight?.nation || '';
+				const leftNation = machineSnap.leftNation || matchedLeft?.nation || '';
 				current = {
 					...picked,
 					live: true,
-					machine: { ...machineSnap, rightNation, leftNation }
+					machine: {
+						...machineSnap,
+						rightNation,
+						leftNation,
+						...(matchedRight?.pBlack ? { rightPBlack: true } : {}),
+						...(matchedLeft?.pBlack ? { leftPBlack: true } : {})
+					}
 				};
 				upNext = items.filter((_, i) => i !== pickedIndex).slice(0, 4);
 			} else {

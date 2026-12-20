@@ -304,3 +304,169 @@ export function playPlacements(
 
 	return { tables, placed, replaced };
 }
+
+/**
+ * FIE Technical Rules (August 2026), t.124.1.b and t.124.2.b. At equal scores the
+ * original draw decides, even when pool results reversed the tableau order.
+ * https://static.fie.org/uploads/40/204126-Technical%20rules%20August%202026%20ang.pdf
+ */
+export function initialPair(
+	seeds: ReadonlyMap<string, number>,
+	first: string,
+	second: string
+): [number, number] | null {
+	const a = seeds.get(first);
+	const b = seeds.get(second);
+	return a !== undefined && b !== undefined && a !== b ? [a, b] : null;
+}
+
+/** Returns 0 if the first side holds P-black tie-break advantage, 1 if the second does, or null. */
+export function pBlackSide(pair: [number, number] | null): 0 | 1 | null {
+	return pair === null ? null : pair[0] < pair[1] ? 0 : 1;
+}
+
+export type BracketRoundDescriptor = {
+	section?: 'main' | 'repechage' | 'final' | 'placement';
+	placement?: { from: number; to: number };
+	boutCount: number;
+};
+
+export type BracketRoundAnnotation = {
+	group: string;
+	chain: number;
+	connectsFromPrev: boolean;
+	connectsToNext: boolean;
+	dividerBefore: boolean;
+};
+
+export type RoundSelection =
+	| { kind: 'default' }
+	| { kind: 'all' }
+	| { kind: 'single'; from: number; to: number }
+	| { kind: 'range'; from: number; to: number };
+
+/** Groups rounds into top-level tableau parts (main, repêchage, final, 3rd–4th, 5th–8th, 9th–16th, ...). */
+export function tableauSectionGroup(round: BracketRoundDescriptor): string {
+	const section = round.section ?? 'main';
+	if (section !== 'placement' || !round.placement) return section;
+	const blockSize = 2 ** Math.ceil(Math.log2(Math.max(2, round.placement.to)));
+	const blockFrom = blockSize / 2 + 1;
+	return `placement-${blockFrom}-${blockSize}`;
+}
+
+/** True when `prev` feeds 2-into-1 directly into `next` within the same connected bracket progression. */
+export function roundsConnect(
+	prev: BracketRoundDescriptor | undefined,
+	next: BracketRoundDescriptor | undefined
+): boolean {
+	if (!prev || !next) return false;
+	const prevSection = prev.section ?? 'main';
+	const nextSection = next.section ?? 'main';
+	if (prevSection !== nextSection) return false;
+	if (tableauSectionGroup(prev) !== tableauSectionGroup(next)) return false;
+	if (next.boutCount < 1 || prev.boutCount !== next.boutCount * 2) return false;
+	if (prevSection === 'placement') {
+		if (!prev.placement || !next.placement) return false;
+		return next.placement.from === prev.placement.from;
+	}
+	return true;
+}
+
+/** Annotates every display round with its top-level section group, connected chain ID, connectors, and dividers. */
+export function annotateBracketRounds(
+	rounds: readonly BracketRoundDescriptor[]
+): BracketRoundAnnotation[] {
+	const out: BracketRoundAnnotation[] = [];
+	let chain = 0;
+	for (let i = 0; i < rounds.length; i++) {
+		const cur = at(rounds, i);
+		const prev = i > 0 ? at(rounds, i - 1) : undefined;
+		const next = i + 1 < rounds.length ? at(rounds, i + 1) : undefined;
+		const group = tableauSectionGroup(cur);
+		const connectsFromPrev = roundsConnect(prev, cur);
+		const connectsToNext = roundsConnect(cur, next);
+		if (i > 0 && !connectsFromPrev) chain++;
+		out.push({
+			group,
+			chain,
+			connectsFromPrev,
+			connectsToNext,
+			dividerBefore: i > 0 && tableauSectionGroup(sure(prev)) !== group
+		});
+	}
+	return out;
+}
+
+/** Parses `?round=` values: single index (`"2"`) or two-round range (`"1..3"` / `"3..1"`) within one chain. */
+export function parseRoundSelection(
+	raw: string | null | undefined,
+	count: number,
+	annotations: readonly BracketRoundAnnotation[]
+): { kind: 'single' | 'range'; from: number; to: number } | null {
+	if (!raw || count <= 0) return null;
+	const trimmed = raw.trim();
+	if (/^\d+$/.test(trimmed)) {
+		const index = Number(trimmed);
+		return index >= 0 && index < count ? { kind: 'single', from: index, to: index } : null;
+	}
+	const rangeMatch = /^(\d+)\.\.(\d+)$/.exec(trimmed);
+	if (!rangeMatch) return null;
+	const a = Number(rangeMatch[1]);
+	const b = Number(rangeMatch[2]);
+	if (a < 0 || b < 0 || a >= count || b >= count) return null;
+	if (a === b) return { kind: 'single', from: a, to: a };
+	const from = Math.min(a, b);
+	const to = Math.max(a, b);
+	const chainA = annotations[from]?.chain;
+	const chainB = annotations[to]?.chain;
+	if (chainA !== undefined && chainA === chainB) {
+		return { kind: 'range', from, to };
+	}
+	return { kind: 'single', from: b, to: b };
+}
+
+/** Default "Final rounds" indices: last 3 rounds of the primary tree (final or main) plus 3rd place if present. */
+export function defaultFinalRoundIndices(
+	rounds: readonly BracketRoundDescriptor[],
+	annotations: readonly BracketRoundAnnotation[]
+): number[] {
+	if (!rounds.length) return [];
+	const hasFinal = annotations.some((a) => a.group === 'final');
+	const primaryGroup = hasFinal ? 'final' : 'main';
+	const primary = annotations
+		.map((a, index) => (a.group === primaryGroup ? index : -1))
+		.filter((index) => index >= 0);
+	const bronze = annotations
+		.map((a, index) => (a.group === 'placement-3-4' ? index : -1))
+		.filter((index) => index >= 0);
+	if (primary.length) return [...primary.slice(-3), ...bronze];
+	return rounds.map((_, index) => index).slice(-3);
+}
+
+/** Groups visible round indices into contiguous connected bracket trees with section divider markers. */
+export function bracketTrees(
+	shownIndices: readonly number[],
+	annotations: readonly BracketRoundAnnotation[]
+): { indices: number[]; dividerBefore: boolean }[] {
+	const trees: { indices: number[]; dividerBefore: boolean }[] = [];
+	for (let k = 0; k < shownIndices.length; k++) {
+		const index = at(shownIndices, k);
+		const prevIndex = k > 0 ? at(shownIndices, k - 1) : -1;
+		const cur = annotations[index];
+		const prev = prevIndex >= 0 ? annotations[prevIndex] : undefined;
+		const connected =
+			k > 0 &&
+			index === prevIndex + 1 &&
+			Boolean(cur?.connectsFromPrev) &&
+			prev?.chain === cur?.chain;
+		if (connected && trees.length) {
+			sure(trees.at(-1)).indices.push(index);
+		} else {
+			trees.push({
+				indices: [index],
+				dividerBefore: k > 0 && Boolean(prev && cur && prev.group !== cur.group)
+			});
+		}
+	}
+	return trees;
+}

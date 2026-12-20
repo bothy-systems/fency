@@ -180,10 +180,13 @@ test('stripAssignments and publicRefereeRoster project active strips, up-next qu
 	assert.equal(strips[1]?.current?.live, true);
 	assert.equal(strips[1]?.current?.machine?.clock, '2:14');
 	assert.equal(strips[1]?.current?.machine?.rightNation, 'FRA');
+	assert.equal(strips[1]?.current?.sides?.[0]?.pBlack, true);
+	assert.equal(strips[1]?.current?.machine?.rightPBlack, true);
 	assert.equal(strips[1]?.current?.video, 'Bob Video');
 	assert.equal(strips[1]?.upNext.length, 1);
 	assert.equal(strips[1]?.upNext[0]?.time, '10:30');
 	assert.equal(strips[1]?.upNext[0]?.sides?.[0]?.nation, 'FRA');
+	assert.equal(strips[1]?.upNext[0]?.sides?.[1]?.pBlack, true);
 	assert.equal(strips[2]?.current, null);
 
 	const refs = publicRefereeRoster(

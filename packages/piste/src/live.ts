@@ -1,12 +1,13 @@
 // Live piste scoreboard snapshots for StripView and multi-piste venue displays: protocol-agnostic
 // types and log-derived state shared by @fency/cyrano, @fency/opp2, and @fency/organizer.
-import { stages, tableauBouts } from '@fency/rules/competition';
+import { initialSeeds, stages, tableauBouts } from '@fency/rules/competition';
 import {
 	isTeamCompetition,
 	type CompetitionFormat,
 	type CompetitionParticipants
 } from '@fency/rules/events';
 import { get, type MatchMeta, type State, type TeamLineup } from '@fency/rules/kept';
+import { initialPair, pBlackSide } from '@fency/rules/tableau';
 import {
 	legFencers,
 	relayMatchFromState,
@@ -30,6 +31,8 @@ export type LiveSide = {
 	white: boolean;
 	/** Non-combativity P-card: '', '1'/'Y', '2'/'R', or '3'/'B'. */
 	pcard: string;
+	/** FIE t.124 passivity (P-black) tie-break advantage held by this side. */
+	pBlack?: boolean;
 };
 
 export type LiveTeam = {
@@ -165,6 +168,7 @@ export function fromLog(
 		const weapon = WEAPONS[event.weapon] ?? '';
 		const prefix = event.title ? `${event.title} · ` : '';
 		const team = isTeamCompetition({ participants: event.participants, format: event.format });
+		const seeds = initialSeeds(state, event.id);
 		for (const stage of stages(state, event.id)) {
 			if (stage.kind === 'pools') {
 				const drawn = stage.drawn;
@@ -245,6 +249,14 @@ export function fromLog(
 				const piste = bout.where.piste.trim();
 				if (!piste || bout.bye || !bout.top || !bout.bottom) continue;
 				const context = `${prefix}${bout.name}`;
+				const done = !!bout.winner;
+				const matchMeta = team
+					? get(state, 'matchMeta', event.id, `${table.id}/${bout.key}`)
+					: undefined;
+				const fav = done
+					? null
+					: (matchMeta?.pBlackAdvantage ??
+						pBlackSide(initialPair(seeds, bout.top.fencer.id, bout.bottom.fencer.id)));
 				if (team) {
 					const disp = teamDisplayFromLog(
 						state,
@@ -263,15 +275,14 @@ export function fromLog(
 						stopwatch: '',
 						priority: '',
 						context,
-						right: disp.right,
-						left: disp.left,
+						right: fav === 0 ? { ...disp.right, pBlack: true } : disp.right,
+						left: fav === 1 ? { ...disp.left, pBlack: true } : disp.left,
 						team: disp.team,
 						source: 'log',
 						updatedAt
 					});
 					continue;
 				}
-				const done = !!bout.winner;
 				setIf({
 					piste,
 					state: done ? 'E' : 'W',
@@ -279,18 +290,24 @@ export function fromLog(
 					stopwatch: '',
 					priority: '',
 					context,
-					right: emptySide(
-						bout.top.fencer.name,
-						bout.top.fencer.nation,
-						bout.hits ? String(bout.hits[0]) : '',
-						done ? (bout.winner === 'top' ? 'V' : 'D') : 'U'
-					),
-					left: emptySide(
-						bout.bottom.fencer.name,
-						bout.bottom.fencer.nation,
-						bout.hits ? String(bout.hits[1]) : '',
-						done ? (bout.winner === 'bottom' ? 'V' : 'D') : 'U'
-					),
+					right: {
+						...emptySide(
+							bout.top.fencer.name,
+							bout.top.fencer.nation,
+							bout.hits ? String(bout.hits[0]) : '',
+							done ? (bout.winner === 'top' ? 'V' : 'D') : 'U'
+						),
+						...(fav === 0 ? { pBlack: true } : {})
+					},
+					left: {
+						...emptySide(
+							bout.bottom.fencer.name,
+							bout.bottom.fencer.nation,
+							bout.hits ? String(bout.hits[1]) : '',
+							done ? (bout.winner === 'bottom' ? 'V' : 'D') : 'U'
+						),
+						...(fav === 1 ? { pBlack: true } : {})
+					},
 					source: 'log',
 					updatedAt
 				});
@@ -301,6 +318,18 @@ export function fromLog(
 		a.piste.localeCompare(b.piste, undefined, { numeric: true })
 	);
 }
+
+const sameNameOrLast = (a: string, b: string) => {
+	const na = a.trim().toLowerCase();
+	const nb = b.trim().toLowerCase();
+	if (!na || !nb) return false;
+	if (na === nb) return true;
+	const ta = na.split(/\s+/);
+	const tb = nb.split(/\s+/);
+	const la = ta.at(-1) ?? '';
+	const lb = tb.at(-1) ?? '';
+	return (la.length >= 2 && tb.includes(la)) || (lb.length >= 2 && ta.includes(lb));
+};
 
 /**
  * Overlay fresh machine snapshots (Cyrano or OpenPiste) onto log-derived pistes. Machine packets
@@ -330,8 +359,29 @@ export function mergeLive(
 						leftTeam: piste.team.leftTeam || fallback.team.leftTeam
 					}
 				: (piste.team ?? fallback?.team);
+		const rightTeamOrName = piste.team?.rightTeam || piste.right.name;
+		const leftTeamOrName = piste.team?.leftTeam || piste.left.name;
+		const fbRight = fallback?.team?.rightTeam || fallback?.right.name || '';
+		const fbLeft = fallback?.team?.leftTeam || fallback?.left.name || '';
+		const straight =
+			fallback &&
+			sameNameOrLast(rightTeamOrName, fbRight) &&
+			sameNameOrLast(leftTeamOrName, fbLeft);
+		const swapped =
+			fallback &&
+			!straight &&
+			sameNameOrLast(rightTeamOrName, fbLeft) &&
+			sameNameOrLast(leftTeamOrName, fbRight);
+		const rightPBlack =
+			piste.right.pBlack ??
+			(straight ? fallback.right.pBlack : swapped ? fallback.left.pBlack : undefined);
+		const leftPBlack =
+			piste.left.pBlack ??
+			(straight ? fallback.left.pBlack : swapped ? fallback.right.pBlack : undefined);
 		merged.set(key, {
 			...piste,
+			right: rightPBlack ? { ...piste.right, pBlack: true } : piste.right,
+			left: leftPBlack ? { ...piste.left, pBlack: true } : piste.left,
 			context: fallback?.context || piste.context,
 			...(team ? { team } : {})
 		});

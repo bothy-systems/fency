@@ -80,6 +80,13 @@
 				{/if}
 			</div>
 			<div class="badges">
+				{#if side.pBlack && side.status !== 'V' && side.status !== 'D'}
+					<span class="badge pblack" title={t('team_pblack_advantage')}
+						><span aria-hidden="true">{t('p_black_mark')}</span><span class="sr-only"
+							>{t('team_pblack_advantage')}</span
+						></span
+					>
+				{/if}
 				{#if hasPriority(role)}
 					<span class="badge priority"
 						><span aria-hidden="true">{t('strip_view_priority_badge')}</span><span class="sr-only"
@@ -406,6 +413,11 @@
 	.badge.priority {
 		background: var(--gold);
 		color: #111;
+	}
+	.badge.pblack {
+		background: var(--tv-badge-bg);
+		color: var(--fg);
+		border: 1px solid currentColor;
 	}
 	.badge.py {
 		background: var(--tv-yellow);
