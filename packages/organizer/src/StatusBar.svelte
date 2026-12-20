@@ -120,17 +120,17 @@
 		flex-shrink: 0;
 	}
 	.pill.warn {
-		color: var(--warn, #9a6700);
+		color: var(--warn-ink);
 		font-weight: 600;
 	}
 	.pill.warn .dot {
-		background: var(--warn, #bf8700);
+		background: var(--warn);
 	}
 	.pill.bad {
-		color: var(--bad, #b42318);
+		color: var(--bad);
 		font-weight: 600;
 	}
 	.pill.bad .dot {
-		background: var(--bad, #b42318);
+		background: var(--bad);
 	}
 </style>

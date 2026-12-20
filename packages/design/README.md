@@ -6,7 +6,8 @@ host theme (Events' and Desktop's root layouts already do).
 
 The host supplies `--ink`, `--ink-soft`, `--paper`, `--card`, `--surface`, `--rule`, `--silver`,
 `--control-border`, `--hover`, `--accent`, `--accent-soft`, `--accent-border`, `--sun-soft`,
-`--sun-ink`, `--sun-border`, `--mint-soft`, `--good`, `--bad`, `--bad-soft`, `--bad-border`,
+`--sun-ink`, `--sun-border`, `--mint-soft`, `--good`, `--good-soft`, `--good-border`, `--warn`,
+`--warn-ink`, `--warn-soft`, `--warn-border`, `--bad`, `--bad-soft`, `--bad-border`,
 `--bad-ring`, `--scrim`, `--font-display`, `--font-body`, `--font-mono`, `--radius`,
 `--radius-sm`, `--radius-xs`, `--target`, `--text-xs`, `--text-sm`, `--text`, `--text-lg`, `--text-xl`, `--leading`, and
 `--space-0` through `--space-6`. Brand colours, type and density stay in the host.

@@ -101,7 +101,7 @@
 		gap: var(--space-2);
 		padding: var(--space-2);
 		border: 1px solid var(--rule);
-		border-inline-start: 4px solid var(--warn, #b45309);
+		border-inline-start: 4px solid var(--warn);
 		border-radius: var(--radius-xs);
 		background: var(--surface);
 	}
@@ -121,8 +121,8 @@
 		border-radius: var(--radius-xs);
 		font-size: var(--text-xs);
 		font-weight: 700;
-		color: var(--warn, #b45309);
-		background: var(--warn-soft, #fffbeb);
+		color: var(--warn-ink);
+		background: var(--warn-soft);
 	}
 	.badge.expired {
 		color: var(--bad);

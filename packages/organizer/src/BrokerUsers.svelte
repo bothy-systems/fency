@@ -292,7 +292,7 @@
 	}
 	.open-access,
 	.warning {
-		color: #955100;
+		color: var(--warn-ink);
 	}
 	.account-controls,
 	.actions,
@@ -338,7 +338,7 @@
 		overflow-wrap: normal;
 	}
 	.online {
-		color: var(--ok, #007342);
+		color: var(--good);
 		font-weight: 600;
 	}
 	form,

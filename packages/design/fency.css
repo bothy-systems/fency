@@ -37,8 +37,9 @@
 	--sun-soft: #fdf6df;
 	--sun-ink: #7a540e;
 	--sun-border: #e5cd82;
+	/* Dark-surface highlight green only; light-surface wins and status rows use --good-soft. */
 	--mint: #86efac;
-	--mint-soft: #eef8f2;
+	--mint-soft: var(--good-soft);
 	--sky: #2563eb;
 	--lilac: #7c3aed;
 	/* A podium's other two places, beside gold for first: muted metallic tones + soft tints. */
@@ -50,7 +51,14 @@
 	--bronze-soft: #fbf0e6;
 	--bronze-ink: #8a3f16;
 	--bronze-border: #e3bd9f;
+	/* Semantic status palette: positive (good), caution (warn), negative (bad). */
 	--good: #00703c;
+	--good-soft: #eef8f2;
+	--good-border: #b5dfc7;
+	--warn: var(--sun);
+	--warn-ink: var(--sun-ink);
+	--warn-soft: var(--sun-soft);
+	--warn-border: var(--sun-border);
 	--bad: #b42318;
 	--bad-soft: #fef3f2;
 	--bad-border: #f5c2be;
@@ -1214,8 +1222,14 @@ input[type='file']::file-selector-button {
 	--bronze-ink: #fdba74;
 	--bronze-border: rgba(224, 145, 83, 0.48);
 	--good: #4ade80;
+	--good-soft: rgba(34, 197, 94, 0.14);
+	--good-border: rgba(74, 222, 128, 0.35);
 	--mint: rgba(34, 197, 94, 0.24);
-	--mint-soft: rgba(34, 197, 94, 0.14);
+	--mint-soft: var(--good-soft);
+	--warn: var(--sun);
+	--warn-ink: var(--sun-ink);
+	--warn-soft: var(--sun-soft);
+	--warn-border: var(--sun-border);
 	--bad: #f87171;
 	--bad-soft: rgba(239, 68, 68, 0.16);
 	--bad-border: rgba(248, 113, 113, 0.45);
