@@ -5,8 +5,9 @@
 	// Supports instant SSE push (streamUrl) with automatic 1s HTTP polling fallback (feedUrl).
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
+	import BroadcastOverlay from './BroadcastOverlay.svelte';
 	import PisteBoard from './PisteBoard.svelte';
-	import type { LivePiste } from '@fency/piste/live';
+	import { selectPistes, type LivePiste } from '@fency/piste/live';
 
 	let {
 		initialTitle,
@@ -14,6 +15,8 @@
 		initialSelected,
 		initialMirror,
 		kiosk,
+		overlay = false,
+		overlayPosition = 'bottom',
 		feedUrl,
 		streamUrl = '',
 		liveUrl = '',
@@ -25,6 +28,8 @@
 		initialSelected: string[];
 		initialMirror: boolean;
 		kiosk: boolean;
+		overlay?: boolean;
+		overlayPosition?: 'bottom' | 'top';
 		feedUrl: string;
 		streamUrl?: string;
 		liveUrl?: string;
@@ -42,6 +47,7 @@
 	const pistes = $derived(polledPistes ?? initialPistes);
 	const selected = $derived(pickedSelected ?? initialSelected);
 	const mirror = $derived(pickedMirror ?? initialMirror);
+	const overlayPiste = $derived(selectPistes(pistes, selected)[0] ?? pistes[0] ?? null);
 
 	$effect(() => {
 		void feedUrl;
@@ -134,25 +140,29 @@
 	<title>{t('live_pistes_title')} · {title}</title>
 </svelte:head>
 
-<PisteBoard
-	{title}
-	{pistes}
-	{selected}
-	{mirror}
-	{kiosk}
-	{liveUrl}
-	{onback}
-	onselect={(next) => {
-		pickedSelected = next;
-		onurlchange?.(next, mirror);
-	}}
-	onmirror={(next) => {
-		pickedMirror = next;
-		onurlchange?.(selected, next);
-	}}
-/>
+{#if overlay}
+	<BroadcastOverlay item={overlayPiste} {title} mirrored={mirror} position={overlayPosition} />
+{:else}
+	<PisteBoard
+		{title}
+		{pistes}
+		{selected}
+		{mirror}
+		{kiosk}
+		{liveUrl}
+		{onback}
+		onselect={(next) => {
+			pickedSelected = next;
+			onurlchange?.(next, mirror);
+		}}
+		onmirror={(next) => {
+			pickedMirror = next;
+			onurlchange?.(selected, next);
+		}}
+	/>
+{/if}
 
-{#if disconnected}
+{#if disconnected && !overlay}
 	<div class="reconnecting" role="status" aria-live="polite">
 		<span class="dot" aria-hidden="true"></span>
 		{t('local_server_tv_reconnecting')}
