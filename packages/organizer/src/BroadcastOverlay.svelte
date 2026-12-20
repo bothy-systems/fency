@@ -97,10 +97,10 @@
 					<span class="mark priority">{t('strip_view_priority_badge')}</span>
 				{/if}
 				{#if side.yellow}
-					<span class="card yellow" aria-label={say(COLOURS.yellow)}></span>
+					<span class="pen-card yellow" aria-label={say(COLOURS.yellow)}></span>
 				{/if}
 				{#if side.red}
-					<span class="card red" aria-label={say(COLOURS.red)}></span>
+					<span class="pen-card red" aria-label={say(COLOURS.red)}></span>
 				{/if}
 				{#if pcard}
 					<span class="mark pcard {pcard}">{pcardLabel(pcard)}</span>
@@ -343,16 +343,17 @@
 		color: #ffffff;
 		border: 1px solid #f8fafc;
 	}
-	.card {
+	.pen-card {
 		width: 0.65rem;
 		height: 0.95rem;
 		border-radius: 2px;
 		display: inline-block;
+		flex-shrink: 0;
 	}
-	.card.yellow {
+	.pen-card.yellow {
 		background: #facc15;
 	}
-	.card.red {
+	.pen-card.red {
 		background: #ef4444;
 	}
 	.score {
