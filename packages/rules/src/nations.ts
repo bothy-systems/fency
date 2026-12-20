@@ -233,7 +233,10 @@ const HISTORICAL: Record<string, string> = {
 	EUN: 'Unified Team',
 	FRG: 'West Germany',
 	GDR: 'East Germany',
+	// Kuwait at the 2010 Asian Games and the 2020 Russian Paralympic delegation.
+	IOC: 'Athletes from Kuwait',
 	IOP: 'Independent Olympic Participants',
+	RPC: 'Russian Paralympic Committee',
 	SCG: 'FR Yugoslavia / Serbia and Montenegro',
 	SIN: 'Singapore (SIN)',
 	SRH: 'Southern Rhodesia',
