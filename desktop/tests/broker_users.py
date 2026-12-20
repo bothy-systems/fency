@@ -71,7 +71,7 @@ def check(app, passwords):
     score = "openpiste/007/apparatus/score"
     control = "openpiste/Green/scoresheet/control"
     other = "openpiste/Blue/apparatus/score"
-    private = "openpiste/007/software/record"
+    private = "openpiste/007/software/control"
     with session(expected=4), session("tablet", "wrong", ws=True, expected=4):
         pass
     with session("screen", passwords["screen"], will=score, expected=5):

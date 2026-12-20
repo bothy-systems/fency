@@ -20,7 +20,9 @@ export const OPP2_VERSION = '1.0';
 export const OPP2_DEFAULT_HOST = 'openpiste.local';
 export const OPP2_DEFAULT_PORT = 1883;
 
-export type Opp2Publisher = 'apparatus' | 'software' | 'remote' | 'var' | 'scoresheet';
+export type Opp2StandardPublisher = 'apparatus' | 'software' | 'remote' | 'var' | 'scoresheet';
+export type Opp2VendorPublisher = `x_${string}`;
+export type Opp2Publisher = Opp2StandardPublisher | Opp2VendorPublisher;
 
 export type Opp2Topic = {
 	piste: string;
@@ -137,7 +139,7 @@ export type Opp2Result = {
 	mismatchWarning?: string;
 };
 
-const PUBLISHERS: ReadonlyMap<string, Opp2Publisher> = new Map([
+const PUBLISHERS: ReadonlyMap<string, Opp2StandardPublisher> = new Map([
 	['apparatus', 'apparatus'],
 	['software', 'software'],
 	['remote', 'remote'],
@@ -145,15 +147,34 @@ const PUBLISHERS: ReadonlyMap<string, Opp2Publisher> = new Map([
 	['scoresheet', 'scoresheet']
 ]);
 
-/** Parse an OPP2 Level 2 topic `openpiste/{piste_id}/{publisher}/{message_type}`. */
+const INVALID_LEVEL2_SEGMENT_RE = /[/+#\0\s]/;
+const VENDOR_PUBLISHER_RE = /^x_[a-zA-Z0-9_-]+$/;
+
+function parsePublisher(raw: string): Opp2Publisher | null {
+	const std = PUBLISHERS.get(raw);
+	if (std) return std;
+	if (raw.startsWith('x_') && VENDOR_PUBLISHER_RE.test(raw)) return `x_${raw.slice(2)}`;
+	return null;
+}
+
+/**
+ * Parse an OPP2 Level 2 topic `openpiste/{piste_id}/{publisher}/{message_type...}`.
+ * Recognizes the five standard publisher roles plus §29.5 vendor `x_*` roles and
+ * `>= 4`-segment subtopics while preserving exact 4-segment behavior.
+ */
 export function parseTopic(topic: string): Opp2Topic | null {
 	const parts = topic.split('/');
-	if (parts.length !== 4 || parts[0] !== 'openpiste') return null;
-	const [, piste, rawPublisher, type] = parts;
-	if (!piste || piste === '_provision' || !rawPublisher || !type) return null;
-	const publisher = PUBLISHERS.get(rawPublisher);
+	if (parts.length < 4 || parts[0] !== 'openpiste') return null;
+	const piste = parts[1];
+	const rawPublisher = parts[2];
+	if (!piste || piste === '_provision' || !rawPublisher) return null;
+	const publisher = parsePublisher(rawPublisher);
 	if (!publisher) return null;
-	return { piste, publisher, type };
+	const typeSegments = parts.slice(3);
+	if (typeSegments.some((seg) => seg.length === 0 || INVALID_LEVEL2_SEGMENT_RE.test(seg))) {
+		return null;
+	}
+	return { piste, publisher, type: typeSegments.join('/') };
 }
 
 export type Opp2CloudLevel2Topic = Opp2Topic & {
@@ -163,8 +184,6 @@ export type Opp2CloudLevel2Topic = Opp2Topic & {
 		tournamentId: string;
 	};
 };
-
-const INVALID_LEVEL2_SEGMENT_RE = /[/+#\0\s]/;
 
 function isValidLevel2Date(yearStr: string, monthStr: string, dayStr: string): boolean {
 	if (!/^\d{4}$/.test(yearStr) || !/^\d{2}$/.test(monthStr) || !/^\d{2}$/.test(dayStr)) {
@@ -179,8 +198,8 @@ function isValidLevel2Date(yearStr: string, monthStr: string, dayStr: string): b
 }
 
 /**
- * Parse either a local Level 2 topic (`openpiste/{piste}/{publisher}/{type}`) or a §20
- * cloud-bridged Level 2 topic (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tid}/{piste}/{publisher}/{type}`).
+ * Parse either a local Level 2 topic (`openpiste/{piste}/{publisher}/{type...}`) or a §20
+ * cloud-bridged Level 2 topic (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tid}/{piste}/{publisher}/{type...}`).
  */
 export function parseAnyLevel2Topic(topic: string): Opp2CloudLevel2Topic | null {
 	const local = parseTopic(topic);
@@ -188,8 +207,9 @@ export function parseAnyLevel2Topic(topic: string): Opp2CloudLevel2Topic | null 
 		return INVALID_LEVEL2_SEGMENT_RE.test(local.piste) ? null : local;
 	}
 	const parts = topic.split('/');
-	if (parts.length !== 9 || parts[0] !== 'openpiste') return null;
-	const [, country, year, month, day, tournamentId, piste, rawPublisher, type] = parts;
+	if (parts.length < 9 || parts[0] !== 'openpiste') return null;
+	const [, country, year, month, day, tournamentId, piste, rawPublisher] = parts;
+	const typeSegments = parts.slice(8);
 	if (
 		!country ||
 		!/^[A-Z]{3}$/.test(country) ||
@@ -204,22 +224,42 @@ export function parseAnyLevel2Topic(topic: string): Opp2CloudLevel2Topic | null 
 		piste === '_provision' ||
 		INVALID_LEVEL2_SEGMENT_RE.test(piste) ||
 		!rawPublisher ||
-		!type
+		typeSegments.length === 0 ||
+		typeSegments.some((seg) => seg.length === 0 || INVALID_LEVEL2_SEGMENT_RE.test(seg))
 	) {
 		return null;
 	}
-	const publisher = PUBLISHERS.get(rawPublisher);
+	const publisher = parsePublisher(rawPublisher);
 	if (!publisher) return null;
 	return {
 		piste,
 		publisher,
-		type,
+		type: typeSegments.join('/'),
 		cloud: {
 			country,
 			startDate: `${year}-${month}-${day}`,
 			tournamentId
 		}
 	};
+}
+
+/**
+ * URL-safe Level 3 competition identifier sanitization matching `opp3-publisher.ts` (§19).
+ * Ensures Level 2 `software/match` / `software/record` `competition` matches Level 3 `competition_id`.
+ */
+export function level3CompetitionId(id: string, fallback = 'event'): string {
+	const trimmed = id.trim();
+	if (trimmed.length > 0 && !INVALID_LEVEL2_SEGMENT_RE.test(trimmed) && trimmed !== '_provision') {
+		return trimmed;
+	}
+	const slug = trimmed
+		.normalize('NFKD')
+		.replaceAll(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+		.replaceAll(/[^a-z0-9-]+/g, '-')
+		.replaceAll(/-{2,}/g, '-')
+		.replaceAll(/^-+|-+$/g, '');
+	return slug || fallback;
 }
 
 /** Build an OPP2 Level 2 topic path. */
@@ -367,7 +407,7 @@ export function softwareMatch(piste: string, bout: Bout, seq: number, ts: number
 			ts,
 			weapon: bout.weapon || 'E',
 			type: bout.type === 'E' ? 'T' : 'I',
-			competition: bout.eventId ?? bout.compe,
+			competition: level3CompetitionId(bout.eventId ?? bout.compe),
 			phase_type: phaseTypeOf(bout),
 			phase: bout.phase,
 			poule: bout.poultab,
@@ -518,7 +558,7 @@ export function softwareRecord(
 		seq,
 		ts,
 		slot_id: slotId,
-		competition: first?.eventId ?? first?.compe ?? '',
+		competition: first ? level3CompetitionId(first.eventId ?? first.compe) : '',
 		phase_type: first ? phaseTypeOf(first) : 'pool',
 		...(first ? { label: slotLabelOf(first) } : {}),
 		...(activeBoutId !== null ? { active_bout: activeBoutId } : {}),
@@ -741,8 +781,10 @@ export function opp2ToLivePiste(pisteState: Opp2PisteState, bout?: Bout | null):
 }
 
 function matchesAssignment(json: Record<string, unknown>, active: Bout) {
+	const rawComp = active.eventId ?? active.compe;
+	const expectedComp = level3CompetitionId(rawComp);
 	return (
-		json.competition === (active.eventId ?? active.compe) &&
+		(json.competition === expectedComp || json.competition === rawComp) &&
 		json.poule === active.poultab &&
 		json.phase === active.phase &&
 		json.match === matchNumberOf(active) &&
@@ -1060,7 +1102,8 @@ export class Opp2Session {
 		};
 		const parsedTopic = parseTopic(topic);
 		if (!parsedTopic) return empty;
-		if (parsedTopic.publisher === 'software') return empty;
+		if (parsedTopic.publisher === 'software' || parsedTopic.publisher.startsWith('x_'))
+			return empty;
 		// One-shot commands are never state to restore from a broker snapshot.
 		if (options?.retained && parsedTopic.type === 'control') return empty;
 

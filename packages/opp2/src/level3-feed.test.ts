@@ -119,6 +119,19 @@ test('parseAnyLevel2Topic validates local & §20 cloud topics, real calendar dat
 			tournamentId: 'paris2026'
 		}
 	});
+	assert.deepEqual(
+		parseAnyLevel2Topic('openpiste/FRA/2026/01/16/paris2026/4/x_acme_cfg/net/wifi'),
+		{
+			piste: '4',
+			publisher: 'x_acme_cfg',
+			type: 'net/wifi',
+			cloud: {
+				country: 'FRA',
+				startDate: '2026-01-16',
+				tournamentId: 'paris2026'
+			}
+		}
+	);
 	assert.equal(parseAnyLevel2Topic('openpiste/paris2026/meta'), null);
 	assert.equal(parseAnyLevel2Topic('openpiste/FR/2026/01/16/paris2026/4/apparatus/score'), null);
 	assert.equal(parseAnyLevel2Topic('openpiste/FRA/2026/02/30/paris2026/4/apparatus/score'), null);
@@ -790,5 +803,248 @@ test('software/fencers bout transition clears stale apparatusFencers and score e
 	assert.equal(tel.apparatusFencers, undefined);
 	assert.equal(tel.score, undefined);
 	assert.equal(tel.fencers?.left?.id, 'ath-3');
+	feed.close();
+});
+
+test('H1: Level3LiveFeed subscribes to identity topics and discovers tournaments from §31.5 identity before meta arrives', () => {
+	type Listener = (ev: { data: unknown }) => void;
+	const sentBytes: Uint8Array[] = [];
+	const listeners = new Map<string, Listener[]>();
+	const createSocket = (): WebSocketLike => ({
+		readyState: 1,
+		binaryType: 'arraybuffer',
+		send(data: ArrayBuffer | Uint8Array) {
+			sentBytes.push(data instanceof Uint8Array ? data : new Uint8Array(data));
+		},
+		close() {},
+		addEventListener(type, fn) {
+			const list = listeners.get(type) ?? [];
+			list.push(fn);
+			listeners.set(type, list);
+		}
+	});
+	const emit = (type: string, data?: unknown) => {
+		for (const fn of listeners.get(type) ?? []) fn({ data });
+	};
+
+	const feed = new Level3LiveFeed({ url: 'wss://cloud.openpiste.org/mqtt', createSocket });
+	feed.connect();
+	emit('open');
+	emit('message', new Uint8Array([0x20, 0x02, 0x00, 0x00]).buffer);
+
+	const wireText = new TextDecoder().decode(
+		new Uint8Array(sentBytes.flatMap((chunk) => [...chunk]))
+	);
+	assert.ok(wireText.includes('openpiste/+/+/+/+/+/identity'));
+	assert.ok(wireText.includes('openpiste/+/+/+/+/+/meta'));
+
+	// Ingest §31.5 identity before any Level 3 meta
+	const ok = feed.ingestMessage(
+		'openpiste/ITA/2026/06/15/eur-champ-2026/identity',
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			tournament: {
+				id: 'eur-champ-2026',
+				name: 'European Fencing Championships 2026',
+				city: 'Genova',
+				country: 'ITA',
+				start_date: '2026-06-15',
+				end_date: '2026-06-22',
+				organiser: 'EFC',
+				ext_id: 'EFC-2026-007'
+			},
+			competitions: [
+				{ id: 'efj-eq', name: "Junior Men's Épée", weapon: 'E', type: 'I', gender: 'M' }
+			]
+		}),
+		1000,
+		true
+	);
+	assert.equal(ok, true);
+	assert.equal(feed.getTournaments().length, 1);
+	const selected = feed.getSelectedTournament();
+	assert.ok(selected);
+	assert.equal(selected.meta?.name, 'European Fencing Championships 2026');
+	assert.equal(selected.competitions.get('efj-eq')?.meta?.title, "Junior Men's Épée");
+
+	// Scoped prefix feed subscribes to {prefix}/identity
+	const scopedBytes: Uint8Array[] = [];
+	const scopedListeners = new Map<string, Listener[]>();
+	const scopedFeed = new Level3LiveFeed({
+		url: 'wss://cloud.openpiste.org/mqtt',
+		prefix: 'ITA/2026/06/15/eur-champ-2026',
+		createSocket: () => ({
+			readyState: 1,
+			binaryType: 'arraybuffer',
+			send(data: ArrayBuffer | Uint8Array) {
+				scopedBytes.push(data instanceof Uint8Array ? data : new Uint8Array(data));
+			},
+			close() {},
+			addEventListener(type, fn) {
+				const list = scopedListeners.get(type) ?? [];
+				list.push(fn);
+				scopedListeners.set(type, list);
+			}
+		})
+	});
+	scopedFeed.connect();
+	for (const fn of scopedListeners.get('open') ?? []) fn({ data: undefined });
+	for (const fn of scopedListeners.get('message') ?? []) {
+		fn({ data: new Uint8Array([0x20, 0x02, 0x00, 0x00]).buffer });
+	}
+	const scopedText = new TextDecoder().decode(
+		new Uint8Array(scopedBytes.flatMap((chunk) => [...chunk]))
+	);
+	assert.ok(scopedText.includes('openpiste/ITA/2026/06/15/eur-champ-2026/identity'));
+	feed.close();
+	scopedFeed.close();
+});
+
+test('H7 & M2: Level3LiveFeed clamps stale retained cloud clocks and parses §16 periods, apparatus/match clears, and §17 software/record', () => {
+	const fake = fakeSocketFactory();
+	const feed = new Level3LiveFeed({
+		url: 'wss://cloud.openpiste.org/mqtt',
+		prefix: 'ITA/2026/06/15/eur-champ-2026',
+		createSocket: fake.create
+	});
+	const cloud = { country: 'ITA', startDate: '2026-06-15', tournamentId: 'eur-champ-2026' };
+	const base = 'openpiste/ITA/2026/06/15/eur-champ-2026/17';
+	const now = 1_781_517_600_000;
+
+	// H7: Retained cloud clock with missing ts clamps running -> false and sets clockStale = true
+	feed.ingestMessage(
+		`${base}/apparatus/clock`,
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			running: true,
+			time_ms: 120_000,
+			time: '2:00'
+		}),
+		now,
+		true
+	);
+	let tel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(tel.clock?.running, false);
+	assert.equal(tel.clockStale, true);
+	assert.equal(formatInterpolatedClock(tel.clock, tel.clockReceivedAt, now + 5000), '2:00');
+
+	// H7: Retained cloud clock with ts > 10s old clamps running -> false and sets clockStale = true
+	feed.ingestMessage(
+		`${base}/apparatus/clock`,
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			ts: now - 15_000,
+			running: true,
+			time_ms: 95_000,
+			time: '1:35'
+		}),
+		now,
+		true
+	);
+	tel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(tel.clock?.running, false);
+	assert.equal(tel.clockStale, true);
+
+	// H7: Fresh cloud clock within 10s keeps running -> true and clears clockStale
+	feed.ingestMessage(
+		`${base}/apparatus/clock`,
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			ts: now - 2_000,
+			running: true,
+			time_ms: 90_000,
+			time: '1:30'
+		}),
+		now,
+		true
+	);
+	tel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(tel.clock?.running, true);
+	assert.equal(tel.clockStale, false);
+
+	// M2: apparatus/match parses full metadata including periods
+	feed.ingestMessage(
+		`${base}/apparatus/match`,
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			seq: 46,
+			weapon: 'E',
+			type: 'I',
+			competition: 'efj-eq',
+			phase_type: 'DE',
+			phase: '3',
+			poule: 'A32',
+			match: 12,
+			round: 2,
+			periods: 3
+		}),
+		now
+	);
+	tel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(tel.weapon, 'E');
+	assert.equal(tel.match?.competition, 'efj-eq');
+	assert.equal(tel.match?.phaseType, 'DE');
+	assert.equal(tel.match?.phase, '3');
+	assert.equal(tel.match?.poule, 'A32');
+	assert.equal(tel.match?.match, 12);
+	assert.equal(tel.match?.round, 2);
+	assert.equal(tel.match?.periods, 3);
+	assert.equal(tel.match?.totalRounds, 3);
+
+	// M2: §16 between-bout clear (empty strings & match: 0) clears identifying fields
+	feed.ingestMessage(
+		`${base}/apparatus/match`,
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			seq: 47,
+			weapon: 'E',
+			type: 'I',
+			competition: '',
+			phase_type: 'pool',
+			phase: '',
+			poule: '',
+			match: 0,
+			round: 1,
+			periods: 1
+		}),
+		now + 1000
+	);
+	tel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(tel.match?.competition, undefined);
+	assert.equal(tel.match?.phase, undefined);
+	assert.equal(tel.match?.poule, undefined);
+	assert.equal(tel.match?.match, undefined);
+	assert.equal(tel.match?.periods, 1);
+
+	// M2: §17 software/record extracts competition, label, and referee
+	feed.ingestMessage(
+		`${base}/software/record`,
+		JSON.stringify({
+			protocol: 'OPP2',
+			version: '1.0',
+			seq: 53,
+			slot_id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+			competition: 'efj-eq',
+			phase_type: 'pool',
+			label: 'Pool A',
+			active_bout: 3,
+			referee: { id: '132', name: 'J. Smith', nation: 'GBR' },
+			bouts: []
+		}),
+		now + 2000,
+		true
+	);
+	tel = feed.getPisteTelemetry('17', cloud)!;
+	assert.equal(tel.record?.competition, 'efj-eq');
+	assert.equal(tel.record?.label, 'Pool A');
+	assert.deepEqual(tel.record?.referee, { id: '132', name: 'J. Smith', nation: 'GBR' });
+	assert.equal(tel.match?.slotLabel, 'Pool A');
+	assert.equal(tel.match?.competition, 'efj-eq');
 	feed.close();
 });

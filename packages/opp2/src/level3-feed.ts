@@ -25,6 +25,7 @@ import {
 	pCardDisplay,
 	iocNation,
 	parseAnyLevel2Topic,
+	timestampMs,
 	type Opp2ClockPayload,
 	type Opp2FencerIdentity,
 	type Opp2LightsPayload,
@@ -37,6 +38,7 @@ const decoder = new TextDecoder();
 
 const MAX_SUBSCRIBED_PISTES = 64;
 const MAX_PISTE_STATES = 128;
+const CLOCK_STALE_MS = 10_000;
 const COUNTRY_CODE_RE = /^[A-Z]{3}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -162,15 +164,24 @@ export type Level2FencerSnapshot = {
 
 export type Level2PisteMatchMeta = {
 	competition?: string;
+	phaseType?: string;
 	phase?: string;
 	poule?: string;
 	slotLabel?: string;
 	match?: number;
 	target?: number;
 	round?: number;
+	/** Number of periods/rounds in the bout (§16 `periods`, falling back to `total_rounds`). */
+	periods?: number;
 	totalRounds?: number;
 	weapon?: 'F' | 'E' | 'S';
 	type?: 'I' | 'T';
+};
+
+export type Level2PisteRecordMeta = {
+	competition?: string;
+	label?: string;
+	referee?: { id?: string; name?: string; nation?: string };
 };
 
 export type Level2PisteLive = {
@@ -182,6 +193,8 @@ export type Level2PisteLive = {
 	score?: Opp2ScorePayload;
 	clock?: Opp2ClockPayload;
 	clockReceivedAt?: number;
+	/** True when a retained or cloud-bridged running clock was clamped because its timestamp was stale (§31.7). */
+	clockStale?: boolean;
 	lights?: Opp2LightsPayload;
 	uw2f?: Opp2Uw2fPayload;
 	/** Retained `apparatus/fencers` (authoritative physical left/right sides on the box). */
@@ -189,6 +202,8 @@ export type Level2PisteLive = {
 	/** `software/fencers` assignment from CMS. */
 	fencers?: Level2FencerSnapshot;
 	match?: Level2PisteMatchMeta;
+	/** Retained `software/record` slot context (§17). */
+	record?: Level2PisteRecordMeta;
 	updatedAt: number;
 };
 
@@ -231,6 +246,7 @@ const LEVEL2_PISTE_SUFFIXES = [
 	'apparatus/control',
 	'software/fencers',
 	'software/match',
+	'software/record',
 	'software/score',
 	'software/clock',
 	'software/uw2f'
@@ -548,7 +564,8 @@ export function joinMatchWithLivePiste(
 
 	const liveTelemetry = useLive ? telemetry : undefined;
 	const liveFencers = useLive ? effectiveFencers : undefined;
-	const refereeName = refNameFromMap || liveFencers?.referee?.name || null;
+	const refereeName =
+		refNameFromMap || liveFencers?.referee?.name || liveTelemetry?.record?.referee?.name || null;
 
 	const physLeftFallback = swapped ? rightEntry : leftEntry;
 	const physRightFallback = swapped ? leftEntry : rightEntry;
@@ -594,7 +611,7 @@ export function joinMatchWithLivePiste(
 		isTeam && (physLeftFallback?.teamName || physRightFallback?.teamName || legNum !== undefined)
 			? {
 					leg: legNum ?? 1,
-					totalLegs: liveTelemetry?.match?.totalRounds ?? 9,
+					totalLegs: liveTelemetry?.match?.periods ?? liveTelemetry?.match?.totalRounds ?? 9,
 					target: liveTelemetry?.match?.target ?? (legNum ? legNum * 5 : 45),
 					leftTeam:
 						liveFencers?.leftTeam || physLeftFallback?.teamName || physLeftFallback?.name || '',
@@ -677,7 +694,7 @@ export function telemetryToLivePiste(
 		isTeam && (effectiveFencers?.leftTeam || effectiveFencers?.rightTeam)
 			? {
 					leg: telemetry.match?.round ?? 1,
-					totalLegs: telemetry.match?.totalRounds ?? 9,
+					totalLegs: telemetry.match?.periods ?? telemetry.match?.totalRounds ?? 9,
 					target: telemetry.match?.target ?? 45,
 					leftTeam: effectiveFencers?.leftTeam ?? '',
 					rightTeam: effectiveFencers?.rightTeam ?? ''
@@ -809,7 +826,7 @@ export class Level3LiveFeed {
 
 		this.client.onMessage((msg) => {
 			const text = decoder.decode(msg.payload);
-			this.ingestMessage(msg.topic, text, monotonicNow(), msg.retain);
+			this.ingestMessage(msg.topic, text, monotonicNow(), msg.retain, Date.now());
 		});
 	}
 
@@ -940,9 +957,11 @@ export class Level3LiveFeed {
 		if (this.explicitPrefix) {
 			this.subscribeTournamentRoot(this.explicitPrefix.root);
 		} else {
-			// Lightweight discovery across both local and §20 cloud-bridged brokers.
+			// Lightweight discovery across both local and §20/§31.5 cloud-bridged brokers.
 			this.client.subscribe('openpiste/+/meta', 1);
+			this.client.subscribe('openpiste/+/identity', 1);
 			this.client.subscribe('openpiste/+/+/+/+/+/meta', 1);
+			this.client.subscribe('openpiste/+/+/+/+/+/identity', 1);
 		}
 		this.syncLevel2Subscriptions();
 		this.client.connect();
@@ -991,6 +1010,7 @@ export class Level3LiveFeed {
 		if (this.subscribedTournamentRoot === root) return;
 		if (this.subscribedTournamentRoot) {
 			const prev = this.subscribedTournamentRoot;
+			this.client.unsubscribe(`${prev}/identity`);
 			this.client.unsubscribe(`${prev}/meta`);
 			this.client.unsubscribe(`${prev}/pistes`);
 			this.client.unsubscribe(`${prev}/officials`);
@@ -998,6 +1018,7 @@ export class Level3LiveFeed {
 			this.client.unsubscribe(`${prev}/match/+`);
 		}
 		this.subscribedTournamentRoot = root;
+		this.client.subscribe(`${root}/identity`, 1);
 		this.client.subscribe(`${root}/meta`, 1);
 		this.client.subscribe(`${root}/pistes`, 1);
 		this.client.subscribe(`${root}/officials`, 1);
@@ -1074,16 +1095,19 @@ export class Level3LiveFeed {
 		return entry;
 	}
 
-	/** Ingest one MQTT message (either Level 3 or Level 2, local or §20 cloud-bridged). */
+	/** Ingest one MQTT message (either Level 3, §31.5 identity, or Level 2, local or §20 cloud-bridged). */
 	ingestMessage(
 		topic: string,
 		rawPayload: string,
-		nowMs = monotonicNow(),
-		retained = false
+		nowMs?: number,
+		retained = false,
+		wallNowMs?: number
 	): boolean {
+		const effectiveNowMs = nowMs ?? monotonicNow();
+		const effectiveWallMs = wallNowMs ?? (nowMs !== undefined ? nowMs : Date.now());
 		this.messageCount += 1;
 
-		// 1. Try Level 3 first.
+		// 1. Try Level 3 / §31.5 identity first.
 		if (this.store.ingest(topic, rawPayload)) {
 			this.ensureSelectedTournament();
 			this.syncLevel2Subscriptions();
@@ -1109,6 +1133,7 @@ export class Level3LiveFeed {
 				} else if (l2.type === 'clock' && existing.clock) {
 					existing.clock = undefined;
 					existing.clockReceivedAt = undefined;
+					existing.clockStale = undefined;
 					cleared = true;
 				} else if (l2.type === 'lights' && existing.lights) {
 					existing.lights = undefined;
@@ -1119,6 +1144,9 @@ export class Level3LiveFeed {
 				} else if (l2.type === 'fencers' && existing.apparatusFencers) {
 					existing.apparatusFencers = undefined;
 					cleared = true;
+				} else if (l2.type === 'match' && existing.match) {
+					existing.match = undefined;
+					cleared = true;
 				}
 			} else if (l2.publisher === 'software') {
 				if (l2.type === 'fencers' && existing.fencers) {
@@ -1126,6 +1154,9 @@ export class Level3LiveFeed {
 					cleared = true;
 				} else if (l2.type === 'match' && existing.match) {
 					existing.match = undefined;
+					cleared = true;
+				} else if (l2.type === 'record' && existing.record) {
+					existing.record = undefined;
 					cleared = true;
 				}
 			}
@@ -1145,8 +1176,8 @@ export class Level3LiveFeed {
 			l2.type === 'connection' && json.online === false && json.protocol === undefined;
 		if (!isMinimalOffline && json.protocol !== OPP2_PROTOCOL) return false;
 
-		const entry = this.ensurePisteEntry(key, l2.piste, nowMs);
-		entry.updatedAt = nowMs;
+		const entry = this.ensurePisteEntry(key, l2.piste, effectiveNowMs);
+		entry.updatedAt = effectiveNowMs;
 
 		const markApparatusActivity = () => {
 			if (!retained || !entry.connectionExplicitOffline) {
@@ -1205,7 +1236,11 @@ export class Level3LiveFeed {
 				}
 				case 'clock': {
 					markApparatusActivity();
-					const running = entry.online ? asBool(json.running) : false;
+					const rawRunning = entry.online ? asBool(json.running) : false;
+					const stale =
+						rawRunning &&
+						isStaleRunningClock(json.ts, retained, Boolean(l2.cloud), effectiveWallMs);
+					const running = stale ? false : rawRunning;
 					const timeMs = asNumber(json.time_ms);
 					entry.clock = {
 						running,
@@ -1213,7 +1248,8 @@ export class Level3LiveFeed {
 						time: asString(json.time) || formatOpp2Time(timeMs),
 						...(typeof json.ts === 'number' ? { ts: json.ts } : {})
 					};
-					entry.clockReceivedAt = nowMs;
+					entry.clockReceivedAt = effectiveNowMs;
+					entry.clockStale = stale;
 					entry.state = running ? 'F' : entry.state === 'F' ? 'H' : entry.state;
 					changed = true;
 					break;
@@ -1245,11 +1281,10 @@ export class Level3LiveFeed {
 				}
 				case 'match': {
 					markApparatusActivity();
-					const w = asString(json.weapon).toUpperCase();
-					if (w === 'F' || w === 'E' || w === 'S') {
-						entry.weapon = w;
-						changed = true;
-					}
+					const meta = parseMatchMetaMessage(json, entry.match);
+					entry.match = meta;
+					if (meta.weapon) entry.weapon = meta.weapon;
+					changed = true;
 					break;
 				}
 				case 'control': {
@@ -1281,28 +1316,41 @@ export class Level3LiveFeed {
 					break;
 				}
 				case 'match': {
-					const w = asString(json.weapon).toUpperCase();
-					const weapon = w === 'F' || w === 'E' || w === 'S' ? w : undefined;
-					const rawType = asString(json.type).toUpperCase();
-					const type = rawType === 'T' ? 'T' : rawType === 'I' ? 'I' : undefined;
-					const poule = asString(json.poule).trim() || asString(json.poultab).trim();
-					entry.match = {
-						...(asString(json.competition).trim()
-							? { competition: asString(json.competition).trim() }
-							: {}),
-						...(asString(json.phase).trim() ? { phase: asString(json.phase).trim() } : {}),
-						...(poule ? { poule } : {}),
-						...(asString(json.slot_label).trim()
-							? { slotLabel: asString(json.slot_label).trim() }
-							: {}),
-						...(typeof json.match === 'number' ? { match: json.match } : {}),
-						...(typeof json.target === 'number' ? { target: json.target } : {}),
-						...(typeof json.round === 'number' ? { round: json.round } : {}),
-						...(typeof json.total_rounds === 'number' ? { totalRounds: json.total_rounds } : {}),
-						...(weapon ? { weapon } : {}),
-						...(type ? { type } : {})
+					const meta = parseMatchMetaMessage(json, entry.match);
+					entry.match = meta;
+					if (meta.weapon && !entry.weapon) entry.weapon = meta.weapon;
+					changed = true;
+					break;
+				}
+				case 'record': {
+					const competition = asString(json.competition).trim();
+					const phaseType = asString(json.phase_type).trim();
+					const label = asString(json.label).trim();
+					const rawRef = isRecord(json.referee) ? json.referee : null;
+					const refId = rawRef ? asString(rawRef.id).trim() : '';
+					const refName = rawRef ? asString(rawRef.name).trim() : '';
+					const refNation = rawRef ? asString(rawRef.nation).trim() : '';
+					const referee =
+						refId || refName || refNation
+							? {
+									...(refId ? { id: refId } : {}),
+									...(refName ? { name: refName } : {}),
+									...(refNation ? { nation: iocNation(refNation) } : {})
+								}
+							: undefined;
+					entry.record = {
+						...(competition ? { competition } : {}),
+						...(label ? { label } : {}),
+						...(referee ? { referee } : {})
 					};
-					if (weapon && !entry.weapon) entry.weapon = weapon;
+					if (competition || phaseType || label) {
+						entry.match = {
+							...entry.match,
+							...(competition ? { competition } : {}),
+							...(phaseType ? { phaseType } : {}),
+							...(label ? { slotLabel: label } : {})
+						};
+					}
 					changed = true;
 					break;
 				}
@@ -1322,7 +1370,8 @@ export class Level3LiveFeed {
 						time_ms: timeMs,
 						time: asString(json.time) || formatOpp2Time(timeMs)
 					};
-					entry.clockReceivedAt = nowMs;
+					entry.clockReceivedAt = effectiveNowMs;
+					entry.clockStale = false;
 					changed = true;
 					break;
 				}
@@ -1344,4 +1393,81 @@ export class Level3LiveFeed {
 		if (changed) this.notify();
 		return changed;
 	}
+}
+
+function parseMatchMetaMessage(
+	json: Record<string, unknown>,
+	prev?: Level2PisteMatchMeta
+): Level2PisteMatchMeta {
+	const w = asString(json.weapon).toUpperCase();
+	const weapon = w === 'F' || w === 'E' || w === 'S' ? w : undefined;
+	const rawType = asString(json.type).toUpperCase();
+	const type = rawType === 'T' ? 'T' : rawType === 'I' ? 'I' : undefined;
+	const competition = asString(json.competition).trim();
+	const phaseType = asString(json.phase_type).trim();
+	const phase = asString(json.phase).trim();
+	const poule = asString(json.poule).trim() || asString(json.poultab).trim();
+	const rawSlotLabel = asString(json.slot_label).trim();
+	const slotLabel =
+		rawSlotLabel ||
+		(competition && prev?.competition === competition ? (prev.slotLabel ?? '') : '');
+	const matchNum =
+		typeof json.match === 'number' && Number.isFinite(json.match) && json.match > 0
+			? json.match
+			: undefined;
+	const target =
+		typeof json.target === 'number' && Number.isFinite(json.target) && json.target > 0
+			? json.target
+			: undefined;
+	const round =
+		typeof json.round === 'number' && Number.isFinite(json.round) && json.round > 0
+			? json.round
+			: undefined;
+	const rawPeriods =
+		typeof json.periods === 'number'
+			? json.periods
+			: typeof json.total_rounds === 'number'
+				? json.total_rounds
+				: undefined;
+	const periods =
+		rawPeriods !== undefined && Number.isFinite(rawPeriods) && rawPeriods > 0
+			? rawPeriods
+			: undefined;
+	return {
+		...(competition ? { competition } : {}),
+		...(phaseType ? { phaseType } : {}),
+		...(phase ? { phase } : {}),
+		...(poule ? { poule } : {}),
+		...(slotLabel ? { slotLabel } : {}),
+		...(matchNum !== undefined ? { match: matchNum } : {}),
+		...(target !== undefined ? { target } : {}),
+		...(round !== undefined ? { round } : {}),
+		...(periods !== undefined ? { periods, totalRounds: periods } : {}),
+		...(weapon ? { weapon } : {}),
+		...(type ? { type } : {})
+	};
+}
+
+function isStaleRunningClock(
+	rawTs: unknown,
+	retained: boolean,
+	isCloud: boolean,
+	refNowMs: number
+): boolean {
+	if (!retained && !isCloud) return false;
+	if (rawTs === undefined) {
+		return retained && isCloud;
+	}
+	if (typeof rawTs === 'number') {
+		const parsed = timestampMs(rawTs);
+		if (!parsed) return true;
+		if (parsed.kind === 'session') return retained && isCloud;
+		return refNowMs - parsed.ms > CLOCK_STALE_MS;
+	}
+	if (typeof rawTs === 'string') {
+		const parsed = Date.parse(rawTs);
+		if (!Number.isFinite(parsed)) return true;
+		return refNowMs - parsed > CLOCK_STALE_MS;
+	}
+	return true;
 }

@@ -23,7 +23,7 @@ const DUPLEX_BUF_BYTES: usize = 64 * 1024;
 // Minimal RFC 3174 SHA-1 + RFC 4648 Base64 (used strictly for RFC 6455 accept key)
 // ---------------------------------------------------------------------------
 
-fn sha1_digest(data: &[u8]) -> [u8; 20] {
+pub(crate) fn sha1_digest(data: &[u8]) -> [u8; 20] {
     let mut h0: u32 = 0x6745_2301;
     let mut h1: u32 = 0xEFCD_AB89;
     let mut h2: u32 = 0x98BA_DCFE;
@@ -85,7 +85,7 @@ fn sha1_digest(data: &[u8]) -> [u8; 20] {
     out
 }
 
-fn base64_encode(input: &[u8]) -> String {
+pub(crate) fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
@@ -228,7 +228,7 @@ async fn read_ws_frame<R: AsyncReadExt + Unpin>(
     }
 }
 
-async fn read_exact_with_leftover<R: AsyncReadExt + Unpin>(
+pub(crate) async fn read_exact_with_leftover<R: AsyncReadExt + Unpin>(
     reader: &mut R,
     leftover: &mut Vec<u8>,
     dest: &mut [u8],
@@ -249,7 +249,7 @@ async fn read_exact_with_leftover<R: AsyncReadExt + Unpin>(
     Ok(())
 }
 
-fn find_header_end(buf: &[u8]) -> Option<usize> {
+pub(crate) fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4)
 }
 

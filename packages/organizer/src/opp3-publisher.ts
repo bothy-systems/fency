@@ -6,6 +6,7 @@ import {
 	fencySoftware,
 	iocNation,
 	isValidTopicSegment,
+	level3CompetitionId,
 	level3MatchId,
 	slugifyLevel3Id,
 	toLevel3Domain,
@@ -97,6 +98,22 @@ export function extractIsoDate(raw: string | null | undefined): string | undefin
 	return match?.[1];
 }
 
+function extractScheduledTime(raw: string | null | undefined): string | undefined {
+	if (!raw) return undefined;
+	const match = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(raw);
+	if (!match) return undefined;
+	const hours = Number(match[1]);
+	const minutes = Number(match[2]);
+	if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return undefined;
+	return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+const WITHHELD_NAME = 'WITHHELD';
+
+function resolveNation(raw: string | null | undefined, fallbackNation: string): string {
+	return iocNation(raw ?? '') || fallbackNation;
+}
+
 function extractYear(starts: string | null | undefined): number {
 	const match = /^(\d{4})/.exec((starts ?? '').trim());
 	if (match) {
@@ -158,17 +175,8 @@ function fencerNameVariants(side: SideIdentity): Set<string> {
 
 type LiveMatchInfo = {
 	running: boolean;
-	scoreLeft: number | null;
-	scoreRight: number | null;
 	round?: number;
 };
-
-function parseLiveScore(raw: string): number | null {
-	const trimmed = raw.trim();
-	if (!/^\d+$/.test(trimmed)) return null;
-	const n = Number.parseInt(trimmed, 10);
-	return Number.isInteger(n) && n >= 0 ? n : null;
-}
 
 function matchRunningOnPiste(
 	liveByPiste: ReadonlyMap<string, LivePiste>,
@@ -179,7 +187,7 @@ function matchRunningOnPiste(
 	left: SideIdentity,
 	right: SideIdentity
 ): LiveMatchInfo {
-	const none: LiveMatchInfo = { running: false, scoreLeft: null, scoreRight: null };
+	const none: LiveMatchInfo = { running: false };
 	if (!piste) return none;
 	const pisteKey = norm(piste);
 	const live = liveByPiste.get(pisteKey);
@@ -189,12 +197,10 @@ function matchRunningOnPiste(
 		isTeam && live.team && Number.isInteger(live.team.leg) && live.team.leg >= 1
 			? live.team.leg
 			: undefined;
-	const extractScores = (swapped: boolean): LiveMatchInfo => ({
+	const runningInfo: LiveMatchInfo = {
 		running: true,
-		scoreLeft: parseLiveScore(swapped ? live.right.score : live.left.score),
-		scoreRight: parseLiveScore(swapped ? live.left.score : live.right.score),
 		...(liveRound !== undefined ? { round: liveRound } : {})
-	});
+	};
 
 	// 1. Exact §19 ID match from active OPP2 session (unambiguous across same-name fencers).
 	const active = activeByPiste.get(pisteKey);
@@ -204,21 +210,19 @@ function matchRunningOnPiste(
 			const liveRightTeam = norm(active.rightTeam ?? '');
 			const leftName = norm(left.name);
 			const rightName = norm(right.name);
-			if (liveLeftTeam && liveRightTeam) {
-				if (liveLeftTeam === leftName && liveRightTeam === rightName) {
-					return extractScores(Boolean(active.swapped));
-				}
-				if (liveLeftTeam === rightName && liveRightTeam === leftName) {
-					return extractScores(!active.swapped);
-				}
+			if (
+				liveLeftTeam &&
+				liveRightTeam &&
+				((liveLeftTeam === leftName && liveRightTeam === rightName) ||
+					(liveLeftTeam === rightName && liveRightTeam === leftName))
+			) {
+				return runningInfo;
 			}
-		} else {
-			if (active.leftId === left.id && active.rightId === right.id) {
-				return extractScores(Boolean(active.swapped));
-			}
-			if (active.leftId === right.id && active.rightId === left.id) {
-				return extractScores(!active.swapped);
-			}
+		} else if (
+			(active.leftId === left.id && active.rightId === right.id) ||
+			(active.leftId === right.id && active.rightId === left.id)
+		) {
+			return runningInfo;
 		}
 	}
 
@@ -229,8 +233,12 @@ function matchRunningOnPiste(
 		const leftName = norm(left.name);
 		const rightName = norm(right.name);
 		if (!liveLeftTeam || !liveRightTeam || !leftName || !rightName) return none;
-		if (liveLeftTeam === leftName && liveRightTeam === rightName) return extractScores(false);
-		if (liveLeftTeam === rightName && liveRightTeam === leftName) return extractScores(true);
+		if (
+			(liveLeftTeam === leftName && liveRightTeam === rightName) ||
+			(liveLeftTeam === rightName && liveRightTeam === leftName)
+		) {
+			return runningInfo;
+		}
 		return none;
 	}
 
@@ -243,12 +251,14 @@ function matchRunningOnPiste(
 	const direct = leftSet.has(liveLeftName) && rightSet.has(liveRightName);
 	const swapped = leftSet.has(liveRightName) && rightSet.has(liveLeftName);
 	if (direct && swapped) return none;
-	if (direct) return extractScores(false);
-	if (swapped) return extractScores(true);
+	if (direct || swapped) return runningInfo;
 	return none;
 }
 
-function buildReferees(raw: MachinesCompetition['referees']): {
+function buildReferees(
+	raw: MachinesCompetition['referees'],
+	fallbackNation: string
+): {
 	list: Level3Referee[];
 	byKey: Map<string, string>;
 } {
@@ -266,7 +276,7 @@ function buildReferees(raw: MachinesCompetition['referees']): {
 		list.push({
 			id,
 			name,
-			nation: iocNation(ref.nation ?? ''),
+			nation: resolveNation(ref.nation, fallbackNation),
 			role: 'P'
 		});
 		const keys = [id, ref.id, ref.account, ref.licence, name, ref.email];
@@ -310,15 +320,28 @@ function buildAthleteEntry(
 	fencer: Fencer,
 	seed: number | undefined,
 	finalRank: number | null,
-	status: Level3ResultStatus | null
+	status: Level3ResultStatus | null,
+	fallbackNation: string
 ): Level3Athlete {
-	const family = fencer.family?.trim() || fencer.name?.trim() || fencer.id;
+	if (fencer.hidden) {
+		return {
+			id: fencer.id,
+			name: WITHHELD_NAME,
+			nation: resolveNation(fencer.nation, fallbackNation),
+			...(seed !== undefined && seed >= 1 ? { initial_rank: seed } : {}),
+			final_rank: finalRank,
+			status
+		};
+	}
+	const family = (fencer.family?.trim() || fencer.name?.trim() || fencer.id).toLocaleUpperCase(
+		'en'
+	);
 	const given = fencer.given?.trim() || '';
 	return {
 		id: fencer.id,
 		name: family,
 		...(given ? { first_name: given } : {}),
-		nation: iocNation(fencer.nation ?? ''),
+		nation: resolveNation(fencer.nation, fallbackNation),
 		...(fencer.licence ? { licence: fencer.licence } : {}),
 		...(fencer.club ? { club: fencer.club } : {}),
 		...(seed !== undefined && seed >= 1 ? { initial_rank: seed } : {}),
@@ -349,7 +372,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 		if (entry.piste.trim()) activeByPiste.set(norm(entry.piste), entry);
 	}
 
-	const { list: referees, byKey: refByKey } = buildReferees(data.referees);
+	const { list: referees, byKey: refByKey } = buildReferees(data.referees, nation);
 	const resolveRefId = (
 		where?: { referee?: string | null; official?: string | null } | null
 	): string | null => {
@@ -364,17 +387,20 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 		return null;
 	};
 
-	// Deduplicate pistes case-insensitively while preserving `comp.pistes` preferred casing.
+	// Deduplicate pistes case-insensitively, preferring live Level 2 apparatus `{piste_id}` casing
+	// (§19) over `comp.pistes`, and filtering out invalid MQTT topic segments.
 	const pisteCanonical = new Map<string, string>();
 	const registerPiste = (raw: string | null | undefined): string | null => {
 		const trimmed = raw?.trim();
-		if (!trimmed) return null;
+		if (!trimmed || !isValidTopicSegment(trimmed) || trimmed === '_provision') return null;
 		const key = norm(trimmed);
 		const existing = pisteCanonical.get(key);
 		if (existing) return existing;
 		pisteCanonical.set(key, trimmed);
 		return trimmed;
 	};
+	for (const entry of input.activePisteBouts ?? []) registerPiste(entry.piste);
+	for (const entry of input.livePistes ?? []) registerPiste(entry.piste);
 	for (const p of comp.pistes ?? []) registerPiste(p);
 	for (const p of pistesGiven(state)) registerPiste(p);
 
@@ -394,7 +420,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 	};
 
 	for (const ev of data.events) {
-		const competitionId = safeSegment(ev.id, 'event');
+		const competitionId = level3CompetitionId(ev.id);
 		const isTeam = isTeamCompetition(ev);
 		const weapon = toLevel3Weapon(ev.weapon) ?? 'E';
 		const sex = toLevel3Sex(ev.gender);
@@ -421,19 +447,30 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 			const teamList = teamsOf(state, ev.id);
 			const mappedTeams: Level3Team[] = teamList.length
 				? teamList.map((team) => {
-						const members = teamMembers(state, ev.id, team.id).map((m) => ({
-							id: m.id,
-							name: m.family?.trim() || m.name?.trim() || m.id,
-							...(m.given?.trim() ? { first_name: m.given.trim() } : {}),
-							...(m.licence ? { licence: m.licence } : {})
-						}));
+						const teamHidden = Boolean(team.hidden);
+						const members = teamMembers(state, ev.id, team.id).map((m) => {
+							if (teamHidden || m.hidden) {
+								return {
+									id: m.id,
+									name: WITHHELD_NAME
+								};
+							}
+							const family = (m.family?.trim() || m.name?.trim() || m.id).toLocaleUpperCase('en');
+							const given = m.given?.trim() || '';
+							return {
+								id: m.id,
+								name: family,
+								...(given ? { first_name: given } : {}),
+								...(m.licence ? { licence: m.licence } : {})
+							};
+						});
 						const seed = seeds.get(team.id);
 						return {
 							id: team.id,
-							name: team.name.trim() || team.id,
-							nation: iocNation(team.nation ?? ''),
-							...(seed !== undefined && seed >= 1 ? { initial_rank: seed } : {}),
-							final_rank: finalPlaceById.get(team.id) ?? null,
+							name: teamHidden ? WITHHELD_NAME : team.name.trim() || team.id,
+							nation: resolveNation(team.nation, nation),
+							...(seed !== undefined && seed >= 1 ? { x_fency_initial_rank: seed } : {}),
+							x_fency_final_rank: finalPlaceById.get(team.id) ?? null,
 							status: finalStatusById.get(team.id) ?? null,
 							members
 						};
@@ -442,10 +479,10 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 						const seed = seeds.get(f.id);
 						return {
 							id: f.id,
-							name: f.family?.trim() || f.name?.trim() || f.id,
-							nation: iocNation(f.nation ?? ''),
-							...(seed !== undefined && seed >= 1 ? { initial_rank: seed } : {}),
-							final_rank: finalPlaceById.get(f.id) ?? null,
+							name: f.hidden ? WITHHELD_NAME : f.family?.trim() || f.name?.trim() || f.id,
+							nation: resolveNation(f.nation, nation),
+							...(seed !== undefined && seed >= 1 ? { x_fency_initial_rank: seed } : {}),
+							x_fency_final_rank: finalPlaceById.get(f.id) ?? null,
 							status: finalStatusById.get(f.id) ?? null,
 							members: []
 						};
@@ -458,7 +495,8 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 					f,
 					seeds.get(f.id),
 					finalPlaceById.get(f.id) ?? null,
-					finalStatusById.get(f.id) ?? null
+					finalStatusById.get(f.id) ?? null,
+					nation
 				)
 			);
 			roster = { athletes };
@@ -492,6 +530,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 				drawn.pools.forEach((pool, poolIndex) => {
 					const poolId = String(poolIndex + 1);
 					const poolPiste = registerPiste(pool.where.piste);
+					const poolScheduled = extractScheduledTime(pool.where.time);
 					const poolRefId = resolveRefId(pool.where);
 					const secondRefId = resolveRefId(pool.second?.where) ?? poolRefId;
 
@@ -506,12 +545,15 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 						const activePiste = registerPiste(
 							bout.where?.piste || (bout.piste === 2 ? pool.second?.where.piste : '') || poolPiste
 						);
+						const boutScheduled = extractScheduledTime(
+							bout.where?.time ||
+								(bout.piste === 2 ? pool.second?.where.time : '') ||
+								pool.where.time
+						);
 						const boutRefId =
 							resolveRefId(bout.where) ?? (bout.piste === 2 ? secondRefId : poolRefId);
 
 						const finished = bout.result !== null;
-						let relayScoreLeft: number | null = null;
-						let relayScoreRight: number | null = null;
 						let relayRound: number | undefined;
 						let relayInProgress = false;
 						if (isTeam && !finished) {
@@ -519,8 +561,6 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 							const relay = relayMatchFromState(state, ev.id, bout.key, spec);
 							if (relay.legs.length > 0) {
 								relayInProgress = true;
-								relayScoreRight = relay.score[0];
-								relayScoreLeft = relay.score[1];
 								relayRound = Math.min(spec.legs, relay.legs.length + 1);
 							}
 						}
@@ -535,7 +575,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 									bout.left,
 									bout.right
 								)
-							: { running: false, scoreLeft: null, scoreRight: null };
+							: { running: false };
 						const running = !finished && (liveMatch.running || relayInProgress);
 						if (finished) {
 							poolFinished += 1;
@@ -548,12 +588,8 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 						}
 
 						const status: Level3Status = finished ? 'F' : running ? 'R' : 'P';
-						const scoreLeft = bout.result
-							? bout.result.hits[1]
-							: (liveMatch.scoreLeft ?? relayScoreLeft);
-						const scoreRight = bout.result
-							? bout.result.hits[0]
-							: (liveMatch.scoreRight ?? relayScoreRight);
+						const scoreLeft = finished && bout.result ? bout.result.hits[1] : null;
+						const scoreRight = finished && bout.result ? bout.result.hits[0] : null;
 						const matchId = uniqueMatchId(
 							level3MatchId(competitionId, phaseId, `pool-${poolId}`, String(boutIndex + 1))
 						);
@@ -566,6 +602,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 							pool_id: poolId,
 							piste: activePiste,
 							referee_id: boutRefId,
+							...(boutScheduled ? { scheduled: boutScheduled } : {}),
 							status,
 							athlete_left_id: bout.left.id,
 							athlete_right_id: bout.right.id,
@@ -619,8 +656,9 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 							pool_id: poolId,
 							phase_id: phaseId,
 							competition_id: competitionId,
-							piste: poolPiste,
-							status: poolStatus,
+							...(poolPiste ? { piste: poolPiste } : {}),
+							...(poolScheduled ? { scheduled: poolScheduled } : {}),
+							status: 'P',
 							athletes: pool.fencers.map((f) => f.id)
 						},
 						results: {
@@ -715,11 +753,10 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 						const leftFencer = bout.bottom?.fencer ?? null;
 						const rightFencer = bout.top?.fencer ?? null;
 						const activePiste = registerPiste(bout.where.piste);
+						const boutScheduled = extractScheduledTime(bout.where.time);
 						const refId = resolveRefId(bout.where);
 
 						const finished = bout.bye || bout.winner !== null;
-						let relayScoreLeft: number | null = null;
-						let relayScoreRight: number | null = null;
 						let relayRound: number | undefined;
 						let relayInProgress = false;
 						if (isTeam && !finished && leftFencer && rightFencer) {
@@ -728,8 +765,6 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 							const relay = relayMatchFromState(state, ev.id, relayMatchId, spec);
 							if (relay.legs.length > 0) {
 								relayInProgress = true;
-								relayScoreRight = relay.score[0];
-								relayScoreLeft = relay.score[1];
 								relayRound = Math.min(spec.legs, relay.legs.length + 1);
 							}
 						}
@@ -745,7 +780,7 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 										leftFencer,
 										rightFencer
 									)
-								: { running: false, scoreLeft: null, scoreRight: null };
+								: { running: false };
 						const running = !finished && (liveMatch.running || relayInProgress);
 
 						if (bout.bye) {
@@ -760,8 +795,8 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 						}
 
 						const status: Level3Status = finished ? 'F' : running ? 'R' : 'P';
-						const scoreLeft = bout.hits ? bout.hits[1] : (liveMatch.scoreLeft ?? relayScoreLeft);
-						const scoreRight = bout.hits ? bout.hits[0] : (liveMatch.scoreRight ?? relayScoreRight);
+						const scoreLeft = finished && bout.hits ? bout.hits[1] : null;
+						const scoreRight = finished && bout.hits ? bout.hits[0] : null;
 						const winnerId =
 							bout.winner === 'top'
 								? (rightFencer?.id ?? null)
@@ -790,22 +825,26 @@ export function buildTournamentSnapshot(input: Opp3SnapshotInput): Level3Tournam
 							winner_id: winnerId
 						});
 
-						const activeRound = liveMatch.round ?? relayRound;
-						matches.push({
-							match_id: matchId,
-							competition_id: competitionId,
-							phase_id: phaseId,
-							phase_type: phaseType,
-							piste: activePiste,
-							referee_id: refId,
-							status,
-							athlete_left_id: leftFencer?.id ?? null,
-							athlete_right_id: rightFencer?.id ?? null,
-							score_left: scoreLeft,
-							score_right: scoreRight,
-							winner_id: winnerId,
-							...(activeRound !== undefined ? { round: activeRound } : {})
-						});
+						if (!bout.bye && leftFencer !== null && rightFencer !== null) {
+							const activeRound = liveMatch.round ?? relayRound;
+							matches.push({
+								match_id: matchId,
+								competition_id: competitionId,
+								phase_id: phaseId,
+								phase_type: phaseType,
+								pool_id: null,
+								piste: activePiste,
+								referee_id: refId,
+								...(boutScheduled ? { scheduled: boutScheduled } : {}),
+								status,
+								athlete_left_id: leftFencer.id,
+								athlete_right_id: rightFencer.id,
+								score_left: scoreLeft,
+								score_right: scoreRight,
+								winner_id: winnerId,
+								...(activeRound !== undefined ? { round: activeRound } : {})
+							});
+						}
 					});
 
 					const roundStatus = derivePhaseStatus(

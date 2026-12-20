@@ -5,9 +5,16 @@
 // Level 3 shares the "OPP2" protocol identifier and version space with Level 2 (§22),
 // uses retained QoS-1 JSON messages under `openpiste/{tournament_id}/...`, and aligns
 // 1:1 with FIE XML 3.3 codes (§3, §21) and FIE Organisation Rules o.7 / o.8 terminology.
-import { OPP2_PROTOCOL, OPP2_VERSION, iocNation, parseTopic, type Opp2Publish } from './opp2.ts';
+import {
+	OPP2_PROTOCOL,
+	OPP2_VERSION,
+	iocNation,
+	level3CompetitionId,
+	parseTopic,
+	type Opp2Publish
+} from './opp2.ts';
 
-export { iocNation };
+export { iocNation, level3CompetitionId };
 
 // ---------------------------------------------------------------------------
 // §21 Status & enumerated values (FIE XML 3.3 aligned)
@@ -172,6 +179,56 @@ export function fencySoftware(version?: string): Level3Software {
 }
 
 // ---------------------------------------------------------------------------
+// §31.5 Level 2 Tournament Identity (cloud catalogue & local bridge Option B)
+// ---------------------------------------------------------------------------
+
+/** Level 2 §31.5.1 tournament block inside a tournament identity message. */
+export type Level2IdentityTournament = {
+	id: string;
+	name: string;
+	city: string;
+	country: string;
+	start_date: string;
+	end_date: string;
+	organiser?: string;
+	ext_id?: string;
+};
+
+/** Level 2 §31.5.1 competition entry inside a tournament identity message. */
+export type Level2IdentityCompetition = {
+	id: string;
+	name: string;
+	weapon: Level3Weapon;
+	type: Level3CompetitionType;
+	category?: string;
+	gender?: Level3Sex;
+};
+
+/** Body data for a Level 2 §31.5 tournament identity message. */
+export type Level2TournamentIdentityData = {
+	tournament: Level2IdentityTournament;
+	competitions: Level2IdentityCompetition[];
+};
+
+/** Level 2 §31.5 `openpiste/{country}/{year}/{month}/{day}/{tournament_id}/identity` payload. */
+export type Level2TournamentIdentity = {
+	protocol: typeof OPP2_PROTOCOL;
+	version: string;
+	seq?: number;
+	ts?: string;
+	tournament: Level2IdentityTournament;
+	competitions: Level2IdentityCompetition[];
+};
+
+/** Input accepted by `buildTournamentIdentity`. */
+export type BuildTournamentIdentityInput = Level2TournamentIdentityData & {
+	seq?: number;
+	ts?: string;
+	/** Optional §20/§31.2 cloud prefix; when provided, publishes directly to the cloud topic. */
+	cloud?: CloudBridgePrefix;
+};
+
+// ---------------------------------------------------------------------------
 // §8-§18 Message payload definitions (all 11 Level 3 topics)
 // ---------------------------------------------------------------------------
 
@@ -257,7 +314,13 @@ export type Level3Team = {
 	id: string;
 	name: string;
 	nation: string;
+	/** Vendor extension (L2 §29.5): seeded rank at competition start. */
+	x_fency_initial_rank?: number | null;
+	/** Vendor extension (L2 §29.5): final rank after completion. */
+	x_fency_final_rank?: number | null;
+	/** Backwards-compatible alias populated from `x_fency_initial_rank ?? initial_rank`. */
 	initial_rank?: number;
+	/** Backwards-compatible alias populated from `x_fency_final_rank ?? final_rank`. */
 	final_rank?: number | null;
 	status?: Level3ResultStatus | null;
 	members: Level3TeamMember[];
@@ -388,30 +451,38 @@ function assertSegment(label: string, value: string): string {
 	return value;
 }
 
-/** Topic builders for all 11 Level 3 topics under `openpiste/{tournament_id}/...` (§5). */
+function assertTournamentSegment(value: string): string {
+	if (!isValidTopicSegment(value) || value === '_provision') {
+		throw new RangeError(`Invalid MQTT topic segment for tournamentId: ${JSON.stringify(value)}`);
+	}
+	return value;
+}
+
+/** Topic builders for all 11 Level 3 topics (§5) plus Level 2 §31.5 tournament identity. */
 export const level3Topics = {
+	identity: (tournamentId: string) => `openpiste/${assertTournamentSegment(tournamentId)}/identity`,
 	tournamentMeta: (tournamentId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/meta`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/meta`,
 	tournamentPistes: (tournamentId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/pistes`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/pistes`,
 	tournamentOfficials: (tournamentId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/officials`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/officials`,
 	competitionMeta: (tournamentId: string, competitionId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/meta`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/meta`,
 	competitionAthletes: (tournamentId: string, competitionId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/athletes`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/athletes`,
 	phaseMeta: (tournamentId: string, competitionId: string, phaseId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/meta`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/meta`,
 	poolComposition: (tournamentId: string, competitionId: string, phaseId: string, poolId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/pool/${assertSegment('poolId', poolId)}/composition`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/pool/${assertSegment('poolId', poolId)}/composition`,
 	poolResults: (tournamentId: string, competitionId: string, phaseId: string, poolId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/pool/${assertSegment('poolId', poolId)}/results`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/pool/${assertSegment('poolId', poolId)}/results`,
 	phaseRanking: (tournamentId: string, competitionId: string, phaseId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/ranking`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/ranking`,
 	phaseTableau: (tournamentId: string, competitionId: string, phaseId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/tableau`,
+		`openpiste/${assertTournamentSegment(tournamentId)}/competition/${assertSegment('competitionId', competitionId)}/phase/${assertSegment('phaseId', phaseId)}/tableau`,
 	match: (tournamentId: string, matchId: string) =>
-		`openpiste/${assertSegment('tournamentId', tournamentId)}/match/${assertSegment('matchId', matchId)}`
+		`openpiste/${assertTournamentSegment(tournamentId)}/match/${assertSegment('matchId', matchId)}`
 } as const;
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -434,7 +505,14 @@ export function cloudPrefixString(prefix: CloudBridgePrefix): string | null {
 	const country = iocNation(prefix.country);
 	const dateMatch = DATE_RE.exec(prefix.startDate.trim());
 	const tid = prefix.tournamentId.trim();
-	if (!COUNTRY_RE.test(country) || !dateMatch || !isValidTopicSegment(tid)) return null;
+	if (
+		!COUNTRY_RE.test(country) ||
+		!dateMatch ||
+		!isValidTopicSegment(tid) ||
+		tid === '_provision'
+	) {
+		return null;
+	}
 	const [, year, month, day] = dateMatch;
 	if (!year || !month || !day || !isValidCalendarDate(year, month, day)) return null;
 	return `openpiste/${country}/${year}/${month}/${day}/${tid}`;
@@ -503,6 +581,7 @@ export function fromCloudTopic(topic: string): {
 }
 
 export type ParsedLevel3Topic =
+	| { kind: 'identity'; tournamentId: string; cloud?: CloudBridgePrefix }
 	| { kind: 'tournament_meta'; tournamentId: string; cloud?: CloudBridgePrefix }
 	| { kind: 'tournament_pistes'; tournamentId: string; cloud?: CloudBridgePrefix }
 	| { kind: 'tournament_officials'; tournamentId: string; cloud?: CloudBridgePrefix }
@@ -564,7 +643,7 @@ export type ParsedLevel3Topic =
 
 /**
  * Parse either a local (`openpiste/{tournament_id}/...`) or federation cloud
- * (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`) Level 3 topic.
+ * (`openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...`) Level 3 or §31.5 identity topic.
  * Returns `null` for Level 2 piste topics (local or cloud-bridged) or invalid/wildcard paths.
  */
 export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
@@ -583,6 +662,7 @@ export function parseLevel3Topic(topic: string): ParsedLevel3Topic | null {
 	const withCloud = cloud ? { cloud } : {};
 
 	if (rest.length === 1) {
+		if (rest[0] === 'identity') return { kind: 'identity', tournamentId, ...withCloud };
 		if (rest[0] === 'meta') return { kind: 'tournament_meta', tournamentId, ...withCloud };
 		if (rest[0] === 'pistes') return { kind: 'tournament_pistes', tournamentId, ...withCloud };
 		if (rest[0] === 'officials')
@@ -675,6 +755,42 @@ export const clearRetainedTopic = (topic: string): Opp2Publish => ({
 	retain: true
 });
 
+/** Build a Level 2 §31.5 tournament identity frame (QoS 1, retained; `seq` and `ts` optional). */
+export const buildTournamentIdentity = (
+	input: BuildTournamentIdentityInput,
+	seq?: number,
+	ts?: string
+): Opp2Publish => {
+	let topic: string;
+	if (input.cloud) {
+		const base = cloudPrefixString(input.cloud);
+		if (!base) {
+			throw new RangeError(
+				`Invalid cloud prefix for tournament identity: ${JSON.stringify(input.cloud)}`
+			);
+		}
+		topic = `${base}/identity`;
+	} else {
+		topic = level3Topics.identity(input.tournament.id);
+	}
+	const effectiveSeq = seq ?? input.seq;
+	const effectiveTs = ts ?? input.ts;
+	const payload: Level2TournamentIdentity = {
+		protocol: OPP2_PROTOCOL,
+		version: OPP2_VERSION,
+		...(effectiveSeq !== undefined ? { seq: effectiveSeq } : {}),
+		...(effectiveTs !== undefined ? { ts: effectiveTs } : {}),
+		tournament: input.tournament,
+		competitions: input.competitions
+	};
+	return {
+		topic,
+		payload: JSON.stringify(payload),
+		qos: 1,
+		retain: true
+	};
+};
+
 export const buildTournamentMeta = (
 	data: TournamentMetaData,
 	seq: number,
@@ -707,6 +823,23 @@ export const buildCompetitionMeta = (
 		ts
 	);
 
+/** Serialize competition athletes/teams roster, emitting `x_fency_*` vendor rank fields on teams (§12 / L2 §29.5). */
+function serializeCompetitionAthletes(data: CompetitionAthletesData): Record<string, unknown> {
+	if (!data.teams) return data;
+	return {
+		teams: data.teams.map((team) => {
+			const { initial_rank, final_rank, x_fency_initial_rank, x_fency_final_rank, ...rest } = team;
+			const xInit = x_fency_initial_rank !== undefined ? x_fency_initial_rank : initial_rank;
+			const xFinal = x_fency_final_rank !== undefined ? x_fency_final_rank : final_rank;
+			return {
+				...rest,
+				...(xInit !== undefined ? { x_fency_initial_rank: xInit } : {}),
+				...(xFinal !== undefined ? { x_fency_final_rank: xFinal } : {})
+			};
+		})
+	};
+}
+
 export const buildCompetitionAthletes = (
 	tournamentId: string,
 	competitionId: string,
@@ -714,7 +847,12 @@ export const buildCompetitionAthletes = (
 	seq: number,
 	ts?: number
 ): Opp2Publish =>
-	publishFrame(level3Topics.competitionAthletes(tournamentId, competitionId), data, seq, ts);
+	publishFrame(
+		level3Topics.competitionAthletes(tournamentId, competitionId),
+		serializeCompetitionAthletes(data),
+		seq,
+		ts
+	);
 
 export const buildPhaseMeta = (
 	tournamentId: string,
@@ -807,7 +945,7 @@ const optPosInt = (v: unknown): number | null | undefined => (v === null ? null 
 const strArr = (v: unknown): string[] | undefined =>
 	Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : undefined;
 
-const VERSION_MAJOR_1_RE = /^1\.\d+(?:\.\d+)?$/;
+const VERSION_RE = /^\d+\.\d+(?:\.\d+)?$/;
 
 function parseSoftware(v: unknown): Level3Software | undefined {
 	if (!isObj(v)) return undefined;
@@ -826,12 +964,7 @@ function parseCommon(raw: Record<string, unknown>): Level3Common | null {
 	const protocol = str(raw.protocol);
 	const version = str(raw.version);
 	const seq = nnInt(raw.seq);
-	if (
-		protocol !== OPP2_PROTOCOL ||
-		!version ||
-		!VERSION_MAJOR_1_RE.test(version) ||
-		seq === undefined
-	) {
+	if (protocol !== OPP2_PROTOCOL || !version || !VERSION_RE.test(version) || seq === undefined) {
 		return null;
 	}
 	if (raw.ts !== undefined && nnInt(raw.ts) === undefined) return null;
@@ -850,6 +983,12 @@ function parseResultStatus(v: unknown): Level3ResultStatus | null | undefined {
 
 export type ParsedLevel3Message =
 	| { kind: 'cleared'; route: ParsedLevel3Topic; cleared: true }
+	| {
+			kind: 'identity';
+			route: Extract<ParsedLevel3Topic, { kind: 'identity' }>;
+			cleared?: false;
+			payload: Level2TournamentIdentity;
+	  }
 	| {
 			kind: 'tournament_meta';
 			route: Extract<ParsedLevel3Topic, { kind: 'tournament_meta' }>;
@@ -919,7 +1058,7 @@ export type ParsedLevel3Message =
 
 const textDecoder = new TextDecoder();
 
-/** Parse and validate an incoming Level 3 MQTT message (local or cloud-prefixed). */
+/** Parse and validate an incoming Level 3 or §31.5 identity MQTT message (local or cloud-prefixed). */
 export function parseLevel3Message(
 	topic: string,
 	rawPayload: string | Uint8Array
@@ -941,6 +1080,86 @@ export function parseLevel3Message(
 		return null;
 	}
 	if (!isObj(parsed)) return null;
+
+	// Level 2 §31.5 tournament identity allows optional `seq` and optional string `ts`.
+	if (route.kind === 'identity') {
+		const protocol = str(parsed.protocol);
+		const version = str(parsed.version);
+		if (protocol !== OPP2_PROTOCOL || !version || !VERSION_RE.test(version)) return null;
+		let seq: number | undefined;
+		if (parsed.seq !== undefined) {
+			seq = nnInt(parsed.seq);
+			if (seq === undefined) return null;
+		}
+		let ts: string | undefined;
+		if (parsed.ts !== undefined) {
+			if (typeof parsed.ts === 'string') ts = parsed.ts;
+			else if (nnInt(parsed.ts) === undefined) return null;
+		}
+		if (!isObj(parsed.tournament) || !Array.isArray(parsed.competitions)) return null;
+		const t = parsed.tournament;
+		const id = str(t.id);
+		const name = str(t.name);
+		const city = str(t.city);
+		const country = str(t.country);
+		const start_date = str(t.start_date);
+		const end_date = str(t.end_date);
+		if (
+			!id ||
+			id !== route.tournamentId ||
+			!name ||
+			city === undefined ||
+			!country ||
+			!start_date ||
+			!end_date
+		) {
+			return null;
+		}
+		const organiser = str(t.organiser);
+		const ext_id = str(t.ext_id);
+		const tournament: Level2IdentityTournament = {
+			id,
+			name,
+			city,
+			country,
+			start_date,
+			end_date,
+			...(organiser !== undefined ? { organiser } : {}),
+			...(ext_id !== undefined ? { ext_id } : {})
+		};
+		const competitions: Level2IdentityCompetition[] = [];
+		for (const item of parsed.competitions) {
+			if (!isObj(item)) continue;
+			const cid = str(item.id);
+			const cname = str(item.name);
+			const weapon = lookupEnum(WEAPON_MAP, item.weapon);
+			const type = lookupEnum(COMP_TYPE_MAP, item.type);
+			if (!cid || !cname || !weapon || !type) continue;
+			const category = str(item.category);
+			const gender = lookupEnum(SEX_MAP, item.gender);
+			competitions.push({
+				id: cid,
+				name: cname,
+				weapon,
+				type,
+				...(category !== undefined ? { category } : {}),
+				...(gender !== undefined ? { gender } : {})
+			});
+		}
+		return {
+			kind: 'identity',
+			route,
+			payload: {
+				protocol: OPP2_PROTOCOL,
+				version,
+				...(seq !== undefined ? { seq } : {}),
+				...(ts !== undefined ? { ts } : {}),
+				tournament,
+				competitions
+			}
+		};
+	}
+
 	const common = parseCommon(parsed);
 	if (!common) return null;
 
@@ -990,7 +1209,6 @@ export function parseLevel3Message(
 		case 'tournament_officials': {
 			const hasOfficials = parsed.officials !== undefined;
 			const hasReferees = parsed.referees !== undefined;
-			if (!hasOfficials && !hasReferees) return null;
 			if (
 				(hasOfficials && !Array.isArray(parsed.officials)) ||
 				(hasReferees && !Array.isArray(parsed.referees))
@@ -1087,13 +1305,21 @@ export function parseLevel3Message(
 							...(lat ? { laterality: lat } : {})
 						});
 					}
-					const initial_rank = posInt(item.initial_rank);
-					const final_rank = optPosInt(item.final_rank);
+					const rawInit =
+						item.x_fency_initial_rank !== undefined ? item.x_fency_initial_rank : item.initial_rank;
+					const rawFinal =
+						item.x_fency_final_rank !== undefined ? item.x_fency_final_rank : item.final_rank;
+					const x_fency_initial_rank = optPosInt(rawInit);
+					const x_fency_final_rank = optPosInt(rawFinal);
+					const initial_rank = posInt(rawInit);
+					const final_rank = optPosInt(rawFinal);
 					const status = parseResultStatus(item.status);
 					teams.push({
 						id,
 						name,
 						nation,
+						...(x_fency_initial_rank !== undefined ? { x_fency_initial_rank } : {}),
+						...(x_fency_final_rank !== undefined ? { x_fency_final_rank } : {}),
 						...(initial_rank !== undefined ? { initial_rank } : {}),
 						...(final_rank !== undefined ? { final_rank } : {}),
 						...(status !== undefined ? { status } : {}),
@@ -1530,7 +1756,7 @@ export function verifyLevel3Consistency(
 					problems.push(`Phase ${pid} tableau parent IDs do not match ${cid}/${pid}`);
 				}
 				for (const tm of phase.tableau.matches) {
-					if (!matchIdSet.has(tm.match_id)) {
+					if (tm.athlete_left_id && tm.athlete_right_id && !matchIdSet.has(tm.match_id)) {
 						problems.push(`Tableau ${pid} references match ${tm.match_id} missing from matches`);
 					}
 					if (tm.athlete_left_id && !ids.has(tm.athlete_left_id)) {
@@ -1701,7 +1927,10 @@ export class Level3Publisher {
 		for (const comp of snapshot.competitions) {
 			const cid = comp.meta.competition_id;
 			desired.set(level3Topics.competitionMeta(tid, cid), comp.meta);
-			desired.set(level3Topics.competitionAthletes(tid, cid), comp.roster);
+			desired.set(
+				level3Topics.competitionAthletes(tid, cid),
+				serializeCompetitionAthletes(comp.roster)
+			);
 			for (const phase of comp.phases) {
 				const pid = phase.meta.phase_id;
 				desired.set(level3Topics.phaseMeta(tid, cid, pid), phase.meta);
@@ -1782,6 +2011,7 @@ export type Level3CompetitionView = {
 export type Level3TournamentView = {
 	tournamentId: string;
 	cloud?: CloudBridgePrefix;
+	identity?: Level2TournamentIdentity;
 	meta?: TournamentMetaPayload;
 	pistes: string[];
 	officials: Level3Official[];
@@ -1789,6 +2019,45 @@ export type Level3TournamentView = {
 	competitions: Map<string, Level3CompetitionView>;
 	matches: Map<string, Level3MatchPayload>;
 };
+
+function synthesizeMetaFromIdentity(identity: Level2TournamentIdentity): TournamentMetaPayload {
+	const t = identity.tournament;
+	const yearMatch = /^(\d{4})/.exec(t.start_date.trim());
+	const parsedYear = yearMatch ? Number(yearMatch[1]) : Number.NaN;
+	const year =
+		Number.isInteger(parsedYear) && parsedYear >= 1900 ? parsedYear : new Date().getUTCFullYear();
+	return {
+		protocol: identity.protocol,
+		version: identity.version,
+		seq: identity.seq ?? 0,
+		tournament_id: t.id,
+		name: t.name,
+		...(t.city ? { city: t.city } : {}),
+		...(t.country ? { nation: t.country } : {}),
+		...(t.start_date ? { start_date: t.start_date } : {}),
+		...(t.end_date ? { end_date: t.end_date } : {}),
+		year
+	};
+}
+
+function synthesizeCompMetaFromIdentity(
+	identity: Level2TournamentIdentity,
+	comp: Level2IdentityCompetition
+): CompetitionMetaPayload {
+	return {
+		protocol: identity.protocol,
+		version: identity.version,
+		seq: identity.seq ?? 0,
+		competition_id: comp.id,
+		tournament_id: identity.tournament.id,
+		weapon: comp.weapon,
+		type: comp.type,
+		title: comp.name,
+		status: 'P',
+		...(comp.category !== undefined ? { category: comp.category } : {}),
+		...(comp.gender !== undefined ? { sex: comp.gender } : {})
+	};
+}
 
 function isPhaseEmpty(phase: Level3PhaseView): boolean {
 	return (
@@ -1805,6 +2074,7 @@ function isCompetitionEmpty(comp: Level3CompetitionView): boolean {
 
 function isTournamentEmpty(t: Level3TournamentView): boolean {
 	return (
+		t.identity === undefined &&
 		t.meta === undefined &&
 		t.pistes.length === 0 &&
 		t.officials.length === 0 &&
@@ -1816,20 +2086,29 @@ function isTournamentEmpty(t: Level3TournamentView): boolean {
 
 /**
  * Reconstructs structured tournament state from an arbitrary stream of retained/live Level 3
- * MQTT messages (both local and cloud-prefixed), enforcing per-topic `seq` ordering with
- * publisher-reboot detection and pruning cleared entries.
+ * and §31.5 identity MQTT messages (both local and cloud-prefixed), enforcing per-tournament
+ * `seq` ordering with CMS-reboot detection and pruning cleared entries.
  */
 const MAX_STORE_TOURNAMENTS = 64;
 const MAX_STORE_TOPIC_SEQ = 32_768;
 
 export class Level3Store {
 	readonly tournaments = new Map<string, Level3TournamentView>();
-	private readonly topicSeq = new Map<string, { seq: number; ts?: number }>();
+	/** Per-tournament topic sequence watermarks (`tournamentKey -> (topic -> { seq, ts })`). */
+	private readonly topicSeq = new Map<string, Map<string, { seq: number; ts?: number }>>();
+	private topicSeqCount = 0;
+	/** Tournament keys with authoritative Level 3 `tournament/meta` (§31.5 precedence). */
+	private readonly l3MetaKeys = new Set<string>();
+	/** Competition keys (`${tournamentKey}\0${competitionId}`) with authoritative Level 3 `competition/meta`. */
+	private readonly l3CompMetaKeys = new Set<string>();
 
 	/** Clear all stored tournaments and per-topic sequence watermarks (e.g. on reconnect). */
 	reset(): void {
 		this.tournaments.clear();
 		this.topicSeq.clear();
+		this.topicSeqCount = 0;
+		this.l3MetaKeys.clear();
+		this.l3CompMetaKeys.clear();
 	}
 
 	/** Drop one tournament's cached state and sequence entries (e.g. before re-subscribing). */
@@ -1837,15 +2116,18 @@ export class Level3Store {
 		const view = this.tournaments.get(key);
 		if (!view) return;
 		this.tournaments.delete(key);
-		const prefix = view.cloud
-			? `openpiste/${view.cloud.country}/${view.cloud.startDate.replaceAll('-', '/')}/${view.tournamentId}/`
-			: `openpiste/${view.tournamentId}/`;
-		for (const topic of this.topicSeq.keys()) {
-			if (topic.startsWith(prefix)) this.topicSeq.delete(topic);
+		this.l3MetaKeys.delete(key);
+		for (const compKey of this.l3CompMetaKeys) {
+			if (compKey.startsWith(`${key}\0`)) this.l3CompMetaKeys.delete(compKey);
+		}
+		const tourneySeq = this.topicSeq.get(key);
+		if (tourneySeq) {
+			this.topicSeqCount -= tourneySeq.size;
+			this.topicSeq.delete(key);
 		}
 	}
 
-	/** Drop one tournament's detail cache and detail sequence watermarks, keeping discovery meta. */
+	/** Drop one tournament's detail cache and detail sequence watermarks, keeping discovery meta/identity. */
 	clearTournamentDetails(key: string): void {
 		const view = this.tournaments.get(key);
 		if (!view) return;
@@ -1854,12 +2136,22 @@ export class Level3Store {
 		view.pistes = [];
 		view.officials = [];
 		view.referees = [];
+		for (const compKey of this.l3CompMetaKeys) {
+			if (compKey.startsWith(`${key}\0`)) this.l3CompMetaKeys.delete(compKey);
+		}
 		const prefix = view.cloud
 			? `openpiste/${view.cloud.country}/${view.cloud.startDate.replaceAll('-', '/')}/${view.tournamentId}/`
 			: `openpiste/${view.tournamentId}/`;
 		const metaTopic = `${prefix}meta`;
-		for (const topic of this.topicSeq.keys()) {
-			if (topic.startsWith(prefix) && topic !== metaTopic) this.topicSeq.delete(topic);
+		const tourneySeq = this.topicSeq.get(key);
+		if (tourneySeq) {
+			for (const topic of tourneySeq.keys()) {
+				if (topic !== metaTopic) {
+					tourneySeq.delete(topic);
+					this.topicSeqCount -= 1;
+				}
+			}
+			if (tourneySeq.size === 0) this.topicSeq.delete(key);
 		}
 	}
 
@@ -1910,20 +2202,58 @@ export class Level3Store {
 		return phase;
 	}
 
-	private acceptSeq(topic: string, seq: number, ts?: number): boolean {
-		const prev = this.topicSeq.get(topic);
-		if (prev) {
-			if (seq === prev.seq) return false;
-			if (seq < prev.seq) {
-				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
-				const rebootReset = seq <= 5 && (ts === undefined || prev.ts === undefined || ts > prev.ts);
-				if (!uint32Wrap && !rebootReset) return false;
-			}
-		} else if (this.topicSeq.size >= MAX_STORE_TOPIC_SEQ) {
-			const oldest = this.topicSeq.keys().next().value;
-			if (typeof oldest === 'string') this.topicSeq.delete(oldest);
+	private deleteTopicSeq(tournamentKey: string, topic: string): void {
+		const tourneySeq = this.topicSeq.get(tournamentKey);
+		if (tourneySeq?.delete(topic)) {
+			this.topicSeqCount -= 1;
+			if (tourneySeq.size === 0) this.topicSeq.delete(tournamentKey);
 		}
-		this.topicSeq.set(topic, { seq, ...(ts !== undefined ? { ts } : {}) });
+	}
+
+	private acceptSeq(tournamentKey: string, topic: string, seq: number, ts?: number): boolean {
+		let tourneySeq = this.topicSeq.get(tournamentKey);
+		const prev = tourneySeq?.get(topic);
+		if (prev) {
+			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
+			if (seq === prev.seq) {
+				if (!strictlyNewerTs) return false;
+				// Same seq with strictly newer timestamp -> CMS restarted at the same seq.
+				if (tourneySeq) {
+					this.topicSeqCount -= tourneySeq.size;
+					tourneySeq.clear();
+				}
+			} else if (seq < prev.seq) {
+				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
+				if (!uint32Wrap) {
+					const tsNotOlder = ts === undefined || prev.ts === undefined || ts >= prev.ts;
+					const rebootReset = strictlyNewerTs || (seq <= 5 && tsNotOlder);
+					if (!rebootReset) return false;
+					// Reboot reset detected for this tournament: clear all topic watermarks for this
+					// tournament so subsequent topics (`seq = 6..N`) in the new session are accepted.
+					if (tourneySeq) {
+						this.topicSeqCount -= tourneySeq.size;
+						tourneySeq.clear();
+					}
+				}
+			}
+		} else if (this.topicSeqCount >= MAX_STORE_TOPIC_SEQ) {
+			for (const [k, m] of this.topicSeq) {
+				const oldest = m.keys().next().value;
+				if (typeof oldest === 'string') {
+					m.delete(oldest);
+					this.topicSeqCount -= 1;
+					if (m.size === 0) this.topicSeq.delete(k);
+					break;
+				}
+			}
+		}
+		if (!tourneySeq) {
+			tourneySeq = new Map();
+			this.topicSeq.set(tournamentKey, tourneySeq);
+		}
+		const existed = tourneySeq.has(topic);
+		tourneySeq.set(topic, { seq, ...(ts !== undefined ? { ts } : {}) });
+		if (!existed) this.topicSeqCount += 1;
 		return true;
 	}
 
@@ -1948,7 +2278,10 @@ export class Level3Store {
 				if (isCompetitionEmpty(comp)) tournament.competitions.delete(competitionId);
 			}
 		}
-		if (isTournamentEmpty(tournament)) this.tournaments.delete(key);
+		if (isTournamentEmpty(tournament)) {
+			this.tournaments.delete(key);
+			this.l3MetaKeys.delete(key);
+		}
 	}
 
 	/** Ingest a single MQTT `(topic, payload)` pair; returns true if the store was updated. */
@@ -1958,14 +2291,33 @@ export class Level3Store {
 		const key = this.keyFor(msg.route.tournamentId, msg.route.cloud);
 
 		if (msg.kind === 'cleared') {
-			this.topicSeq.delete(topic);
+			this.deleteTopicSeq(key, topic);
 			const existing = this.tournaments.get(key);
 			if (!existing) return false;
 			let changed = false;
 			switch (msg.route.kind) {
+				case 'identity':
+					if (existing.identity !== undefined) {
+						existing.identity = undefined;
+						changed = true;
+						if (!this.l3MetaKeys.has(key)) {
+							existing.meta = undefined;
+						}
+						for (const [cid, comp] of existing.competitions.entries()) {
+							if (!this.l3CompMetaKeys.has(`${key}\0${cid}`) && comp.meta !== undefined) {
+								comp.meta = undefined;
+								this.pruneEmpty(key, cid);
+							}
+						}
+					}
+					this.pruneEmpty(key);
+					return changed;
 				case 'tournament_meta':
+					this.l3MetaKeys.delete(key);
 					if (existing.meta !== undefined) {
-						existing.meta = undefined;
+						existing.meta = existing.identity
+							? synthesizeMetaFromIdentity(existing.identity)
+							: undefined;
 						changed = true;
 					}
 					this.pruneEmpty(key);
@@ -1986,12 +2338,20 @@ export class Level3Store {
 					this.pruneEmpty(key);
 					return changed;
 				case 'competition_meta': {
-					const comp = existing.competitions.get(msg.route.competitionId);
+					const { competitionId } = msg.route;
+					this.l3CompMetaKeys.delete(`${key}\0${competitionId}`);
+					const comp = existing.competitions.get(competitionId);
 					if (comp && comp.meta !== undefined) {
-						comp.meta = undefined;
+						const fallbackComp = existing.identity?.competitions.find(
+							(c) => c.id === competitionId
+						);
+						comp.meta =
+							existing.identity && fallbackComp
+								? synthesizeCompMetaFromIdentity(existing.identity, fallbackComp)
+								: undefined;
 						changed = true;
 					}
-					this.pruneEmpty(key, msg.route.competitionId);
+					this.pruneEmpty(key, competitionId);
 					return changed;
 				}
 				case 'competition_athletes': {
@@ -2071,13 +2431,51 @@ export class Level3Store {
 		if (!this.tournaments.has(key) && this.tournaments.size >= MAX_STORE_TOURNAMENTS) {
 			return false;
 		}
-		if (!this.acceptSeq(topic, msg.payload.seq, msg.payload.ts)) return false;
+		if (msg.kind === 'identity') {
+			if (msg.payload.seq !== undefined) {
+				const parsedTs = msg.payload.ts !== undefined ? Date.parse(msg.payload.ts) : undefined;
+				const validTs = parsedTs !== undefined && Number.isFinite(parsedTs) ? parsedTs : undefined;
+				if (!this.acceptSeq(key, topic, msg.payload.seq, validTs)) return false;
+			}
+		} else {
+			if (!this.acceptSeq(key, topic, msg.payload.seq, msg.payload.ts)) return false;
+		}
 
 		const tournament = this.ensureTournament(msg.route.tournamentId, msg.route.cloud);
 		if (!tournament) return false;
 		switch (msg.kind) {
+			case 'identity': {
+				tournament.identity = msg.payload;
+				// §31.5: Level 3 tournament/meta and competition/meta are authoritative when present.
+				if (!this.l3MetaKeys.has(key)) {
+					tournament.meta = synthesizeMetaFromIdentity(msg.payload);
+				}
+				const identityCompIds = new Set<string>();
+				for (const compInfo of msg.payload.competitions) {
+					identityCompIds.add(compInfo.id);
+					if (!this.l3CompMetaKeys.has(`${key}\0${compInfo.id}`)) {
+						this.ensureCompetition(tournament, compInfo.id).meta = synthesizeCompMetaFromIdentity(
+							msg.payload,
+							compInfo
+						);
+					}
+				}
+				// Prune previously synthesized competitions removed from an updated identity message.
+				for (const [cid, comp] of tournament.competitions.entries()) {
+					if (
+						!identityCompIds.has(cid) &&
+						!this.l3CompMetaKeys.has(`${key}\0${cid}`) &&
+						comp.meta !== undefined
+					) {
+						comp.meta = undefined;
+						this.pruneEmpty(key, cid);
+					}
+				}
+				return true;
+			}
 			case 'tournament_meta':
 				tournament.meta = msg.payload;
+				this.l3MetaKeys.add(key);
 				return true;
 			case 'tournament_pistes':
 				tournament.pistes = msg.payload.pistes;
@@ -2088,6 +2486,7 @@ export class Level3Store {
 				return true;
 			case 'competition_meta':
 				this.ensureCompetition(tournament, msg.route.competitionId).meta = msg.payload;
+				this.l3CompMetaKeys.add(`${key}\0${msg.route.competitionId}`);
 				return true;
 			case 'competition_athletes':
 				this.ensureCompetition(tournament, msg.route.competitionId).roster = msg.payload;

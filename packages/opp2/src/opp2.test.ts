@@ -12,8 +12,11 @@ import {
 	OPP2_VERSION,
 	Opp2Session,
 	formatOpp2Time,
+	level3CompetitionId,
 	opp2ToLivePiste,
 	parseTopic,
+	softwareMatch,
+	softwareRecord,
 	timestampMs,
 	topicFor
 } from './opp2.ts';
@@ -33,7 +36,7 @@ function noTs(seq: number, body: Record<string, unknown>) {
 	return JSON.stringify({ protocol: OPP2_PROTOCOL, version: OPP2_VERSION, seq, ...body });
 }
 
-test('parseTopic accepts valid OPP2 Level 2 topics and rejects _provision or malformed paths', () => {
+test('parseTopic accepts valid OPP2 Level 2 topics, vendor x_* roles, and >=4-segment subtopics while rejecting _provision or malformed paths', () => {
 	assert.deepEqual(parseTopic('openpiste/17/apparatus/score'), {
 		piste: '17',
 		publisher: 'apparatus',
@@ -44,8 +47,27 @@ test('parseTopic accepts valid OPP2 Level 2 topics and rejects _provision or mal
 		publisher: 'scoresheet',
 		type: 'control'
 	});
+	// L6: §29.5 vendor publisher roles and multi-segment subtopics
+	assert.deepEqual(parseTopic('openpiste/17/x_acme_settingsmanager/config'), {
+		piste: '17',
+		publisher: 'x_acme_settingsmanager',
+		type: 'config'
+	});
+	assert.deepEqual(parseTopic('openpiste/17/x_acme_settingsmanager/audio/gain'), {
+		piste: '17',
+		publisher: 'x_acme_settingsmanager',
+		type: 'audio/gain'
+	});
+	assert.deepEqual(parseTopic('openpiste/17/apparatus/x_acme_diag/power'), {
+		piste: '17',
+		publisher: 'apparatus',
+		type: 'x_acme_diag/power'
+	});
 	assert.equal(parseTopic('openpiste/_provision/apparatus/request'), null);
 	assert.equal(parseTopic('openpiste/17/unknown/score'), null);
+	assert.equal(parseTopic('openpiste/17/x_/score'), null);
+	assert.equal(parseTopic('openpiste/17/apparatus/score/'), null);
+	assert.equal(parseTopic('openpiste/17/apparatus/a//b'), null);
 	assert.equal(parseTopic('openpiste/17/score'), null);
 	assert.equal(parseTopic('other/17/apparatus/score'), null);
 	assert.equal(topicFor('4', 'software', 'fencers'), 'openpiste/4/software/fencers');
@@ -1030,4 +1052,30 @@ test('an unconfirmed DE assignment survives NEXT and manual resend without resee
 	send('match', { ...match, seq: ++seq });
 	assert.deepEqual(next(), []);
 	assert.deepEqual(session.resendBout('07', bouts(), now), []);
+});
+
+test('M6: softwareMatch and softwareRecord sanitize competition via level3CompetitionId for §19 parity', () => {
+	const rawEvent = 'Épée Senior Men / 2026';
+	const expectedComp = level3CompetitionId(rawEvent);
+	assert.equal(expectedComp, 'epee-senior-men-2026');
+
+	const desk = new Log('desk');
+	desk.write(keys.fencer(rawEvent, 'a'), { given: 'A', family: 'One', nation: 'FRA' });
+	desk.write(keys.fencer(rawEvent, 'b'), { given: 'B', family: 'Two', nation: 'ITA' });
+	desk.write(keys.fencer(rawEvent, 'c'), { given: 'C', family: 'Three', nation: 'GBR' });
+	desk.write(keys.present(rawEvent, 'a'), true);
+	desk.write(keys.present(rawEvent, 'b'), true);
+	desk.write(keys.present(rawEvent, 'c'), true);
+	desk.write(keys.rounds(rawEvent), [{ kind: 'pools', hits: 5 }]);
+	desk.write(keys.pools(rawEvent, 1), { id: 'p1', sizes: [3], order: ['a', 'b', 'c'] });
+	const drawn = pools(desk.read(), rawEvent, 1)!;
+	desk.write(...put('where', rawEvent, drawn.pools[0]!.place, { piste: '3' }));
+
+	const bouts = onPiste(desk.read(), [{ id: rawEvent, weapon: 'epee' }], '3');
+	assert.equal(bouts.length, 3);
+
+	const matchFrame = softwareMatch('3', bouts[0]!, 1, 1000);
+	const recordFrame = softwareRecord('3', 'slot-1', bouts, 1, 2, 1000);
+	assert.equal(JSON.parse(matchFrame.payload).competition, expectedComp);
+	assert.equal(JSON.parse(recordFrame.payload).competition, expectedComp);
 });

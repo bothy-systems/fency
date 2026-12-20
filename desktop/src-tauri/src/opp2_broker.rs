@@ -306,7 +306,11 @@ impl BrokerRouter {
             .map(|(&conn_id, c)| Opp2ClientInfo {
                 conn_id,
                 client_id: c.client_id.clone(),
-                username: c.user.as_ref().map(|u| u.username.clone()),
+                username: c
+                    .user
+                    .as_ref()
+                    .map(|u| u.username.clone())
+                    .filter(|u| !u.is_empty()),
                 ip: c.ip.clone(),
                 piste: c.piste.clone(),
                 apparatus: c.apparatus,

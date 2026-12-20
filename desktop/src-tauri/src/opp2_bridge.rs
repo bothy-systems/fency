@@ -1,19 +1,22 @@
 // §20 Federation Cloud Bridge for Fency Desktop:
 // Relays retained and live OpenPiste Level 3 (and optional Level 2) MQTT messages from the
 // embedded local broker (`opp2_broker.rs`) upstream to any federation, FIE, or Fency cloud
-// MQTT 3.1.1 broker over plain TCP (`mqtt://`) or TLS (`mqtts://`), rewriting local topics to
+// MQTT 3.1.1 broker over plain TCP (`mqtt://`), TLS (`mqtts://`), WebSockets (`ws://`), or
+// WebSockets over TLS (`wss://`), rewriting local topics to
 // `openpiste/{country}/{YYYY}/{MM}/{DD}/{tournament_id}/...` per Level 3 §20 & Level 2 §31.2.
 
 use parking_lot::Mutex;
 use rustls::pki_types::ServerName;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
 use tokio::net::TcpStream;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{broadcast, mpsc, watch};
 use tokio_rustls::TlsConnector;
 
 use crate::opp2::{
@@ -21,6 +24,9 @@ use crate::opp2::{
     is_valid_publish_topic, push_mqtt_str, read_packet, try_take_packet,
 };
 use crate::opp2_broker::BrokerRouter;
+use crate::opp2_ws::{
+    base64_encode, compute_accept_key, find_header_end, read_exact_with_leftover,
+};
 use crate::wakelock::WakeLockManager;
 
 const BRIDGE_KEEP_ALIVE_SECS: u16 = 30;
@@ -28,11 +34,14 @@ const BRIDGE_PING_INTERVAL_SECS: u64 = 15;
 const BRIDGE_WRITE_TIMEOUT_SECS: u64 = 8;
 const MAX_INFLIGHT_QOS1: usize = 20;
 const STATUS_EMIT_THROTTLE_MS: u64 = 250;
+const MAX_WS_HANDSHAKE_BYTES: usize = 8192;
+const MAX_WS_FRAME_BYTES: usize = MAX_PACKET_BYTES + 64;
+const WS_DUPLEX_BUF_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Opp2BridgeConfig {
-    /// Broker URL (`mqtt://host[:1883]` or `mqtts://host[:8883]`).
+    /// Broker URL (`mqtt://host[:1883]`, `mqtts://host[:8883]`, `ws://host[:80][/path]`, or `wss://host[:443][/path]`).
     pub url: String,
     /// 3-letter uppercase IOC/country code (e.g. "FRA", "GBR", "BEL").
     pub country: String,
@@ -76,23 +85,63 @@ impl Default for Opp2BridgeStatus {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BrokerTransport {
+    Mqtt,
+    WebSocket,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ParsedBrokerUrl {
+    pub transport: BrokerTransport,
     pub tls: bool,
     pub host: String,
     pub port: u16,
+    pub path: String,
+}
+
+impl ParsedBrokerUrl {
+    fn ws_host_header(&self) -> String {
+        let host_part = if self.host.contains(':') {
+            format!("[{}]", self.host)
+        } else {
+            self.host.clone()
+        };
+        let default_port = if self.tls { 443 } else { 80 };
+        if self.port == default_port {
+            host_part
+        } else {
+            format!("{host_part}:{}", self.port)
+        }
+    }
 }
 
 pub(crate) fn parse_broker_url(raw: &str) -> Result<ParsedBrokerUrl, String> {
     let trimmed = raw.trim();
-    let (tls, rest, default_port) = if let Some(r) = trimmed.strip_prefix("mqtts://") {
-        (true, r, 8883u16)
+    let (transport, tls, rest, default_port) = if let Some(r) = trimmed.strip_prefix("mqtts://") {
+        (BrokerTransport::Mqtt, true, r, 8883u16)
     } else if let Some(r) = trimmed.strip_prefix("mqtt://") {
-        (false, r, 1883u16)
+        (BrokerTransport::Mqtt, false, r, 1883u16)
+    } else if let Some(r) = trimmed.strip_prefix("wss://") {
+        (BrokerTransport::WebSocket, true, r, 443u16)
+    } else if let Some(r) = trimmed.strip_prefix("ws://") {
+        (BrokerTransport::WebSocket, false, r, 80u16)
     } else {
-        return Err("Broker URL must start with mqtt:// or mqtts://".to_string());
+        return Err("Broker URL must start with mqtt://, mqtts://, ws://, or wss://".to_string());
     };
-    let authority = rest.split('/').next().unwrap_or("").trim();
+    let (raw_authority, path) = match rest.find(['/', '?']) {
+        Some(idx) => {
+            let tail = &rest[idx..];
+            let p = if tail.starts_with('?') {
+                format!("/{tail}")
+            } else {
+                tail.to_string()
+            };
+            (&rest[..idx], p)
+        }
+        None => (rest, "/".to_string()),
+    };
+    let authority = raw_authority.trim();
     if authority.is_empty() {
         return Err("Broker URL is missing a hostname".to_string());
     }
@@ -100,6 +149,9 @@ pub(crate) fn parse_broker_url(raw: &str) -> Result<ParsedBrokerUrl, String> {
         return Err(
             "Put credentials in the username/password fields instead of the URL".to_string(),
         );
+    }
+    if path.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("Invalid path in broker URL".to_string());
     }
     let (host, port) = if let Some(bracketed) = authority.strip_prefix('[') {
         let Some((h, after)) = bracketed.split_once(']') else {
@@ -130,10 +182,20 @@ pub(crate) fn parse_broker_url(raw: &str) -> Result<ParsedBrokerUrl, String> {
     } else {
         (authority.to_string(), default_port)
     };
-    if host.is_empty() || host.chars().any(char::is_whitespace) {
+    if host.is_empty() || host.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err("Invalid broker hostname".to_string());
     }
-    Ok(ParsedBrokerUrl { tls, host, port })
+    let normalized_path = match transport {
+        BrokerTransport::Mqtt => "/".to_string(),
+        BrokerTransport::WebSocket => path,
+    };
+    Ok(ParsedBrokerUrl {
+        transport,
+        tls,
+        host,
+        port,
+        path: normalized_path,
+    })
 }
 
 fn is_valid_segment(s: &str) -> bool {
@@ -188,6 +250,8 @@ fn parse_valid_date(raw: &str) -> Result<(String, String, String), String> {
 
 #[derive(Clone, Debug)]
 pub(crate) struct CloudPrefix {
+    pub country: String,
+    pub start_date: String,
     pub tournament_id: String,
     pub base: String,
     pub forward_level2: bool,
@@ -211,6 +275,8 @@ impl CloudPrefix {
             return Err("Invalid tournament_id for cloud bridge".to_string());
         }
         Ok(Self {
+            country: cc.clone(),
+            start_date: format!("{year}-{month}-{day}"),
             tournament_id: tid.to_string(),
             base: format!("openpiste/{cc}/{year}/{month}/{day}/{tid}"),
             forward_level2,
@@ -235,7 +301,7 @@ impl CloudPrefix {
         }
         let l3_head = format!("openpiste/{}/", self.tournament_id);
         if let Some(rest) = local_topic.strip_prefix(&l3_head) {
-            if rest.is_empty() {
+            if !is_level3_suffix(rest) {
                 return None;
             }
             let rewritten = format!("{}/{rest}", self.base);
@@ -247,16 +313,495 @@ impl CloudPrefix {
 
 fn is_level2_piste_topic(topic: &str) -> bool {
     let parts: Vec<&str> = topic.split('/').collect();
-    if parts.len() != 4 || parts[0] != "openpiste" {
+    if parts.len() < 4 || parts[0] != "openpiste" || parts.iter().any(|s| s.is_empty()) {
         return false;
     }
     let piste = parts[1];
     let publisher = parts[2];
-    let kind = parts[3];
-    !piste.is_empty()
-        && piste != "_provision"
-        && matches!(publisher, "apparatus" | "software" | "scoresheet")
-        && !kind.is_empty()
+    piste != "_provision"
+        && (matches!(
+            publisher,
+            "apparatus" | "software" | "remote" | "var" | "scoresheet"
+        ) || (publisher.starts_with("x_") && publisher.len() > 2))
+}
+
+fn is_level3_suffix(rest: &str) -> bool {
+    if rest.is_empty() || rest.split('/').any(str::is_empty) {
+        return false;
+    }
+    matches!(rest, "meta" | "pistes" | "officials" | "identity")
+        || rest.starts_with("competition/")
+        || rest.starts_with("match/")
+}
+
+// ---------------------------------------------------------------------------
+// Level 2 §31.5 Tournament Identity Synthesis
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct IdentityTournament {
+    id: String,
+    name: String,
+    city: String,
+    country: String,
+    start_date: String,
+    end_date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    organiser: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ext_id: Option<String>,
+}
+
+#[derive(Serialize)]
+struct IdentityCompetition {
+    id: String,
+    name: String,
+    weapon: String,
+    #[serde(rename = "type")]
+    comp_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    category: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gender: Option<String>,
+}
+
+#[derive(Serialize)]
+struct IdentityPayload {
+    protocol: &'static str,
+    version: &'static str,
+    tournament: IdentityTournament,
+    competitions: Vec<IdentityCompetition>,
+}
+
+fn non_empty_str<'a>(obj: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    obj.get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+struct IdentitySynthesizer {
+    meta_topic: String,
+    identity_topic: String,
+    comp_prefix: String,
+    cloud_identity_topic: String,
+    tournament_id: String,
+    country: String,
+    default_start_date: String,
+    tournament_meta: Option<serde_json::Value>,
+    competitions: BTreeMap<String, serde_json::Value>,
+    cms_identity_active: bool,
+    last_published: Option<Vec<u8>>,
+}
+
+impl IdentitySynthesizer {
+    fn new(prefix: &CloudPrefix) -> Self {
+        Self {
+            meta_topic: format!("openpiste/{}/meta", prefix.tournament_id),
+            identity_topic: format!("openpiste/{}/identity", prefix.tournament_id),
+            comp_prefix: format!("openpiste/{}/competition/", prefix.tournament_id),
+            cloud_identity_topic: format!("{}/identity", prefix.base),
+            tournament_id: prefix.tournament_id.clone(),
+            country: prefix.country.clone(),
+            default_start_date: prefix.start_date.clone(),
+            tournament_meta: None,
+            competitions: BTreeMap::new(),
+            cms_identity_active: false,
+            last_published: None,
+        }
+    }
+
+    /// Updates internal state from a local retained or live message. Returns `true` when
+    /// tournament or competition metadata changed and a new synthesized identity may be emitted.
+    fn observe(&mut self, local_topic: &str, payload: &[u8]) -> bool {
+        if local_topic == self.identity_topic {
+            if payload.is_empty() {
+                self.cms_identity_active = false;
+                self.last_published = None;
+            } else {
+                self.cms_identity_active = true;
+            }
+            return false;
+        }
+        if local_topic == self.meta_topic {
+            if payload.is_empty() {
+                self.tournament_meta = None;
+                self.last_published = None;
+                return false;
+            }
+            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(payload)
+                && val.is_object()
+            {
+                self.tournament_meta = Some(val);
+                return true;
+            }
+            return false;
+        }
+        if let Some(rest) = local_topic.strip_prefix(&self.comp_prefix)
+            && let Some(cid) = rest.strip_suffix("/meta")
+            && !cid.is_empty()
+            && !cid.contains('/')
+        {
+            if payload.is_empty() {
+                return self.competitions.remove(cid).is_some();
+            }
+            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(payload)
+                && val.is_object()
+            {
+                self.competitions.insert(cid.to_string(), val);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn synthesize(&mut self) -> Option<(String, Vec<u8>)> {
+        if self.cms_identity_active {
+            return None;
+        }
+        let meta = self.tournament_meta.as_ref()?;
+        let start_date = non_empty_str(meta, "start_date")
+            .unwrap_or(&self.default_start_date)
+            .to_string();
+        let end_date = non_empty_str(meta, "end_date")
+            .or_else(|| non_empty_str(meta, "start_date"))
+            .unwrap_or(&self.default_start_date)
+            .to_string();
+        let tournament = IdentityTournament {
+            id: self.tournament_id.clone(),
+            name: non_empty_str(meta, "name").unwrap_or("").to_string(),
+            city: non_empty_str(meta, "city")
+                .or_else(|| non_empty_str(meta, "venue"))
+                .unwrap_or("")
+                .to_string(),
+            country: self.country.clone(),
+            start_date,
+            end_date,
+            organiser: non_empty_str(meta, "organiser").map(str::to_string),
+            ext_id: non_empty_str(meta, "ext_id").map(str::to_string),
+        };
+        let competitions = self
+            .competitions
+            .iter()
+            .map(|(cid, comp)| IdentityCompetition {
+                id: cid.clone(),
+                name: non_empty_str(comp, "title")
+                    .or_else(|| non_empty_str(comp, "name"))
+                    .unwrap_or("")
+                    .to_string(),
+                weapon: non_empty_str(comp, "weapon").unwrap_or("").to_string(),
+                comp_type: non_empty_str(comp, "type").unwrap_or("").to_string(),
+                category: non_empty_str(comp, "category").map(str::to_string),
+                gender: non_empty_str(comp, "sex")
+                    .or_else(|| non_empty_str(comp, "gender"))
+                    .map(str::to_string),
+            })
+            .collect();
+        let doc = IdentityPayload {
+            protocol: "OPP2",
+            version: "1.0",
+            tournament,
+            competitions,
+        };
+        let bytes = serde_json::to_vec(&doc).ok()?;
+        if self.last_published.as_deref() == Some(bytes.as_slice()) {
+            return None;
+        }
+        self.last_published = Some(bytes.clone());
+        Some((self.cloud_identity_topic.clone(), bytes))
+    }
+
+    fn observe_and_synthesize(
+        &mut self,
+        local_topic: &str,
+        payload: &[u8],
+    ) -> Option<(String, Vec<u8>)> {
+        if self.observe(local_topic, payload) {
+            self.synthesize()
+        } else {
+            None
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RFC 6455 Outbound Client WebSocket Adapter (ws:// and wss://)
+// ---------------------------------------------------------------------------
+
+fn encode_client_ws_frame(opcode: u8, payload: &[u8]) -> Vec<u8> {
+    let len = payload.len();
+    let mask: [u8; 4] = rand::random();
+    let mut frame = Vec::with_capacity(14 + len);
+    frame.push(0x80 | (opcode & 0x0F));
+    if len < 126 {
+        frame.push(0x80 | (len as u8));
+    } else if len <= u16::MAX as usize {
+        frame.push(0x80 | 126);
+        frame.extend_from_slice(&(len as u16).to_be_bytes());
+    } else {
+        frame.push(0x80 | 127);
+        frame.extend_from_slice(&(len as u64).to_be_bytes());
+    }
+    frame.extend_from_slice(&mask);
+    for (i, &byte) in payload.iter().enumerate() {
+        frame.push(byte ^ mask[i & 3]);
+    }
+    frame
+}
+
+enum DecodedServerWsFrame {
+    Binary(Vec<u8>),
+    Ping(Vec<u8>),
+    Pong,
+    Close,
+}
+
+async fn read_server_ws_frame<R: AsyncReadExt + Unpin>(
+    reader: &mut R,
+    leftover: &mut Vec<u8>,
+    in_fragmented: &mut bool,
+) -> Result<DecodedServerWsFrame, ()> {
+    let mut header = [0u8; 2];
+    read_exact_with_leftover(reader, leftover, &mut header).await?;
+    let fin = (header[0] & 0x80) != 0;
+    let rsv = header[0] & 0x70;
+    let opcode = header[0] & 0x0F;
+    let masked = (header[1] & 0x80) != 0;
+    let len_byte = header[1] & 0x7F;
+
+    // RFC 6455 §5.1 & §5.2: server-to-client frames MUST NOT be masked and RSV bits MUST be 0.
+    if masked || rsv != 0 {
+        return Err(());
+    }
+
+    let payload_len: usize = match len_byte {
+        0..=125 => usize::from(len_byte),
+        126 => {
+            let mut ext = [0u8; 2];
+            read_exact_with_leftover(reader, leftover, &mut ext).await?;
+            usize::from(u16::from_be_bytes(ext))
+        }
+        _ => {
+            let mut ext = [0u8; 8];
+            read_exact_with_leftover(reader, leftover, &mut ext).await?;
+            let raw = u64::from_be_bytes(ext);
+            usize::try_from(raw).map_err(|_| ())?
+        }
+    };
+
+    if opcode >= 0x08 && (!fin || payload_len > 125) {
+        return Err(());
+    }
+    if opcode == 0x08 && payload_len == 1 {
+        return Err(());
+    }
+    if payload_len > MAX_WS_FRAME_BYTES {
+        return Err(());
+    }
+
+    let mut payload = vec![0u8; payload_len];
+    if payload_len > 0 {
+        read_exact_with_leftover(reader, leftover, &mut payload).await?;
+    }
+
+    match opcode {
+        0x02 => {
+            if *in_fragmented {
+                return Err(());
+            }
+            if !fin {
+                *in_fragmented = true;
+            }
+            Ok(DecodedServerWsFrame::Binary(payload))
+        }
+        0x00 => {
+            if !*in_fragmented {
+                return Err(());
+            }
+            if fin {
+                *in_fragmented = false;
+            }
+            Ok(DecodedServerWsFrame::Binary(payload))
+        }
+        0x08 => Ok(DecodedServerWsFrame::Close),
+        0x09 => Ok(DecodedServerWsFrame::Ping(payload)),
+        0x0A => Ok(DecodedServerWsFrame::Pong),
+        _ => Err(()),
+    }
+}
+
+async fn connect_ws_client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
+    mut stream: S,
+    host_header: &str,
+    path: &str,
+) -> Result<DuplexStream, String> {
+    let nonce: [u8; 16] = rand::random();
+    let ws_key = base64_encode(&nonce);
+    let expected_accept = compute_accept_key(&ws_key);
+
+    let request = format!(
+        "GET {path} HTTP/1.1\r\n\
+         Host: {host_header}\r\n\
+         Upgrade: websocket\r\n\
+         Connection: Upgrade\r\n\
+         Sec-WebSocket-Key: {ws_key}\r\n\
+         Sec-WebSocket-Version: 13\r\n\
+         Sec-WebSocket-Protocol: mqtt\r\n\r\n"
+    );
+
+    tokio::time::timeout(
+        Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
+        stream.write_all(request.as_bytes()),
+    )
+    .await
+    .map_err(|_| "Timed out sending WebSocket upgrade request".to_string())?
+    .map_err(|e| format!("Failed sending WebSocket upgrade request: {e}"))?;
+
+    let mut buf = Vec::with_capacity(1024);
+    let mut tmp = [0u8; 1024];
+    let header_end = tokio::time::timeout(Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS), async {
+        loop {
+            let n = stream.read(&mut tmp).await.map_err(|e| e.to_string())?;
+            if n == 0 {
+                return Err(
+                    "Cloud broker closed connection before completing WebSocket handshake"
+                        .to_string(),
+                );
+            }
+            buf.extend_from_slice(&tmp[..n]);
+            if let Some(end) = find_header_end(&buf) {
+                return Ok(end);
+            }
+            if buf.len() > MAX_WS_HANDSHAKE_BYTES {
+                return Err("WebSocket handshake response headers exceeded limit".to_string());
+            }
+        }
+    })
+    .await
+    .map_err(|_| "Timed out waiting for WebSocket upgrade response".to_string())??;
+
+    let head_str = std::str::from_utf8(&buf[..header_end])
+        .map_err(|_| "Invalid UTF-8 in WebSocket upgrade response".to_string())?;
+    let mut lines = head_str.split("\r\n");
+    let status_line = lines
+        .next()
+        .ok_or_else(|| "Empty WebSocket HTTP response".to_string())?;
+    if !(status_line.starts_with("HTTP/1.1 101 ") || status_line == "HTTP/1.1 101") {
+        let brief: String = status_line.chars().take(64).collect();
+        return Err(format!("Cloud broker rejected WebSocket upgrade ({brief})"));
+    }
+
+    let mut upgrade_ok = false;
+    let mut connection_ok = false;
+    let mut accept_ok = false;
+    for line in lines {
+        if line.is_empty() {
+            break;
+        }
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        let name = name.trim();
+        let value = value.trim();
+        if name.eq_ignore_ascii_case("upgrade")
+            && value
+                .split(',')
+                .any(|tok| tok.trim().eq_ignore_ascii_case("websocket"))
+        {
+            upgrade_ok = true;
+        } else if name.eq_ignore_ascii_case("connection")
+            && value
+                .split(',')
+                .any(|tok| tok.trim().eq_ignore_ascii_case("upgrade"))
+        {
+            connection_ok = true;
+        } else if name.eq_ignore_ascii_case("sec-websocket-accept") && value == expected_accept {
+            accept_ok = true;
+        } else if name.eq_ignore_ascii_case("sec-websocket-protocol") && value != "mqtt" {
+            return Err(format!(
+                "Cloud broker selected unexpected WebSocket subprotocol: {value}"
+            ));
+        }
+    }
+
+    if !(upgrade_ok && connection_ok && accept_ok) {
+        return Err("Invalid WebSocket upgrade response headers from cloud broker".to_string());
+    }
+
+    let mut leftover = buf.split_off(header_end);
+    let (mqtt_side, ws_side) = tokio::io::duplex(WS_DUPLEX_BUF_BYTES);
+
+    tokio::spawn(async move {
+        let (mut ws_reader, mut ws_writer) = tokio::io::split(stream);
+        let (mut mqtt_reader, mut mqtt_writer) = tokio::io::split(ws_side);
+        let (ctrl_tx, mut ctrl_rx) = mpsc::channel::<(bool, Vec<u8>)>(16);
+
+        let reader_task = tokio::spawn(async move {
+            let mut in_fragmented = false;
+            loop {
+                match read_server_ws_frame(&mut ws_reader, &mut leftover, &mut in_fragmented).await
+                {
+                    Ok(DecodedServerWsFrame::Binary(bytes)) => {
+                        if !bytes.is_empty() && mqtt_writer.write_all(&bytes).await.is_err() {
+                            break;
+                        }
+                    }
+                    Ok(DecodedServerWsFrame::Ping(payload)) => {
+                        let _ = ctrl_tx.try_send((false, encode_client_ws_frame(0x0A, &payload)));
+                    }
+                    Ok(DecodedServerWsFrame::Pong) => {}
+                    Ok(DecodedServerWsFrame::Close) => {
+                        let _ = ctrl_tx.try_send((true, encode_client_ws_frame(0x08, &[])));
+                        break;
+                    }
+                    Err(()) => break,
+                }
+            }
+            let _ = mqtt_writer.shutdown().await;
+        });
+
+        let mut out_buf = vec![0u8; 16 * 1024];
+        loop {
+            tokio::select! {
+                ctrl = ctrl_rx.recv() => {
+                    let Some((is_close, frame)) = ctrl else { break; };
+                    let res = tokio::time::timeout(
+                        Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
+                        ws_writer.write_all(&frame),
+                    ).await;
+                    if !matches!(res, Ok(Ok(()))) || is_close {
+                        break;
+                    }
+                }
+                read_res = mqtt_reader.read(&mut out_buf) => {
+                    match read_res {
+                        Ok(0) | Err(_) => {
+                            let close_frame = encode_client_ws_frame(0x08, &[]);
+                            let _ = tokio::time::timeout(
+                                Duration::from_secs(1),
+                                ws_writer.write_all(&close_frame),
+                            ).await;
+                            break;
+                        }
+                        Ok(n) => {
+                            let frame = encode_client_ws_frame(0x02, &out_buf[..n]);
+                            let res = tokio::time::timeout(
+                                Duration::from_secs(BRIDGE_WRITE_TIMEOUT_SECS),
+                                ws_writer.write_all(&frame),
+                            ).await;
+                            if !matches!(res, Ok(Ok(()))) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        reader_task.abort();
+        let _ = ws_writer.shutdown().await;
+    });
+
+    Ok(mqtt_side)
 }
 
 fn encode_bridge_connect(
@@ -311,6 +856,51 @@ fn build_tls_connector() -> Result<TlsConnector, String> {
 enum BridgeStream {
     Plain(TcpStream),
     Tls(Box<tokio_rustls::client::TlsStream<TcpStream>>),
+    WebSocket(DuplexStream),
+}
+
+impl AsyncRead for BridgeStream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(s) => Pin::new(s).poll_read(cx, buf),
+            Self::Tls(s) => Pin::new(s.as_mut()).poll_read(cx, buf),
+            Self::WebSocket(s) => Pin::new(s).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for BridgeStream {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        match self.get_mut() {
+            Self::Plain(s) => Pin::new(s).poll_write(cx, buf),
+            Self::Tls(s) => Pin::new(s.as_mut()).poll_write(cx, buf),
+            Self::WebSocket(s) => Pin::new(s).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(s) => Pin::new(s).poll_flush(cx),
+            Self::Tls(s) => Pin::new(s.as_mut()).poll_flush(cx),
+            Self::WebSocket(s) => Pin::new(s).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(s) => Pin::new(s).poll_shutdown(cx),
+            Self::Tls(s) => Pin::new(s.as_mut()).poll_shutdown(cx),
+            Self::WebSocket(s) => Pin::new(s).poll_shutdown(cx),
+        }
+    }
 }
 
 async fn connect_upstream(
@@ -326,12 +916,20 @@ async fn connect_upstream(
     .map_err(|e| format!("Could not connect to cloud broker: {e}"))?;
     let _ = tcp.set_nodelay(true);
 
+    let host_header = target.ws_host_header();
+
     if !target.tls {
-        return Ok(BridgeStream::Plain(tcp));
+        return match target.transport {
+            BrokerTransport::Mqtt => Ok(BridgeStream::Plain(tcp)),
+            BrokerTransport::WebSocket => {
+                let ws = connect_ws_client(tcp, &host_header, &target.path).await?;
+                Ok(BridgeStream::WebSocket(ws))
+            }
+        };
     }
 
-    let connector =
-        tls_connector.ok_or_else(|| "TLS connector unavailable for mqtts:// bridge".to_string())?;
+    let connector = tls_connector
+        .ok_or_else(|| "TLS connector unavailable for secure cloud bridge".to_string())?;
     let server_name = ServerName::try_from(target.host.clone())
         .map_err(|_| format!("Invalid TLS server name: {}", target.host))?;
     let tls_stream =
@@ -339,7 +937,14 @@ async fn connect_upstream(
             .await
             .map_err(|_| "TLS handshake timed out".to_string())?
             .map_err(|e| format!("TLS handshake failed: {e}"))?;
-    Ok(BridgeStream::Tls(Box::new(tls_stream)))
+
+    match target.transport {
+        BrokerTransport::Mqtt => Ok(BridgeStream::Tls(Box::new(tls_stream))),
+        BrokerTransport::WebSocket => {
+            let ws = connect_ws_client(tls_stream, &host_header, &target.path).await?;
+            Ok(BridgeStream::WebSocket(ws))
+        }
+    }
 }
 
 struct BridgeInner {
@@ -483,13 +1088,17 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
     let (mut reader, mut writer) = tokio::io::split(stream);
     let mut next_pid: u16 = 1;
     let mut inflight: HashSet<u16> = HashSet::with_capacity(MAX_INFLIGHT_QOS1);
-    let mut pending_queue: VecDeque<(String, Vec<u8>, u8, bool)> = initial_retained
-        .into_iter()
-        .filter_map(|(local_topic, payload)| {
-            let cloud_topic = prefix.rewrite_topic(&local_topic)?;
-            Some((cloud_topic, payload, 1u8, true))
-        })
-        .collect();
+    let mut identity_synth = IdentitySynthesizer::new(prefix);
+    let mut pending_queue: VecDeque<(String, Vec<u8>, u8, bool)> = VecDeque::new();
+    for (local_topic, payload) in initial_retained {
+        identity_synth.observe(&local_topic, &payload);
+        if let Some(cloud_topic) = prefix.rewrite_topic(&local_topic) {
+            pending_queue.push_back((cloud_topic, payload, 1u8, true));
+        }
+    }
+    if let Some((identity_topic, identity_bytes)) = identity_synth.synthesize() {
+        pending_queue.push_back((identity_topic, identity_bytes, 1u8, true));
+    }
     let mut replay_remaining = pending_queue.len();
     let mut replay_done_notified = false;
     if replay_remaining == 0 {
@@ -571,8 +1180,13 @@ async fn run_bridge_session<S: AsyncRead + AsyncWrite + Unpin>(
             tap = tap_rx.recv(), if pending_queue.len() < 4_096 => {
                 match tap {
                     Ok(ev) => {
+                        let synthesized =
+                            identity_synth.observe_and_synthesize(&ev.topic, &ev.payload);
                         if let Some(cloud_topic) = prefix.rewrite_topic(&ev.topic) {
                             pending_queue.push_back((cloud_topic, ev.payload, ev.qos.min(1), ev.retain));
+                        }
+                        if let Some((identity_topic, identity_bytes)) = synthesized {
+                            pending_queue.push_back((identity_topic, identity_bytes, 1u8, true));
                         }
                     }
                     Err(broadcast::error::RecvError::Lagged(_)) => {
@@ -781,102 +1395,51 @@ pub fn opp2_bridge_start(
                 }
             };
 
-            let session_res = match stream {
-                BridgeStream::Plain(tcp) => {
-                    run_bridge_session(
-                        tcp,
-                        &client_id,
-                        username.as_deref(),
-                        password.as_deref(),
-                        &router,
-                        &prefix,
-                        &mut shutdown_rx,
-                        &mut router_shutdown,
-                        || {
-                            update_bridge_status(
-                                &app_clone,
-                                &inner,
-                                generation,
-                                "connected",
-                                0,
-                                None,
-                                true,
-                            );
-                        },
-                        || {
-                            backoff_secs = 1;
-                            update_bridge_status(
-                                &app_clone,
-                                &inner,
-                                generation,
-                                "connected",
-                                0,
-                                None,
-                                true,
-                            );
-                        },
-                        |delta| {
-                            update_bridge_status(
-                                &app_clone,
-                                &inner,
-                                generation,
-                                "connected",
-                                delta,
-                                None,
-                                false,
-                            );
-                        },
-                    )
-                    .await
-                }
-                BridgeStream::Tls(tls) => {
-                    run_bridge_session(
-                        *tls,
-                        &client_id,
-                        username.as_deref(),
-                        password.as_deref(),
-                        &router,
-                        &prefix,
-                        &mut shutdown_rx,
-                        &mut router_shutdown,
-                        || {
-                            update_bridge_status(
-                                &app_clone,
-                                &inner,
-                                generation,
-                                "connected",
-                                0,
-                                None,
-                                true,
-                            );
-                        },
-                        || {
-                            backoff_secs = 1;
-                            update_bridge_status(
-                                &app_clone,
-                                &inner,
-                                generation,
-                                "connected",
-                                0,
-                                None,
-                                true,
-                            );
-                        },
-                        |delta| {
-                            update_bridge_status(
-                                &app_clone,
-                                &inner,
-                                generation,
-                                "connected",
-                                delta,
-                                None,
-                                false,
-                            );
-                        },
-                    )
-                    .await
-                }
-            };
+            let session_res = run_bridge_session(
+                stream,
+                &client_id,
+                username.as_deref(),
+                password.as_deref(),
+                &router,
+                &prefix,
+                &mut shutdown_rx,
+                &mut router_shutdown,
+                || {
+                    update_bridge_status(
+                        &app_clone,
+                        &inner,
+                        generation,
+                        "connected",
+                        0,
+                        None,
+                        true,
+                    );
+                },
+                || {
+                    backoff_secs = 1;
+                    update_bridge_status(
+                        &app_clone,
+                        &inner,
+                        generation,
+                        "connected",
+                        0,
+                        None,
+                        true,
+                    );
+                },
+                |delta| {
+                    update_bridge_status(
+                        &app_clone,
+                        &inner,
+                        generation,
+                        "connected",
+                        delta,
+                        None,
+                        false,
+                    );
+                },
+            )
+            .await;
 
             if *shutdown_rx.borrow() || matches!(session_res, Ok(SessionExit::Shutdown)) {
                 break;
@@ -928,36 +1491,84 @@ mod tests {
     use super::*;
     use crate::opp2::{decode_publish, encode_connect, encode_subscribe};
     use crate::opp2_broker::start_embedded_broker;
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
 
     #[test]
-    fn parses_mqtt_and_mqtts_urls_and_validates_cloud_prefix() {
+    fn parses_mqtt_mqtts_ws_wss_urls_and_validates_cloud_prefix() {
         assert_eq!(
             parse_broker_url("mqtt://broker.fed.org").unwrap(),
             ParsedBrokerUrl {
+                transport: BrokerTransport::Mqtt,
                 tls: false,
                 host: "broker.fed.org".to_string(),
-                port: 1883
+                port: 1883,
+                path: "/".to_string(),
             }
         );
         assert_eq!(
             parse_broker_url("mqtts://cloud.openpiste.org:8883").unwrap(),
             ParsedBrokerUrl {
+                transport: BrokerTransport::Mqtt,
                 tls: true,
                 host: "cloud.openpiste.org".to_string(),
-                port: 8883
+                port: 8883,
+                path: "/".to_string(),
             }
         );
+        let ws_default = parse_broker_url("ws://127.0.0.1").unwrap();
+        assert_eq!(
+            ws_default,
+            ParsedBrokerUrl {
+                transport: BrokerTransport::WebSocket,
+                tls: false,
+                host: "127.0.0.1".to_string(),
+                port: 80,
+                path: "/".to_string(),
+            }
+        );
+        assert_eq!(ws_default.ws_host_header(), "127.0.0.1");
+
+        let wss_custom = parse_broker_url("wss://broker.fency.events/mqtt").unwrap();
+        assert_eq!(
+            wss_custom,
+            ParsedBrokerUrl {
+                transport: BrokerTransport::WebSocket,
+                tls: true,
+                host: "broker.fency.events".to_string(),
+                port: 443,
+                path: "/mqtt".to_string(),
+            }
+        );
+        assert_eq!(wss_custom.ws_host_header(), "broker.fency.events");
+
+        let ws_port_path = parse_broker_url("ws://[::1]:9001/ws/mqtt").unwrap();
+        assert_eq!(
+            ws_port_path,
+            ParsedBrokerUrl {
+                transport: BrokerTransport::WebSocket,
+                tls: false,
+                host: "::1".to_string(),
+                port: 9001,
+                path: "/ws/mqtt".to_string(),
+            }
+        );
+        assert_eq!(ws_port_path.ws_host_header(), "[::1]:9001");
+
         assert!(parse_broker_url("http://example.com").is_err());
         assert!(parse_broker_url("mqtt://").is_err());
+        assert!(parse_broker_url("wss://").is_err());
         assert!(parse_broker_url("mqtt://user:pass@broker.fed.org").is_err());
+        assert!(parse_broker_url("wss://user:pass@broker.fency.events/mqtt").is_err());
         assert!(parse_broker_url("mqtt://::1").is_err());
+        assert!(parse_broker_url("ws://broker.fency.events/mqtt\r\nX-Inject: 1").is_err());
         assert_eq!(
             parse_broker_url("mqtt://[::1]:1884").unwrap(),
             ParsedBrokerUrl {
+                transport: BrokerTransport::Mqtt,
                 tls: false,
                 host: "::1".to_string(),
-                port: 1884
+                port: 1884,
+                path: "/".to_string(),
             }
         );
 
@@ -983,13 +1594,197 @@ mod tests {
         assert!(CloudPrefix::build("FRA", "2026-02-31", "paris2026", true).is_err());
         assert!(CloudPrefix::build("FRA", "2026-+1-+5", "paris2026", true).is_err());
         assert!(CloudPrefix::build("FRA", "2026-01-16", "bad/id", true).is_err());
+    }
 
-        // When forward_level2 is false, Level 2 topics are skipped even if tournament_id matches a piste
+    #[test]
+    fn level2_piste_topic_matching_and_tid_collision_guard() {
+        // All standard publishers + vendor x_* extensions + multi-segment topics
+        assert!(is_level2_piste_topic("openpiste/4/apparatus/score"));
+        assert!(is_level2_piste_topic("openpiste/4/software/record"));
+        assert!(is_level2_piste_topic("openpiste/4/remote/cmd"));
+        assert!(is_level2_piste_topic("openpiste/4/var/review"));
+        assert!(is_level2_piste_topic("openpiste/4/var/review/clip/1"));
+        assert!(is_level2_piste_topic("openpiste/4/scoresheet/event"));
+        assert!(is_level2_piste_topic("openpiste/podium/x_vendor/telemetry"));
+        assert!(is_level2_piste_topic(
+            "openpiste/podium/x_vendor/diag/battery/v1"
+        ));
+
+        // Reject _provision, bare "x_", empty segments, short paths, and unknown publishers
+        assert!(!is_level2_piste_topic("openpiste/_provision/request"));
+        assert!(!is_level2_piste_topic(
+            "openpiste/_provision/apparatus/score"
+        ));
+        assert!(!is_level2_piste_topic("openpiste/_provision/response/dev1"));
+        assert!(!is_level2_piste_topic("openpiste/4/x_/foo"));
+        assert!(!is_level2_piste_topic("openpiste/4/apparatus/"));
+        assert!(!is_level2_piste_topic("openpiste//apparatus/score"));
+        assert!(!is_level2_piste_topic("openpiste/4/apparatus//score"));
+        assert!(!is_level2_piste_topic("openpiste/4/apparatus"));
+        assert!(!is_level2_piste_topic("openpiste/4/match/m1"));
+        assert!(!is_level2_piste_topic("openpiste/4/competition/smf/meta"));
+
+        // When tournament_id == piste ("1") and forward_level2 == false, Level 2 publishers
+        // MUST be dropped and NEVER misrouted through the Level 3 branch.
         let l3_only = CloudPrefix::build("GBR", "2026-06-01", "1", false).unwrap();
         assert_eq!(l3_only.rewrite_topic("openpiste/1/apparatus/score"), None);
+        assert_eq!(l3_only.rewrite_topic("openpiste/1/remote/cmd"), None);
+        assert_eq!(l3_only.rewrite_topic("openpiste/1/var/review"), None);
+        assert_eq!(l3_only.rewrite_topic("openpiste/1/var/review/clip1"), None);
+        assert_eq!(l3_only.rewrite_topic("openpiste/1/x_custom/state"), None);
+        assert_eq!(l3_only.rewrite_topic("openpiste/1/unknown/foo"), None);
+        assert_eq!(
+            l3_only.rewrite_topic("openpiste/_provision/response/dev1"),
+            None
+        );
+
+        // Valid Level 3 paths under tournament_id "1" ARE still forwarded.
+        assert_eq!(
+            l3_only.rewrite_topic("openpiste/1/meta").as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/meta")
+        );
         assert_eq!(
             l3_only.rewrite_topic("openpiste/1/pistes").as_deref(),
             Some("openpiste/GBR/2026/06/01/1/pistes")
+        );
+        assert_eq!(
+            l3_only.rewrite_topic("openpiste/1/officials").as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/officials")
+        );
+        assert_eq!(
+            l3_only.rewrite_topic("openpiste/1/identity").as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/identity")
+        );
+        assert_eq!(
+            l3_only
+                .rewrite_topic("openpiste/1/competition/smf/meta")
+                .as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/competition/smf/meta")
+        );
+        assert_eq!(
+            l3_only.rewrite_topic("openpiste/1/match/m1").as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/match/m1")
+        );
+
+        // With forward_level2 == true, Level 2 topics under piste "1" get double-prefixed as piste 1
+        let with_l2 = CloudPrefix::build("GBR", "2026-06-01", "1", true).unwrap();
+        assert_eq!(
+            with_l2.rewrite_topic("openpiste/1/remote/cmd").as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/1/remote/cmd")
+        );
+        assert_eq!(
+            with_l2
+                .rewrite_topic("openpiste/1/var/review/clip1")
+                .as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/1/var/review/clip1")
+        );
+        assert_eq!(
+            with_l2
+                .rewrite_topic("openpiste/1/x_custom/diag/temp")
+                .as_deref(),
+            Some("openpiste/GBR/2026/06/01/1/1/x_custom/diag/temp")
+        );
+        assert_eq!(
+            with_l2.rewrite_topic("openpiste/_provision/apparatus/score"),
+            None
+        );
+    }
+
+    #[test]
+    fn synthesizes_level2_identity_from_meta_and_competition_updates() {
+        let prefix = CloudPrefix::build("ita", "2026-06-15", "eur-champ-2026", true).unwrap();
+        let mut synth = IdentitySynthesizer::new(&prefix);
+
+        // Competition meta before tournament meta does not emit until tournament meta exists
+        assert!(
+            synth
+                .observe_and_synthesize(
+                    "openpiste/eur-champ-2026/competition/esf-foil/meta",
+                    br#"{"title":"Senior Women's Foil Individual","weapon":"F","type":"I","category":"Senior","sex":"F"}"#,
+                )
+                .is_none()
+        );
+
+        let (topic, bytes) = synth
+            .observe_and_synthesize(
+                "openpiste/eur-champ-2026/meta",
+                br#"{"protocol":"OPP2","version":"1.0","seq":1,"tournament_id":"eur-champ-2026","name":"European Championships","city":"Genova","start_date":"2026-06-15","end_date":"2026-06-22","organiser":"EFC","ext_id":"EFC-2026-007"}"#,
+            )
+            .expect("synthesizes initial identity");
+        assert_eq!(topic, "openpiste/ITA/2026/06/15/eur-champ-2026/identity");
+        let parsed: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(parsed["protocol"], "OPP2");
+        assert_eq!(parsed["version"], "1.0");
+        assert_eq!(parsed["tournament"]["id"], "eur-champ-2026");
+        assert_eq!(parsed["tournament"]["name"], "European Championships");
+        assert_eq!(parsed["tournament"]["city"], "Genova");
+        assert_eq!(parsed["tournament"]["country"], "ITA");
+        assert_eq!(parsed["tournament"]["start_date"], "2026-06-15");
+        assert_eq!(parsed["tournament"]["end_date"], "2026-06-22");
+        assert_eq!(parsed["tournament"]["organiser"], "EFC");
+        assert_eq!(parsed["tournament"]["ext_id"], "EFC-2026-007");
+        assert_eq!(parsed["competitions"].as_array().unwrap().len(), 1);
+        assert_eq!(parsed["competitions"][0]["id"], "esf-foil");
+        assert_eq!(
+            parsed["competitions"][0]["name"],
+            "Senior Women's Foil Individual"
+        );
+        assert_eq!(parsed["competitions"][0]["weapon"], "F");
+        assert_eq!(parsed["competitions"][0]["type"], "I");
+        assert_eq!(parsed["competitions"][0]["category"], "Senior");
+        assert_eq!(parsed["competitions"][0]["gender"], "F");
+
+        // Identical metadata (only seq changed) is deduplicated
+        assert!(
+            synth
+                .observe_and_synthesize(
+                    "openpiste/eur-champ-2026/meta",
+                    br#"{"protocol":"OPP2","version":"1.0","seq":2,"tournament_id":"eur-champ-2026","name":"European Championships","city":"Genova","start_date":"2026-06-15","end_date":"2026-06-22","organiser":"EFC","ext_id":"EFC-2026-007"}"#,
+                )
+                .is_none()
+        );
+
+        // Adding a second competition sorts deterministically by id and omits empty optional fields
+        let (_, bytes2) = synth
+            .observe_and_synthesize(
+                "openpiste/eur-champ-2026/competition/efj-eq/meta",
+                br#"{"name":"Junior Men's Epee","weapon":"E","type":"I","category":"","sex":""}"#,
+            )
+            .expect("re-synthesizes with second competition");
+        let parsed2: serde_json::Value = serde_json::from_slice(&bytes2).unwrap();
+        let comps2 = parsed2["competitions"].as_array().unwrap();
+        assert_eq!(comps2.len(), 2);
+        assert_eq!(comps2[0]["id"], "efj-eq");
+        assert_eq!(comps2[0]["name"], "Junior Men's Epee");
+        assert!(comps2[0].get("category").is_none());
+        assert!(comps2[0].get("gender").is_none());
+        assert_eq!(comps2[1]["id"], "esf-foil");
+
+        // Clearing a competition with empty payload removes it and republishes
+        let (_, bytes3) = synth
+            .observe_and_synthesize("openpiste/eur-champ-2026/competition/esf-foil/meta", b"")
+            .expect("re-synthesizes after competition removal");
+        let parsed3: serde_json::Value = serde_json::from_slice(&bytes3).unwrap();
+        let comps3 = parsed3["competitions"].as_array().unwrap();
+        assert_eq!(comps3.len(), 1);
+        assert_eq!(comps3[0]["id"], "efj-eq");
+
+        // If CMS publishes openpiste/{tid}/identity directly, synthesis yields precedence
+        assert!(
+            synth
+                .observe_and_synthesize(
+                    "openpiste/eur-champ-2026/identity",
+                    br#"{"protocol":"OPP2","version":"1.0","tournament":{"id":"eur-champ-2026"},"competitions":[]}"#,
+                )
+                .is_none()
+        );
+        assert!(
+            synth
+                .observe_and_synthesize(
+                    "openpiste/eur-champ-2026/competition/ms-sabre/meta",
+                    br#"{"title":"Men's Sabre","weapon":"S","type":"I"}"#,
+                )
+                .is_none()
         );
     }
 
@@ -1087,7 +1882,8 @@ mod tests {
         );
 
         let mut received = HashSet::new();
-        for _ in 0..46 {
+        // 1 meta + 44 matches + 1 synthesized identity + 1 live apparatus/score = 47
+        for _ in 0..47 {
             let (hdr, body) =
                 tokio::time::timeout(Duration::from_secs(5), read_packet(&mut cloud_sub))
                     .await
@@ -1097,6 +1893,7 @@ mod tests {
             received.insert(msg.topic);
         }
         assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/meta"));
+        assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/identity"));
         assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/match/m44"));
         assert!(received.contains("openpiste/FRA/2026/01/16/paris2026/4/apparatus/score"));
 
@@ -1107,6 +1904,132 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(exit, SessionExit::BrokerStopped);
+        cloud.shutdown_async().await;
+    }
+
+    #[tokio::test]
+    async fn bridge_relays_retained_identity_and_live_messages_over_ws_transport() {
+        let local = start_embedded_broker(0, None, None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+        // Start cloud broker with WebSocket listener enabled on an ephemeral port
+        let cloud = start_embedded_broker(0, Some(0), None, Arc::new(|_| {}), Arc::new(|| {}))
+            .await
+            .unwrap();
+        let cloud_ws_port = cloud.ws_port.expect("cloud ws port");
+
+        local.router.publish_local(
+            "openpiste/london2026/meta",
+            br#"{"protocol":"OPP2","version":"1.0","seq":1,"tournament_id":"london2026","name":"London Cup","venue":"ExCeL","year":2026}"#,
+            1,
+            true,
+        );
+        local.router.publish_local(
+            "openpiste/london2026/competition/smf/meta",
+            br#"{"protocol":"OPP2","version":"1.0","seq":2,"competition_id":"smf","title":"Senior Men's Foil","weapon":"F","type":"I","sex":"M"}"#,
+            1,
+            true,
+        );
+
+        let target = parse_broker_url(&format!("ws://127.0.0.1:{cloud_ws_port}/mqtt")).unwrap();
+        let prefix = CloudPrefix::build("GBR", "2026-07-03", "london2026", true).unwrap();
+        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+        let local_router = local.router.clone();
+        let mut router_shutdown = local.router.shutdown_receiver();
+
+        let mut cloud_sub = TcpStream::connect(("127.0.0.1", cloud.port)).await.unwrap();
+        cloud_sub
+            .write_all(&encode_connect("cloud-ws-viewer", None, None))
+            .await
+            .unwrap();
+        let _ = read_packet(&mut cloud_sub).await.unwrap();
+        cloud_sub
+            .write_all(&encode_subscribe(
+                1,
+                &[("openpiste/GBR/2026/07/03/london2026/#", 1)],
+            ))
+            .await
+            .unwrap();
+        let _ = read_packet(&mut cloud_sub).await.unwrap();
+
+        let (replay_tx, replay_rx) = tokio::sync::oneshot::channel();
+        let mut replay_tx = Some(replay_tx);
+        let bridge_task = tokio::spawn(async move {
+            let stream = connect_upstream(&target, None).await.unwrap();
+            run_bridge_session(
+                stream,
+                "ws-bridge-test",
+                None,
+                None,
+                &local_router,
+                &prefix,
+                &mut shutdown_rx,
+                &mut router_shutdown,
+                || {},
+                || {
+                    if let Some(tx) = replay_tx.take() {
+                        let _ = tx.send(());
+                    }
+                },
+                |_| {},
+            )
+            .await
+            .unwrap()
+        });
+
+        tokio::time::timeout(Duration::from_secs(5), replay_rx)
+            .await
+            .unwrap()
+            .unwrap();
+
+        // Publish a live Level 2 message + a new competition meta over the live WebSocket bridge
+        local.router.publish_local(
+            "openpiste/2/var/review",
+            br#"{"protocol":"OPP2","version":"1.0","seq":1,"status":"requested"}"#,
+            1,
+            false,
+        );
+        local.router.publish_local(
+            "openpiste/london2026/competition/swf/meta",
+            br#"{"protocol":"OPP2","version":"1.0","seq":3,"competition_id":"swf","title":"Senior Women's Foil","weapon":"F","type":"I","sex":"F"}"#,
+            1,
+            true,
+        );
+
+        let mut messages: HashMap<String, Vec<String>> = HashMap::new();
+        // 3 retained (meta, smf/meta, synthesized identity) + 3 live (var/review, swf/meta, updated identity) = 6
+        for _ in 0..6 {
+            let (hdr, body) =
+                tokio::time::timeout(Duration::from_secs(5), read_packet(&mut cloud_sub))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            let (msg, _) = decode_publish(hdr, &body).unwrap();
+            messages.entry(msg.topic).or_default().push(msg.payload);
+        }
+
+        assert!(messages.contains_key("openpiste/GBR/2026/07/03/london2026/meta"));
+        assert!(messages.contains_key("openpiste/GBR/2026/07/03/london2026/2/var/review"));
+        let id_updates = messages
+            .get("openpiste/GBR/2026/07/03/london2026/identity")
+            .expect("synthesized identity updates over ws");
+        assert_eq!(id_updates.len(), 2);
+        let latest_id: serde_json::Value =
+            serde_json::from_str(id_updates.last().unwrap()).unwrap();
+        assert_eq!(latest_id["tournament"]["city"], "ExCeL");
+        assert_eq!(latest_id["tournament"]["country"], "GBR");
+        let comps = latest_id["competitions"].as_array().unwrap();
+        assert_eq!(comps.len(), 2);
+        assert_eq!(comps[0]["id"], "smf");
+        assert_eq!(comps[1]["id"], "swf");
+
+        let _ = shutdown_tx.send(true);
+        let exit = tokio::time::timeout(Duration::from_secs(3), bridge_task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(exit, SessionExit::Shutdown);
+        local.shutdown_async().await;
         cloud.shutdown_async().await;
     }
 }

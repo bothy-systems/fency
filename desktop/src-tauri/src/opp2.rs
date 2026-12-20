@@ -419,7 +419,13 @@ pub async fn opp2_host(
     };
     let _access = manager.access.lock().await;
     let credentials = match Access::load(vault.app_data_dir())? {
-        Access::Restricted(accounts) => Some(Credentials::Accounts(accounts)),
+        Access::Restricted {
+            accounts,
+            anonymous_read,
+        } => Some(Credentials::Accounts {
+            accounts,
+            anonymous_read,
+        }),
         Access::Anonymous => username
             .map(|u| u.trim().to_string())
             .filter(|u| !u.is_empty())
