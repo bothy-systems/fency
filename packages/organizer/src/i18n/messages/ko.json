@@ -2084,5 +2084,20 @@
 	"ref_install_ios_hint": "팁: 공유 → 홈 화면에 추가를 누르면 앱처럼 전체 화면으로 사용할 수 있습니다.",
 	"ref_copy_link": "심판 링크 복사",
 	"ref_link_copied": "복사됨",
-	"ref_clock_delta_sec": "{value1}초"
+	"ref_clock_delta_sec": "{value1}초",
+	"results_action_certificates": "상장",
+	"certificates_heading": "상장 인쇄",
+	"certificates_count": "상장 {value1}장",
+	"certificates_print_action": "상장 인쇄",
+	"certificates_places_label": "순위 범위",
+	"certificates_top_n": "1–{value1}위",
+	"certificates_all_placed": "전체 순위",
+	"certificates_federation_label": "연맹 / 주최 (선택)",
+	"certificates_federation_placeholder": "예: 펜싱협회",
+	"certificates_signatory_left_label": "왼쪽 서명",
+	"certificates_signatory_right_label": "오른쪽 서명",
+	"certificates_signatory_left_default": "대회 운영위원장",
+	"certificates_signatory_right_default": "주최 / 연맹",
+	"certificates_document_title": "상장",
+	"certificates_place_line": "{value1}위"
 }

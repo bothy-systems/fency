@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Tips: trykk Del → Legg til på Hjem-skjermen for fullskjerm.",
 	"ref_copy_link": "Kopier dommerlenke",
 	"ref_link_copied": "Kopiert",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Diplomer",
+	"certificates_heading": "Skriv ut diplomer",
+	"certificates_count": "{value1} diplomer",
+	"certificates_print_action": "Skriv ut diplomer",
+	"certificates_places_label": "Plasseringer",
+	"certificates_top_n": "Plass 1–{value1}",
+	"certificates_all_placed": "Alle plasserte",
+	"certificates_federation_label": "Forbund / Arrangør (valgfritt)",
+	"certificates_federation_placeholder": "f.eks. Fekteforbund",
+	"certificates_signatory_left_label": "Signatur venstre",
+	"certificates_signatory_right_label": "Signatur høyre",
+	"certificates_signatory_left_default": "Stevneleder",
+	"certificates_signatory_right_default": "Arrangør / Forbund",
+	"certificates_document_title": "Diplom",
+	"certificates_place_line": "{value1}. plass"
 }

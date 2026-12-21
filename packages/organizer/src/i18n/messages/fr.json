@@ -2116,5 +2116,20 @@
 	"ref_install_ios_hint": "Astuce : appuyez sur Partager → Sur l’écran d’accueil pour l’utiliser en plein écran.",
 	"ref_copy_link": "Copier le lien arbitre",
 	"ref_link_copied": "Copié",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Diplômes",
+	"certificates_heading": "Imprimer les diplômes",
+	"certificates_count": "{value1} diplômes",
+	"certificates_print_action": "Imprimer les diplômes",
+	"certificates_places_label": "Classements",
+	"certificates_top_n": "Places 1–{value1}",
+	"certificates_all_placed": "Tous classés",
+	"certificates_federation_label": "Fédération / Organisateur (facultatif)",
+	"certificates_federation_placeholder": "ex. Fédération d’Escrime",
+	"certificates_signatory_left_label": "Signature gauche",
+	"certificates_signatory_right_label": "Signature droite",
+	"certificates_signatory_left_default": "Directoire Technique",
+	"certificates_signatory_right_default": "Organisateur / Fédération",
+	"certificates_document_title": "Diplôme",
+	"certificates_place_line": "{value1}e place"
 }

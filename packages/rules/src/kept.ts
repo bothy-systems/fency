@@ -365,6 +365,7 @@ export type TeamDetails = {
 	name: string;
 	club: string;
 	nation: string;
+	division?: string;
 	rank: number | null;
 	second?: number;
 	third?: number;
@@ -381,6 +382,7 @@ const teamDetails: Reader<TeamDetails> = (value) => {
 	if (!given) return undefined;
 	const name = text(given.name);
 	if (name === undefined) return undefined;
+	const parsedDivision = text(given.division)?.trim();
 	const captainCode = text(given.captainCode)?.trim().toUpperCase();
 	const captainMemberId = text(given.captainMemberId);
 	const captainAccountId = text(given.captainAccountId);
@@ -388,6 +390,7 @@ const teamDetails: Reader<TeamDetails> = (value) => {
 		name,
 		club: text(given.club) ?? '',
 		nation: text(given.nation) ?? '',
+		...(parsedDivision && { division: parsedDivision }),
 		rank: number(given.rank) ?? null,
 		...Object.fromEntries(
 			LATER.flatMap((place) => (number(given[place]) ? [[place, number(given[place])]] : []))

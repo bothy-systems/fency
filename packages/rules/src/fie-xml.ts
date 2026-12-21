@@ -13,6 +13,7 @@ export type FieTireur = {
 	given: string;
 	club: string;
 	nation: string;
+	ligue?: string;
 	licence: string;
 	dob: string;
 	initialRank: number | null;
@@ -382,12 +383,14 @@ export function parseFieXml(text: string): FieCompetition {
 						: place
 							? 'placed'
 							: 'dns';
+		const ligue = t.Ligue?.trim() || t.Division?.trim();
 		return {
 			id: t.ID ?? String(index + 1),
 			family: t.Nom ?? '',
 			given: t.Prenom ?? '',
 			club: t.Club ?? '',
 			nation: (t.Nation ?? '').toUpperCase(),
+			...(ligue && { ligue }),
 			licence: (t.Licence || t.License || t.LicenceNat || '').replace(/\s+/g, ''),
 			dob: t.DateNaissance ?? '',
 			initialRank,
@@ -448,6 +451,7 @@ export type FieEquipe = {
 	name: string;
 	club: string;
 	nation: string;
+	ligue?: string;
 	initialRank: number | null;
 	finalPlace: number | null;
 	status: FieStatus;
@@ -721,15 +725,18 @@ export function parseFieTeamEntries(text: string): {
 						: place
 							? 'placed'
 							: 'dns';
+		const teamLigue = attrs.Ligue?.trim() || attrs.Division?.trim();
 		const members: FieTireur[] = [...body.matchAll(/<Tireur\s([^>]*?)\/?>/g)].map(
 			([, tRaw = ''], mIdx) => {
 				const t = parseAttributes(tRaw);
+				const memberLigue = t.Ligue?.trim() || t.Division?.trim() || teamLigue;
 				return {
 					id: t.ID ?? `${attrs.ID ?? index + 1}-${mIdx + 1}`,
 					family: t.Nom ?? '',
 					given: t.Prenom ?? '',
 					club: t.Club ?? attrs.Club ?? '',
 					nation: (t.Nation ?? attrs.Nation ?? '').toUpperCase(),
+					...(memberLigue && { ligue: memberLigue }),
 					licence: (t.Licence || t.License || t.LicenceNat || '').replace(/\s+/g, ''),
 					dob: t.DateNaissance ?? '',
 					initialRank: intOrNull(t.RangInitial) ?? intOrNull(t.Classement),
@@ -743,6 +750,7 @@ export function parseFieTeamEntries(text: string): {
 			name: attrs.Nom ?? '',
 			club: attrs.Club ?? '',
 			nation: (attrs.Nation ?? '').toUpperCase(),
+			...(teamLigue && { ligue: teamLigue }),
 			initialRank,
 			finalPlace: status === 'excluded' ? null : place,
 			status,

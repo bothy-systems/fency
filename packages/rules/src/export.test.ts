@@ -108,7 +108,7 @@ test('an event’s results leave as a CSV, Sport:80 CSV, and as the FIE’s XML'
 	);
 	const has = (line: string) => assert.ok(xml.includes(line), `${line}\n\nnot in\n\n${xml}`);
 	has(
-		'<CompetitionIndividuelle ID="e1" Annee="2026/2027" Arme="E" Sexe="F" Categorie="S" Date="16.01.2027" TitreLong="Winter Open" Lieu="Kelsey Kerridge">'
+		'<CompetitionIndividuelle ID="e1" Version="3.3" Annee="2026/2027" Arme="E" Sexe="F" Categorie="S" Date="16.01.2027" TitreLong="Winter Open" Lieu="Kelsey Kerridge">'
 	);
 	has(
 		'<Tireur ID="1" Nom="OKAFOR" Prenom="Ada" DateNaissance="14.05.2001" Sexe="F" Nation="GBR" Club="Salle Paul, Cambridge" Licence="12345" Classement="7" RangInitial="1" RangFinal="2"/>'

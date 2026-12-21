@@ -398,7 +398,7 @@
 	}
 	.entries th:first-child {
 		text-align: center;
-		width: 3rem;
+		width: 5.5rem;
 	}
 	.rank {
 		text-align: end;
@@ -406,7 +406,7 @@
 		white-space: nowrap;
 	}
 	.entries th.rank {
-		width: 4.5rem;
+		width: 5.75rem;
 	}
 	.who {
 		overflow-wrap: anywhere;

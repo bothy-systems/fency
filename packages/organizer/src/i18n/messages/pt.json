@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Dica: toque em Partilhar → Adicionar ao ecrã principal para usar em ecrã inteiro.",
 	"ref_copy_link": "Copiar link de árbitro",
 	"ref_link_copied": "Copiado",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Certificados",
+	"certificates_heading": "Imprimir certificados",
+	"certificates_count": "{value1} certificados",
+	"certificates_print_action": "Imprimir certificados",
+	"certificates_places_label": "Classificações",
+	"certificates_top_n": "Lugares 1–{value1}",
+	"certificates_all_placed": "Todos classificados",
+	"certificates_federation_label": "Federação / Organização (opcional)",
+	"certificates_federation_placeholder": "ex. Federação de Esgrima",
+	"certificates_signatory_left_label": "Assinatura esquerda",
+	"certificates_signatory_right_label": "Assinatura direita",
+	"certificates_signatory_left_default": "Direção de Prova",
+	"certificates_signatory_right_default": "Organização / Federação",
+	"certificates_document_title": "Certificado",
+	"certificates_place_line": "{value1}.º lugar"
 }

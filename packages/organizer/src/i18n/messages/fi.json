@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Vinkki: napauta Jaa → Lisää Koti-valikkoon koko näytön tilaa varten.",
 	"ref_copy_link": "Kopioi tuomarilinkki",
 	"ref_link_copied": "Kopioitu",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Kunniakirjat",
+	"certificates_heading": "Tulosta kunniakirjat",
+	"certificates_count": "{value1} kunniakirjaa",
+	"certificates_print_action": "Tulosta kunniakirjat",
+	"certificates_places_label": "Sijoitukset",
+	"certificates_top_n": "Sijat 1–{value1}",
+	"certificates_all_placed": "Kaikki sijoittuneet",
+	"certificates_federation_label": "Liitto / Järjestäjä (valinnainen)",
+	"certificates_federation_placeholder": "esim. Miekkailuliitto",
+	"certificates_signatory_left_label": "Vasen allekirjoitus",
+	"certificates_signatory_right_label": "Oikea allekirjoitus",
+	"certificates_signatory_left_default": "Kilpailunjohtaja",
+	"certificates_signatory_right_default": "Järjestäjä / Liitto",
+	"certificates_document_title": "Kunniakirja",
+	"certificates_place_line": "{value1}. sija"
 }

@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Съвет: Споделяне → Добави на началния екран за цял екран.",
 	"ref_copy_link": "Копирай линк за съдия",
 	"ref_link_copied": "Копирано",
-	"ref_clock_delta_sec": "{value1}с"
+	"ref_clock_delta_sec": "{value1}с",
+	"results_action_certificates": "Грамоти",
+	"certificates_heading": "Печат на грамоти",
+	"certificates_count": "{value1} грамоти",
+	"certificates_print_action": "Печат на грамоти",
+	"certificates_places_label": "Класиране",
+	"certificates_top_n": "Места 1–{value1}",
+	"certificates_all_placed": "Всички класирани",
+	"certificates_federation_label": "Федерация / Организатор (по избор)",
+	"certificates_federation_placeholder": "напр. Федерация по фехтовка",
+	"certificates_signatory_left_label": "Подпис вляво",
+	"certificates_signatory_right_label": "Подпис вдясно",
+	"certificates_signatory_left_default": "Ръководител на турнира",
+	"certificates_signatory_right_default": "Организатор / Федерация",
+	"certificates_document_title": "Грамота",
+	"certificates_place_line": "{value1} място"
 }

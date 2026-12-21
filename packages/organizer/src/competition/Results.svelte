@@ -21,6 +21,7 @@
 		starts = '',
 		category = '',
 		print,
+		certificates,
 		csv,
 		sport80,
 		usfa,
@@ -39,6 +40,8 @@
 		starts?: string;
 		category?: string;
 		print: () => unknown;
+		/** Open printable award certificates (e.g. places 1-8, individual and team members). */
+		certificates?: () => unknown;
 		/** Given the spreadsheet's text, to hand to the browser as a file. */
 		csv: (text: string) => unknown;
 		/** Given the British Fencing Sport:80 CSV text, to hand to the browser as a file. */
@@ -132,6 +135,11 @@
 							>
 								{t('results_action_print')}
 							</button>
+							{#if certificates && results.places.length}
+								<button type="button" class="button quiet" onclick={certificates}>
+									{t('results_action_certificates')}
+								</button>
+							{/if}
 							<ActionMenu label={t('results_export')}
 								><button
 									type="button"

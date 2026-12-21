@@ -2091,5 +2091,20 @@
 	"ref_install_ios_hint": "ヒント: 共有 → ホーム画面に追加 で全画面アプリとして使えます。",
 	"ref_copy_link": "審判用リンクをコピー",
 	"ref_link_copied": "コピー済み",
-	"ref_clock_delta_sec": "{value1}秒"
+	"ref_clock_delta_sec": "{value1}秒",
+	"results_action_certificates": "賞状",
+	"certificates_heading": "賞状を印刷",
+	"certificates_count": "{value1}枚",
+	"certificates_print_action": "賞状を印刷",
+	"certificates_places_label": "対象順位",
+	"certificates_top_n": "1〜{value1}位",
+	"certificates_all_placed": "全順位",
+	"certificates_federation_label": "連盟・主催（任意）",
+	"certificates_federation_placeholder": "例：フェンシング協会",
+	"certificates_signatory_left_label": "左署名欄",
+	"certificates_signatory_right_label": "右署名欄",
+	"certificates_signatory_left_default": "大会ディレクター",
+	"certificates_signatory_right_default": "主催・連盟",
+	"certificates_document_title": "賞状",
+	"certificates_place_line": "第{value1}位"
 }

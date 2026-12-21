@@ -2178,5 +2178,20 @@
 	"ref_install_ios_hint": "Порада: Поділитися → На початковий екран для повноекранного режиму.",
 	"ref_copy_link": "Копіювати посилання судді",
 	"ref_link_copied": "Скопійовано",
-	"ref_clock_delta_sec": "{value1}с"
+	"ref_clock_delta_sec": "{value1}с",
+	"results_action_certificates": "Дипломи",
+	"certificates_heading": "Друк дипломів",
+	"certificates_count": "{value1} дипломів",
+	"certificates_print_action": "Друкувати дипломи",
+	"certificates_places_label": "Місця",
+	"certificates_top_n": "Місця 1–{value1}",
+	"certificates_all_placed": "Усі класифіковані",
+	"certificates_federation_label": "Федерація / Організатор (необов’язково)",
+	"certificates_federation_placeholder": "напр. Федерація фехтування",
+	"certificates_signatory_left_label": "Підпис ліворуч",
+	"certificates_signatory_right_label": "Підпис праворуч",
+	"certificates_signatory_left_default": "Директорат змагань",
+	"certificates_signatory_right_default": "Організатор / Федерація",
+	"certificates_document_title": "Диплом",
+	"certificates_place_line": "{value1} місце"
 }

@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "İpucu: tam ekran uygulama gibi kullanmak için Paylaş → Ana Ekrana Ekle’ye dokunun.",
 	"ref_copy_link": "Hakem bağlantısını kopyala",
 	"ref_link_copied": "Kopyalandı",
-	"ref_clock_delta_sec": "{value1} sn"
+	"ref_clock_delta_sec": "{value1} sn",
+	"results_action_certificates": "Sertifikalar",
+	"certificates_heading": "Sertifikaları yazdır",
+	"certificates_count": "{value1} sertifika",
+	"certificates_print_action": "Sertifikaları yazdır",
+	"certificates_places_label": "Sıralamalar",
+	"certificates_top_n": "İlk {value1} derece",
+	"certificates_all_placed": "Tüm sıralananlar",
+	"certificates_federation_label": "Federasyon / Organizatör (isteğe bağlı)",
+	"certificates_federation_placeholder": "örn. Eskrim Federasyonu",
+	"certificates_signatory_left_label": "Sol imza",
+	"certificates_signatory_right_label": "Sağ imza",
+	"certificates_signatory_left_default": "Turnuva Direktörü",
+	"certificates_signatory_right_default": "Organizatör / Federasyon",
+	"certificates_document_title": "Başarı Belgesi",
+	"certificates_place_line": "{value1}. Sıra"
 }

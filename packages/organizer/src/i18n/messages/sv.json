@@ -2116,5 +2116,20 @@
 	"ref_install_ios_hint": "Tips: tryck Dela → Lägg till på hemskärmen för helskärmsläge.",
 	"ref_copy_link": "Kopiera domarlänk",
 	"ref_link_copied": "Kopierad",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Diplom",
+	"certificates_heading": "Skriv ut diplom",
+	"certificates_count": "{value1} diplom",
+	"certificates_print_action": "Skriv ut diplom",
+	"certificates_places_label": "Placeringar",
+	"certificates_top_n": "Plats 1–{value1}",
+	"certificates_all_placed": "Alla placerade",
+	"certificates_federation_label": "Förbund / Arrangör (valfritt)",
+	"certificates_federation_placeholder": "t.ex. Fäktförbundet",
+	"certificates_signatory_left_label": "Signatur vänster",
+	"certificates_signatory_right_label": "Signatur höger",
+	"certificates_signatory_left_default": "Tävlingsledare",
+	"certificates_signatory_right_default": "Arrangör / Förbund",
+	"certificates_document_title": "Diplom",
+	"certificates_place_line": "Plats {value1}"
 }

@@ -2103,5 +2103,20 @@
 	"ref_install_ios_hint": "Tipp: Megosztás → Főképernyőhöz adás a teljes képernyős használathoz.",
 	"ref_copy_link": "Bírói link másolása",
 	"ref_link_copied": "Másolva",
-	"ref_clock_delta_sec": "{value1} mp"
+	"ref_clock_delta_sec": "{value1} mp",
+	"results_action_certificates": "Oklevelek",
+	"certificates_heading": "Oklevelek nyomtatása",
+	"certificates_count": "{value1} oklevél",
+	"certificates_print_action": "Oklevelek nyomtatása",
+	"certificates_places_label": "Helyezések",
+	"certificates_top_n": "1–{value1}. hely",
+	"certificates_all_placed": "Minden helyezett",
+	"certificates_federation_label": "Szövetség / Rendező (opcionális)",
+	"certificates_federation_placeholder": "pl. Vívó Szövetség",
+	"certificates_signatory_left_label": "Bal aláírás",
+	"certificates_signatory_right_label": "Jobb aláírás",
+	"certificates_signatory_left_default": "Versenyigazgató",
+	"certificates_signatory_right_default": "Rendező / Szövetség",
+	"certificates_document_title": "Oklevél",
+	"certificates_place_line": "{value1}. hely"
 }

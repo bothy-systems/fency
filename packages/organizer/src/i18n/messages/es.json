@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Consejo: toca Compartir → Añadir a pantalla de inicio para usarla a pantalla completa.",
 	"ref_copy_link": "Copiar enlace de árbitro",
 	"ref_link_copied": "Copiado",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Diplomas",
+	"certificates_heading": "Imprimir diplomas",
+	"certificates_count": "{value1} diplomas",
+	"certificates_print_action": "Imprimir diplomas",
+	"certificates_places_label": "Puestos",
+	"certificates_top_n": "Puestos 1–{value1}",
+	"certificates_all_placed": "Todos clasificados",
+	"certificates_federation_label": "Federación / Organizador (opcional)",
+	"certificates_federation_placeholder": "p. ej. Federación de Esgrima",
+	"certificates_signatory_left_label": "Firma izquierda",
+	"certificates_signatory_right_label": "Firma derecha",
+	"certificates_signatory_left_default": "Directorio Técnico",
+	"certificates_signatory_right_default": "Organizador / Federación",
+	"certificates_document_title": "Diploma",
+	"certificates_place_line": "Puesto {value1}"
 }

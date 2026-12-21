@@ -230,7 +230,10 @@
 		)
 	);
 	async function paper(part: string) {
-		if (part === 'results' && (ctrl.progression.stale || ctrl.progression.unassigned.length))
+		if (
+			(part === 'results' || part === 'certificates') &&
+			(ctrl.progression.stale || ctrl.progression.unassigned.length)
+		)
 			return;
 		printing = part;
 		printedAt = printTimestamp();

@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Tipp: Teilen → Zum Home-Bildschirm für den Vollbildmodus wie eine App.",
 	"ref_copy_link": "Kampfrichter-Link kopieren",
 	"ref_link_copied": "Kopiert",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Urkunden",
+	"certificates_heading": "Urkunden drucken",
+	"certificates_count": "{value1} Urkunden",
+	"certificates_print_action": "Urkunden drucken",
+	"certificates_places_label": "Platzierungen",
+	"certificates_top_n": "Plätze 1–{value1}",
+	"certificates_all_placed": "Alle Platzierten",
+	"certificates_federation_label": "Verband / Ausrichter (optional)",
+	"certificates_federation_placeholder": "z. B. Deutscher Fechter-Bund e.V.",
+	"certificates_signatory_left_label": "Unterschrift links",
+	"certificates_signatory_right_label": "Unterschrift rechts",
+	"certificates_signatory_left_default": "Wettkampfleitung",
+	"certificates_signatory_right_default": "Ausrichter / Verband",
+	"certificates_document_title": "Urkunde",
+	"certificates_place_line": "{value1}. Platz"
 }

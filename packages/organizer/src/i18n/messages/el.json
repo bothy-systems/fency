@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Συμβουλή: Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας για πλήρη οθόνη.",
 	"ref_copy_link": "Αντιγραφή συνδέσμου διαιτητή",
 	"ref_link_copied": "Αντιγράφηκε",
-	"ref_clock_delta_sec": "{value1}δ"
+	"ref_clock_delta_sec": "{value1}δ",
+	"results_action_certificates": "Διπλώματα",
+	"certificates_heading": "Εκτύπωση διπλωμάτων",
+	"certificates_count": "{value1} διπλώματα",
+	"certificates_print_action": "Εκτύπωση διπλωμάτων",
+	"certificates_places_label": "Θέσεις",
+	"certificates_top_n": "Θέσεις 1–{value1}",
+	"certificates_all_placed": "Όλοι οι καταταχθέντες",
+	"certificates_federation_label": "Ομοσπονδία / Διοργανωτής (προαιρετικό)",
+	"certificates_federation_placeholder": "π.χ. Ομοσπονδία Ξιφασκίας",
+	"certificates_signatory_left_label": "Αριστερή υπογραφή",
+	"certificates_signatory_right_label": "Δεξιά υπογραφή",
+	"certificates_signatory_left_default": "Διευθυντής Αγώνων",
+	"certificates_signatory_right_default": "Διοργανωτής / Ομοσπονδία",
+	"certificates_document_title": "Δίπλωμα",
+	"certificates_place_line": "{value1}η θέση"
 }

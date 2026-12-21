@@ -2245,7 +2245,7 @@ const person = (set: Record<string, string>) => {
 		family: set.Nom ?? '',
 		club: set.Club ?? '',
 		nation: (set.Nation ?? '').toUpperCase(),
-		licence: set.Licence ?? '',
+		licence: set.Licence || set.License || set.LicenceNat || '',
 		...(division && { division }),
 		...(dob && { dob }),
 		...(gender && { gender })

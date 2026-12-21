@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	// Results section + file exports (CSV, British Fencing, AskFRED .frd, USA Fencing, FIE XML, DT audit) for EventPage.
 	import { useI18n } from '../i18n/index.ts';
-	const { title, t } = useI18n();
+	const { dates, title, t } = useI18n();
 	import type {
 		Card,
 		DeStage,
@@ -18,6 +18,7 @@
 	import { saveWithReceipt } from '../save.ts';
 	import type { EventData } from './Competition.svelte';
 
+	import Certificates from './Certificates.svelte';
 	import Results from './Results.svelte';
 	import {
 		buildEventAudit,
@@ -60,6 +61,8 @@
 		entered: Fencer[];
 		paper: (part: string) => unknown;
 	} = $props();
+
+	let showCertificates = $state(false);
 
 	const labels = $derived(
 		new Map([
@@ -143,6 +146,7 @@
 	starts={data.competition.starts}
 	category={data.event.category}
 	print={() => paper('results')}
+	certificates={isSparring ? undefined : () => (showCertificates = !showCertificates)}
 	csv={(text) => download('csv', 'text/csv', text)}
 	sport80={(text) => download('british-fencing.csv', 'text/csv', text, '-')}
 	usfa={(text) => download('usafencing.csv', 'text/csv', text, '-')}
@@ -191,3 +195,23 @@
 		{/if}
 	{/snippet}
 </Results>
+
+{#if showCertificates && results && results.places.length && !warning && !isSparring}
+	<Certificates
+		competitionName={data.competition.name}
+		eventTitle={title(data.event)}
+		venue={data.competition.venue}
+		dateLabel={data.competition.starts
+			? dates({
+					starts: data.competition.starts,
+					ends: data.competition.ends || data.competition.starts
+				})
+			: ''}
+		{results}
+		{isTeam}
+		{log}
+		eventId={data.event.id}
+		onPrint={() => paper('certificates')}
+		onClose={() => (showCertificates = false)}
+	/>
+{/if}

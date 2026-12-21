@@ -2115,5 +2115,20 @@
 	"ref_install_ios_hint": "Tip: tik op Delen → Zet op beginscherm voor volledig scherm.",
 	"ref_copy_link": "Kopieer scheidsrechterslink",
 	"ref_link_copied": "Gekopieerd",
-	"ref_clock_delta_sec": "{value1}s"
+	"ref_clock_delta_sec": "{value1}s",
+	"results_action_certificates": "Oorkondes",
+	"certificates_heading": "Oorkondes afdrukken",
+	"certificates_count": "{value1} oorkondes",
+	"certificates_print_action": "Oorkondes afdrukken",
+	"certificates_places_label": "Plaatsen",
+	"certificates_top_n": "Plaatsen 1–{value1}",
+	"certificates_all_placed": "Alle geplaatsten",
+	"certificates_federation_label": "Bond / Organisatie (optioneel)",
+	"certificates_federation_placeholder": "bijv. Schermbond",
+	"certificates_signatory_left_label": "Handtekening links",
+	"certificates_signatory_right_label": "Handtekening rechts",
+	"certificates_signatory_left_default": "Wedstrijdleiding",
+	"certificates_signatory_right_default": "Organisatie / Bond",
+	"certificates_document_title": "Oorkonde",
+	"certificates_place_line": "{value1}e plaats"
 }

@@ -481,3 +481,208 @@ test('FIE XML v20180201 Team cross-tool validation: well-formedness, escaping, E
 	assert.equal(at(parsedTeam.equipes, 1).name, 'Italia "Azzurra"');
 	assert.equal(at(parsedTeam.equipes, 0).members.length, 3);
 });
+
+test('German DFB U13/U17 FIE XML 3.3 round-trip: non-FIE Fechtpass IDs, LFV Ligue codes, 10-hit DE, and STG teams', () => {
+	const log = new Log('dfb-u13-validator');
+	const event = 'dm-u13-hf';
+	log.write(
+		...put('rounds', event, [
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'de', hits: 10, third: false }
+		])
+	);
+	const entrants = [
+		{
+			given: 'Lukas',
+			family: 'Schneider',
+			club: 'FC Tauberbischofsheim',
+			division: 'BN',
+			licence: 'DE-1048291',
+			dob: '2014-05-12'
+		},
+		{
+			given: 'Moritz',
+			family: 'Bauer',
+			club: 'Heidenheimer SB',
+			division: 'WÜ',
+			licence: 'DE-1048304',
+			dob: '2014-08-03'
+		},
+		{
+			given: 'Tim',
+			family: 'Hoffmann',
+			club: 'OFC Bonn',
+			division: 'NR',
+			licence: '908712',
+			dob: '2015-01-19'
+		},
+		{
+			given: 'Paul',
+			family: 'Krause',
+			club: 'TSV Bayer 04 Leverkusen',
+			division: 'NR',
+			licence: '908744',
+			dob: '2014-11-27'
+		}
+	];
+	entrants.forEach((p, idx) => {
+		const id = `de-${idx + 1}`;
+		log.write(
+			...put('fencer', event, id, {
+				given: p.given,
+				family: p.family,
+				club: p.club,
+				nation: 'GER',
+				division: p.division,
+				licence: p.licence,
+				dob: p.dob,
+				rank: idx + 1
+			})
+		);
+		log.write(...put('present', event, id, true));
+	});
+
+	const order = fencers(log.read(), event).map((f) => f.id);
+	log.write(...put('pools', event, 1, { id: 'p1', sizes: [4], order }));
+	const st1 = at(stages(log.read(), event), 0);
+	assert.equal(st1.kind, 'pools');
+	const pool = at(sure(st1.drawn).pools, 0);
+	for (const bout of pool.bouts) {
+		const rightWins = bout.right.id < bout.left.id;
+		log.write(
+			...score(
+				event,
+				'p1',
+				bout.right.id,
+				bout.left.id,
+				rightWins ? [5, 2] : [2, 5],
+				rightWins ? 'right' : 'left'
+			)
+		);
+	}
+	const st2 = at(stages(log.read(), event), 0);
+	assert.equal(st2.kind, 'pools');
+	const ranking = sure(st2.drawn).ranking;
+	log.write(
+		...put('tableau', event, 1, { id: 't1', pools: 'p1', seeds: ranking.map((r) => r.id) })
+	);
+	for (let pass = 0; pass < 4; pass++) {
+		const st = stages(log.read(), event);
+		const de = st.find((x) => x.kind === 'de');
+		if (!de || de.kind !== 'de' || !de.table) break;
+		for (const bout of de.table.ready) {
+			if (!bout.top || !bout.bottom) continue;
+			log.write(
+				...tableScore(
+					event,
+					't1',
+					bout.key,
+					[bout.top.fencer.id, bout.bottom.fencer.id],
+					[10, 6],
+					'top'
+				)
+			);
+		}
+	}
+
+	const finalStages = stages(log.read(), event);
+	const res = sure(standings(log.read(), event));
+	const deStage = finalStages.find((x) => x.kind === 'de');
+	const xml = fieXml(
+		{
+			competition: { name: 'Deutsche Meisterschaft U13', venue: 'Moers', starts: '2027-05-15' },
+			event: { id: 'DM-U13-HF', weapon: 'foil', gender: 'men', category: 'U13' }
+		},
+		finalStages.flatMap((s) => (s.kind === 'pools' && s.drawn ? [s.drawn] : [])),
+		deStage && deStage.kind === 'de' ? deStage.table : null,
+		res,
+		finalStages
+	);
+	assertWellFormedXml(xml);
+	assert.match(xml, /<CompetitionIndividuelle\b[^>]*Version="3\.3"/);
+	const parsed = parseFieXml(xml);
+	assert.equal(parsed.tireurs.length, 4);
+	assert.deepEqual(
+		parsed.tireurs
+			.map((t): [string, string | undefined] => [t.licence, t.ligue])
+			.toSorted((a, b) => a[0].localeCompare(b[0])),
+		[
+			['908712', 'NR'],
+			['908744', 'NR'],
+			['DE-1048291', 'BN'],
+			['DE-1048304', 'WÜ']
+		]
+	);
+
+	// STG (Startgemeinschaft) team round-trip with member clubs, LFV Ligue codes, and Fechtpass IDs
+	const teamXml = fieTeamXml(
+		{
+			competition: {
+				name: 'Deutsche Meisterschaft U17 Mannschaft',
+				venue: 'Heidenheim',
+				starts: '2027-05-16'
+			},
+			event: { id: 'DM-U17-HDM', weapon: 'epee', gender: 'men', category: 'U17' }
+		},
+		[
+			{
+				id: 'stg-1',
+				name: 'STG Heidenheim / Tauberbischofsheim',
+				club: 'Heidenheimer SB',
+				nation: 'GER',
+				division: 'WÜ',
+				rank: 1,
+				seed: 1,
+				finalPlace: 1,
+				members: [
+					{
+						id: 'tm1',
+						given: 'Moritz',
+						family: 'Bauer',
+						club: 'Heidenheimer SB',
+						nation: 'GER',
+						division: 'WÜ',
+						licence: 'DE-1048304',
+						dob: '2010-08-03',
+						rank: 1
+					},
+					{
+						id: 'tm2',
+						given: 'Lukas',
+						family: 'Schneider',
+						club: 'FC Tauberbischofsheim',
+						nation: 'GER',
+						division: 'BN',
+						licence: 'DE-1048291',
+						dob: '2010-05-12',
+						rank: 2
+					},
+					{
+						id: 'tm3',
+						given: 'Jonas',
+						family: 'Weber',
+						club: 'Heidenheimer SB',
+						nation: 'GER',
+						division: 'WÜ',
+						licence: 'DE-1048555',
+						dob: '2011-02-14',
+						rank: 5
+					}
+				]
+			}
+		],
+		[]
+	);
+	assertWellFormedXml(teamXml);
+	const parsedStg = parseFieTeamXml(teamXml);
+	assert.equal(at(parsedStg.equipes, 0).name, 'STG Heidenheim / Tauberbischofsheim');
+	assert.equal(at(parsedStg.equipes, 0).ligue, 'WÜ');
+	assert.deepEqual(
+		at(parsedStg.equipes, 0).members.map((m) => [m.licence, m.ligue, m.club]),
+		[
+			['DE-1048304', 'WÜ', 'Heidenheimer SB'],
+			['DE-1048291', 'BN', 'FC Tauberbischofsheim'],
+			['DE-1048555', 'WÜ', 'Heidenheimer SB']
+		]
+	);
+});

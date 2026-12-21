@@ -592,6 +592,7 @@ export function fieXml(
 			'CompetitionIndividuelle',
 			{
 				ID: event.id,
+				Version: '3.3',
 				// The season, as the FIE and the federations count it: from September to August.
 				Annee: Number(month) >= 9 ? `${year}/${Number(year) + 1}` : `${Number(year) - 1}/${year}`,
 				Arme: ARMS[event.weapon],
@@ -612,6 +613,7 @@ export function fieXml(
 							DateNaissance: fieDate(fencer.dob),
 							Sexe: event.gender === 'mixed' ? null : SEXES[event.gender],
 							Nation: fencer.nation,
+							Ligue: fencer.division,
 							Club: fencer.club,
 							Licence: fencer.licence,
 							// The ranking they came with, their seeding here, and where they finished (6.2.3).
@@ -655,6 +657,7 @@ export type TeamXmlMember = {
 	family: string;
 	club: string;
 	nation: string;
+	division?: string;
 	licence: string;
 	dob?: string;
 	rating?: string;
@@ -666,6 +669,7 @@ export type TeamXmlTeam = {
 	name: string;
 	club: string;
 	nation: string;
+	division?: string;
 	rank: number | null;
 	seed: number;
 	finalPlace: number | null;
@@ -838,6 +842,7 @@ export function fieTeamXml(
 								Nom: team.name,
 								Club: team.club,
 								Nation: team.nation,
+								Ligue: team.division,
 								Classement: team.rank,
 								RangInitial: team.seed,
 								RangFinal: team.finalPlace,
@@ -850,6 +855,7 @@ export function fieTeamXml(
 									DateNaissance: fieDate(member.dob),
 									Sexe: event.gender === 'mixed' ? null : SEXES[event.gender],
 									Nation: member.nation,
+									Ligue: member.division,
 									Club: member.club,
 									Licence: member.licence,
 									Classement: member.rank
