@@ -41,6 +41,8 @@ export type LanConnection = {
 export type Organizer = {
 	/** fency.events' address: '' on the site itself, https://fency.events in the app. */
 	base: string;
+	/** The website binds cookie-authenticated requests to the page's account. */
+	webRequest?: (url: string, init: RequestInit) => Promise<Response>;
 	/** The app's token, sent as a bearer token; null on the site, which has its cookie. */
 	token: () => string | null;
 	account: () => Account | null;
@@ -260,7 +262,7 @@ function routeRequest(organizer: OrganizerClient, path: string, init: RequestIni
 	)
 		return local(path, init, organizer.i18n);
 	const token = organizer.token();
-	const request = fetch(`${organizer.base}/api${path}`, {
+	const request = (organizer.webRequest ?? fetch)(`${organizer.base}/api${path}`, {
 		...init,
 		headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...init.headers }
 	});
