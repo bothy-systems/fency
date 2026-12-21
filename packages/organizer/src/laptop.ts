@@ -2,7 +2,8 @@
 // and from the server whenever there's a connection.
 import { randomId } from '@fency/rules/id';
 import { cleanEntry, Log, type Entry } from '@fency/rules/log';
-import { classifySyncError, exchangeLogChunked } from '@fency/rules/sync';
+import type { AccountGate } from './organizer.ts';
+import { classifySyncError, exchangeLogChunked, SyncError } from '@fency/rules/sync';
 import { LOCAL } from './local.ts';
 import { notifyLocalEntries, onLogEntries, open, type LogEntriesEventDetail } from './store.ts';
 import { vaultSetUnsyncedCount } from './vault.ts';
@@ -10,6 +11,7 @@ import { vaultSetUnsyncedCount } from './vault.ts';
 export { notifyLocalEntries, onLogEntries, type LogEntriesEventDetail };
 
 export type OpenOptions = {
+	accountGate?: AccountGate;
 	/** Ends a retired coordinator's exchanges, including responses still in flight. */
 	signal?: AbortSignal;
 	/**
@@ -114,10 +116,15 @@ export async function openCompetition(
 	let retryAt = 0;
 	let delay = 1500;
 
+	function requireOwner() {
+		if (options.accountGate?.blocked()) throw new SyncError('account_changed', 'Account changed');
+	}
+
 	async function sync() {
 		// Keep cloud backup available even if local storage is still unavailable.
 		if (unsaved.size) await retryLocal();
 		options.signal?.throwIfAborted();
+		requireOwner();
 		if (Date.now() < retryAt) throw new Error('Waiting to retry the log');
 		const mine = log.entries.filter(ours);
 		const result = await exchangeLogChunked({
@@ -165,6 +172,7 @@ export async function openCompetition(
 		return (syncing = sync()
 			.catch((error: unknown) => {
 				const kind = classifySyncError(error);
+				if (kind === 'account_changed') throw error;
 				if (kind === 'auth_expired') {
 					authExpired = true;
 					delay = 60_000;
@@ -188,6 +196,7 @@ export async function openCompetition(
 		 * live object the browser's store refuses.
 		 */
 		write: async (sets: [key: string, value: unknown][]) => {
+			requireOwner();
 			const added = sets.map(([key, value]) =>
 				log.write(key, cleanEntry({ value: JSON.parse(JSON.stringify(value)) }).value)
 			);

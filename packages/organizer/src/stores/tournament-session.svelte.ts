@@ -1,5 +1,6 @@
 // Shared Svelte 5 reactive store for one competition's CRDT log session, sync status, and undo
 // stack. Decouples attachCompetition() and persistence lifecycle from Svelte page components.
+import { classifySyncError } from '@fency/rules/sync';
 import type { State } from '@fency/rules/kept';
 import type { Entry } from '@fency/rules/log';
 import { attachCompetition, type CompetitionSession } from '../coordinator.ts';
@@ -134,8 +135,8 @@ export class CompetitionSessionStore {
 			await current.sync(immediate);
 			if (this.session !== current) return;
 			this.connected = true;
-		} catch {
-			if (this.session !== current) return;
+		} catch (error) {
+			if (this.session !== current || classifySyncError(error) === 'account_changed') return;
 			this.connected = false;
 		}
 		this.unsaved = current.hasUnsaved?.() ?? this.unsaved;

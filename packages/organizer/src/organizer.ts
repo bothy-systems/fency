@@ -38,7 +38,13 @@ export type LanConnection = {
 	devicePrefix: string;
 };
 
+export type AccountGate = {
+	blocked: () => boolean;
+	onResume: (resume: () => void) => () => void;
+};
+
 export type Organizer = {
+	accountGate?: AccountGate;
 	/** fency.events' address: '' on the site itself, https://fency.events in the app. */
 	base: string;
 	/** The website binds cookie-authenticated requests to the page's account. */

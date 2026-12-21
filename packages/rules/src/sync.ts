@@ -6,7 +6,12 @@ import type { Entry } from './log.ts';
 /** Hard per-request batch ceiling (strictly below the 5,000-entry server limit). */
 export const MAX_SYNC_BATCH = 2000;
 
-export type SyncErrorKind = 'auth_expired' | 'offline' | 'rejected' | 'server_error';
+export type SyncErrorKind =
+	| 'account_changed'
+	| 'auth_expired'
+	| 'offline'
+	| 'rejected'
+	| 'server_error';
 
 export class SyncError extends Error {
 	readonly kind: SyncErrorKind;
@@ -88,6 +93,7 @@ export async function exchangeLogChunked(
 				body: JSON.stringify({ after: cursor, entries: batch })
 			});
 		} catch (cause) {
+			if (cause instanceof SyncError) throw cause;
 			const message = cause instanceof Error ? cause.message : 'Network error';
 			throw new SyncError('offline', message);
 		}

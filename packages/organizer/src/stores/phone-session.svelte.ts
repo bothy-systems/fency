@@ -1,13 +1,16 @@
 // Shared Svelte 5 reactive CRDT log store for standalone phone views (CaptainView & RefereeView).
 // Owns openCompetition(), polling interval, optional fency.local SSE wakeup stream, and write/sync
 // lifecycle with stale-open cancellation guards so phone views never import laptop/lan/coordinator.
+import { classifySyncError } from '@fency/rules/sync';
 import type { State } from '@fency/rules/kept';
 import { sure } from '@fency/rules/sure';
+import type { AccountGate } from '../organizer.ts';
 import { syncIntervalMs } from '../coordinator.ts';
 import { subscribeLocalServerStream } from '../lan.ts';
 import { openCompetition, type CompetitionSession } from '../laptop.ts';
 
 export type PhoneSessionConfig = {
+	accountGate?: AccountGate;
 	competitionId: string;
 	actor: string;
 	postLog: (init: RequestInit) => Promise<Response>;
@@ -43,6 +46,7 @@ export class PhoneSessionStore {
 			competitionId,
 			actor,
 			postLog,
+			accountGate,
 			devicePrefix = '',
 			streamBase = '',
 			streamToken = '',
@@ -57,7 +61,7 @@ export class PhoneSessionStore {
 		this.session = undefined;
 		this.ready = false;
 
-		void openCompetition(competitionId, actor, postLog, devicePrefix ? { devicePrefix } : {}).then(
+		void openCompetition(competitionId, actor, postLog, { devicePrefix, accountGate }).then(
 			(opened) => {
 				if (gen !== this.generation) return;
 				this.session = opened;
@@ -67,6 +71,7 @@ export class PhoneSessionStore {
 			}
 		);
 
+		const stopResume = accountGate?.onResume(() => void this.sync(true));
 		const timer = setInterval(() => void this.sync(), syncIntervalMs(pollMs));
 		const stopStream = streamToken
 			? subscribeLocalServerStream(streamBase, competitionId, streamToken, {
@@ -79,6 +84,7 @@ export class PhoneSessionStore {
 			this.generation++;
 			this.session = undefined;
 			this.ready = false;
+			stopResume?.();
 			clearInterval(timer);
 			stopStream();
 		};
@@ -91,8 +97,8 @@ export class PhoneSessionStore {
 			await current.sync(immediate);
 			if (this.session !== current) return;
 			this.connected = true;
-		} catch {
-			if (this.session !== current) return;
+		} catch (error) {
+			if (this.session !== current || classifySyncError(error) === 'account_changed') return;
 			this.connected = false;
 		}
 		this.refresh(current);

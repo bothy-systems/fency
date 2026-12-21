@@ -1,19 +1,43 @@
 # Bounded tournament verification
 
-Run from a checkout with Node 26 and pnpm dependencies installed. The checker is a development dependency. No application imports these models.
+Run locally with Node 26 and the workspace dependencies installed. The models are development tools. They run on demand and have no release role.
 
-| Command after `pnpm --filter @fency/verification run` | Message bound | DE field | Use                                       |
-| ----------------------------------------------------- | ------------: | -------: | ----------------------------------------- |
-| `verify:fast`                                         |             3 |      2–9 | Local and affected changes                |
-| `verify:release`                                      |             4 |     2–12 | Before both web images and desktop builds |
-| `verify:nightly`                                      |             6 |     2–15 | Scheduled and manual deeper checks        |
-| `verify:report`                                       |               |          | Print the latest summary                  |
+## One bout
 
-The JSON and Markdown in `verification-report/` include the commit, checker version, seed and bounds. CI retains release and nightly reports for 90 days. For failures look up the failing group in `results.json`, check out its commit and rerun its command. Reports from a working tree identify the base commit. A replay can also be run directly, for example `node adapters/handoff.mjs 4` from this directory.
+```sh
+pnpm --filter @fency/verification run model 10
+```
+
+The number is the maximum number of actions, with a default of 10 and a minimum of 3. [Bout.tla](models/Bout.tla) explores a single bout. Each step can move the assignment, propose either winner, deliver any old or current END, or correct an existing result. Repeating delivery models a lost reply. Loading a new result after a correction captures the new revision. Even a move back to the first piste creates a fresh assignment.
+
+The abstract machine accepts proposals by assignment and revision. Independently, the model tracks which proposals were made since the last move or edit. It checks that only these proposals can commit, that a revision has at most one accepted winner, and that the latest accepted result appears in the winner variable. It assumes a valid score already mapped to draw order. It has one authoritative desk and no message expiry. The step counter is part of the state. Depth in the checker output includes the initial state.
+
+### Measured search cost
+
+One run per bound on Linux x64, Node 26.15.1, tla 0.0.21, one checker worker, seed 42. Times include launching the checker. Every search exhausted its queue. These are observations on one machine.
+
+| Actions |  Generated |   Distinct | Wall time |
+| ------: | ---------: | ---------: | --------: |
+|       8 |     56,446 |     21,549 |    0.23 s |
+|       9 |    205,987 |     75,190 |    0.33 s |
+|      10 |    754,046 |    263,921 |    0.71 s |
+|      11 |  2,765,102 |    929,991 |    2.78 s |
+|      12 | 10,146,951 |  3,285,158 |    8.39 s |
+|      13 | 37,237,042 | 11,622,543 |   26.71 s |
+
+## All models and replays
+
+```sh
+pnpm --filter @fency/verification run verify
+```
+
+The full local run took 52.99 seconds on the same machine with the default 10-action bout model, 14 other searches and 446,845 production replay cases.
+
+This also checks the smaller models, six-step delivery and transfer histories, and DE outcomes through 15 entrants. It uses two concurrent processes with one worker per search. The ten-minute timeout applies per process. The JSON and Markdown under `verification-report/` record timing by model and replay group, search counts, seed, checker version and the reproduction command. Uncommitted runs identify the base commit. To inspect a replay directly, run for example `node adapters/handoff.mjs 4` in this directory.
 
 ## What a pass means
 
-[The catalogue](catalog.mjs) fixes the minimum generated and distinct state counts and depth per direct search, and the expected case counts per adapter. The runner sets the larger bounds for histories and elimination draws. Each model has one initial state. Transitions count generated successors, including repeated states. The gate requires an empty queue, the checker's success marker and a successful exit. Missing cases, timeouts, mismatches and surviving negative controls fail the run. The checker test requires a counterexample for a deliberately broken single-write rule.
+[The catalogue](catalog.mjs) fixes the minimum generated and distinct state counts and depth per direct search, and the expected case counts per adapter. The runner sets the larger bounds for histories and elimination draws. Each model has one initial state. Transitions count generated successors, including repeated states. The runner requires an empty queue, the checker's success marker and a successful exit. Missing cases, timeouts, mismatches and surviving negative controls fail the run. The checker test requires a counterexample for a deliberately broken single-write rule.
 
 | Model or adapter                                | Property and assumptions                                                                                                                                                                                                                  |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,7 +52,7 @@ The JSON and Markdown in `verification-report/` include the commit, checker vers
 | endings, assignments, sanctions, protocol, team | ACK/NAK, duplicate END, device sequence reuse after restart, exchanged identities, alternate piste, card order, relay results, rollback, topic translation and fragmented frames                                                          |
 | scheduling, rules, roundtrip                    | Pool and league composition, pistes, referees, timing, placements, formats, eligibility and XML export/replay for all three weapons                                                                                                       |
 
-TLA-ts executes the imported TypeScript functions over finite inputs. Fast omits lastLeg, reach and directCloud. The three TLA+ specifications describe independent abstract transitions. Replay checks run production code against expected observable outcomes. They do not establish full refinement or unbounded correctness. The seven negative controls corrupt observations for bracket seeding, duplicate END, obsolete assignment, priority, stale final, lost conflicts and wrong-piste routing. Actual MQTT authorization and persistence require the separate native desktop tests.
+TLA-ts executes the imported TypeScript functions over finite inputs. The four TLA+ specifications describe independent abstract transitions. Replay checks run production code against expected observable outcomes. They do not establish full refinement or unbounded correctness. The seven negative controls corrupt observations for bracket seeding, duplicate END, obsolete assignment, priority, stale final, lost conflicts and wrong-piste routing. Actual MQTT authorization and persistence require the separate native desktop tests.
 
 When extending a model, cite its authority, add a production trace, update the catalogue and explain changed bounds. Preserve a failing trace as a regression. Avoid comparing source text or generating expected outcomes from the implementation under test.
 

@@ -66,7 +66,7 @@ export function refereeBook(organizer: Provided) {
 		changes: { person: Saved; official: string }[],
 		forget?: string
 	) {
-		if (!scope) return false;
+		if (!scope || organizer.accountGate?.blocked()) return false;
 		try {
 			const snapshot = directory(scope);
 			const rows = snapshot.people;
@@ -139,6 +139,7 @@ export function refereeBook(organizer: Provided) {
 		}
 	}
 	async function add(competition: string, person: Saved) {
+		if (organizer.accountGate?.blocked()) return;
 		const key = scope;
 		if (!key) return;
 		try {
@@ -214,7 +215,7 @@ export function refereeBook(organizer: Provided) {
 			return false;
 		}
 		async function refresh() {
-			if (running || stale()) return;
+			if (running || stale() || organizer.accountGate?.blocked()) return;
 			if (account && !navigator.onLine) {
 				status = 'offline';
 				return;
@@ -251,6 +252,7 @@ export function refereeBook(organizer: Provided) {
 		const offline = () => {
 			if (account) status = 'offline';
 		};
+		const stopResume = organizer.accountGate?.onResume(() => void refresh());
 		retry = refresh;
 		window.addEventListener('storage', sync);
 		window.addEventListener('online', refresh);
@@ -260,6 +262,7 @@ export function refereeBook(organizer: Provided) {
 		untrack(() => void refresh());
 		return () => {
 			disposed = true;
+			stopResume?.();
 			retry = undefined;
 			window.removeEventListener('storage', sync);
 			window.removeEventListener('online', refresh);

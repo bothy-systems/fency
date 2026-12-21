@@ -5,6 +5,7 @@
 <script lang="ts">
 	// Shared referee & check-in desk phone view used both on fency.events (/referee/[id]) and
 	// served directly from the desktop app's offline fency.local (http://<host-ip>:50180/referee/[id]).
+	import type { AccountGate } from '../organizer.ts';
 	import type { Snippet } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, title, t } = useI18n();
@@ -27,6 +28,7 @@
 		aliases,
 		me,
 		postLog,
+		accountGate,
 		devicePrefix,
 		streamBase = '',
 		streamToken = '',
@@ -39,6 +41,7 @@
 		desk?: boolean;
 		aliases?: Record<string, string[]>;
 		me: { id: string; label: string };
+		accountGate?: AccountGate;
 		postLog: (init: RequestInit) => Promise<Response>;
 		devicePrefix?: string;
 		streamBase?: string;
@@ -51,6 +54,7 @@
 		competitionId: competition.id,
 		actor: me.id,
 		postLog,
+		accountGate,
 		devicePrefix,
 		streamBase,
 		streamToken,

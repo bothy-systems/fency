@@ -2,26 +2,19 @@ import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import {
-	appendFileSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { adapters, direct } from './catalog.mjs';
 import { completion } from './checker.mjs';
-const tier = process.argv[2];
+const startedAt = performance.now();
 const root = import.meta.dirname;
 const report = join(root, 'verification-report');
-if (tier === 'report') {
-	process.stdout.write(readFileSync(join(report, 'summary.md')));
-	process.exit(0);
-}
-const [messages, draw] = { fast: [3, 9], release: [4, 12], nightly: [6, 15] }[tier];
+const single = process.argv[2] === 'Bout';
+const limit = Number(process.argv[3] ?? 10);
+assert(Number.isSafeInteger(limit) && limit >= 3, 'Expected an action bound of at least three');
+const messages = 6;
+const draw = 15;
 const version = JSON.parse(readFileSync(new URL(import.meta.resolve('tla/package.json')))).version;
 const cli = join(dirname(fileURLToPath(import.meta.resolve('tla'))), 'cli.js');
 const sha =
@@ -30,22 +23,17 @@ const sha =
 	'local';
 const seed = 42;
 const records = [];
-const evidence = { sha, tier, version, seed, messages, draw, records };
+const evidence = { sha, version, seed, limit, records, durations: {} };
 mkdirSync(report, { recursive: true });
 function save() {
 	evidence.passed = !process.exitCode;
+	evidence.elapsedMs = Math.round(performance.now() - startedAt);
 	evidence.command =
-		(integration
-			? 'FENCY_INTEGRATION=$PWD/' +
-				relative(process.env.GITHUB_WORKSPACE || dirname(integration) + '/..', integration) +
-				' '
-			: '') +
-		'pnpm --filter @fency/verification run verify:' +
-		tier;
+		'pnpm --filter @fency/verification run ' + (single ? 'model ' + limit : 'verify');
 	const summary = [
 		'# Fency verification',
 		'',
-		`${tier} · ${sha} · tla ${version} · seed ${seed} · message bound ${messages} · DE up to ${draw}`,
+		`${sha} · tla ${version} · seed ${seed} · Bout bound ${limit} · ${evidence.elapsedMs} ms`,
 		'',
 		'| Check | Method | Status | Cases or generated states | Distinct | Depth |',
 		'|---|---|---|---:|---:|---:|',
@@ -54,18 +42,14 @@ function save() {
 				`| ${r.id} | ${r.method} | ${r.error ? 'FAIL' : 'Pass'} | ${r.count ?? r.generated ?? ''} | ${r.distinct ?? ''} | ${r.depth ?? ''} |`
 		),
 		'',
-		'Rejected controls: ' +
-			records
-				.map((r) => r.rejected)
-				.filter(Boolean)
-				.join(', '),
+		...Object.entries(evidence.durations).map(([name, ms]) => `- ${name} took ${ms} ms`),
 		'',
 		'Reproduce with `' + evidence.command + '`',
 		''
 	].join('\n');
 	writeFileSync(join(report, 'results.json'), JSON.stringify(evidence, null, 2));
 	writeFileSync(join(report, 'summary.md'), summary);
-	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+	process.stdout.write(`Total ${evidence.elapsedMs} ms. See ${report}/summary.md\n`);
 }
 const commands = [];
 function schedule(id, method, run) {
@@ -76,7 +60,7 @@ function schedule(id, method, run) {
 		async function execute(...args) {
 			const result = await promisify(execFile)(process.execPath, args, {
 				cwd,
-				timeout: tier === 'nightly' ? 600000 : 150000,
+				timeout: 600000,
 				killSignal: 'SIGKILL',
 				maxBuffer: 2 ** 22
 			});
@@ -86,7 +70,10 @@ function schedule(id, method, run) {
 		try {
 			const results = await run(execute, cwd);
 			for (const r of results) records.push({ method, group: id, ...r });
-			process.stdout.write('PASS ' + id + '\n');
+			const stats = results[0]?.distinct
+				? ' · ' + results[0].distinct + ' distinct states · ' + results[0].generated + ' generated'
+				: '';
+			process.stdout.write(`PASS ${id} · ${Date.now() - started} ms${stats}\n`);
 		} catch (error) {
 			const detail = [error.message, error.stdout || output, error.stderr]
 				.filter(Boolean)
@@ -101,14 +88,15 @@ function schedule(id, method, run) {
 		}
 	});
 }
-evidence.durations = {};
+
 for (const [id, minimum] of Object.entries({
 	...direct,
+	Bout: [91, 48, limit + 1],
 	Delivery: [1 + messages * 2 ** messages, 2 ** messages, messages + 1],
 	Handoff: [15 * messages - 12, 5 * messages - 1, messages + 1],
 	Review: [32, 18, messages + 1]
 })) {
-	if (tier === 'fast' && ['lastLeg', 'reach', 'directCloud'].includes(id)) continue;
+	if (single && id !== 'Bout') continue;
 	const native = Object.hasOwn(direct, id);
 	schedule(id, native ? 'TLA-ts' : 'TLA+', async (execute, cwd) => {
 		const path = resolve(root, 'models', id + '.tla');
@@ -125,7 +113,10 @@ for (const [id, minimum] of Object.entries({
 			const cfg = join(cwd, id + '.cfg');
 			writeFileSync(
 				cfg,
-				readFileSync(path.replace(/\.tla$/, '.cfg'), 'utf8').replace('= 3', '= ' + messages)
+				readFileSync(path.replace(/\.tla$/, '.cfg'), 'utf8').replace(
+					'= 3',
+					'= ' + (id === 'Bout' ? limit : messages)
+				)
 			);
 			args.push('-config', cfg);
 		}
@@ -133,40 +124,39 @@ for (const [id, minimum] of Object.entries({
 		return [{ id, minimum, ...result, transitions: result.generated - 1 }];
 	});
 }
-const integration = process.env.FENCY_INTEGRATION;
-const groups = integration ? { ...adapters, integration: { weights: 139 } } : adapters;
-for (const [group, expected] of Object.entries(groups)) {
-	schedule(group, 'Replay', async (execute) => {
-		const output = await execute(
-			group === 'integration' ? integration : join(root, 'adapters', group + '.mjs'),
-			String(group === 'enumeration' ? draw : messages)
-		);
-		const rows = output
-			.trim()
-			.split('\n')
-			.map((line) => JSON.parse(line));
-		assert.deepEqual(
-			rows.map((row) => row.id),
-			Object.keys(expected)
-		);
-		for (const row of rows) {
-			const size = group === 'delivery' ? messages : group === 'handoff' ? 3 : 0;
-			const count = size
-				? Array.from({ length: messages }, (_, i) => size ** (i + 1)).reduce((a, b) => a + b)
-				: row.id === 'drawResults'
-					? 2 ** draw - 2
-					: expected[row.id];
-			assert.equal(row.count, count, row.id);
-			assert.equal(row.bad, undefined, row.invariant);
-		}
-		return rows;
-	});
-}
-schedule('negativeControl', 'Checker test', async (execute, cwd) => {
-	const spec = join(cwd, 'Rejected.tla');
-	writeFileSync(
-		spec,
-		`---- MODULE Rejected ----
+if (!single) {
+	for (const [group, expected] of Object.entries(adapters)) {
+		schedule(group, 'Replay', async (execute) => {
+			const output = await execute(
+				join(root, 'adapters', group + '.mjs'),
+				String(group === 'enumeration' ? draw : messages)
+			);
+			const rows = output
+				.trim()
+				.split('\n')
+				.map((line) => JSON.parse(line));
+			assert.deepEqual(
+				rows.map((row) => row.id),
+				Object.keys(expected)
+			);
+			for (const row of rows) {
+				const size = group === 'delivery' ? messages : group === 'handoff' ? 3 : 0;
+				const count = size
+					? Array.from({ length: messages }, (_, i) => size ** (i + 1)).reduce((a, b) => a + b)
+					: row.id === 'drawResults'
+						? 2 ** draw - 2
+						: expected[row.id];
+				assert.equal(row.count, count, row.id);
+				assert.equal(row.bad, undefined, row.invariant);
+			}
+			return rows;
+		});
+	}
+	schedule('negativeControl', 'Checker test', async (execute, cwd) => {
+		const spec = join(cwd, 'Rejected.tla');
+		writeFileSync(
+			spec,
+			`---- MODULE Rejected ----
 EXTENDS Naturals
 VARIABLE writes
 Init == writes = 0
@@ -174,19 +164,20 @@ Next == writes' = writes + 1
 Once == writes <= 1
 ====
 `
-	);
-	writeFileSync(join(cwd, 'Rejected.cfg'), 'INIT Init\nNEXT Next\nINVARIANT Once\n');
-	await assert.rejects(
-		execute(cli, spec, '-noTE', '-seed', String(seed), '-workers', '1'),
-		(error) => {
-			assert.equal(error.code, 12);
-			assert.match(error.stdout, /Invariant Once is violated/);
-			assert.match(error.stdout, /writes = 2/);
-			return true;
-		}
-	);
-	return [{ id: 'negativeControl', count: 1 }];
-});
+		);
+		writeFileSync(join(cwd, 'Rejected.cfg'), 'INIT Init\nNEXT Next\nINVARIANT Once\n');
+		await assert.rejects(
+			execute(cli, spec, '-noTE', '-seed', String(seed), '-workers', '1'),
+			(error) => {
+				assert.equal(error.code, 12);
+				assert.match(error.stdout, /Invariant Once is violated/);
+				assert.match(error.stdout, /writes = 2/);
+				return true;
+			}
+		);
+		return [{ id: 'negativeControl', count: 1 }];
+	});
+}
 async function worker() {
 	const next = commands.shift();
 	if (next) {
@@ -195,7 +186,7 @@ async function worker() {
 	}
 }
 await Promise.all([worker(), worker()]);
-if (records.filter((r) => r.rejected).length !== 7) {
+if (!single && records.filter((r) => r.rejected).length !== 7) {
 	records.push({
 		id: 'mutations',
 		method: 'Negative controls',

@@ -176,6 +176,7 @@ function createEntry(
 	const lifetime = new AbortController();
 	const opening = openCompetition(competitionId, accountId, logOf(organizer, competitionId), {
 		signal: lifetime.signal,
+		accountGate: organizer.accountGate,
 		devicePrefix: matched?.devicePrefix,
 		isLanHost: matched?.mode === 'host'
 	});
@@ -199,8 +200,10 @@ function createEntry(
 
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let stopStream: (() => void) | undefined;
+	let stopResume: (() => void) | undefined;
 	function resume() {
 		if (timer !== undefined) return;
+		stopResume = organizer.accountGate?.onResume(() => notifySync(true));
 		timer = setInterval(() => notifySync(false), syncIntervalMs(3000));
 		if (matched)
 			stopStream = subscribeLocalServerStream(matched.base, competitionId, matched.token, {
@@ -215,6 +218,7 @@ function createEntry(
 			});
 	}
 	function pause() {
+		stopResume?.();
 		clearInterval(timer);
 		timer = undefined;
 		stopStream?.();

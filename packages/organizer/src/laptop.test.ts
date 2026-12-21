@@ -220,3 +220,20 @@ it('does not send a stale ACK after switching competitions during a save', async
 	await end(() => active);
 	expect(sent()).toEqual([]);
 });
+
+it('keeps earlier scores but blocks new writes and retries without offline backoff after an account change', async () => {
+	let locked = false;
+	const session = await openCompetition('event', 'owner', post, {
+		accountGate: { blocked: () => locked, onResume: () => () => {} }
+	});
+	await session.write([['score', 1]]);
+	locked = true;
+	await expect(session.write([['score', 2]])).rejects.toMatchObject({ kind: 'account_changed' });
+	await expect(session.sync()).rejects.toMatchObject({ kind: 'account_changed' });
+	expect(post).not.toHaveBeenCalled();
+	expect(session.waiting()).toBe(1);
+	locked = false;
+	await session.sync();
+	expect(session.waiting()).toBe(0);
+	expect(session.log.entries.map((entry) => entry.value)).toEqual([1]);
+});

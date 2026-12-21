@@ -3,11 +3,9 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "node --test checker.test.mjs && node run.mjs fast",
-		"verify:fast": "node run.mjs fast",
-		"verify:release": "node run.mjs release",
-		"verify:nightly": "node run.mjs nightly",
-		"verify:report": "node run.mjs report",
+		"model": "node run.mjs Bout",
+		"verify": "node run.mjs",
+		"test": "node --test checker.test.mjs",
 		"lint": "oxlint --deny-warnings && oxfmt --check .",
 		"format": "oxfmt ."
 	},
