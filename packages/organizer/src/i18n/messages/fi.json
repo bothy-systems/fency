@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Tasatilanne {value1}–{value1}. Arvo prioriteetti tai vastaa merkinantolaitetta ja aseta 1:00.",
 	"ref_priority_draw_random": "Arvo prioriteetti & aseta 1:00",
 	"ref_priority_give": "Anna: {value1}",
-	"ref_priority_banner": "Prioriteetti: {value1} · 1:00 jatkoaika",
 	"ref_priority_redraw": "Arvo uudelleen",
 	"ref_priority_winner_note": "{value1} sai prioriteetin.",
 	"ref_passivity_timer": "P-aika: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Kilpailunjohtaja",
 	"certificates_signatory_right_default": "Järjestäjä / Liitto",
 	"certificates_document_title": "Kunniakirja",
-	"certificates_place_line": "{value1}. sija"
+	"certificates_place_line": "{value1}. sija",
+	"ref_clock_start": "Aloita"
 }

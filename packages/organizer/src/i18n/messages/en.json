@@ -2106,7 +2106,6 @@
 	"ref_priority_sheet_body": "Scores are level at {value1}–{value1}. Draw random priority or match the scoring box, then start the 1:00 clock.",
 	"ref_priority_draw_random": "Draw random priority & set 1:00",
 	"ref_priority_give": "Give {value1}",
-	"ref_priority_banner": "Priority: {value1} · 1:00 overtime",
 	"ref_priority_redraw": "Redraw",
 	"ref_priority_winner_note": "{value1} has priority.",
 	"ref_passivity_timer": "P-timer: {value1}",
@@ -2133,5 +2132,6 @@
 	"certificates_signatory_left_default": "Competition Director",
 	"certificates_signatory_right_default": "Organiser / Federation",
 	"certificates_document_title": "Certificate",
-	"certificates_place_line": "Place {value1}"
+	"certificates_place_line": "Place {value1}",
+	"ref_clock_start": "Start"
 }

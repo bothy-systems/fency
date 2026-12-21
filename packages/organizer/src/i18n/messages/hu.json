@@ -2091,7 +2091,6 @@
 	"ref_priority_sheet_body": "Döntetlen ({value1}–{value1}). Sorsolj kedvezményt vagy egyeztesd a géppel, majd indítsd az 1:00-t.",
 	"ref_priority_draw_random": "Sorsolás és 1:00 beállítása",
 	"ref_priority_give": "{value1} kapja",
-	"ref_priority_banner": "Kedvezmény: {value1} · 1:00 hosszabbítás",
 	"ref_priority_redraw": "Újrasorsolás",
 	"ref_priority_winner_note": "{value1} rendelkezik kedvezménnyel.",
 	"ref_passivity_timer": "P-idő: {value1}",
@@ -2118,5 +2117,6 @@
 	"certificates_signatory_left_default": "Versenyigazgató",
 	"certificates_signatory_right_default": "Rendező / Szövetség",
 	"certificates_document_title": "Oklevél",
-	"certificates_place_line": "{value1}. hely"
+	"certificates_place_line": "{value1}. hely",
+	"ref_clock_start": "Indítás"
 }

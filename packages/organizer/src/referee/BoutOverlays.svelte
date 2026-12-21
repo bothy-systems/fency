@@ -258,6 +258,10 @@
 		text-align: center;
 	}
 
+	form.card > .button {
+		width: 100%;
+	}
+
 	form .link-button {
 		display: block;
 		margin-top: var(--space-3);

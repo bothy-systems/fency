@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Gelijke stand op {value1}–{value1}. Loot prioriteit of neem die van de melder over en zet 1:00.",
 	"ref_priority_draw_random": "Loot prioriteit & zet 1:00",
 	"ref_priority_give": "Geef {value1}",
-	"ref_priority_banner": "Prioriteit: {value1} · 1:00 verlenging",
 	"ref_priority_redraw": "Opnieuw loten",
 	"ref_priority_winner_note": "{value1} heeft prioriteit.",
 	"ref_passivity_timer": "P-klok: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Wedstrijdleiding",
 	"certificates_signatory_right_default": "Organisatie / Bond",
 	"certificates_document_title": "Oorkonde",
-	"certificates_place_line": "{value1}e plaats"
+	"certificates_place_line": "{value1}e plaats",
+	"ref_clock_start": "Start"
 }

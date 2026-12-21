@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Ισοπαλία στο {value1}–{value1}. Κληρώστε προτεραιότητα ή ταιριάξτε τη συσκευή και βάλτε 1:00.",
 	"ref_priority_draw_random": "Κλήρωση προτεραιότητας & 1:00",
 	"ref_priority_give": "Δώσε σε {value1}",
-	"ref_priority_banner": "Προτεραιότητα: {value1} · 1:00 παράταση",
 	"ref_priority_redraw": "Νέα κλήρωση",
 	"ref_priority_winner_note": "Η προτεραιότητα ανήκει σε {value1}.",
 	"ref_passivity_timer": "Χρόνος P: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Διευθυντής Αγώνων",
 	"certificates_signatory_right_default": "Διοργανωτής / Ομοσπονδία",
 	"certificates_document_title": "Δίπλωμα",
-	"certificates_place_line": "{value1}η θέση"
+	"certificates_place_line": "{value1}η θέση",
+	"ref_clock_start": "Έναρξη"
 }

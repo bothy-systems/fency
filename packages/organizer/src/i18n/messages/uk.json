@@ -2166,7 +2166,6 @@
 	"ref_priority_sheet_body": "Нічия {value1}–{value1}. Розіграйте пріоритет або вкажіть як на апараті та запустіть 1:00.",
 	"ref_priority_draw_random": "Розіграти пріоритет і 1:00",
 	"ref_priority_give": "Надати {value1}",
-	"ref_priority_banner": "Пріоритет: {value1} · 1:00",
 	"ref_priority_redraw": "Пережеребкувати",
 	"ref_priority_winner_note": "Пріоритет у {value1}.",
 	"ref_passivity_timer": "Таймер P: {value1}",
@@ -2193,5 +2192,6 @@
 	"certificates_signatory_left_default": "Директорат змагань",
 	"certificates_signatory_right_default": "Організатор / Федерація",
 	"certificates_document_title": "Диплом",
-	"certificates_place_line": "{value1} місце"
+	"certificates_place_line": "{value1} місце",
+	"ref_clock_start": "Старт"
 }

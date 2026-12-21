@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Uavgjort på {value1}–{value1}. Trekk prioritet eller samsvar med apparatet og sett 1:00.",
 	"ref_priority_draw_random": "Trekk prioritet og sett 1:00",
 	"ref_priority_give": "Gi {value1}",
-	"ref_priority_banner": "Prioritet: {value1} · 1:00 tillegg",
 	"ref_priority_redraw": "Trekk på nytt",
 	"ref_priority_winner_note": "{value1} har prioritet.",
 	"ref_passivity_timer": "P-tid: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Stevneleder",
 	"certificates_signatory_right_default": "Arrangør / Forbund",
 	"certificates_document_title": "Diplom",
-	"certificates_place_line": "{value1}. plass"
+	"certificates_place_line": "{value1}. plass",
+	"ref_clock_start": "Start"
 }

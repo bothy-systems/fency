@@ -20,14 +20,21 @@
 		modeLabel = '',
 		tone = 'normal',
 		presets = [180_000, 60_000],
+		startLabel,
+		stopLabel,
 		oninteract
 	}: {
 		clock: ClockHandle;
 		modeLabel?: string;
 		tone?: 'normal' | 'warn' | 'accent';
 		presets?: number[];
+		startLabel?: string;
+		stopLabel?: string;
 		oninteract?: () => void;
 	} = $props();
+
+	const resolvedStart = $derived(startLabel ?? t('allez_a1e624'));
+	const resolvedStop = $derived(stopLabel ?? t('halt_0fd998'));
 
 	let adjustOpen = $state(false);
 	let minutesInput = $state('3');
@@ -85,7 +92,7 @@
 			class:running={clock.running}
 			class:warn={tone === 'warn' && !clock.running}
 			class:accent={tone === 'accent' && !clock.running}
-			aria-label={clock.running ? t('halt_0fd998') : t('allez_a1e624')}
+			aria-label={clock.running ? resolvedStop : resolvedStart}
 			onclick={handleToggleClock}
 		>
 			<span class="clock-read">
@@ -102,9 +109,9 @@
 			</span>
 			<span class="clock-pill" class:halt={clock.running} class:up={!clock.remainingMs}>
 				{#if clock.running}
-					{t('halt_0fd998')}
+					{resolvedStop}
 				{:else if clock.remainingMs}
-					{t('allez_a1e624')}
+					{resolvedStart}
 				{:else}
 					{t('time_33b934')}
 				{/if}
@@ -192,8 +199,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-		min-height: 3.6rem;
-		padding: 0.45rem 0.75rem;
+		min-height: 3.25rem;
+		padding: 0.35rem 0.65rem;
 		border: 2px solid var(--control-border);
 		border-radius: var(--radius);
 		background: var(--card);
@@ -220,16 +227,19 @@
 	}
 
 	.mode-label {
-		font-size: 0.72rem;
+		font-size: 0.7rem;
 		font-weight: 700;
 		letter-spacing: 0.03em;
 		text-transform: uppercase;
 		color: var(--ink-soft);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.time {
 		min-width: 5ch;
-		font-size: clamp(1.65rem, 6vw, 2.2rem);
+		font-size: clamp(1.55rem, 5.5vw, 2.05rem);
 		font-weight: 700;
 		line-height: 1.05;
 		font-variant-numeric: tabular-nums;

@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Empate a {value1}–{value1}. Sortea la prioridad o iguala el marcador y pon el reloj en 1:00.",
 	"ref_priority_draw_random": "Sortear prioridad y poner 1:00",
 	"ref_priority_give": "Dar a {value1}",
-	"ref_priority_banner": "Prioridad: {value1} · 1:00 extra",
 	"ref_priority_redraw": "Re-sortear",
 	"ref_priority_winner_note": "{value1} tiene prioridad.",
 	"ref_passivity_timer": "Reloj P: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Directorio Técnico",
 	"certificates_signatory_right_default": "Organizador / Federación",
 	"certificates_document_title": "Diploma",
-	"certificates_place_line": "Puesto {value1}"
+	"certificates_place_line": "Puesto {value1}",
+	"ref_clock_start": "Iniciar"
 }

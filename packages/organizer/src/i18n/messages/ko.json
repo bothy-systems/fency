@@ -2072,7 +2072,6 @@
 	"ref_priority_sheet_body": "{value1}–{value1} 동점입니다. 어드밴티지를 추첨하거나 심판기와 맞춘 뒤 1:00을 시작하세요.",
 	"ref_priority_draw_random": "무작위 추첨 및 1:00 설정",
 	"ref_priority_give": "{value1}에게 부여",
-	"ref_priority_banner": "어드밴티지: {value1} · 1:00 연장",
 	"ref_priority_redraw": "다시 추첨",
 	"ref_priority_winner_note": "{value1}에게 어드밴티지가 있습니다.",
 	"ref_passivity_timer": "P 타이머: {value1}",
@@ -2099,5 +2098,6 @@
 	"certificates_signatory_left_default": "대회 운영위원장",
 	"certificates_signatory_right_default": "주최 / 연맹",
 	"certificates_document_title": "상장",
-	"certificates_place_line": "{value1}위"
+	"certificates_place_line": "{value1}위",
+	"ref_clock_start": "시작"
 }

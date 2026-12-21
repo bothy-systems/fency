@@ -2079,7 +2079,6 @@
 	"ref_priority_sheet_body": "{value1}–{value1}の同点です。抽選または審判機に合わせてプライオリティを決め、1:00を開始します。",
 	"ref_priority_draw_random": "抽選して1:00に設定",
 	"ref_priority_give": "{value1}に付与",
-	"ref_priority_banner": "プライオリティ: {value1} · 1:00延長",
 	"ref_priority_redraw": "再抽選",
 	"ref_priority_winner_note": "{value1}にプライオリティがあります。",
 	"ref_passivity_timer": "Pタイマー: {value1}",
@@ -2106,5 +2105,6 @@
 	"certificates_signatory_left_default": "大会ディレクター",
 	"certificates_signatory_right_default": "主催・連盟",
 	"certificates_document_title": "賞状",
-	"certificates_place_line": "第{value1}位"
+	"certificates_place_line": "第{value1}位",
+	"ref_clock_start": "開始"
 }

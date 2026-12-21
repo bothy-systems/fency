@@ -2073,7 +2073,6 @@
 	"ref_priority_sheet_body": "比分 {value1}–{value1} 战平。抽签决定优先权或与裁判器保持一致，然后开始 1:00 计时。",
 	"ref_priority_draw_random": "抽签并设为 1:00",
 	"ref_priority_give": "赋予 {value1}",
-	"ref_priority_banner": "优先权：{value1} · 1:00 加时",
 	"ref_priority_redraw": "重抽",
 	"ref_priority_winner_note": "{value1} 拥有优先权。",
 	"ref_passivity_timer": "消极计时：{value1}",
@@ -2100,5 +2099,6 @@
 	"certificates_signatory_left_default": "竞赛主任",
 	"certificates_signatory_right_default": "主办方 / 协会",
 	"certificates_document_title": "荣誉证书",
-	"certificates_place_line": "第 {value1} 名"
+	"certificates_place_line": "第 {value1} 名",
+	"ref_clock_start": "开始"
 }

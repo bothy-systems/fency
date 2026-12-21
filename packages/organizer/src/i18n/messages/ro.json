@@ -2130,7 +2130,6 @@
 	"ref_priority_sheet_body": "Egalitate la {value1}–{value1}. Trage la sorți prioritatea sau potrivește aparatul și setează 1:00.",
 	"ref_priority_draw_random": "Trage prioritatea și pune 1:00",
 	"ref_priority_give": "Acordă lui {value1}",
-	"ref_priority_banner": "Prioritate: {value1} · 1:00 prelungire",
 	"ref_priority_redraw": "Retrage",
 	"ref_priority_winner_note": "{value1} are prioritate.",
 	"ref_passivity_timer": "Cronometru P: {value1}",
@@ -2157,5 +2156,6 @@
 	"certificates_signatory_left_default": "Director concurs",
 	"certificates_signatory_right_default": "Organizator / Federație",
 	"certificates_document_title": "Diplomă",
-	"certificates_place_line": "Locul {value1}"
+	"certificates_place_line": "Locul {value1}",
+	"ref_clock_start": "Start"
 }

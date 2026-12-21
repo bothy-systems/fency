@@ -2107,7 +2107,6 @@
 	"ref_priority_sheet_body": "التعادل {value1}–{value1}. أجرِ قرعة الأفضلية أو طابق جهاز التحكيم ثم اضبط 1:00.",
 	"ref_priority_draw_random": "قرعة الأفضلية وضبط 1:00",
 	"ref_priority_give": "منح لـ {value1}",
-	"ref_priority_banner": "الأفضلية: {value1} · 1:00 إضافي",
 	"ref_priority_redraw": "إعادة القرعة",
 	"ref_priority_winner_note": "الأفضلية لصالح {value1}.",
 	"ref_passivity_timer": "مؤقت P: {value1}",
@@ -2134,5 +2133,6 @@
 	"certificates_signatory_left_default": "مدير البطولة",
 	"certificates_signatory_right_default": "المنظم / الاتحاد",
 	"certificates_document_title": "شهادة",
-	"certificates_place_line": "المركز {value1}"
+	"certificates_place_line": "المركز {value1}",
+	"ref_clock_start": "ابدأ"
 }

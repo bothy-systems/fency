@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Empate a {value1}–{value1}. Sorteie a prioridade ou siga o aparelho e inicie 1:00.",
 	"ref_priority_draw_random": "Sortear prioridade e definir 1:00",
 	"ref_priority_give": "Dar a {value1}",
-	"ref_priority_banner": "Prioridade: {value1} · 1:00 extra",
 	"ref_priority_redraw": "Sortear de novo",
 	"ref_priority_winner_note": "{value1} tem prioridade.",
 	"ref_passivity_timer": "Relógio P: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Direção de Prova",
 	"certificates_signatory_right_default": "Organização / Federação",
 	"certificates_document_title": "Certificado",
-	"certificates_place_line": "{value1}.º lugar"
+	"certificates_place_line": "{value1}.º lugar",
+	"ref_clock_start": "Iniciar"
 }

@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Parità sul {value1}–{value1}. Sorteggia la priorità o allineala all’apparecchio, poi avvia 1:00.",
 	"ref_priority_draw_random": "Sorteggia priorità e imposta 1:00",
 	"ref_priority_give": "Assegna a {value1}",
-	"ref_priority_banner": "Priorità: {value1} · 1:00 extra",
 	"ref_priority_redraw": "Risorteggia",
 	"ref_priority_winner_note": "{value1} ha la priorità.",
 	"ref_passivity_timer": "Timer P: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Direzione Torneo",
 	"certificates_signatory_right_default": "Organizzatore / Federazione",
 	"certificates_document_title": "Diploma",
-	"certificates_place_line": "{value1}° posto"
+	"certificates_place_line": "{value1}° posto",
+	"ref_clock_start": "Avvia"
 }

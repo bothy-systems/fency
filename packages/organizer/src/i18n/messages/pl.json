@@ -2161,7 +2161,6 @@
 	"ref_priority_sheet_body": "Remis {value1}–{value1}. Wylosuj priorytet lub dopasuj do aparatu, a następnie uruchom 1:00.",
 	"ref_priority_draw_random": "Wylosuj priorytet i ustaw 1:00",
 	"ref_priority_give": "Przyznaj: {value1}",
-	"ref_priority_banner": "Priorytet: {value1} · dogrywka 1:00",
 	"ref_priority_redraw": "Losuj ponownie",
 	"ref_priority_winner_note": "{value1} ma priorytet.",
 	"ref_passivity_timer": "Czas P: {value1}",
@@ -2188,5 +2187,6 @@
 	"certificates_signatory_left_default": "Kierownik zawodów",
 	"certificates_signatory_right_default": "Organizator / Związek",
 	"certificates_document_title": "Dyplom",
-	"certificates_place_line": "{value1}. miejsce"
+	"certificates_place_line": "{value1}. miejsce",
+	"ref_clock_start": "Start"
 }

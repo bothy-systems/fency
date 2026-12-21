@@ -7,6 +7,7 @@
 	import type { Weapon } from '@fency/rules/events';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, t } = useI18n();
+	import BoutHeader from './BoutHeader.svelte';
 	import BoutOverlays from './BoutOverlays.svelte';
 	import BoutPrioritySheet from './BoutPrioritySheet.svelte';
 	import ClockControl from './ClockControl.svelte';
@@ -145,23 +146,15 @@
 	class="bout"
 	aria-label={t('value1_against_value2_46ddcc', { value1: sides[0].name, value2: sides[1].name })}
 >
-	<div class="top">
-		<button type="button" class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button>
-		<h1 class="bout-title">{title}</h1>
-		<div class="top-tools">
-			<button type="button" class="chip-btn" aria-pressed={sound} onclick={toggleSound}>
-				{sound ? t('ref_sound_on') : t('ref_sound_off')}
-			</button>
-			<button
-				type="button"
-				class="chip-btn"
-				aria-pressed={swapped}
-				onclick={() => (swapped = !swapped)}
-			>
-				⇄ {t('ref_swap_sides')}
-			</button>
-		</div>
-	</div>
+	<BoutHeader
+		{title}
+		showTools={!hasOverlay && !ctrl.priorityOpen}
+		{sound}
+		{swapped}
+		{onclose}
+		ontogglesound={toggleSound}
+		onswap={() => (swapped = !swapped)}
+	/>
 
 	{#if hasOverlay}
 		<BoutOverlays
@@ -212,27 +205,10 @@
 				<button
 					type="button"
 					class="chip-btn"
+					class:accent-chip={ctrl.onBreak}
 					onclick={() => (ctrl.onBreak ? ctrl.finishBreak() : ctrl.startBreak())}
 				>
 					{ctrl.onBreak ? t('ref_break_skip') : t('ref_break_one')}
-				</button>
-			</div>
-		{/if}
-
-		{#if ctrl.overtime && ctrl.priority !== null}
-			<div class="mode-banner warn" role="status">
-				<span>{t('ref_priority_banner', { value1: sides[ctrl.priority].name })}</span>
-				<button type="button" class="link-button" onclick={() => (ctrl.priorityOpen = true)}>
-					{t('ref_priority_redraw')}
-				</button>
-			</div>
-		{:else if ctrl.onBreak}
-			<div class="mode-banner accent" role="status">
-				<span>
-					{resolvedWeapon === 'sabre' ? t('ref_sabre_break_banner') : t('ref_break_banner')}
-				</span>
-				<button type="button" class="link-button" onclick={ctrl.finishBreak}>
-					{t('ref_break_skip')}
 				</button>
 			</div>
 		{/if}
@@ -241,41 +217,61 @@
 			clock={ctrl.clock}
 			modeLabel={clockModeLabel}
 			tone={ctrl.overtime ? 'warn' : ctrl.onBreak ? 'accent' : 'normal'}
+			startLabel={ctrl.onBreak ? t('ref_clock_start') : undefined}
+			stopLabel={ctrl.onBreak ? t('screen_pause') : undefined}
 			oninteract={() => haptic(12)}
 		/>
 
-		<div class="sub-clock">
-			{#if poolPCards && ctrl.phase === 'regulation' && ctrl.stalled.says}
-				<div class="passivity">
-					<span class="p-pill" class:due={!ctrl.passivity.remainingMs}>
-						{t('ref_passivity_timer', { value1: ctrl.passivity.formatted })}
-					</span>
-					<button type="button" class="link-button" onclick={ctrl.resetPassivity}>
-						{t('ref_passivity_reset')}
-					</button>
+		{#if !ctrl.priorityOpen}
+			{@const hasPassivity = poolPCards && ctrl.phase === 'regulation' && !!ctrl.stalled.says}
+			{@const hasReset = !ctrl.clock.running && ctrl.clock.remainingMs !== defaultClockMs}
+			{@const hasRedraw = ctrl.overtime && ctrl.priority !== null}
+			{#if hasPassivity || showPriorityTrigger || hasReset || hasRedraw}
+				<div class="sub-clock">
+					{#if hasPassivity}
+						<div class="passivity">
+							<span class="p-pill" class:due={!ctrl.passivity.remainingMs}>
+								{t('ref_passivity_timer', { value1: ctrl.passivity.formatted })}
+							</span>
+							<button type="button" class="link-button" onclick={ctrl.resetPassivity}>
+								{t('ref_passivity_reset')}
+							</button>
+						</div>
+					{:else if hasRedraw && ctrl.priority !== null}
+						<span class="prio-note">
+							{t('ref_priority_winner_note', { value1: sides[ctrl.priority].name })}
+						</span>
+					{/if}
+					<div class="sub-actions">
+						{#if hasRedraw}
+							<button type="button" class="link-button" onclick={() => (ctrl.priorityOpen = true)}>
+								{t('ref_priority_redraw')}
+							</button>
+						{/if}
+						{#if showPriorityTrigger}
+							<button
+								type="button"
+								class="chip-btn warn-chip"
+								onclick={() => (ctrl.priorityOpen = true)}
+							>
+								{t('ref_priority_draw_btn')}
+							</button>
+						{/if}
+						{#if hasReset}
+							<button
+								type="button"
+								class="link-button"
+								onclick={() => ctrl.clock.reset(defaultClockMs)}
+							>
+								{defaultClockMs === BOUT_PERIOD_MS
+									? t('back_to_300_895233')
+									: t('ref_clock_reset_one')}
+							</button>
+						{/if}
+					</div>
 				</div>
 			{/if}
-			<div class="sub-actions">
-				{#if showPriorityTrigger}
-					<button
-						type="button"
-						class="chip-btn warn-chip"
-						onclick={() => (ctrl.priorityOpen = true)}
-					>
-						{t('ref_priority_draw_btn')}
-					</button>
-				{/if}
-				{#if !ctrl.clock.running && ctrl.clock.remainingMs !== defaultClockMs}
-					<button
-						type="button"
-						class="link-button"
-						onclick={() => ctrl.clock.reset(defaultClockMs)}
-					>
-						{defaultClockMs === BOUT_PERIOD_MS ? t('back_to_300_895233') : t('ref_clock_reset_one')}
-					</button>
-				{/if}
-			</div>
-		</div>
+		{/if}
 
 		{#if ctrl.priorityOpen}
 			<BoutPrioritySheet
@@ -301,9 +297,6 @@
 						<h2>{side.name}</h2>
 						<small class="side-meta">
 							{visualPos === 0 ? t('referee_on_your_left') : t('referee_on_your_right')}
-							{#if ctrl.priority === sideIndex}
-								<span class="prio-badge">{t('ref_priority_label')}</span>
-							{/if}
 						</small>
 						<output
 							class="score"
@@ -311,6 +304,9 @@
 							aria-live="off">{ctrl.score[sideIndex]}</output
 						>
 						<p class="held">
+							{#if ctrl.priority === sideIndex}
+								<span class="prio-badge">{t('ref_priority_label')}</span>
+							{/if}
 							{#each ['yellow', 'red', 'p-red'] as const as colour (colour)}
 								{#if ctrl.held(sideIndex, colour)}
 									<span class="penalty {colour}">
@@ -324,10 +320,11 @@
 						<button
 							type="button"
 							class="button hit"
+							aria-label={t('hit_for_value1_fdb662', { value1: side.name })}
 							disabled={ctrl.onBreak}
 							onclick={() => scoreTap({ hit: sideIndex })}
 						>
-							{t('hit_for_value1_fdb662', { value1: side.name })}
+							<span class="hit-plus" aria-hidden="true">+1</span>
 						</button>
 						<button
 							type="button"
@@ -371,27 +368,8 @@
 <style>
 	.bout {
 		display: grid;
-		gap: var(--space-2);
-	}
-	.top {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: center;
-		gap: var(--space-1) var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
-	}
-	.bout-title {
-		margin: 0;
-		font: inherit;
-		color: inherit;
-	}
-	.top-tools {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
-		margin-left: auto;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.45rem;
 	}
 	.chip-btn {
 		padding: 0.2rem 0.55rem;
@@ -413,9 +391,13 @@
 		background: var(--warn-soft);
 		color: var(--warn-ink);
 	}
+	.chip-btn.accent-chip {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
 	.period-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-1);
@@ -425,8 +407,8 @@
 		gap: 0.3rem;
 	}
 	.period-pill {
-		min-width: 2.3rem;
-		padding: 0.2rem 0.55rem;
+		min-width: 2.2rem;
+		padding: 0.18rem 0.5rem;
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-xs);
 		background: var(--paper);
@@ -446,34 +428,12 @@
 		background: var(--ink);
 		color: var(--card);
 	}
-	.mode-banner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-1) var(--space-2);
-		padding: 0.45rem 0.7rem;
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-	.mode-banner.warn {
-		border-color: var(--warn-border);
-		background: var(--warn-soft);
-		color: var(--warn-ink);
-	}
-	.mode-banner.accent {
-		border-color: var(--accent-border);
-		background: var(--accent-soft);
-		color: var(--ink);
-	}
 	.sub-clock {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-1) var(--space-2);
+		gap: 0.25rem var(--space-2);
 		font-size: var(--text-xs);
 	}
 	.passivity,
@@ -486,8 +446,12 @@
 	.sub-actions {
 		margin-left: auto;
 	}
+	.prio-note {
+		color: var(--warn-ink);
+		font-weight: 600;
+	}
 	.p-pill {
-		padding: 0.15rem 0.45rem;
+		padding: 0.12rem 0.45rem;
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-xs);
 		background: var(--paper);
@@ -507,10 +471,10 @@
 	}
 	.fencer {
 		display: grid;
-		align-content: start;
+		grid-template-rows: auto auto auto auto 1fr auto;
 		min-width: 0;
-		gap: var(--space-1);
-		padding: var(--space-2);
+		gap: 0.3rem;
+		padding: 0.65rem 0.55rem;
 		text-align: center;
 		background: var(--card);
 		border: var(--border) solid var(--ink);
@@ -520,31 +484,23 @@
 		border-color: var(--warn);
 	}
 	.fencer h2 {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.35em;
 		margin: 0;
-		font-size: var(--text-lg);
-		line-height: 1.2;
+		font-size: var(--text-md, 1rem);
+		line-height: 1.18;
 		overflow-wrap: anywhere;
 	}
 	.side-meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
-		gap: 0.3rem;
 		color: var(--ink-soft);
-	}
-	.prio-badge {
-		padding: 0.08rem 0.4rem;
-		border-radius: var(--radius-xs);
-		background: var(--warn-soft);
-		color: var(--warn-ink);
-		font-weight: 700;
-		letter-spacing: 0.03em;
-		text-transform: uppercase;
+		font-size: var(--text-xs);
+		line-height: 1.2;
 	}
 	.score {
 		margin: 0;
-		font: 700 4.2rem / 1.1 var(--font-display);
+		font: 700 3.4rem / 1 var(--font-display);
 		font-variant-numeric: tabular-nums;
 	}
 	.held {
@@ -553,26 +509,38 @@
 		justify-content: center;
 		align-items: center;
 		gap: 0.3rem;
-		min-height: 1.8rem;
+		min-height: 1.65rem;
 		margin: 0;
 	}
-	/* The one button pressed all bout, with eyes on the fencers: as big as the panel allows. */
+	.prio-badge {
+		padding: 0.12rem 0.45rem;
+		border: 1px solid var(--warn-border);
+		border-radius: var(--radius-xs);
+		background: var(--warn-soft);
+		color: var(--warn-ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+	}
+	/* The one button pressed all bout, with eyes on the fencers: big target, no text wrap. */
 	.hit {
-		min-height: clamp(5.2rem, 26dvh, 14rem);
-		padding: 0.65em 0.75em;
-		font-size: var(--text-lg);
-		line-height: 1.2;
-		overflow-wrap: anywhere;
+		min-height: clamp(4.6rem, 17dvh, 8.5rem);
+		padding: 0.5rem;
+	}
+	.hit-plus {
+		font: 700 2.1rem / 1 var(--font-display);
+		font-variant-numeric: tabular-nums;
 	}
 	.tools {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr));
 		align-items: stretch;
-		gap: var(--space-2);
-		margin: var(--space-1) 0 0;
+		gap: 0.45rem;
+		margin: 0;
 	}
 	.tools .button {
-		padding: 0.55em 0.75em;
+		padding: 0.5em 0.7em;
 		line-height: 1.2;
 	}
 	.warn-action {

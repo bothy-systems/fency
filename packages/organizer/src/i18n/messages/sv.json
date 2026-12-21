@@ -2104,7 +2104,6 @@
 	"ref_priority_sheet_body": "Lika vid {value1}–{value1}. Lotta prioritet eller matcha apparaten och sätt 1:00.",
 	"ref_priority_draw_random": "Lotta prioritet & sätt 1:00",
 	"ref_priority_give": "Ge {value1}",
-	"ref_priority_banner": "Prioritet: {value1} · 1:00 förlängning",
 	"ref_priority_redraw": "Lotta om",
 	"ref_priority_winner_note": "{value1} har prioritet.",
 	"ref_passivity_timer": "P-tid: {value1}",
@@ -2131,5 +2130,6 @@
 	"certificates_signatory_left_default": "Tävlingsledare",
 	"certificates_signatory_right_default": "Arrangör / Förbund",
 	"certificates_document_title": "Diplom",
-	"certificates_place_line": "Plats {value1}"
+	"certificates_place_line": "Plats {value1}",
+	"ref_clock_start": "Starta"
 }

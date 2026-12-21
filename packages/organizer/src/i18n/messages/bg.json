@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Равенство при {value1}–{value1}. Изтеглете приоритет или съгласувайте с апарата и пуснете 1:00.",
 	"ref_priority_draw_random": "Изтегли приоритет и задай 1:00",
 	"ref_priority_give": "Дай на {value1}",
-	"ref_priority_banner": "Приоритет: {value1} · 1:00",
 	"ref_priority_redraw": "Ново теглене",
 	"ref_priority_winner_note": "{value1} има приоритет.",
 	"ref_passivity_timer": "P-таймер: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Ръководител на турнира",
 	"certificates_signatory_right_default": "Организатор / Федерация",
 	"certificates_document_title": "Грамота",
-	"certificates_place_line": "{value1} място"
+	"certificates_place_line": "{value1} място",
+	"ref_clock_start": "Старт"
 }

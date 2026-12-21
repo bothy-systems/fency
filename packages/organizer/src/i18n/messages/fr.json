@@ -2104,7 +2104,6 @@
 	"ref_priority_sheet_body": "Égalité à {value1}–{value1}. Tirez la priorité au sort ou reprenez celle de l’appareil, puis lancez 1:00.",
 	"ref_priority_draw_random": "Tirer la priorité & mettre 1:00",
 	"ref_priority_give": "Donner à {value1}",
-	"ref_priority_banner": "Priorité : {value1} · 1:00 supplémentaire",
 	"ref_priority_redraw": "Retirer",
 	"ref_priority_winner_note": "{value1} a la priorité.",
 	"ref_passivity_timer": "Chrono P : {value1}",
@@ -2131,5 +2130,6 @@
 	"certificates_signatory_left_default": "Directoire Technique",
 	"certificates_signatory_right_default": "Organisateur / Fédération",
 	"certificates_document_title": "Diplôme",
-	"certificates_place_line": "{value1}e place"
+	"certificates_place_line": "{value1}e place",
+	"ref_clock_start": "Démarrer"
 }

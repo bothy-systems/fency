@@ -209,7 +209,7 @@
 {#if !open && header}{@render header()}{/if}
 <main class="narrow" class:scoring={!!open}>
 	{#if !open}<h1>{competition.name}</h1>{/if}
-	{#if !(ready && connected && !waiting && !review && open)}
+	{#if !open || !ready || !connected || waiting > 0}
 		<p class="status" class:pending={!connected || waiting > 0 || review} role="status">
 			{#if !ready}
 				{t('opening_this_phones_90c691')}
@@ -251,7 +251,7 @@
 				<span>{t('ref_install_ios_hint')}</span>
 			{/if}
 			<button type="button" class="link-button" onclick={dismissInstall}>
-				{t('ok_565339')}
+				{t('live_alerts_dismiss')}
 			</button>
 		</div>
 	{/if}
@@ -452,17 +452,21 @@
 	}
 	.install-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
-		padding: var(--space-2);
+		padding: 0.45rem 0.65rem;
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		background: var(--paper);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
+		line-height: 1.35;
 		color: var(--ink-soft);
+	}
+	.install-bar > .link-button {
+		flex-shrink: 0;
+		white-space: nowrap;
 	}
 	progress {
 		display: block;
@@ -478,12 +482,10 @@
 	}
 	.who > span {
 		overflow-wrap: anywhere;
-	}
-	.who > span:first-child {
-		text-align: end;
+		text-align: center;
 	}
 	.result {
-		min-width: 5.2ch;
+		min-width: 4.5ch;
 		text-align: center;
 		font-variant-numeric: tabular-nums;
 		color: var(--ink-soft);
@@ -565,6 +567,12 @@
 	}
 
 	main.scoring {
-		padding-block: var(--space-2) var(--space-4);
+		padding-block: var(--space-1) var(--space-2);
+	}
+
+	main.scoring .status {
+		padding: 0.35rem 0.65rem;
+		margin-bottom: var(--space-1);
+		font-size: var(--text-xs);
 	}
 </style>

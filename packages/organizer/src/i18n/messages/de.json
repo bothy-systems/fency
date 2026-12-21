@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Unentschieden bei {value1}–{value1}. Vorteil auslosen oder vom Melder übernehmen und 1:00 starten.",
 	"ref_priority_draw_random": "Vorteil auslosen & 1:00 setzen",
 	"ref_priority_give": "{value1} geben",
-	"ref_priority_banner": "Vorteil: {value1} · 1:00 Verlängerung",
 	"ref_priority_redraw": "Neu losen",
 	"ref_priority_winner_note": "{value1} hat Vorteil.",
 	"ref_passivity_timer": "P-Zeit: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Wettkampfleitung",
 	"certificates_signatory_right_default": "Ausrichter / Verband",
 	"certificates_document_title": "Urkunde",
-	"certificates_place_line": "{value1}. Platz"
+	"certificates_place_line": "{value1}. Platz",
+	"ref_clock_start": "Start"
 }

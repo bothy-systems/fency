@@ -2103,7 +2103,6 @@
 	"ref_priority_sheet_body": "Skor {value1}–{value1} eşit. Öncelik kurası çekin veya cihaza göre seçip 1:00 başlatın.",
 	"ref_priority_draw_random": "Kura çek ve 1:00 ayarla",
 	"ref_priority_give": "{value1} seç",
-	"ref_priority_banner": "Öncelik: {value1} · 1:00 uzatma",
 	"ref_priority_redraw": "Yeniden çek",
 	"ref_priority_winner_note": "Öncelik {value1} tarafında.",
 	"ref_passivity_timer": "P-süresi: {value1}",
@@ -2130,5 +2129,6 @@
 	"certificates_signatory_left_default": "Turnuva Direktörü",
 	"certificates_signatory_right_default": "Organizatör / Federasyon",
 	"certificates_document_title": "Başarı Belgesi",
-	"certificates_place_line": "{value1}. Sıra"
+	"certificates_place_line": "{value1}. Sıra",
+	"ref_clock_start": "Başlat"
 }

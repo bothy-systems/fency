@@ -2161,7 +2161,6 @@
 	"ref_priority_sheet_body": "Ничья {value1}–{value1}. Разыграйте приоритет или укажите как на аппарате и запустите 1:00.",
 	"ref_priority_draw_random": "Разыграть приоритет и 1:00",
 	"ref_priority_give": "Отдать {value1}",
-	"ref_priority_banner": "Приоритет: {value1} · 1:00",
 	"ref_priority_redraw": "Переиграть",
 	"ref_priority_winner_note": "Приоритет у {value1}.",
 	"ref_passivity_timer": "Таймер P: {value1}",
@@ -2188,5 +2187,6 @@
 	"certificates_signatory_left_default": "Директорат соревнований",
 	"certificates_signatory_right_default": "Организатор / Федерация",
 	"certificates_document_title": "Диплом",
-	"certificates_place_line": "{value1} место"
+	"certificates_place_line": "{value1} место",
+	"ref_clock_start": "Старт"
 }
