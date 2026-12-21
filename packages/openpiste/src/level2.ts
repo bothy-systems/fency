@@ -1439,6 +1439,8 @@ export class Opp2Session {
 				b.drawId === active.drawId &&
 				b.right.id === active.right.id &&
 				b.left.id === active.left.id &&
+				b.assignmentRevision !== null &&
+				b.assignmentRevision === active.assignmentRevision &&
 				b.resultRevision !== null &&
 				b.resultRevision === active.resultRevision &&
 				isBoutDone(b) === isBoutDone(active)
@@ -1475,7 +1477,10 @@ export class Opp2Session {
 						break;
 					}
 				}
-				const target = at < 0 || pisteState.delivery ? nextUnfinished : (bouts[at + 1] ?? null);
+				const reassigned =
+					at >= 0 && bouts[at]?.assignmentRevision !== pisteState.activeBout?.assignmentRevision;
+				const target =
+					at < 0 || pisteState.delivery || reassigned ? nextUnfinished : (bouts[at + 1] ?? null);
 				if (target) {
 					publish.push(...this.publishBoutAssignment(pisteState, bouts, target, now, true));
 				}
@@ -1506,7 +1511,9 @@ export class Opp2Session {
 							(b) =>
 								boutKey(b) === boutKey(last) &&
 								b.eventId === last.eventId &&
-								b.drawId === last.drawId
+								b.drawId === last.drawId &&
+								b.assignmentRevision !== null &&
+								b.assignmentRevision === last.assignmentRevision
 						);
 					publish.push(
 						softwareControl(pisteState.piste, retry ? 'ACK' : 'NAK', this.nextSeq(), now)

@@ -80,7 +80,7 @@ export type TeamBoutInfo = {
 	recordReserve: (side: 'right' | 'left') => [string, unknown][];
 };
 
-function resultRevision(state: State, key: string) {
+function logRevision(state: State, key: string) {
 	const versions = state.get(key);
 	return versions && versions.length > 1 ? null : versions?.[0]?.id;
 }
@@ -89,6 +89,8 @@ function resultRevision(state: State, key: string) {
 export type Bout = {
 	/** Log revision displayed by the machine. A conflict requires a desk decision. */
 	resultRevision?: string | null;
+	/** A move away and back changes this revision even when the draw is unchanged. */
+	assignmentRevision?: string | null;
 	/** Event short id (Cyrano 8-char prefix), full eventId (OPP2/OPP3 §19), phase, pool/table code, and match number. */
 	compe: string;
 	eventId?: string;
@@ -278,6 +280,7 @@ function resolveRefereeMeta(
 }
 
 type TeamMatchContext = {
+	assignmentRevision: Bout['assignmentRevision'];
 	state: State;
 	eventId: string;
 	matchId: string;
@@ -421,10 +424,11 @@ function teamRelayBouts(ctx: TeamMatchContext): Bout[] {
 					: null;
 
 		out.push({
-			resultRevision: resultRevision(ctx.state, keyOf('leg', ctx.eventId, ctx.matchId, leg)),
+			resultRevision: logRevision(ctx.state, keyOf('leg', ctx.eventId, ctx.matchId, leg)),
 			compe: ctx.compe,
 			eventId: ctx.eventId,
 			drawId: ctx.drawId,
+			assignmentRevision: ctx.assignmentRevision,
 			isPool: ctx.isPool,
 			phase: ctx.phase,
 			poultab: ctx.poultab,
@@ -606,12 +610,17 @@ export function onPiste(
 				for (const [index, pool] of (drawn?.pools ?? []).entries()) {
 					if (!drawn) continue;
 					const slots = [
-						{ number: 1 as const, where: pool.where },
-						...(pool.second ? [{ number: 2 as const, where: pool.second.where }] : [])
+						{ number: 1 as const, place: pool.place, where: pool.where },
+						...(pool.second
+							? [{ number: 2 as const, place: pool.second.place, where: pool.second.where }]
+							: [])
 					];
 					for (const slot of slots) {
 						if (!same(slot.where.piste, piste)) continue;
-						const refMeta = resolveRefereeMeta(slot.where, referees);
+						const refMeta = {
+							...resolveRefereeMeta(slot.where, referees),
+							assignmentRevision: logRevision(state, keyOf('where', event.id, slot.place))
+						};
 						for (const [order, bout] of pool.bouts.entries()) {
 							if (bout.annulled) continue;
 							if (pool.second && bout.piste !== slot.number) continue;
@@ -680,7 +689,7 @@ export function onPiste(
 								...refMeta,
 								right: bout.right,
 								left: bout.left,
-								resultRevision: resultRevision(
+								resultRevision: logRevision(
 									state,
 									keyOf('bout', event.id, drawn.draw, bout.right.id, bout.left.id)
 								),
@@ -703,7 +712,10 @@ export function onPiste(
 			for (const bout of table ? tableauBouts(table) : []) {
 				const { top, bottom } = bout;
 				if (!table || !top || !bottom || bout.bye || !same(bout.where.piste, piste)) continue;
-				const refMeta = resolveRefereeMeta(bout.where, referees);
+				const refMeta = {
+					...resolveRefereeMeta(bout.where, referees),
+					assignmentRevision: logRevision(state, keyOf('where', event.id, bout.place))
+				};
 				const parts = bout.key.split('/');
 				const poultab =
 					bout.key === '3/1'
@@ -779,7 +791,7 @@ export function onPiste(
 					...refMeta,
 					right: top.fencer,
 					left: bottom.fencer,
-					resultRevision: resultRevision(state, keyOf('de', event.id, table.id, bout.key)),
+					resultRevision: logRevision(state, keyOf('de', event.id, table.id, bout.key)),
 					hits: bout.hits,
 					winner: bout.winner && (bout.winner === 'top' ? 'right' : 'left'),
 					cards: ledger.cards,

@@ -855,7 +855,7 @@ test('OPP2 ignores stale retained apparatus/fencers while apparatus is offline',
 	assert.equal(session.getPiste('9')!.fencerMismatch, false);
 });
 
-test('OPP2 PREV puts a finished bout back up, and its corrected END is taken', () => {
+function deSession() {
 	const event = 'opp2-correct';
 	const desk = new Log('desk');
 	desk.write(keys.fencer(event, 'f1'), { given: 'A', family: 'One', nation: 'GBR', rank: 1 });
@@ -887,6 +887,29 @@ test('OPP2 PREV puts a finished bout back up, and its corrected END is taken', (
 	const command = (said: ReturnType<typeof hear>) =>
 		said.publish.map((one) => JSON.parse(one.payload).command).find(Boolean);
 
+	return { desk, event, hear, score, command, bouts };
+}
+
+test('a returned DE bout needs a fresh assignment before END', () => {
+	const { desk, event, hear, score, command, bouts } = deSession();
+	hear('connection', { online: true });
+	hear('control', { command: 'NEXT' });
+	score(15, 9);
+	for (const piste of ['4', '3'])
+		desk.write(keys.where(event, 'de/t1/2/1'), { piste, referee: 'Ref' });
+	const stale = hear('control', { command: 'END' });
+	assert.equal(command(stale), 'NAK');
+	assert.deepEqual(stale.record, []);
+	hear('control', { command: 'NEXT' });
+	score(7, 15);
+	const fresh = hear('control', { command: 'END' });
+	assert.equal(command(fresh), 'ACK');
+	for (const [key, value] of fresh.record) desk.write(key, value);
+	assert.deepEqual(bouts()[0]!.hits, [7, 15]);
+});
+
+test('OPP2 PREV puts a finished bout back up, and its corrected END is taken', () => {
+	const { desk, hear, score, command, bouts } = deSession();
 	hear('connection', { online: true, device: 'box', fw_version: '1' });
 	hear('control', { command: 'NEXT' });
 	hear('score', {

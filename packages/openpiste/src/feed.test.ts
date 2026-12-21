@@ -251,6 +251,25 @@ test('Level3LiveFeed dynamically subscribes/unsubscribes, uses apparatus/fencers
 	assert.equal(otherJoined.scoreLeft, null);
 	assert.equal(otherJoined.piste.left.name, 'K. Sato');
 
+	// A single ID still constrains the physical side, or rules the match out.
+	const telemetry = feed.getPisteTelemetry('4', tournament.cloud)!;
+	for (const id of ['ath-2', 'ath-3']) {
+		const partial = joinMatchWithLivePiste(
+			match,
+			tournament,
+			{
+				...telemetry,
+				apparatusFencers: {
+					left: { id, name: 'M. Rossi', nation: 'ITA' },
+					right: { id: '', name: '', nation: '' }
+				}
+			},
+			4500
+		);
+		assert.equal(partial.live, id === 'ath-2');
+		assert.equal(partial.scoreLeft, id === 'ath-2' ? 4 : (match.score_left ?? null));
+	}
+
 	// 5. Retained LWT online: false is NOT overridden by a subsequent retained score packet.
 	feed.ingestMessage(
 		'openpiste/4/apparatus/connection',

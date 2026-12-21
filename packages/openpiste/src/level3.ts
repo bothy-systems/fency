@@ -2243,6 +2243,8 @@ export class Level3Store {
 		let tourneySeq = this.topicSeq.get(tournamentKey);
 		const prev = tourneySeq?.get(topic);
 		if (prev) {
+			// A delayed frame from before a reboot or wrap can have a higher sequence.
+			if (ts !== undefined && prev.ts !== undefined && ts < prev.ts) return false;
 			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
 			if (seq === prev.seq) {
 				if (!strictlyNewerTs) return false;
@@ -2256,11 +2258,10 @@ export class Level3Store {
 						seq <= 5;
 					const rebootReset = strictlyNewerTs || metaTsLessReboot;
 					if (!rebootReset) return false;
-					// Genuine reboot reset detected for this tournament: clear all topic watermarks
-					// so subsequent topics in the new session are accepted.
-					if (tourneySeq) {
-						this.topicSeqCount -= tourneySeq.size;
-						tourneySeq.clear();
+					// A metadata reboot restarts the sequence for all topics, including
+					// those without timestamps. Keep timestamp barriers against old retries.
+					if (routeKind === 'tournament_meta' && tourneySeq) {
+						for (const watermark of tourneySeq.values()) watermark.seq = -1;
 					}
 				}
 			}

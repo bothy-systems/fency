@@ -9,6 +9,7 @@ import {
 	type Where
 } from './competition.ts';
 import { keyOf, kindOf, readAs, type DispatchConfig, type State } from './kept.ts';
+import { distinctPistes, resourceLabel as pisteKey } from './pistes.ts';
 import { refereeIndex, refereeName } from './referee-identity.ts';
 import { teamClubs, teamMembers, teams } from './team.ts';
 
@@ -73,8 +74,7 @@ export type ConflictNotice = {
 	piste: string;
 };
 
-const samePiste = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const pisteKey = (piste: string) => piste.trim().toLowerCase();
+const samePiste = (a: string, b: string) => pisteKey(a) === pisteKey(b);
 
 const parseMainKey = (key: string): { size: number; number: number } | null => {
 	const match = /^(\d+)\/(\d+)$/.exec(key);
@@ -624,7 +624,7 @@ export function autopilotStep(input: {
 
 	if (!config.active) return { writes: [], resting: [], conflicts: [] };
 
-	const pool = config.pistes.length ? config.pistes : venuePistes;
+	const pool = distinctPistes(config.pistes.length ? config.pistes : venuePistes);
 	const stopThrough = config.through ?? 2;
 	const restMinutes = Math.max(table.minimumRest ?? 0, config.restMinutes ?? 10);
 	const autoRef = config.autoRef !== false;

@@ -884,6 +884,22 @@ test('Level3Store enforces per-topic seq ordering with reboot reset, prunes clea
 	assert.equal(store.ingest(rebootMatch.topic, rebootMatch.payload), true);
 	assert.equal(localView.matches.get('s-m-e-i-p1-p1-2')?.score_left, 5);
 
+	// A delayed metadata reset must not erase the new score's timestamp.
+	const meta = buildTournamentMeta(
+		{ tournament_id: 'paris2026', name: 'Paris World Cup 2026', year: 2026 },
+		50,
+		2100
+	);
+	const reset = buildTournamentMeta(
+		{ tournament_id: 'paris2026', name: 'Paris World Cup 2026', year: 2026 },
+		1,
+		2900
+	);
+	assert.equal(store.ingest(meta.topic, meta.payload), true);
+	assert.equal(store.ingest(reset.topic, reset.payload), true);
+	assert.equal(store.ingest(freshMatch.topic, freshMatch.payload), false);
+	assert.equal(localView.matches.get('s-m-e-i-p1-p1-2')?.score_left, 5);
+
 	// Deterministic runningMatchesByPiste tie-break when two matches are 'R' on podium
 	const newerPodium = buildMatch(
 		'paris2026',

@@ -611,3 +611,20 @@ test('moving a queued bout reserves its assistant before dispatching the next bo
 	);
 	assert.ok(!step.writes.some((w) => w.where.official === 'us'));
 });
+
+test('autopilot treats spelling variants as one physical piste', () => {
+	const { event, log, readTable } = setupTableau(8);
+	log.write(...put('where', event, readTable().ready[0]!.place, { piste: 'Red  1', referee: '' }));
+	const step = autopilotStep({
+		state: log.read(),
+		event,
+		table: readTable(),
+		venuePistes: ['red 1', 'Blue 1', 'BLUE  1'],
+		config: { active: true, pistes: [], autoRef: false },
+		workingRefs: []
+	});
+	assert.deepEqual(
+		step.writes.map((w) => w.where.piste),
+		['Blue 1']
+	);
+});

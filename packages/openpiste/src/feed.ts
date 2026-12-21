@@ -551,11 +551,13 @@ export function joinMatchWithLivePiste(
 		} else {
 			const liveLeftId = effectiveFencers.left?.id;
 			const liveRightId = effectiveFencers.right?.id;
-			if (liveLeftId && liveRightId && match.athlete_left_id && match.athlete_right_id) {
+			if ((liveLeftId || liveRightId) && match.athlete_left_id && match.athlete_right_id) {
 				const direct =
-					sameId(liveLeftId, match.athlete_left_id) && sameId(liveRightId, match.athlete_right_id);
+					(!liveLeftId || sameId(liveLeftId, match.athlete_left_id)) &&
+					(!liveRightId || sameId(liveRightId, match.athlete_right_id));
 				const flipped =
-					sameId(liveLeftId, match.athlete_right_id) && sameId(liveRightId, match.athlete_left_id);
+					(!liveLeftId || sameId(liveLeftId, match.athlete_right_id)) &&
+					(!liveRightId || sameId(liveRightId, match.athlete_left_id));
 				if (flipped && !direct) swapped = true;
 				else if (!direct && !flipped) useLive = false;
 			}
