@@ -8,11 +8,14 @@
 		border: 1px dashed var(--ink-soft);
 	}
 	[data-part^='tableau'].queue {
-		& .choice-links,
+		& .rounds-nav,
+		& .tree-divider,
+		& .slot::before,
+		& .slot::after,
 		& .swaps,
 		& .progress,
 		& .wait-note,
-		& .section-heading:not(:has(+ .scroll :is(.listed, .review, .bout:focus-within))),
+		& .slot:not(:has(.listed, .review, .bout:focus-within)),
 		& .scroll:not(:has(.listed, .review, .bout:focus-within)),
 		& .round:not(:has(.listed, .review, .bout:focus-within)),
 		& .bout:not(.listed, .review, :focus-within) {
@@ -21,11 +24,16 @@
 		& .scroll {
 			overflow: visible;
 		}
+		& .slot,
+		& .tree,
 		& .bracket,
 		& .round {
 			display: block;
 			width: 100%;
 			min-width: 0;
+		}
+		& .slot {
+			padding: 0;
 		}
 		& .round {
 			margin-bottom: 1.6rem;

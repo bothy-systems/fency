@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Bay",
 	"opp3_prefix_invalid": "Turnuva kimliği (örn. paris2026) veya bulut öneki (CCC/YYYY/AA/GG/id) girin.",
 	"opp3_col_team": "Takım",
-	"refund_allow_substitutions_label": "Poul kurası çekilmeden önce sporcu değişikliğine izin ver"
+	"refund_allow_substitutions_label": "Poul kurası çekilmeden önce sporcu değişikliğine izin ver",
+	"round_cd9558": "Tur",
+	"event_final_rounds": "Final turları",
+	"event_all_rounds": "Tüm turlar",
+	"bracket_range_hint": "Aralarındaki tabloyu görmek için ikinci bir tura tıklayın veya sıfırlamak için bu tura tekrar tıklayın."
 }

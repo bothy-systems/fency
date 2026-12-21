@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Esente",
 	"opp3_prefix_invalid": "Inserisci un ID torneo (es. paris2026) o un prefisso cloud (CCC/AAAA/MM/GG/id).",
 	"opp3_col_team": "Squadra",
-	"refund_allow_substitutions_label": "Consenti sostituzioni degli schermidori prima del sorteggio dei gironi"
+	"refund_allow_substitutions_label": "Consenti sostituzioni degli schermidori prima del sorteggio dei gironi",
+	"round_cd9558": "Turno",
+	"event_final_rounds": "Turni finali",
+	"event_all_rounds": "Tutti i turni",
+	"bracket_range_hint": "Fai clic su un secondo turno per mostrare il tabellone tra i due, oppure fai di nuovo clic su questo turno per reimpostare."
 }

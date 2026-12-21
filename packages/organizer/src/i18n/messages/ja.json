@@ -2035,5 +2035,9 @@
 	"opp3_bye": "不戦勝",
 	"opp3_prefix_invalid": "大会ID（例: paris2026）またはクラウド接頭辞（CCC/YYYY/MM/DD/id）を入力してください。",
 	"opp3_col_team": "チーム",
-	"refund_allow_substitutions_label": "プール組み合わせ決定前の選手交代を許可する"
+	"refund_allow_substitutions_label": "プール組み合わせ決定前の選手交代を許可する",
+	"round_cd9558": "ラウンド",
+	"event_final_rounds": "最終ラウンド",
+	"event_all_rounds": "全ラウンド",
+	"bracket_range_hint": "2つ目のラウンドをクリックするとその間のトーナメント表が表示されます。もう一度このラウンドをクリックするとリセットされます。"
 }

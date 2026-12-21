@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Oversidder",
 	"opp3_prefix_invalid": "Indtast et turnerings-ID eller cloud-præfiks (CCC/ÅÅÅÅ/MM/DD/id).",
 	"opp3_col_team": "Hold",
-	"refund_allow_substitutions_label": "Tillad udskiftning af fægtere før puljelodtrækning"
+	"refund_allow_substitutions_label": "Tillad udskiftning af fægtere før puljelodtrækning",
+	"round_cd9558": "Runde",
+	"event_final_rounds": "Finalerunder",
+	"event_all_rounds": "Alle runder",
+	"bracket_range_hint": "Klik på en anden runde for at se tabellen mellem dem, eller klik på denne runde igen for at nulstille."
 }

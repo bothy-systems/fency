@@ -2117,5 +2117,9 @@
 	"opp3_bye": "Wolny los",
 	"opp3_prefix_invalid": "Wpisz ID turnieju lub prefiks chmurowy (CCC/RRRR/MM/DD/id).",
 	"opp3_col_team": "Drużyna",
-	"refund_allow_substitutions_label": "Zezwalaj na zastępstwa zawodników przed rozlosowaniem grup"
+	"refund_allow_substitutions_label": "Zezwalaj na zastępstwa zawodników przed rozlosowaniem grup",
+	"round_cd9558": "Runda",
+	"event_final_rounds": "Rundy finałowe",
+	"event_all_rounds": "Wszystkie rundy",
+	"bracket_range_hint": "Kliknij drugą rundę, aby wyświetlić drabinkę między nimi, lub kliknij tę rundę ponownie, aby zresetować."
 }

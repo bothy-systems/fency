@@ -38,3 +38,14 @@ const { loadLocale, provideI18n } = defineI18n(en, organizerLoaders);
 export const loadOrganizerLocale = loadLocale;
 export const provideOrganizerI18n = provideI18n;
 export const useI18n = () => useI18nContext<OrganizerMessages>();
+
+export function bracketLabels(t: ReturnType<typeof useI18n>['t']) {
+	return {
+		title: t('direct_elimination_0df0c0'),
+		round: t('round_cd9558'),
+		finals: t('event_final_rounds'),
+		all: t('event_all_rounds'),
+		hint: t('bracket_range_hint'),
+		placement: t('tableau_section_placement')
+	};
+}

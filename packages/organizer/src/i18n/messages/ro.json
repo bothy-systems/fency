@@ -2086,5 +2086,9 @@
 	"opp3_bye": "Liber",
 	"opp3_prefix_invalid": "Introduceți un ID de turneu sau prefix cloud (CCC/AAAA/LL/ZZ/id).",
 	"opp3_col_team": "Echipă",
-	"refund_allow_substitutions_label": "Permite înlocuirea sportivilor înainte de tragerea la sorți a grupelor"
+	"refund_allow_substitutions_label": "Permite înlocuirea sportivilor înainte de tragerea la sorți a grupelor",
+	"round_cd9558": "Tur",
+	"event_final_rounds": "Runde finale",
+	"event_all_rounds": "Toate rundele",
+	"bracket_range_hint": "Faceți clic pe un al doilea tur pentru a afișa tabloul dintre ele sau faceți din nou clic pe acest tur pentru a reseta."
 }

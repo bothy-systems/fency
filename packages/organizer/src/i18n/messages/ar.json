@@ -2063,5 +2063,9 @@
 	"opp3_bye": "تأهل تلقائي",
 	"opp3_prefix_invalid": "أدخل معرّف البطولة أو بادئة السحابة (CCC/YYYY/MM/DD/id).",
 	"opp3_col_team": "الفريق",
-	"refund_allow_substitutions_label": "السماح باستبدال المبارزين قبل قرعة المجموعات"
+	"refund_allow_substitutions_label": "السماح باستبدال المبارزين قبل قرعة المجموعات",
+	"round_cd9558": "الدور",
+	"event_final_rounds": "الأدوار النهائية",
+	"event_all_rounds": "جميع الأدوار",
+	"bracket_range_hint": "انقر على جولة ثانية لعرض الجدول بينهما، أو انقر على هذه الجولة مرة أخرى لإعادة التعيين."
 }

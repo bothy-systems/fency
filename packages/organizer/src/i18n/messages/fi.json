@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Vapaakierros",
 	"opp3_prefix_invalid": "Syötä turnaustunnus tai pilvietuliite (CCC/VVVV/KK/PP/id).",
 	"opp3_col_team": "Joukkue",
-	"refund_allow_substitutions_label": "Salli miekkailijan vaihto ennen alkuerien arvontaa"
+	"refund_allow_substitutions_label": "Salli miekkailijan vaihto ennen alkuerien arvontaa",
+	"round_cd9558": "Kierros",
+	"event_final_rounds": "Loppukierrokset",
+	"event_all_rounds": "Kaikki kierrokset",
+	"bracket_range_hint": "Napsauta toista kierrosta nähdäksesi kaavion niiden välillä tai napsauta tätä kierrosta uudelleen nollataksesi."
 }

@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Freilos",
 	"opp3_prefix_invalid": "Geben Sie eine Turnier-ID (z. B. paris2026) oder ein Cloud-Präfix (CCC/JJJJ/MM/TT/id) ein.",
 	"opp3_col_team": "Team",
-	"refund_allow_substitutions_label": "Ersatzmeldungen vor der Rundenauslosung zulassen"
+	"refund_allow_substitutions_label": "Ersatzmeldungen vor der Rundenauslosung zulassen",
+	"round_cd9558": "Runde",
+	"event_final_rounds": "Finalrunden",
+	"event_all_rounds": "Alle Runden",
+	"bracket_range_hint": "Klicken Sie eine zweite Runde an, um das Tableau dazwischen anzuzeigen, oder klicken Sie diese Runde erneut zum Zurücksetzen."
 }

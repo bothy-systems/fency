@@ -2047,5 +2047,9 @@
 	"opp3_bye": "Erőnyerő",
 	"opp3_prefix_invalid": "Adjon meg egy versenyazonosítót vagy felhő-előtagot (CCC/ÉÉÉÉ/HH/NN/id).",
 	"opp3_col_team": "Csapat",
-	"refund_allow_substitutions_label": "Csereversenyző megadása engedélyezve a csoportbeosztás előtt"
+	"refund_allow_substitutions_label": "Csereversenyző megadása engedélyezve a csoportbeosztás előtt",
+	"round_cd9558": "Forduló",
+	"event_final_rounds": "Döntő szakasz",
+	"event_all_rounds": "Összes forduló",
+	"bracket_range_hint": "Kattintson egy második fordulóra a köztes tábla megjelenítéséhez, vagy kattintson újra erre a fordulóra a visszaállításhoz."
 }

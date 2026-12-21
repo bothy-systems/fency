@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Vrij",
 	"opp3_prefix_invalid": "Voer een toernooi-ID (bijv. paris2026) of cloudprefix (CCC/JJJJ/MM/DD/id) in.",
 	"opp3_col_team": "Team",
-	"refund_allow_substitutions_label": "Vervanging van schermers vóór de poule-indeling toestaan"
+	"refund_allow_substitutions_label": "Vervanging van schermers vóór de poule-indeling toestaan",
+	"round_cd9558": "Ronde",
+	"event_final_rounds": "Laatste rondes",
+	"event_all_rounds": "Alle rondes",
+	"bracket_range_hint": "Klik op een tweede ronde om het tableau ertussen te tonen, of klik nogmaals op deze ronde om te resetten."
 }

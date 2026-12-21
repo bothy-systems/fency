@@ -2060,5 +2060,9 @@
 	"opp3_bye": "Exempt",
 	"opp3_prefix_invalid": "Saisissez un identifiant de tournoi (ex. paris2026) ou un préfixe cloud (CCC/AAAA/MM/JJ/id).",
 	"opp3_col_team": "Équipe",
-	"refund_allow_substitutions_label": "Autoriser les remplacements de tireurs avant le tirage des poules"
+	"refund_allow_substitutions_label": "Autoriser les remplacements de tireurs avant le tirage des poules",
+	"round_cd9558": "Tour",
+	"event_final_rounds": "Derniers tours",
+	"event_all_rounds": "Tous les tours",
+	"bracket_range_hint": "Cliquez sur un second tour pour afficher le tableau entre les deux, ou cliquez à nouveau sur ce tour pour réinitialiser."
 }

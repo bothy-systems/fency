@@ -2029,5 +2029,9 @@
 	"opp3_bye": "轮空",
 	"opp3_prefix_invalid": "请输入赛事 ID（如 paris2026）或云端前缀（CCC/YYYY/MM/DD/id）。",
 	"opp3_col_team": "队伍",
-	"refund_allow_substitutions_label": "允许在小组抽签前更换参赛选手"
+	"refund_allow_substitutions_label": "允许在小组抽签前更换参赛选手",
+	"round_cd9558": "轮次",
+	"event_final_rounds": "决赛轮次",
+	"event_all_rounds": "全部轮次",
+	"bracket_range_hint": "点击第二个轮次可查看两轮之间的对阵图，再次点击当前轮次可重置。"
 }

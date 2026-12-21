@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Exento",
 	"opp3_prefix_invalid": "Introduce un ID de torneo (p. ej. paris2026) o un prefijo cloud (CCC/AAAA/MM/DD/id).",
 	"opp3_col_team": "Equipo",
-	"refund_allow_substitutions_label": "Permitir sustituciones de tiradores antes del sorteo de poules"
+	"refund_allow_substitutions_label": "Permitir sustituciones de tiradores antes del sorteo de poules",
+	"round_cd9558": "Ronda",
+	"event_final_rounds": "Rondas finales",
+	"event_all_rounds": "Todas las rondas",
+	"bracket_range_hint": "Haz clic en una segunda ronda para ver el cuadro entre ambas, o vuelve a hacer clic en esta ronda para restablecer."
 }

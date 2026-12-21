@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Isento",
 	"opp3_prefix_invalid": "Introduza um ID de torneio ou prefixo na nuvem (CCC/AAAA/MM/DD/id).",
 	"opp3_col_team": "Equipa",
-	"refund_allow_substitutions_label": "Permitir substituições de atiradores antes do sorteio das poules"
+	"refund_allow_substitutions_label": "Permitir substituições de atiradores antes do sorteio das poules",
+	"round_cd9558": "Ronda",
+	"event_final_rounds": "Rondas finais",
+	"event_all_rounds": "Todas as rondas",
+	"bracket_range_hint": "Clique numa segunda ronda para mostrar o quadro entre ambas, ou clique novamente nesta ronda para repor."
 }

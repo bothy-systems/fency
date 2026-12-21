@@ -2028,5 +2028,9 @@
 	"opp3_bye": "부전승",
 	"opp3_prefix_invalid": "대회 ID(예: paris2026) 또는 클라우드 접두사(CCC/YYYY/MM/DD/id)를 입력하세요.",
 	"opp3_col_team": "팀",
-	"refund_allow_substitutions_label": "풀 대진 추첨 전 선수 교체 허용"
+	"refund_allow_substitutions_label": "풀 대진 추첨 전 선수 교체 허용",
+	"round_cd9558": "라운드",
+	"event_final_rounds": "결선 라운드",
+	"event_all_rounds": "모든 라운드",
+	"bracket_range_hint": "다른 라운드를 클릭하면 두 라운드 사이의 대진표가 표시되며, 이 라운드를 다시 클릭하면 초기화됩니다."
 }

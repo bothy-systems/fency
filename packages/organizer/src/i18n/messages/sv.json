@@ -2060,5 +2060,9 @@
 	"opp3_bye": "Friplats",
 	"opp3_prefix_invalid": "Ange ett turnerings-ID eller molnprefix (CCC/ÅÅÅÅ/MM/DD/id).",
 	"opp3_col_team": "Lag",
-	"refund_allow_substitutions_label": "Tillåt fäktarbyten innan pouler lottas"
+	"refund_allow_substitutions_label": "Tillåt fäktarbyten innan pouler lottas",
+	"round_cd9558": "Omgång",
+	"event_final_rounds": "Slutomgångar",
+	"event_all_rounds": "Alla omgångar",
+	"bracket_range_hint": "Klicka på en andra omgång för att visa tablån mellan dem, eller klicka på den här omgången igen för att återställa."
 }

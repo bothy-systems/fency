@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Служебна",
 	"opp3_prefix_invalid": "Въведете ID на турнира или облачен префикс (CCC/YYYY/MM/DD/id).",
 	"opp3_col_team": "Отбор",
-	"refund_allow_substitutions_label": "Позволи замяна на фехтовачи преди жребия за групите"
+	"refund_allow_substitutions_label": "Позволи замяна на фехтовачи преди жребия за групите",
+	"round_cd9558": "Кръг",
+	"event_final_rounds": "Финални кръгове",
+	"event_all_rounds": "Всички кръгове",
+	"bracket_range_hint": "Кликнете втори кръг, за да видите схемата между тях, или кликнете този кръг отново за нулиране."
 }

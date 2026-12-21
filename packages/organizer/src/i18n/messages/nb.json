@@ -2059,5 +2059,9 @@
 	"opp3_bye": "Walkover",
 	"opp3_prefix_invalid": "Skriv inn en turnerings-ID eller skyprefiks (CCC/ÅÅÅÅ/MM/DD/id).",
 	"opp3_col_team": "Lag",
-	"refund_allow_substitutions_label": "Tillat bytte av fektere før puljene trekkes"
+	"refund_allow_substitutions_label": "Tillat bytte av fektere før puljene trekkes",
+	"round_cd9558": "Runde",
+	"event_final_rounds": "Finalerunder",
+	"event_all_rounds": "Alle runder",
+	"bracket_range_hint": "Klikk på en annen runde for å vise tablået mellom dem, eller klikk på denne runden igjen for å tilbakestille."
 }
