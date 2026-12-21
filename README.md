@@ -30,6 +30,8 @@ Import entries from CSV, FIE XML or Engarde `.fff` files. Export results as FIE 
 - **Referees and displays.** Start the local server on the laptop. Join phones, check-in desks and TVs by QR code on the same network. A router works without internet. Guest Wi-Fi that isolates devices will block local connections.
 - **Scoring machines.** The app supports [Cyrano](packages/cyrano) over UDP and [OpenPiste](packages/openpiste) over MQTT. Test a complete bout with your box and firmware before the event.
 
+<p><img src=".github/referee.png" alt="Referee phone scorer running the final between Gabi Lane and Izzy Dale with period controls, adjustable clock, passivity timer, cards and double hits" width="340"></p>
+
 Local competitions have no licence fee or fencer limit. Sign in for optional online entries, sync and live publishing. Paid online entries incur a service fee and payment processing charges. See [fees and event-day support](https://fency.events/run).
 
 ## Check the rules yourself
