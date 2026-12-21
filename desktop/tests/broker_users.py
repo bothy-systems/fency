@@ -31,6 +31,11 @@ def provision(app):
         result = change(app, "create", user=user)
         assert not result["anonymous"]
         passwords[name] = result["password"]
+    # This exact allowlist must survive a native app restart.
+    passwords["limited"] = change(app, "create", user=dict(
+        username="limited", role="scoresheet", pistes=["007"],
+        topics=dict(subscribe=["apparatus/score"], publish=["scoresheet/event"]),
+    ))["password"]
     assert len(set(passwords.values())) == len(passwords)
     return passwords
 
@@ -79,6 +84,21 @@ def check(app, passwords):
     with session("desk", passwords["desk"]) as desk:
         send(desk, other, retain=True)
         send(desk, private, retain=True)
+        with session("limited", passwords["limited"], will="openpiste/007/scoresheet/control", expected=5):
+            pass
+        with session("limited", passwords["limited"]) as limited:
+            limited[0].subscribe([("openpiste/#", 1), (private, 1), (other, 1), (score, 1)])
+            assert limited[1].get(timeout=5) == [1, 128, 128, 1]
+            # A wildcard must not leak the retained control, a live control,
+            # a nested extension of the score, or a different piste.
+            for refused in (private, score + "/detail", other):
+                send(desk, refused)
+            send(desk, score, b"allowed")
+            assert limited[2].get(timeout=5) == (score, b"allowed")
+            send(limited, "openpiste/007/scoresheet/event")
+            limited[0].publish("openpiste/007/scoresheet/record", b"denied", qos=1)
+            assert limited[3].wait(5)
+
         with session("tablet", passwords["tablet"], ws=True) as tablet, session(
             "screen", passwords["screen"]
         ) as screen, session("box", passwords["box"]) as box:
@@ -201,9 +221,28 @@ def setup_tablet(app):
     """))
     for piste in ["007", "Green"]:
         app.click(piste, dialog + " label")
+    wait_for("expand scoresheet", lambda: app.js("""
+        const group = document.querySelector('button[aria-label="scoresheet/#"]');
+        if (!group) return false;
+        group.click();
+        return true;
+    """))
+    wait_for("restrict scoresheet", lambda: app.js("""
+        const box = name => document.querySelector('[aria-label="' + name + '"]');
+        const control = box('PUBLISH scoresheet/control');
+        if (!control?.checked || !box('PUBLISH apparatus/#')?.disabled) return false;
+        control.click();
+        return true;
+    """))
+    app.click("Preview · OPP2", dialog + " summary")
+    wait_for("effective topics", lambda: app.js("""
+        const preview = document.querySelector('[role=dialog] details[open]').innerText;
+        return ['007', 'Green'].every(p => preview.includes('openpiste/'+p+'/scoresheet/event'))
+            && !preview.includes('scoresheet/control') && !preview.includes('scoresheet/#');
+    """))
     app.click("Add user", dialog + " button")
     password = wait_for("one-time password", lambda: app.js(
-        "return document.querySelector('[role=dialog] code')?.textContent"
+        "return document.querySelector('[role=dialog] [role=status]') && document.querySelector('[role=dialog] code')?.textContent"
     ))
     app.click("Hide password", dialog + " button")
     with session("ref-tablet", password, ws=True) as tablet:
@@ -214,4 +253,7 @@ def setup_tablet(app):
                 row.innerText.includes('ref-tablet') && row.innerText.includes('Connected'));
         """))
         assert app.js("return !document.body.innerText.includes(arguments[0])", password)
+        send(tablet, "openpiste/Green/scoresheet/event")
+        tablet[0].publish("openpiste/Green/scoresheet/control", b"denied", qos=1)
+        assert tablet[3].wait(5)
     print("PASS organizer account dialog, multi-piste selection and connected tablet")

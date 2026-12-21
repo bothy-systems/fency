@@ -53,16 +53,33 @@ survive restarts. Only password digests are saved.
 
 Piste IDs match MQTT topic segments exactly, including case and leading zeros.
 Choose All pistes explicitly to include future pistes. For topics of the form
-`openpiste/{piste}/{publisher}/{type}` the permissions are
+`openpiste/{piste}/{publisher}/{type}` the role presets are
 
 | Role              | Publish        | Subscribe                                          |
 | ----------------- | -------------- | -------------------------------------------------- |
 | Scoring machine   | apparatus      | software and remote                                |
 | E-scoresheet      | scoresheet     | apparatus and software                             |
+| Software          | software       | All publishers                                     |
+| Remote control    | remote         | apparatus, software and remote                     |
+| Video review      | var            | apparatus, software, scoresheet and var            |
 | Spectator display | None           | live board, scoring data and apparatus bout events |
 | Administrator     | All publishers | All publishers                                     |
 
-The spectator role reads local and federation tournament discovery, officials and
+Expand a namespace in **MQTT topics** to set SUBSCRIBE and PUBLISH independently.
+A checked `#` includes extensions. Clearing one message replaces that wildcard with
+the other named messages. Checking them individually leaves extensions excluded.
+**Preview** shows the resulting OPP2 paths for each piste. For example, a scoresheet
+on piste `007` can read `openpiste/007/software/record` and publish
+`openpiste/007/scoresheet/event` without permission to send `scoresheet/control`.
+
+The [five OPP2 publisher roles](https://github.com/OpenPiste/protocols/blob/main/docs/level2.md#303-publisher-scoped-access-control)
+can publish only in their own namespace. Spectator display and Administrator are Fency roles.
+Custom permissions replace the entire preset with an OPP2-only list, including when
+both columns are empty. **Restore role defaults** restores the wider preset access
+described below. Changing roles also resets the list.
+
+The Software preset with All pistes can publish and subscribe to OPP3 tournament data.
+The spectator preset reads local and federation tournament discovery, officials and
 competition metadata. Scoped displays receive only selected piste IDs, scores and
 matches. Select All pistes for tournament-wide rosters, results, tables and rankings.
 The board omits licence fields from athlete lists.

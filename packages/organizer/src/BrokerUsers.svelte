@@ -1,9 +1,11 @@
 <script lang="ts">
+	import BrokerPermissions from './BrokerPermissions.svelte';
 	import { onMount } from 'svelte';
 	import { ActionMenu, CopyButton, Modal } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	import type {
 		BrokerUser,
+		BrokerTopics,
 		BrokerChange,
 		BrokerSettings,
 		MachinesBridge,
@@ -16,7 +18,19 @@
 	}: { bridge: MachinesBridge; pistes: string[]; clients: Opp2ClientInfo[] } = $props();
 	const { t } = useI18n();
 	const rowActions = ['edit', 'rotate', 'remove'] as const;
-	const roles = ['machine', 'scoresheet', 'display', 'admin'] as const;
+	function roleName(value: BrokerUser['role']) {
+		switch (value) {
+			case 'display':
+			case 'admin':
+				return 'Fency · ' + t(`broker_${value}`);
+			case 'machine':
+				return t('broker_machine') + ' · apparatus';
+			case 'scoresheet':
+				return t('broker_scoresheet') + ' · scoresheet';
+			default:
+				return t(`broker_${value}`) + ' · ' + value;
+		}
+	}
 	const labels = {
 		create: 'broker_add',
 		edit: 'broker_edit',
@@ -29,6 +43,8 @@
 	let settings = $state<BrokerSettings>();
 	let name = $state('');
 	let role = $state<BrokerUser['role']>('scoresheet');
+	let topics = $state<BrokerTopics>();
+	const preset = $derived(settings?.presets.find((item) => item.role === role));
 	let selected = $state<string[]>([]);
 	let all = $state(false);
 	let query = $state('');
@@ -51,6 +67,7 @@
 		error = '';
 		name = user?.username ?? '';
 		role = user?.role ?? 'scoresheet';
+		topics = user?.topics;
 		selected = user ? [...user.pistes] : [];
 		all = user?.pistes.length === 0;
 		query = '';
@@ -81,7 +98,7 @@
 			if (!all && !selected.length) return;
 			void update({
 				type: action,
-				user: { username: name.trim(), role, pistes: all ? [] : [...selected] }
+				user: { username: name.trim(), role, topics, pistes: all ? [] : [...selected] }
 			});
 		} else if (action === 'rotate' || action === 'remove') {
 			void update({ type: action, username: name });
@@ -137,7 +154,11 @@
 						{#each settings.users as user (user.username)}
 							<tr>
 								<th scope="row">{user.username}</th>
-								<td>{t(`broker_${user.role}`)}</td>
+								<td
+									>{roleName(user.role)}{#if user.topics}<div class="hint">
+											{t('broker_custom')}
+										</div>{/if}</td
+								>
 								<td>{user.pistes.join(', ') || t('broker_all')}</td>
 								<td class:online={connected.has(user.username)}
 									>{connected.has(user.username)
@@ -174,7 +195,7 @@
 			subtitle={action === 'create' || action === 'anonymous' ? '' : name}
 			closeLabel={t('derive_close')}
 			onclose={close}
-			maxWidth="32rem"
+			maxWidth={action === 'create' || action === 'edit' ? '46rem' : '32rem'}
 			hideOnPrint
 		>
 			{#if action === 'secret' && settings?.password}
@@ -193,21 +214,28 @@
 			{:else}
 				<form onsubmit={submit}>
 					{#if action === 'create' || action === 'edit'}
-						{#if action === 'create'}<label class="field"
-								>{t('broker_name')}<input
-									required
-									maxlength="64"
-									autocomplete="off"
-									bind:value={name}
-								/></label
-							>{/if}
-						<label class="field"
-							>{t('broker_role')}<select bind:value={role}
-								>{#each roles as item (item)}<option value={item}>{t(`broker_${item}`)}</option
-									>{/each}</select
-							></label
-						>
-						<p class="hint">{t(`broker_${role}_hint`)}</p>
+						<div class="identity">
+							{#if action === 'create'}<label class="field"
+									>{t('broker_name')}<input
+										required
+										maxlength="64"
+										autocomplete="off"
+										bind:value={name}
+									/></label
+								>{/if}
+							<label class="field"
+								>{t('broker_role')}<select bind:value={role} onchange={() => (topics = undefined)}
+									>{#each settings?.presets ?? [] as item (item.role)}<option value={item.role}
+											>{roleName(item.role)}</option
+										>{/each}</select
+								></label
+							>
+						</div>
+						{#if !topics && (role === 'machine' || role === 'scoresheet' || role === 'admin' || role === 'display')}<p
+								class="hint"
+							>
+								{t(`broker_${role}_hint`)}
+							</p>{/if}
 						<fieldset>
 							<legend>{t('pistes_label')}</legend>
 							<label class="option"
@@ -242,6 +270,16 @@
 								</div>
 							{/if}
 						</fieldset>
+						{#if settings && preset}
+							{#key role}
+								<BrokerPermissions
+									{preset}
+									namespaces={settings.namespaces}
+									pistes={all ? ['+'] : selected}
+									bind:topics
+								/>
+							{/key}
+						{/if}
 					{/if}
 					{#if action === 'create' && settings?.anonymous}<p class="warning">{t('broker_open')}</p>
 					{:else if action === 'anonymous'}<p class="warning">{t('broker_allow')}</p>
@@ -274,6 +312,32 @@
 {/if}
 
 <style>
+	.identity {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+		gap: var(--space-2);
+	}
+	.identity .field {
+		min-width: 0;
+		margin-bottom: 0;
+	}
+	.identity select {
+		width: 100%;
+		min-width: 0;
+	}
+	.identity + .hint,
+	.identity + fieldset {
+		margin-top: var(--space-2);
+	}
+	form .actions {
+		position: sticky;
+		bottom: calc(-1 * var(--space-3));
+		z-index: 2;
+		padding-block: var(--space-1);
+		background: var(--paper);
+		border-top: 1px solid var(--rule);
+	}
+
 	.users {
 		font-size: var(--text-sm);
 	}

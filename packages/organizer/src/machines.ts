@@ -150,14 +150,27 @@ export type MachinesSnapshot = {
 
 export type BrokerUser = {
 	username: string;
-	role: 'machine' | 'scoresheet' | 'display' | 'admin';
+	role: 'machine' | 'scoresheet' | 'display' | 'admin' | 'software' | 'var' | 'remote';
+	topics?: BrokerTopics;
 	pistes: string[];
 };
 export type BrokerChange =
 	| { type: 'create' | 'edit'; user: BrokerUser }
 	| { type: 'rotate' | 'remove'; username: string }
 	| { type: 'anonymous' };
-export type BrokerSettings = { anonymous: boolean; users: BrokerUser[]; password: string | null };
+export type BrokerTopics = { subscribe: string[]; publish: string[] };
+export type BrokerPreset = {
+	role: BrokerUser['role'];
+	defaults: BrokerTopics;
+	available: BrokerTopics;
+};
+export type BrokerSettings = {
+	namespaces: [string, string[]][];
+	presets: BrokerPreset[];
+	anonymous: boolean;
+	users: BrokerUser[];
+	password: string | null;
+};
 
 export type MachinesBridge = {
 	brokerUsers: (change?: BrokerChange) => Promise<BrokerSettings>;

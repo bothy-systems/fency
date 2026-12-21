@@ -553,7 +553,13 @@ describe('createMachinesController', () => {
 			resendBout: vi.fn(),
 			startCyrano: vi.fn(async () => undefined),
 			stopCyrano: vi.fn(async () => undefined),
-			brokerUsers: vi.fn(async () => ({ anonymous: true, users: [], password: null })),
+			brokerUsers: vi.fn(async () => ({
+				anonymous: true,
+				users: [],
+				password: null,
+				namespaces: [],
+				presets: []
+			})),
 			hostOpp2: vi.fn(async () => undefined),
 			connectOpp2: vi.fn(async () => undefined),
 			disconnectOpp2: vi.fn(async () => undefined),

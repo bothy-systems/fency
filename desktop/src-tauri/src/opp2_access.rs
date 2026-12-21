@@ -23,6 +23,170 @@ pub struct User {
     role: Role,
     // An empty list explicitly selects all pistes.
     pistes: Vec<String>,
+    // Absent = original role policy. Empty lists deliberately grant nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    topics: Option<Grants>,
+}
+
+// OpenPiste Level 2 §§6, 23, 30.3. A namespace grant also covers extensions,
+// whereas choosing individual messages only grants exact four-level topics.
+const NAMESPACES: &[(&str, &[&str])] = &[
+    (
+        "apparatus",
+        &[
+            "connection",
+            "lights",
+            "clock",
+            "blade_contact",
+            "contacts",
+            "score",
+            "state",
+            "fencers",
+            "match",
+            "uw2f",
+            "medical",
+            "video_review",
+            "control",
+            "capabilities",
+        ],
+    ),
+    (
+        "software",
+        &[
+            "connection",
+            "clock",
+            "score",
+            "fencers",
+            "match",
+            "record",
+            "uw2f",
+            "control",
+        ],
+    ),
+    ("scoresheet", &["event", "record", "control"]),
+    ("remote", &["control", "oprcp"]),
+    ("var", &["connection", "video_review", "control"]),
+];
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Grants {
+    subscribe: Vec<String>,
+    publish: Vec<String>,
+}
+
+impl Grants {
+    fn matches(&self, source: &str, kind: &str, nested: bool, publish: bool) -> bool {
+        let grants = if publish {
+            &self.publish
+        } else {
+            &self.subscribe
+        };
+        grants.iter().any(|rule| {
+            rule.split_once('/').is_some_and(|(namespace, message)| {
+                namespace == source && (message == "#" || (!nested && message == kind))
+            })
+        })
+    }
+
+    // Root, piste and filter syntax have already been checked. Compare
+    // the relative publisher/message filter with each permitted subtree.
+    fn intersects(&self, source: &str, filter: &str) -> bool {
+        self.subscribe.iter().any(|rule| {
+            if let Some(namespace) = rule.strip_suffix("/#") {
+                source == "+" || source == namespace
+            } else {
+                crate::opp2_broker::match_topic_filter(filter, rule)
+            }
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct Preset {
+    role: Role,
+    defaults: Grants,
+    available: Grants,
+}
+
+impl Role {
+    fn can_publish(self, source: &str) -> bool {
+        match self {
+            Role::Admin => true,
+            Role::Machine => source == "apparatus",
+            Role::Scoresheet => source == "scoresheet",
+            Role::Remote => source == "remote",
+            Role::Var => source == "var",
+            Role::Software => source == "software",
+            Role::Display => false,
+        }
+    }
+
+    fn preset(self) -> Preset {
+        let mut defaults = Grants::default();
+        let mut available = Grants::default();
+        for &(source, kinds) in NAMESPACES {
+            let group = format!("{source}/#");
+            if self.can_publish(source) {
+                defaults.publish.push(group.clone());
+            }
+            if self == Role::Display {
+                for kind in kinds {
+                    if self.readable(source, kind) {
+                        available.subscribe.push(format!("{source}/{kind}"));
+                    }
+                }
+            } else {
+                available.subscribe.push(group.clone());
+                if self.readable(source, "#") {
+                    defaults.subscribe.push(group);
+                }
+            }
+        }
+        if self == Role::Display {
+            defaults.subscribe = available.subscribe.clone();
+        }
+        available.publish = defaults.publish.clone();
+        Preset {
+            role: self,
+            defaults,
+            available,
+        }
+    }
+
+    fn readable(self, source: &str, kind: &str) -> bool {
+        match self {
+            Role::Admin | Role::Software => true,
+            Role::Machine => matches!(source, "software" | "remote" | "+"),
+            Role::Scoresheet => matches!(source, "apparatus" | "software" | "+"),
+            Role::Remote => matches!(source, "apparatus" | "software" | "remote" | "+"),
+            Role::Var => matches!(
+                source,
+                "apparatus" | "software" | "scoresheet" | "var" | "+"
+            ),
+            Role::Display => {
+                // The board reads start/pause/end events from the apparatus plus §17 slot
+                // records and apparatus/software medical timers.
+                (source == "apparatus" && kind == "control")
+                    || matches!(source, "apparatus" | "software" | "+")
+                        && matches!(
+                            kind,
+                            "fencers"
+                                | "match"
+                                | "score"
+                                | "lights"
+                                | "clock"
+                                | "state"
+                                | "uw2f"
+                                | "connection"
+                                | "record"
+                                | "medical"
+                                | "+"
+                                | "#"
+                        )
+            }
+        }
+    }
 }
 
 fn strip_licences(value: &mut serde_json::Value) {
@@ -83,6 +247,7 @@ impl User {
             username: String::new(),
             role: Role::Display,
             pistes: Vec::new(),
+            topics: None,
         }
     }
 
@@ -112,13 +277,34 @@ impl User {
         }) {
             return Err("Enter exact piste IDs without spaces, slashes or wildcards.".into());
         }
+        if let Some(grants) = &self.topics {
+            let allowed = self.role.preset().available;
+            for (rules, options) in [
+                (&grants.publish, &allowed.publish),
+                (&grants.subscribe, &allowed.subscribe),
+            ] {
+                for rule in rules {
+                    let Some((source, kind)) = rule.split_once('/') else {
+                        return Err("Invalid OPP2 topic.".into());
+                    };
+                    if !NAMESPACES.iter().any(|&(name, kinds)| {
+                        source == name && (kind == "#" || kinds.contains(&kind))
+                    }) || !options
+                        .iter()
+                        .any(|option| option == rule || option.strip_suffix("/#") == Some(source))
+                    {
+                        return Err("Topic outside this OPP2 role.".into());
+                    }
+                }
+            }
+        }
         Ok(())
     }
 
     // Level 3 discovery and board subscriptions (OpenPiste §§5, 8-18, 20, 31.5).
     // A tournament ID is not a piste. Never grant arbitrary subtrees based on it.
     fn board_path<'a>(&self, levels: &'a [&'a str]) -> Option<&'a [&'a str]> {
-        if self.role != Role::Display {
+        if self.topics.is_some() || self.role != Role::Display {
             return None;
         }
         let (is_cloud, path) = match levels {
@@ -149,7 +335,7 @@ impl User {
                     && (*piste == "+"
                         || self.pistes.is_empty()
                         || self.pistes.iter().any(|p| p == piste))
-                    && self.readable(source, kind)
+                    && self.role.readable(source, kind)
                 {
                     return Some(rest);
                 }
@@ -228,14 +414,25 @@ impl User {
     // Wildcards are useful for multi-piste readers. They never grant access:
     // replay and live delivery both check the concrete topic against allows().
     pub fn can_subscribe(&self, filter: &str) -> bool {
-        if self.role == Role::Admin && self.pistes.is_empty() {
+        if self.topics.is_none() && self.role == Role::Admin && self.pistes.is_empty() {
             return true;
         }
         let split: Vec<&str> = filter.split('/').collect();
+        if self
+            .topics
+            .as_ref()
+            .is_some_and(|grants| grants.subscribe.is_empty())
+        {
+            return false;
+        }
         if self.role == Role::Display && self.board_path(&split).is_some() {
             return true;
         }
-        if self.role == Role::Software && self.pistes.is_empty() && is_level3_filter(&split) {
+        if self.topics.is_none()
+            && self.role == Role::Software
+            && self.pistes.is_empty()
+            && is_level3_filter(&split)
+        {
             return true;
         }
         let mut levels = split.into_iter();
@@ -274,49 +471,25 @@ impl User {
         {
             return false;
         }
-        self.readable(source, kind)
-    }
-
-    fn readable(&self, source: &str, kind: &str) -> bool {
-        match self.role {
-            Role::Admin | Role::Software => true,
-            Role::Machine => matches!(source, "software" | "remote" | "+"),
-            Role::Scoresheet => matches!(source, "apparatus" | "software" | "+"),
-            Role::Remote => matches!(source, "apparatus" | "software" | "remote" | "+"),
-            Role::Var => matches!(
-                source,
-                "apparatus" | "software" | "scoresheet" | "var" | "+"
-            ),
-            Role::Display => {
-                // The board reads start/pause/end events from the apparatus plus §17 slot
-                // records and apparatus/software medical timers.
-                (source == "apparatus" && kind == "control")
-                    || matches!(source, "apparatus" | "software" | "+")
-                        && matches!(
-                            kind,
-                            "fencers"
-                                | "match"
-                                | "score"
-                                | "lights"
-                                | "clock"
-                                | "state"
-                                | "uw2f"
-                                | "connection"
-                                | "record"
-                                | "medical"
-                                | "+"
-                                | "#"
-                        )
-            }
+        if let Some(grants) = &self.topics {
+            return filter
+                .splitn(3, '/')
+                .nth(2)
+                .is_some_and(|relative| grants.intersects(source, relative));
         }
+        self.role.readable(source, kind)
     }
 
     pub fn allows(&self, topic: &str, publish: bool) -> bool {
-        if self.role == Role::Admin && self.pistes.is_empty() {
+        if self.topics.is_none() && self.role == Role::Admin && self.pistes.is_empty() {
             return true;
         }
         let parts: Vec<&str> = topic.split('/').collect();
-        if self.role == Role::Software && self.pistes.is_empty() && is_level3_topic(&parts) {
+        if self.topics.is_none()
+            && self.role == Role::Software
+            && self.pistes.is_empty()
+            && is_level3_topic(&parts)
+        {
             return true;
         }
         if parts.len() < 4
@@ -339,18 +512,13 @@ impl User {
         if matches!(source, "match" | "competition") {
             return false;
         }
-        if !publish {
-            return self.readable(source, kind);
+        if publish && !self.role.can_publish(source) {
+            return false;
         }
-        match self.role {
-            Role::Admin => true,
-            Role::Machine => source == "apparatus",
-            Role::Scoresheet => source == "scoresheet",
-            Role::Remote => source == "remote",
-            Role::Var => source == "var",
-            Role::Software => source == "software",
-            Role::Display => false,
+        if let Some(grants) = &self.topics {
+            return grants.matches(source, kind, parts.len() != 4, publish);
         }
+        publish || self.role.readable(source, kind)
     }
 }
 
@@ -511,6 +679,8 @@ pub enum Change {
 
 #[derive(Serialize)]
 pub struct Settings {
+    namespaces: &'static [(&'static str, &'static [&'static str])],
+    presets: Vec<Preset>,
     anonymous: bool,
     #[serde(rename = "anonymousRead")]
     anonymous_read: bool,
@@ -535,7 +705,14 @@ impl Access {
     pub fn load(dir: &Path) -> Result<Self, String> {
         match std::fs::read(dir.join("broker-access.json")) {
             Ok(data) => {
-                serde_json::from_slice(&data).map_err(|_| "Invalid broker access settings.".into())
+                let access: Self =
+                    serde_json::from_slice(&data).map_err(|_| "Invalid broker access settings.")?;
+                if let Self::Restricted { accounts, .. } = &access {
+                    for account in accounts {
+                        account.user.validate()?;
+                    }
+                }
+                Ok(access)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::Anonymous),
             Err(e) => Err(e.to_string()),
@@ -624,6 +801,19 @@ impl Access {
                 .map_err(|e| e.to_string())?;
         }
         Ok(Settings {
+            namespaces: NAMESPACES,
+            presets: [
+                Role::Machine,
+                Role::Software,
+                Role::Remote,
+                Role::Var,
+                Role::Scoresheet,
+                Role::Display,
+                Role::Admin,
+            ]
+            .into_iter()
+            .map(Role::preset)
+            .collect(),
             anonymous: matches!(self, Self::Anonymous),
             anonymous_read: matches!(
                 self,
@@ -660,6 +850,7 @@ mod tests {
             username: username.to_string(),
             role,
             pistes: pistes.iter().map(|p| (*p).to_string()).collect(),
+            topics: None,
         }
     }
 
@@ -753,6 +944,68 @@ mod tests {
             assert!(parsed["athletes"][0].get("licence").is_none());
             assert_eq!(parsed["athletes"][0]["name"], "A");
         }
+    }
+
+    #[test]
+    fn customized_accounts_are_closed_outside_explicit_level_two_grants() {
+        for role in [
+            Role::Machine,
+            Role::Scoresheet,
+            Role::Software,
+            Role::Remote,
+            Role::Var,
+            Role::Display,
+            Role::Admin,
+        ] {
+            let mut user = make_user("client", role, &[]);
+            let preset = role.preset();
+            user.topics = Some(preset.defaults);
+            user.validate().unwrap();
+            for &(source, kinds) in NAMESPACES {
+                for kind in kinds {
+                    let topic = format!("openpiste/4/{source}/{kind}");
+                    assert_eq!(user.allows(&topic, true), role.can_publish(source));
+                    assert_eq!(
+                        user.delivery(&topic, b"").is_some(),
+                        role.readable(source, kind)
+                    );
+                }
+            }
+            assert!(!user.allows("openpiste/cup/meta", true));
+            assert!(user.delivery("openpiste/cup/meta", b"").is_none());
+            user.topics = Some(Grants::default());
+            assert!(!user.can_subscribe("#"));
+            assert!(!user.allows("openpiste/4/software/control", true));
+            assert!(user.delivery("openpiste/4/apparatus/score", b"").is_none());
+        }
+        let mut user = make_user("tablet", Role::Scoresheet, &["4"]);
+        for invalid in [
+            "software/#",
+            "scoresheet/+",
+            "scoresheet/unknown",
+            "scoresheet/event/#",
+            "../#",
+            "_provision/#",
+        ] {
+            user.topics = Some(Grants {
+                subscribe: vec![],
+                publish: vec![invalid.into()],
+            });
+            assert!(user.validate().is_err());
+        }
+        user.topics = Some(Grants {
+            subscribe: vec!["var/video_review".into()],
+            publish: vec!["scoresheet/event".into()],
+        });
+        user.validate().unwrap();
+        assert!(user.can_subscribe("openpiste/+/+/video_review"));
+        assert!(!user.can_subscribe("openpiste/4/var/control"));
+        assert!(
+            user.delivery("openpiste/4/var/video_review", b"ok")
+                .is_some()
+        );
+        assert!(!user.allows("openpiste/4/scoresheet/event/sub", true));
+        assert!(!user.allows("openpiste/5/scoresheet/event", true));
     }
 
     #[test]
