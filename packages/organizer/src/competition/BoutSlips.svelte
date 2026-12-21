@@ -43,21 +43,23 @@
 						: t('bout_value1_49b6c0', { value1: bout.number })}</span
 				>
 				<span>{t('piste_15e643')} <b>{bout.where.piste}</b></span>
+				{#if bout.where.time}<span>{t('schedule_time_label')} <b>{bout.where.time}</b></span>{/if}
 				<span>{t('referee_24d350')} <b>{printed(bout.where.referee)}</b></span>
 			</header>
 			{#each [bout.top!, bout.bottom!] as side, sideIdx (side.seed)}
 				{@const slipCode = get(log, 'team', event, side.fencer.id)?.captainCode}
 				{@const sideLabel =
 					slipMeta !== undefined ? (slipMeta.slots123 === sideIdx ? '1–2–3' : '4–5–6') : ''}
+				{@const affiliation = [side.fencer.division, side.fencer.club].filter(Boolean).join(' · ')}
 				<p>
 					<span>{side.seed}</span>
 					<strong
-						>{side.fencer.name}{#if favoured === sideIdx}
-							{t('p_black_mark')}{/if}{#if sideLabel}
-							({sideLabel}){/if}</strong
+						>{side.fencer.name}{#if favoured === sideIdx}{' '}<span class="p-mark"
+								>{t('p_black_mark')}</span
+							>{/if}{#if sideLabel}{' '}({sideLabel}){/if}</strong
 					>
 					<span>
-						{side.fencer.club}{#if slipCode}
+						{affiliation}{#if slipCode}
 							{' · '}<span class="slip-code"
 								>{t('team_captain_code_short', { value1: slipCode })}</span
 							>
@@ -72,8 +74,9 @@
 			{/each}
 			<footer>
 				{#if favoured !== null}<span>{t('p_black_mark')} {t('team_pblack_advantage')}</span>{/if}
-				{t('to_value1_hits_e348a8', { value1: target })} <b></b>
-				{t('referees_signature_4b05f8')} <b></b>
+				<span>{t('to_value1_hits_e348a8', { value1: target })} <b></b></span>
+				<span>{t('referees_signature_4b05f8')} <b></b></span>
+				<span>{t('print_fencer_signatures')} <b></b></span>
 			</footer>
 		</article>
 	{/each}
@@ -146,6 +149,16 @@
 		border-bottom: 1px solid var(--ink);
 	}
 	.slip footer b {
-		min-width: 9rem;
+		min-width: 7rem;
+	}
+	.p-mark {
+		display: inline-block;
+		padding: 0 3pt;
+		margin-left: 2pt;
+		border: 0.75pt solid var(--ink);
+		font-size: 8pt;
+		font-weight: 700;
+		line-height: 1.2;
+		vertical-align: middle;
 	}
 </style>

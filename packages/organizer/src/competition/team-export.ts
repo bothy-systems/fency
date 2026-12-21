@@ -471,7 +471,8 @@ export function buildEventAudit(
 	eventStages: CompetitionStage[],
 	cards: readonly Card[],
 	results: NonNullable<ReturnType<typeof standings>>,
-	fencers: readonly Fencer[]
+	fencers: readonly Fencer[],
+	locale?: string
 ): string {
 	return dtAuditReport({
 		competitionName: data.competition.name,
@@ -481,6 +482,7 @@ export function buildEventAudit(
 		stages: eventStages,
 		cards,
 		results,
-		fencers
+		fencers,
+		locale: locale?.startsWith('de') ? 'de' : 'en'
 	});
 }

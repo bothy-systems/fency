@@ -26,23 +26,26 @@
 	@media print {
 		.print-signatures {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(140pt, 1fr));
-			gap: 10pt 18pt;
+			grid-template-columns: repeat(auto-fit, minmax(120pt, 1fr));
+			gap: 10pt 16pt;
 		}
 	}
 	.sig-slot {
 		display: flex;
 		align-items: baseline;
 		gap: 6pt;
+		min-width: 0;
 		font-size: 8.5pt;
 		color: #000;
 	}
 	.sig-label {
-		white-space: nowrap;
+		flex-shrink: 1;
+		min-width: 0;
+		overflow-wrap: break-word;
 	}
 	.sig-line {
-		flex: 1;
-		min-width: 70pt;
+		flex: 1 0 42pt;
+		min-width: 42pt;
 		border-bottom: 0.75pt solid #000;
 		height: 1.1em;
 	}

@@ -270,6 +270,11 @@
 						<span class="name">
 							{who ? who.fencer.name : bout.bye ? t('bye_128901') : '–'}
 							{#if favoured === index}<PBlackMark />{/if}
+							{#if who && (who.fencer.division || who.fencer.club)}
+								<small class="print-aff print-only"
+									>{[who.fencer.division, who.fencer.club].filter(Boolean).join(' · ')}</small
+								>
+							{/if}
 						</span>
 						{#if !bout.bye}
 							<ScoreInput
@@ -486,6 +491,13 @@
 		.bout {
 			break-inside: avoid;
 			font-size: 8.5pt;
+		}
+		.print-aff {
+			display: block;
+			font-size: 7pt;
+			font-weight: 400;
+			color: var(--ink-soft);
+			line-height: 1.15;
 		}
 		.won {
 			background: none;

@@ -311,50 +311,52 @@
 				.join(' · ')}
 		/>
 
-		{#if evaluation.status === 'complete' && evaluation.winner !== null}
-			<Notice tone="good" class="sheet-notice">
-				<strong>
-					{t('team_match_complete_banner', {
-						value1: pair[evaluation.winner].name,
-						value2: evaluation.score[0],
-						value3: evaluation.score[1]
-					})}
-				</strong>
-				{#snippet actions()}
-					<button
-						type="button"
-						class="button"
-						onclick={() => {
-							if (evaluation.winner !== null) {
-								onsyncscore(evaluation.score, evaluation.winner);
-								onclose();
-							}
-						}}
-					>
-						{t('team_save_match_result')}
-					</button>
-				{/snippet}
-			</Notice>
-		{/if}
+		<div class="no-print">
+			{#if evaluation.status === 'complete' && evaluation.winner !== null}
+				<Notice tone="good" class="sheet-notice">
+					<strong>
+						{t('team_match_complete_banner', {
+							value1: pair[evaluation.winner].name,
+							value2: evaluation.score[0],
+							value3: evaluation.score[1]
+						})}
+					</strong>
+					{#snippet actions()}
+						<button
+							type="button"
+							class="button"
+							onclick={() => {
+								if (evaluation.winner !== null) {
+									onsyncscore(evaluation.score, evaluation.winner);
+									onclose();
+								}
+							}}
+						>
+							{t('team_save_match_result')}
+						</button>
+					{/snippet}
+				</Notice>
+			{/if}
 
-		{#if evaluation.errors.length}
-			<Notice tone="bad" class="sheet-notice">
-				<ul class="error-list">
-					{#each evaluation.errors as err (err)}
-						<li>{err}</li>
-					{/each}
-				</ul>
-			</Notice>
-		{/if}
+			{#if evaluation.errors.length}
+				<Notice tone="bad" class="sheet-notice">
+					<ul class="error-list">
+						{#each evaluation.errors as err (err)}
+							<li>{err}</li>
+						{/each}
+					</ul>
+				</Notice>
+			{/if}
 
-		{#if (evaluation.status !== 'complete' && evaluation.warnings.length) || subMessage}
-			<Notice tone="warn" class="sheet-notice">
-				{[
-					...(evaluation.status !== 'complete' ? evaluation.warnings : []),
-					...(subMessage ? [subMessage] : [])
-				].join(' · ')}
-			</Notice>
-		{/if}
+			{#if (evaluation.status !== 'complete' && evaluation.warnings.length) || subMessage}
+				<Notice tone="warn" class="sheet-notice">
+					{[
+						...(evaluation.status !== 'complete' ? evaluation.warnings : []),
+						...(subMessage ? [subMessage] : [])
+					].join(' · ')}
+				</Notice>
+			{/if}
+		</div>
 
 		<section class="setup-bar no-print aligned-fields dense">
 			<div class="side-draw">

@@ -8,7 +8,7 @@
 	import type { Gender, Weapon } from '@fency/rules/events';
 	import type { RankingSource } from '@fency/rules/rankings';
 	import { bfStatus, isBfCompetition } from './bf.ts';
-	import { orderRoster, rankOf, rosterMatches } from './roster.ts';
+	import { fencerAffiliation, orderRoster, rankOf, rosterMatches } from './roster.ts';
 	import AttendanceFilter from './AttendanceFilter.svelte';
 	import EntryForm from './EntryForm.svelte';
 	import Paste from './Paste.svelte';
@@ -336,7 +336,7 @@
 										{/if}
 										<PaymentBadge status={payments?.[fencer.id]} />
 									</div>
-									<small>{[fencer.club, fencer.nation].filter(Boolean).join(' · ')}</small>
+									<small>{fencerAffiliation(fencer)}</small>
 									{#if flag && (flag.tone === 'bad' || flag.tone === 'warn')}
 										<small class="bf-note {flag.tone}">{flag.detail}</small>
 									{/if}

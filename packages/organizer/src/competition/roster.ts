@@ -74,3 +74,7 @@ export function entryMatches(entered: Fencer[], candidate: Details, suggested?: 
 				fold(one.given) === fold(candidate.given))
 	);
 }
+
+/** Formats club, regional division (e.g. LFV), nation, and licence for roster display. */
+export const fencerAffiliation = (fencer: Fencer) =>
+	[fencer.club, fencer.division, fencer.nation, fencer.licence].filter(Boolean).join(' · ');

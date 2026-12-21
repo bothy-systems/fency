@@ -593,8 +593,8 @@
 		"other": "Alle wiederherstellen"
 	},
 	"value1_value2_moved_bcd21f_plural": {
-		"one": "{value1} Fechter wurde versetzt, um Vereinskollegen zu trennen",
-		"other": "{value1} Fechter wurden versetzt, um Vereinskollegen zu trennen"
+		"one": "{value1} Fechter wurde versetzt, um Vereins- oder Verbands-Kollegen zu trennen",
+		"other": "{value1} Fechter wurden versetzt, um Vereins- oder Verbands-Kollegen zu trennen"
 	},
 	"this_removes_the_9bcc36_plural": {
 		"one": "Die Runden und ihr {value1} Ergebnis werden von allen Laptops und Handys entfernt.",
@@ -1939,7 +1939,7 @@
 		"other": "{count} gespeicherte Ergebnisse"
 	},
 	"de_tied_seeds": "Bei Gleichstand lost Fency die Setzreihenfolge aus.",
-	"pool_sheet_hint": "Bei einem Sieg mit {value1} Treffern V eingeben, bei einer Niederlage D gefolgt von der eigenen Trefferzahl. Mit der Eingabetaste zum anderen Fechter wechseln.",
+	"pool_sheet_hint": "Bei einem Sieg mit {value1} Treffern S (oder V) eingeben, bei einer Niederlage N (oder D) gefolgt von der eigenen Trefferzahl. Mit der Eingabetaste zum anderen Fechter wechseln.",
 	"late_review": "Verspätete Ankunft prüfen · {value1}",
 	"late_absent": "Als abwesend markieren",
 	"late_block": "Klären Sie vor Beginn dieser Runde die Teilnahme der verspätet Eingetroffenen.",

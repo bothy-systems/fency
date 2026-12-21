@@ -2,7 +2,8 @@
 	import type { Snippet } from 'svelte';
 	// Results section + file exports (CSV, British Fencing, AskFRED .frd, USA Fencing, FIE XML, DT audit) for EventPage.
 	import { useI18n } from '../i18n/index.ts';
-	const { dates, title, t } = useI18n();
+	const i18n = useI18n();
+	const { dates, title, t } = i18n;
 	import type {
 		Card,
 		DeStage,
@@ -177,7 +178,15 @@
 				download(
 					'dt-audit.txt',
 					'text/plain',
-					buildEventAudit(data, title(data.event), eventStages, given, results, entered)
+					buildEventAudit(
+						data,
+						title(data.event),
+						eventStages,
+						given,
+						results,
+						entered,
+						i18n.locale
+					)
 				)}
 >
 	{#snippet notice()}

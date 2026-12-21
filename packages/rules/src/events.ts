@@ -455,7 +455,12 @@ export function dates(
 		: starts.slice(0, 4) === ends.slice(0, 4)
 			? { day: 'numeric', month: 'long' }
 			: long;
-	return range(day(starts, from, locale), day(ends, long, locale));
+	let fromLabel = day(starts, from, locale);
+	const toLabel = day(ends, long, locale);
+	if (sameMonth && /^\d+\./.test(toLabel) && /^\d+$/.test(fromLabel)) {
+		fromLabel = `${fromLabel}.`;
+	}
+	return range(fromLabel, toLabel);
 }
 
 // The email domains most addresses are at, to catch a slip of the fingers in one.

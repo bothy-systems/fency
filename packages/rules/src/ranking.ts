@@ -43,11 +43,12 @@ export type Half = { hits: number; won?: boolean };
 
 /** One box as typed: null if it's empty, undefined if it can't be read. */
 export function parseBox(text: string, target = 5): Half | null | undefined {
-	const read = /^\s*([vd])?\s*(\d{1,2})?\s*$/i.exec(text);
+	const read = /^\s*([vdsn])?\s*(\d{1,2})?\s*$/i.exec(text);
 	if (!read) return undefined;
 	const [, mark, digits] = read;
 	if (!mark && !digits) return null;
-	const won = mark ? mark.toLowerCase() === 'v' : undefined;
+	const lower = mark?.toLowerCase();
+	const won = lower ? lower === 'v' || lower === 's' : undefined;
 	if (!digits && !won) return undefined;
 	return { hits: digits ? Number(digits) : target, ...(won !== undefined && { won }) };
 }

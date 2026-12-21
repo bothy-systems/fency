@@ -111,6 +111,7 @@
 			onsubmit={(submit) => submit.preventDefault()}
 		>
 			<label>
+				<span class="bout-pair print-only">({bout.numbers[0]}–{bout.numbers[1]}) </span>
 				<span
 					class:struck={bout.right.out}
 					class:winner={!needsAttention && bout.result?.winner === 'right' && !bout.annulled}
@@ -567,8 +568,12 @@
 		ol label {
 			display: inline;
 		}
+		.bout-pair {
+			font-variant-numeric: tabular-nums;
+			color: var(--ink-soft);
+		}
 		label:first-child::after {
-			content: ' v ';
+			content: ' – ';
 			color: var(--ink-soft);
 		}
 	}

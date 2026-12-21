@@ -340,6 +340,16 @@
 		background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
 	}
 	@media print {
+		.legs-table th.num {
+			width: auto;
+			max-width: 7.5rem;
+			overflow: visible;
+			text-overflow: clip;
+			white-space: normal;
+			overflow-wrap: break-word;
+			hyphens: auto;
+			line-height: 1.2;
+		}
 		.sub-btn,
 		input,
 		select {

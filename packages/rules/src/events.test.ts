@@ -56,6 +56,10 @@ test('date ranges accept the display locale and a translated connector', () => {
 		dates(weekend, 'fr', (from, to) => `${from} au ${to}`),
 		'3 au 4 octobre 2026'
 	);
+	assert.equal(
+		dates({ starts: '2027-05-08', ends: '2027-05-09' }, 'de', (from, to) => `${from} bis ${to}`),
+		'8. bis 9. Mai 2027'
+	);
 	const us = dates({ starts: '2026-12-05', ends: '2026-12-06' }, 'en-US');
 	assert.match(us, /^December 5.+6, 2026$/);
 	assert.doesNotMatch(us, /^5 to December/);

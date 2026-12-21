@@ -576,9 +576,13 @@ test('pool sheet boxes parse V, D, hits, blank, and invalid input', () => {
 	assert.deepEqual(parseBox('v', 5), { hits: 5, won: true });
 	assert.deepEqual(parseBox('V4', 5), { hits: 4, won: true });
 	assert.deepEqual(parseBox('d3', 5), { hits: 3, won: false });
+	assert.deepEqual(parseBox('S', 5), { hits: 5, won: true });
+	assert.deepEqual(parseBox('S4', 5), { hits: 4, won: true });
+	assert.deepEqual(parseBox('n2', 5), { hits: 2, won: false });
 	assert.deepEqual(parseBox('3', 5), { hits: 3 });
 	assert.equal(parseBox('   ', 5), null);
 	assert.equal(parseBox('d', 5), undefined);
+	assert.equal(parseBox('n', 5), undefined);
 	assert.equal(parseBox('x', 5), undefined);
 
 	// Single-box validation refuses impossible hits immediately (defeat at target or over target).

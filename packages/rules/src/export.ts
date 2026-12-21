@@ -2127,87 +2127,185 @@ export type DtAuditOptions = {
 	cards?: readonly Card[];
 	results: Standings;
 	fencers?: readonly Fencer[];
+	locale?: 'de' | 'en';
 };
 
-const describeStageFormula = (stage: CompetitionStage): string => {
+const describeStageFormula = (stage: CompetitionStage, de: boolean): string => {
 	if (stage.kind === 'pools') {
-		const parts = [`Pools to ${stage.spec.hits} hits`];
+		const parts = [
+			de ? `Vorrunden auf ${stage.spec.hits} Treffer` : `Pools to ${stage.spec.hits} hits`
+		];
 		if (stage.cut && stage.cut.keep !== null) {
 			parts.push(
 				stage.cut.percent
-					? `keep ${stage.cut.keep}% (${100 - stage.cut.keep}% cut)`
-					: `keep top ${stage.cut.keep}`
+					? de
+						? `${stage.cut.keep} % weiter (${100 - stage.cut.keep} % ausgeschieden)`
+						: `keep ${stage.cut.keep}% (${100 - stage.cut.keep}% cut)`
+					: de
+						? `Top ${stage.cut.keep} weiter`
+						: `keep top ${stage.cut.keep}`
 			);
 		}
-		if (stage.spec.exempt) parts.push(`top ${stage.spec.exempt} exempt`);
-		if (stage.spec.wheelchair) parts.push('wheelchair 2-piste pools');
-		return `Stage ${stage.stage}: ${parts.join(', ')}`;
+		if (stage.spec.exempt)
+			parts.push(
+				de
+					? `Top ${stage.spec.exempt} gesetzt (Freilos Vorrunde)`
+					: `top ${stage.spec.exempt} exempt`
+			);
+		if (stage.spec.wheelchair)
+			parts.push(de ? 'Rollstuhlfechten 2-Bahnen-Runden' : 'wheelchair 2-piste pools');
+		return de
+			? `Phase ${stage.stage}: ${parts.join(', ')}`
+			: `Stage ${stage.stage}: ${parts.join(', ')}`;
 	}
-	const parts = [`Direct elimination to ${stage.spec.hits} hits`];
-	if (stage.spec.to && stage.spec.to > 1) parts.push(`incomplete DE to ${stage.spec.to}`);
-	if (stage.spec.bypass) parts.push(`top ${stage.spec.bypass} from pools bypass`);
-	if (stage.spec.exempt) parts.push(`top ${stage.spec.exempt} exempt joining`);
+	const parts = [
+		de
+			? `Direktausscheid auf ${stage.spec.hits} Treffer`
+			: `Direct elimination to ${stage.spec.hits} hits`
+	];
+	if (stage.spec.to && stage.spec.to > 1)
+		parts.push(
+			de ? `unvollständiger KO bis ${stage.spec.to}` : `incomplete DE to ${stage.spec.to}`
+		);
+	if (stage.spec.bypass)
+		parts.push(
+			de
+				? `Top ${stage.spec.bypass} nach Vorrunden direkt im Haupttableau`
+				: `top ${stage.spec.bypass} from pools bypass`
+		);
+	if (stage.spec.exempt)
+		parts.push(
+			de ? `Top ${stage.spec.exempt} direkt gesetzt` : `top ${stage.spec.exempt} exempt joining`
+		);
 	if (stage.spec.fieBands)
 		parts.push(
 			stage.spec.exempt
-				? 'Exempt seeds drawn in pairs (o.87.2)'
-				: 'Team pairs from seed 5 (o.102.1)'
+				? de
+					? 'Gesetzte paarweise ausgelost (o.87.2)'
+					: 'Exempt seeds drawn in pairs (o.87.2)'
+				: de
+					? 'Team-Paare ab Setzplatz 5 ausgelost (o.102.1)'
+					: 'Team pairs from seed 5 (o.102.1)'
 		);
-	if (stage.spec.repechage) parts.push(`repechage from T${stage.spec.repechage}`);
-	if (stage.spec.placement) parts.push(`placement matches from T${stage.spec.placement}`);
-	else if (stage.spec.third) parts.push('3rd-place bout');
-	return `Stage ${stage.stage}: ${parts.join(', ')}`;
+	if (stage.spec.repechage)
+		parts.push(
+			de ? `Hoffnungslauf ab T${stage.spec.repechage}` : `repechage from T${stage.spec.repechage}`
+		);
+	if (stage.spec.placement)
+		parts.push(
+			de
+				? `Ausfechten aller Plätze ab T${stage.spec.placement}`
+				: `placement matches from T${stage.spec.placement}`
+		);
+	else if (stage.spec.third) parts.push(de ? 'Gefecht um Platz 3' : '3rd-place bout');
+	return de
+		? `Phase ${stage.stage}: ${parts.join(', ')}`
+		: `Stage ${stage.stage}: ${parts.join(', ')}`;
 };
+
+const cardColourLabel = (colour: string, de: boolean): string => {
+	if (!de) return colour.toUpperCase();
+	if (colour === 'yellow') return 'GELB';
+	if (colour === 'red') return 'ROT';
+	if (colour === 'black') return 'SCHWARZ';
+	if (colour === 'p-yellow') return 'P-GELB';
+	if (colour === 'p-red') return 'P-ROT';
+	if (colour === 'p-black') return 'P-SCHWARZ';
+	return colour.toUpperCase();
+};
+
+const formatAffiliation = (fencer: Fencer): string =>
+	[fencer.nation, fencer.division, fencer.club, fencer.licence].filter(Boolean).join(' / ');
 
 /**
  * Generates the official Directoire Technique (DT) audit pack for an event:
- * formula announcement, pool separation & tie-break lots, DE summary, card/sanction register
+ * formula announcement, pool separation & tie-break record, DE summary, card/sanction register
  * (for the FIE report and Jury of Appeal), and official classification.
  */
 export function dtAuditReport(options: DtAuditOptions): string {
-	const { competitionName, venue = '', date = '', eventTitle, stages, results } = options;
+	const {
+		competitionName,
+		venue = '',
+		date = '',
+		eventTitle,
+		stages,
+		results,
+		locale = 'en'
+	} = options;
+	const de = locale === 'de';
 	const cardList = options.cards ?? [];
 	const byId = new Map<string, Fencer>();
 	for (const f of options.fencers ?? []) byId.set(f.id, f);
 	for (const row of [...results.places, ...results.unplaced]) byId.set(row.fencer.id, row.fencer);
 
 	const lines: string[] = [
-		`Directoire Technique Official Audit Report`,
-		`Competition: ${competitionName}${venue ? ` (${venue})` : ''}${date ? ` | Date: ${date}` : ''}`,
-		`Event: ${eventTitle}`,
-		`Status: ${results.final ? 'FINAL OFFICIAL CLASSIFICATION' : 'PROVISIONAL'}`,
+		de
+			? 'Directoire Technique · Offizieller Prüfbericht'
+			: 'Directoire Technique Official Audit Report',
+		de
+			? `Wettkampf: ${competitionName}${venue ? ` (${venue})` : ''}${date ? ` | Datum: ${date}` : ''}`
+			: `Competition: ${competitionName}${venue ? ` (${venue})` : ''}${date ? ` | Date: ${date}` : ''}`,
+		de ? `Wettbewerb: ${eventTitle}` : `Event: ${eventTitle}`,
+		de
+			? `Status: ${results.final ? 'OFFIZIELLE ENDRANGLISTE' : 'VORLÄUFIG'}`
+			: `Status: ${results.final ? 'FINAL OFFICIAL CLASSIFICATION' : 'PROVISIONAL'}`,
 		'',
-		'1. Formula Announcement',
-		...stages.map((stage) => `  - ${describeStageFormula(stage)}`)
+		de ? '1. Austragungsmodus' : '1. Formula Announcement',
+		...stages.map((stage) => `  - ${describeStageFormula(stage, de)}`)
 	];
 
 	const poolStages = stages.filter(
 		(stage): stage is Extract<CompetitionStage, { kind: 'pools' }> => stage.kind === 'pools'
 	);
-	lines.push('', '2. Pool Draws, Separation & Tie-Break Lots');
+	lines.push(
+		'',
+		de
+			? '2. Vorrunden-Auslosung, Trennung & Punktgleichheit'
+			: '2. Pool Draws, Separation & Tie-Break Lots'
+	);
 	if (!poolStages.some((s) => s.drawn)) {
-		lines.push('  No pool stages drawn.');
+		lines.push(de ? '  Keine Vorrunden ausgelost.' : '  No pool stages drawn.');
 	} else {
 		for (const stage of poolStages) {
 			const drawn = stage.drawn;
 			if (!drawn) continue;
+			const sepLabel = de
+				? drawn.byNation
+					? 'Nation, Verein und Landesverband'
+					: 'Verein und Landesverband'
+				: drawn.byNation
+					? 'nation then club'
+					: 'club';
 			lines.push(
-				`  Round ${stage.ordinal}: ${drawn.pools.length} pools (${drawn.pools.map((p) => p.fencers.length).join(', ')}), separation by ${drawn.byNation ? 'nation then club' : 'club'}, ${drawn.moves.length} serpentine moves, ${drawn.byHand.length} manual moves, ${drawn.clashes.length} clashes.`
+				de
+					? `  Vorrunde ${stage.ordinal}: ${drawn.pools.length} Runden (${drawn.pools.map((p) => p.fencers.length).join(', ')}), Trennung nach ${sepLabel}, ${drawn.moves.length} automatische Umsetzungen, ${drawn.byHand.length} manuelle Änderungen, ${drawn.clashes.length} Konflikte.`
+					: `  Round ${stage.ordinal}: ${drawn.pools.length} pools (${drawn.pools.map((p) => p.fencers.length).join(', ')}), separation by ${sepLabel}, ${drawn.moves.length} serpentine moves, ${drawn.byHand.length} manual moves, ${drawn.clashes.length} clashes.`
 			);
 			const byPlace = new Map<number, string[]>();
 			for (const line of stage.barrage?.complete ? stage.barrage.resolvedRanking : drawn.ranking) {
 				const list = byPlace.get(line.place) ?? [];
-				list.push(`${line.fencer.name} (${line.fencer.nation || line.fencer.club || '-'})`);
+				const aff = [line.fencer.nation, line.fencer.division, line.fencer.club]
+					.filter(Boolean)
+					.join(' / ');
+				list.push(`${line.fencer.name}${aff ? ` (${aff})` : ''}`);
 				byPlace.set(line.place, list);
 			}
 			const ties = [...byPlace.entries()].filter(([, list]) => list.length > 1);
 			if (ties.length) {
-				lines.push('  Pool ranking ties separated by lot (o.73):');
+				lines.push(
+					de
+						? '  Punktgleichheit nach Vorrunden (FIE o.73, ex aequo / Los bei Setzreihenfolge):'
+						: '  Pool ranking ties (FIE o.73, equal rank / lot for DE seeding):'
+				);
 				for (const [place, tied] of ties) {
-					lines.push(`    - Equal ${place}: ${tied.join(' | ')}`);
+					lines.push(
+						de
+							? `    - Platz ${place} (ex aequo): ${tied.join(' | ')}`
+							: `    - Equal ${place}: ${tied.join(' | ')}`
+					);
 				}
 			} else {
-				lines.push('  Pool ranking ties separated by lot: None.');
+				lines.push(de ? '  Punktgleichheit nach Vorrunden: Keine.' : '  Pool ranking ties: None.');
 			}
 		}
 	}
@@ -2215,9 +2313,11 @@ export function dtAuditReport(options: DtAuditOptions): string {
 	const deStages = stages.filter(
 		(stage): stage is Extract<CompetitionStage, { kind: 'de' }> => stage.kind === 'de'
 	);
-	lines.push('', '3. Direct Elimination Summary');
+	lines.push('', de ? '3. Direktausscheid' : '3. Direct Elimination Summary');
 	if (!deStages.some((s) => s.table)) {
-		lines.push('  No direct elimination brackets drawn.');
+		lines.push(
+			de ? '  Kein Direktausscheid-Tableau ausgelost.' : '  No direct elimination brackets drawn.'
+		);
 	} else {
 		for (const stage of deStages) {
 			const table = stage.table;
@@ -2226,12 +2326,18 @@ export function dtAuditReport(options: DtAuditOptions): string {
 			const fenced = bouts.filter((b) => b.winner !== null);
 			const exits = bouts.filter((b) => b.out);
 			lines.push(
-				`  DE ${stage.ordinal}: ${table.seeds.length} active seeds${table.bypassed.length ? `, ${table.bypassed.length} bypassed` : ''}${table.to > 1 ? ` (stop at ${table.to})` : ''}; ${fenced.length}/${bouts.length} bouts decided.`
+				de
+					? `  Direktausscheid ${stage.ordinal}: ${table.seeds.length} Starter im Tableau${table.bypassed.length ? `, ${table.bypassed.length} direkt gesetzt` : ''}${table.to > 1 ? ` (bis ${table.to})` : ''}; ${fenced.length}/${bouts.length} Gefechte gewertet.`
+					: `  DE ${stage.ordinal}: ${table.seeds.length} active seeds${table.bypassed.length ? `, ${table.bypassed.length} bypassed` : ''}${table.to > 1 ? ` (stop at ${table.to})` : ''}; ${fenced.length}/${bouts.length} bouts decided.`
 			);
 			for (const b of exits) {
 				const outSide = b.winner === 'top' ? b.bottom : b.top;
 				if (outSide) {
-					lines.push(`    - ${b.name} bout ${b.number}: ${outSide.fencer.name} (${b.out})`);
+					lines.push(
+						de
+							? `    - ${b.name} Gefecht ${b.number}: ${outSide.fencer.name} (${b.out === 'excluded' ? 'Ausschluss' : 'Aufgabe'})`
+							: `    - ${b.name} bout ${b.number}: ${outSide.fencer.name} (${b.out})`
+					);
 				}
 			}
 		}
@@ -2239,61 +2345,77 @@ export function dtAuditReport(options: DtAuditOptions): string {
 
 	// This is a summary. Technical t.163 also requires the offence group on the
 	// scoresheet. A register alone does not discharge black-card reporting (t.169.2).
-	lines.push('', '4. Cards & Sanctions Register (Jury of Appeal / FIE Report)');
+	lines.push(
+		'',
+		de
+			? '4. Karten- und Sanktionsregister (Technische Leitung / FIE-Bericht)'
+			: '4. Cards & Sanctions Register (Jury of Appeal / FIE Report)'
+	);
 	if (!cardList.length) {
-		lines.push('  No cards recorded.');
+		lines.push(de ? '  Keine Karten vergeben.' : '  No cards recorded.');
 	} else {
 		for (const card of cardList) {
 			const fencer = byId.get(card.fencer);
 			const who = fencer
-				? `${fencer.name}${fencer.nation ? ` (${fencer.nation})` : ''}`
+				? `${fencer.name}${fencer.nation ? ` (${[fencer.nation, fencer.division].filter(Boolean).join(' / ')})` : ''}`
 				: card.fencer;
-			const by = printed(card.by) || 'Referee';
-			lines.push(`  - [${card.colour.toUpperCase()}] ${who} | ${card.at} | Referee: ${by}`);
+			const by = printed(card.by) || (de ? 'Kampfrichter' : 'Referee');
+			lines.push(
+				`  - [${cardColourLabel(card.colour, de)}] ${who} | ${card.at} | ${de ? 'Kampfrichter' : 'Referee'}: ${by}`
+			);
 			if (card.offence)
 				lines.push(
 					card.offence.startsWith('119')
-						? `    Call: t.${card.offence}`
-						: `    Offence group: ${card.offence}`
+						? `    ${de ? 'Regelbezug' : 'Call'}: t.${card.offence}`
+						: `    ${de ? 'Strafgruppe' : 'Offence group'}: ${card.offence}`
 				);
-			if (card.issued) lines.push('    Issued: ' + printed(card.issued));
-			if (card.reported) lines.push('    Reported: ' + printed(card.reported));
-			if (card.appeal) lines.push('    Appeal (card): ' + card.appeal);
+			if (card.issued) lines.push(`    ${de ? 'Ausgestellt' : 'Issued'}: ` + printed(card.issued));
+			if (card.reported)
+				lines.push(`    ${de ? 'Gemeldet' : 'Reported'}: ` + printed(card.reported));
+			if (card.appeal) lines.push(`    ${de ? 'Einspruch' : 'Appeal (card)'}: ` + card.appeal);
 		}
 	}
 
-	lines.push('', '5. Classification');
+	lines.push('', de ? '5. Offizielle Endrangliste' : '5. Classification');
 	const identify = (id: string) => byId.get(id)?.name ?? id;
 	for (const stage of stages) {
 		if (stage.kind === 'pools') {
 			const ruling = stage.barrage?.ruling;
 			if (ruling?.selected.length)
 				lines.push(
-					'  Committee decision: ' +
+					(de ? '  DT-Entscheidung: ' : '  Committee decision: ') +
 						ruling.selected.map(identify).join(', ') +
 						' | ' +
 						ruling.reason.replace(/[\r\n]/g, ' ')
 				);
 		} else {
 			const review = stage.table?.review;
-			if (review?.pending) lines.push('  Classification under review');
+			if (review?.pending)
+				lines.push(de ? '  Endrangliste in Prüfung' : '  Classification under review');
 			const decision = review?.decision;
 			if (decision) {
-				lines.push('  Confirmed points: ' + (decision.points.map(identify).join(', ') || 'None'));
-				if (decision.bronze) lines.push('  Higher ranked third: ' + identify(decision.bronze));
+				lines.push(
+					(de ? '  Bestätigte Punkte: ' : '  Confirmed points: ') +
+						(decision.points.map(identify).join(', ') || (de ? 'Keine' : 'None'))
+				);
+				if (decision.bronze)
+					lines.push(
+						(de ? '  Besser platzierter 3. Platz: ' : '  Higher ranked third: ') +
+							identify(decision.bronze)
+					);
 			}
 		}
 	}
 	for (const row of results.places) {
-		const aff = [row.fencer.nation, row.fencer.club].filter(Boolean).join(' / ');
+		const aff = formatAffiliation(row.fencer);
 		lines.push(
 			`  ${String(row.place).padStart(3, ' ')}. ${row.fencer.name}${aff ? ` (${aff})` : ''}${row.note ? ` [${row.note}]` : ''}`
 		);
 	}
 	if (results.unplaced.length) {
-		lines.push('  Unplaced / Excluded:');
+		lines.push(de ? '  Nicht platziert / Ausgeschlossen:' : '  Unplaced / Excluded:');
 		for (const row of results.unplaced) {
-			const aff = [row.fencer.nation, row.fencer.club].filter(Boolean).join(' / ');
+			const aff = formatAffiliation(row.fencer);
 			lines.push(
 				`    - ${row.fencer.name}${aff ? ` (${aff})` : ''}${row.note ? ` [${row.note}]` : ''}`
 			);

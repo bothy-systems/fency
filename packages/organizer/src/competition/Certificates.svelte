@@ -402,6 +402,7 @@
 		}
 		.cert-place {
 			font-size: 24pt;
+			color: var(--ink);
 		}
 		.cert-recipient {
 			font-size: 28pt;
