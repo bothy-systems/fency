@@ -191,6 +191,8 @@ export type Level2PisteLive = {
 	state: 'F' | 'H' | 'P' | 'E' | 'W';
 	weapon?: 'F' | 'E' | 'S';
 	score?: Opp2ScorePayload;
+	/** Wall clocks are comparable only within one publisher on this piste. */
+	scoreUtc?: Partial<Record<'apparatus' | 'software', number>>;
 	clock?: Opp2ClockPayload;
 	clockReceivedAt?: number;
 	/** True when a retained or cloud-bridged running clock was clamped because its timestamp was stale (§31.7). */
@@ -1179,6 +1181,14 @@ export class Level3LiveFeed {
 		if (!isMinimalOffline && json.protocol !== OPP2_PROTOCOL) return false;
 
 		const entry = this.ensurePisteEntry(key, l2.piste, effectiveNowMs);
+		if (l2.type === 'score' && (l2.publisher === 'apparatus' || l2.publisher === 'software')) {
+			const stamp = timestampMs(json.ts);
+			if (stamp?.kind === 'ntp') {
+				const previous = entry.scoreUtc?.[l2.publisher];
+				if (previous !== undefined && stamp.ms < previous) return false;
+				(entry.scoreUtc ??= {})[l2.publisher] = stamp.ms;
+			}
+		}
 		entry.updatedAt = effectiveNowMs;
 
 		const markApparatusActivity = () => {

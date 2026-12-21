@@ -68,7 +68,10 @@ const ENTITIES: Record<string, string> = {
 
 function attributesOf(attributes: string): Record<string, string> {
 	const set: Record<string, string> = {};
-	for (const [, name, raw] of attributes.matchAll(/(\w+)\s*=\s*"([^"]*)"/g)) {
+	for (const [, name, double, single] of attributes.matchAll(
+		/(\w+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+	)) {
+		const raw = double ?? single;
 		if (!name || raw === undefined) continue;
 		set[name] = raw
 			.replaceAll(/&#(x?)([0-9a-f]+);/gi, (_, hex, code) =>
@@ -86,20 +89,22 @@ function attributesOf(attributes: string): Record<string, string> {
  */
 export function parseReferees(xml: string): ParsedXmlReferee[] {
 	const list = /<Arbitres[\s>][\s\S]*?<\/Arbitres>/.exec(xml)?.[0] ?? '';
-	return [...list.matchAll(/<Arbitre\s([^>]*)>/g)].flatMap(([, attributes]) => {
-		const set = attributesOf(attributes ?? '');
-		if (!set.Nom && !set.Prenom) return [];
-		return [
-			{
-				given: set.Prenom ?? '',
-				family: set.Nom ?? '',
-				nation: (set.Nation ?? '').toUpperCase(),
-				club: set.Club ?? '',
-				licence: set.Licence ?? '',
-				category: (set.Categorie ?? '').toUpperCase()
-			}
-		];
-	});
+	return [...list.matchAll(/<Arbitre\s((?:[^>"']|"[^"]*"|'[^']*')*)>/g)].flatMap(
+		([, attributes]) => {
+			const set = attributesOf(attributes ?? '');
+			if (!set.Nom && !set.Prenom) return [];
+			return [
+				{
+					given: set.Prenom ?? '',
+					family: set.Nom ?? '',
+					nation: (set.Nation ?? '').toUpperCase(),
+					club: set.Club ?? '',
+					licence: set.Licence ?? '',
+					category: (set.Categorie ?? '').toUpperCase()
+				}
+			];
+		}
+	);
 }
 
 /** Parses comma/space-separated weapon codes (e.g. "F, E" or "foil,sabre") into normalized codes. */

@@ -811,6 +811,8 @@ test('Level3Store isolates identity seq, does not wipe tournament on equal-seq u
 	});
 	assert.equal(store.ingest(id1.topic, id1.payload), true);
 	assert.equal(store.ingest(id2.topic, id2.payload), true);
+	assert.equal(store.ingest(id1.topic, id1.payload), false);
+	assert.equal(store.tournaments.get(tid)?.identity?.tournament.name, 'Paris 2026 Updated');
 
 	// Stale m-02 (seq 50) MUST still be rejected because identity did NOT clear tourneySeq.
 	const staleM2 = buildMatch(

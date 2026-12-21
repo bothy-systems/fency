@@ -1067,3 +1067,29 @@ test('H7 & M2: Level3LiveFeed clamps stale retained cloud clocks and parses §16
 	assert.equal(tel.match?.competition, 'efj-eq');
 	feed.close();
 });
+
+const scoreFrame = (seq: number, ts: number, score: number) =>
+	JSON.stringify({
+		protocol: OPP2_PROTOCOL,
+		version: OPP2_VERSION,
+		seq,
+		ts,
+		left: { score },
+		right: { score: 0 },
+		priority: 'N'
+	});
+
+test('live and retained retries preserve a score reduction without blocking other pistes or publishers', () => {
+	const feed = new Level3LiveFeed({ url: 'ws://localhost:9001' });
+	const topic = 'openpiste/1/apparatus/score';
+	const old = scoreFrame(7, 1000, 4);
+	feed.ingestMessage(topic, old, 1000);
+	feed.ingestMessage(topic, scoreFrame(8, 2000, 2), 2000);
+	for (const retained of [false, true]) {
+		assert.equal(feed.ingestMessage(topic, old, 3000, retained), false);
+		assert.equal(feed.getPisteTelemetry('1')?.score?.left.score, 2);
+	}
+	assert.equal(feed.ingestMessage('openpiste/2/apparatus/score', old, 4000), true);
+	assert.equal(feed.ingestMessage('openpiste/1/software/score', old, 4000), true);
+	feed.close();
+});

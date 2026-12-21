@@ -107,6 +107,8 @@ export type Opp2PisteState = {
 	apparatusFencers?: Opp2FencersPayload;
 	recoveryMatch?: Record<string, unknown>;
 	liveScore?: boolean;
+	/** UTC score time survives a sequence reset. Session clocks cannot be compared across boots. */
+	scoreUtc?: number;
 	/** Key of the active bout last sent to this piste (`boutKey(bout)`). */
 	shown: string | null;
 	/** An MQTT publish is not proof the apparatus loaded the assignment (§15). */
@@ -872,6 +874,7 @@ export class Opp2Session {
 			piste.apparatusFencers = undefined;
 			piste.recoveryMatch = undefined;
 			piste.liveScore = false;
+			piste.scoreUtc = undefined;
 			piste.score = undefined;
 			piste.uw2f = undefined;
 		}
@@ -1141,6 +1144,12 @@ export class Opp2Session {
 		const tsInfo = timestampMs(json.ts);
 		const ts = tsInfo?.kind === 'ntp' ? tsInfo.ms : null;
 
+		// Reject pre-reboot retries before they can pollute the new sequence window
+		// (including consuming a sequence number that belongs to a later END).
+		if (parsedTopic.publisher === 'apparatus' && parsedTopic.type === 'score' && ts !== null) {
+			const previous = this.pistes.get(parsedTopic.piste)?.scoreUtc;
+			if (previous !== undefined && ts < previous) return empty;
+		}
 		const isReconnect =
 			parsedTopic.publisher === 'apparatus' &&
 			parsedTopic.type === 'connection' &&
@@ -1250,6 +1259,7 @@ export class Opp2Session {
 					// A late snapshot must not displace a live score from this connection.
 					if (options?.retained && pisteState.liveScore) break;
 					if (!options?.retained) pisteState.liveScore = true;
+					if (ts !== null) pisteState.scoreUtc = ts;
 					const next: Opp2ScorePayload = {
 						right: parseScoreSide(json.right),
 						left: parseScoreSide(json.left),

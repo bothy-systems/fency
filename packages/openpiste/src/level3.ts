@@ -2217,14 +2217,15 @@ export class Level3Store {
 	private acceptIdentitySeq(tournamentKey: string, seq: number, ts?: number): boolean {
 		const prev = this.identitySeq.get(tournamentKey);
 		if (prev) {
+			// A pre-restart identity may carry a higher sequence than the latest announcement.
+			if (ts !== undefined && prev.ts !== undefined && ts < prev.ts) return false;
 			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
 			if (seq === prev.seq) {
 				if (!strictlyNewerTs) return false;
 			} else if (seq < prev.seq) {
 				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
 				if (!uint32Wrap) {
-					const tsNotOlder = ts === undefined || prev.ts === undefined || ts >= prev.ts;
-					const rebootReset = strictlyNewerTs || (seq <= 5 && tsNotOlder);
+					const rebootReset = strictlyNewerTs || seq <= 5;
 					if (!rebootReset) return false;
 				}
 			}

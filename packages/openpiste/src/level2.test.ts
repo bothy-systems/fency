@@ -1263,3 +1263,25 @@ test('hidden minors and hidden teams emit WITHHELD on software/fencers, retained
 	assert.equal(live.team?.rightTeam, 'WITHHELD');
 	assert.equal(live.team?.leftTeam, 'Public Club');
 });
+
+test('a pre-restart score retry cannot change the winner or consume the new END sequence', () => {
+	const { hear, command, bouts, desk } = deSession();
+	hear('connection', { online: true });
+	hear('control', { command: 'NEXT' });
+	const old = {
+		seq: 3,
+		ts: 1715540003000,
+		right: { score: 15, status: 'U' },
+		left: { score: 2, status: 'U' },
+		priority: 'N'
+	};
+	hear('score', old);
+	hear('connection', { seq: 1, online: true });
+	hear('score', { seq: 2, right: old.left, left: old.right, priority: 'N' });
+	hear('score', old);
+	const result = hear('control', { seq: 3, command: 'END' });
+	assert.equal(command(result), 'ACK');
+	for (const [key, value] of result.record) desk.write(key, value);
+	assert.deepEqual(bouts()[0]!.hits, [2, 15]);
+	assert.equal(bouts()[0]!.winner, 'left');
+});

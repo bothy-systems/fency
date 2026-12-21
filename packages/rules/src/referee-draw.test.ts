@@ -650,3 +650,17 @@ test('repêchage and reseeded finals have complete schedules, calls and rest at 
 		}
 	}
 });
+
+test('FIE referee imports preserve mixed XML attribute delimiters and quoted names', () => {
+	const xml = `<Arbitres><Arbitre Nom='O&apos;Neil' Prenom="Jo" Nation='irl' Licence='007' Club='A > B &amp; C' Categorie="b"/></Arbitres>`;
+	assert.deepEqual(parseReferees(xml), [
+		{
+			family: "O'Neil",
+			given: 'Jo',
+			nation: 'IRL',
+			licence: '007',
+			club: 'A > B & C',
+			category: 'B'
+		}
+	]);
+});
