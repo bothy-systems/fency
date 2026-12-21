@@ -2157,5 +2157,10 @@
 	"certificates_signatory_right_default": "Organizator / Federație",
 	"certificates_document_title": "Diplomă",
 	"certificates_place_line": "Locul {value1}",
-	"ref_clock_start": "Start"
+	"ref_clock_start": "Start",
+	"certificates_layout_label": "Șablon",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Hârtie pretipărită (supratipărire)",
+	"certificates_offset_top_label": "Decalaj vertical (mm)",
+	"certificates_offset_left_label": "Decalaj orizontal (mm)"
 }

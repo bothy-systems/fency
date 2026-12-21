@@ -2188,5 +2188,10 @@
 	"certificates_signatory_right_default": "Organizator / Związek",
 	"certificates_document_title": "Dyplom",
 	"certificates_place_line": "{value1}. miejsce",
-	"ref_clock_start": "Start"
+	"ref_clock_start": "Start",
+	"certificates_layout_label": "Układ",
+	"certificates_layout_standard": "Standardowy (A4)",
+	"certificates_layout_overprint": "Druk na gotowym blankiecie",
+	"certificates_offset_top_label": "Przesunięcie pionowe (mm)",
+	"certificates_offset_left_label": "Przesunięcie poziome (mm)"
 }

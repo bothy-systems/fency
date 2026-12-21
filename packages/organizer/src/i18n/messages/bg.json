@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Организатор / Федерация",
 	"certificates_document_title": "Грамота",
 	"certificates_place_line": "{value1} място",
-	"ref_clock_start": "Старт"
+	"ref_clock_start": "Старт",
+	"certificates_layout_label": "Оформление",
+	"certificates_layout_standard": "Стандартно (A4)",
+	"certificates_layout_overprint": "Печат върху готова бланка",
+	"certificates_offset_top_label": "Вертикално изместване (мм)",
+	"certificates_offset_left_label": "Хоризонтално изместване (мм)"
 }

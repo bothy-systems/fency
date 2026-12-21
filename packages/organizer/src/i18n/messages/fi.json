@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Järjestäjä / Liitto",
 	"certificates_document_title": "Kunniakirja",
 	"certificates_place_line": "{value1}. sija",
-	"ref_clock_start": "Aloita"
+	"ref_clock_start": "Aloita",
+	"certificates_layout_label": "Asettelu",
+	"certificates_layout_standard": "Vakio (A4)",
+	"certificates_layout_overprint": "Esipainettu pohja (päällepainatus)",
+	"certificates_offset_top_label": "Pystysiirto (mm)",
+	"certificates_offset_left_label": "Vaakasiirto (mm)"
 }

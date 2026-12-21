@@ -2106,5 +2106,10 @@
 	"certificates_signatory_right_default": "主催・連盟",
 	"certificates_document_title": "賞状",
 	"certificates_place_line": "第{value1}位",
-	"ref_clock_start": "開始"
+	"ref_clock_start": "開始",
+	"certificates_layout_label": "レイアウト",
+	"certificates_layout_standard": "標準（A4）",
+	"certificates_layout_overprint": "賞状用紙への差し込み印刷",
+	"certificates_offset_top_label": "上下位置調整（mm）",
+	"certificates_offset_left_label": "左右位置調整（mm）"
 }

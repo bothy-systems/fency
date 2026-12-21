@@ -2131,5 +2131,10 @@
 	"certificates_signatory_right_default": "Arrangör / Förbund",
 	"certificates_document_title": "Diplom",
 	"certificates_place_line": "Plats {value1}",
-	"ref_clock_start": "Starta"
+	"ref_clock_start": "Starta",
+	"certificates_layout_label": "Layout",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Förtryckt papper (övertryck)",
+	"certificates_offset_top_label": "Vertikal förskjutning (mm)",
+	"certificates_offset_left_label": "Horisontell förskjutning (mm)"
 }

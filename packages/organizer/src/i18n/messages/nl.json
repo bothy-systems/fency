@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Organisatie / Bond",
 	"certificates_document_title": "Oorkonde",
 	"certificates_place_line": "{value1}e plaats",
-	"ref_clock_start": "Start"
+	"ref_clock_start": "Start",
+	"certificates_layout_label": "Sjabloon",
+	"certificates_layout_standard": "Standaard (A4)",
+	"certificates_layout_overprint": "Voorbedrukt papier (opdruk)",
+	"certificates_offset_top_label": "Verticale verschuiving (mm)",
+	"certificates_offset_left_label": "Horizontale verschuiving (mm)"
 }

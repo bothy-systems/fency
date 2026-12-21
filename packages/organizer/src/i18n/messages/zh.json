@@ -2100,5 +2100,10 @@
 	"certificates_signatory_right_default": "主办方 / 协会",
 	"certificates_document_title": "荣誉证书",
 	"certificates_place_line": "第 {value1} 名",
-	"ref_clock_start": "开始"
+	"ref_clock_start": "开始",
+	"certificates_layout_label": "版式",
+	"certificates_layout_standard": "标准（A4）",
+	"certificates_layout_overprint": "套打预印证书纸",
+	"certificates_offset_top_label": "垂直偏移（毫米）",
+	"certificates_offset_left_label": "水平偏移（毫米）"
 }

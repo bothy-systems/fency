@@ -308,7 +308,9 @@
 	data-print={printing}
 	bind:this={mainEl}
 >
-	<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
+	{#if printing !== 'certificates'}
+		<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
+	{/if}
 	<div class="event-heading">
 		<h1>{title(data.event)}</h1>
 		{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published && ctrl.showing !== 'results'}
@@ -710,6 +712,9 @@
 	}
 	@media print {
 		main:not([data-print]) .away {
+			display: none;
+		}
+		main[data-print='certificates'] :global(.print-header) {
 			display: none;
 		}
 		section {

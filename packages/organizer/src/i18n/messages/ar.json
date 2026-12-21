@@ -2134,5 +2134,10 @@
 	"certificates_signatory_right_default": "المنظم / الاتحاد",
 	"certificates_document_title": "شهادة",
 	"certificates_place_line": "المركز {value1}",
-	"ref_clock_start": "ابدأ"
+	"ref_clock_start": "ابدأ",
+	"certificates_layout_label": "التصميم",
+	"certificates_layout_standard": "قياسي (A4)",
+	"certificates_layout_overprint": "طباعة على ورق مطبوع مسبقاً",
+	"certificates_offset_top_label": "إزاحة عمودية (مم)",
+	"certificates_offset_left_label": "إزاحة أفقية (مم)"
 }

@@ -2131,5 +2131,10 @@
 	"certificates_signatory_right_default": "Organisateur / Fédération",
 	"certificates_document_title": "Diplôme",
 	"certificates_place_line": "{value1}e place",
-	"ref_clock_start": "Démarrer"
+	"ref_clock_start": "Démarrer",
+	"certificates_layout_label": "Modèle",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Papier pré-imprimé (surimpression)",
+	"certificates_offset_top_label": "Décalage vertical (mm)",
+	"certificates_offset_left_label": "Décalage horizontal (mm)"
 }

@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Arrangør / Forbund",
 	"certificates_document_title": "Diplom",
 	"certificates_place_line": "{value1}. plads",
-	"ref_clock_start": "Start"
+	"ref_clock_start": "Start",
+	"certificates_layout_label": "Layout",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Fortrykt papir (overtryk)",
+	"certificates_offset_top_label": "Lodret forskydning (mm)",
+	"certificates_offset_left_label": "Vandret forskydning (mm)"
 }

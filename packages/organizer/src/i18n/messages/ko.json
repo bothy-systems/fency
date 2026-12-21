@@ -2099,5 +2099,10 @@
 	"certificates_signatory_right_default": "주최 / 연맹",
 	"certificates_document_title": "상장",
 	"certificates_place_line": "{value1}위",
-	"ref_clock_start": "시작"
+	"ref_clock_start": "시작",
+	"certificates_layout_label": "레이아웃",
+	"certificates_layout_standard": "표준 (A4)",
+	"certificates_layout_overprint": "인쇄된 상장 용지(덧인쇄)",
+	"certificates_offset_top_label": "세로 여백 조정 (mm)",
+	"certificates_offset_left_label": "가로 여백 조정 (mm)"
 }

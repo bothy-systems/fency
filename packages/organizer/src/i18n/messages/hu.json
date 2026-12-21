@@ -2118,5 +2118,10 @@
 	"certificates_signatory_right_default": "Rendező / Szövetség",
 	"certificates_document_title": "Oklevél",
 	"certificates_place_line": "{value1}. hely",
-	"ref_clock_start": "Indítás"
+	"ref_clock_start": "Indítás",
+	"certificates_layout_label": "Elrendezés",
+	"certificates_layout_standard": "Alapértelmezett (A4)",
+	"certificates_layout_overprint": "Előnyomott oklevélpapír",
+	"certificates_offset_top_label": "Függőleges eltolás (mm)",
+	"certificates_offset_left_label": "Vízszintes eltolás (mm)"
 }

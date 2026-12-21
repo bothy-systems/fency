@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Organização / Federação",
 	"certificates_document_title": "Certificado",
 	"certificates_place_line": "{value1}.º lugar",
-	"ref_clock_start": "Iniciar"
+	"ref_clock_start": "Iniciar",
+	"certificates_layout_label": "Modelo",
+	"certificates_layout_standard": "Padrão (A4)",
+	"certificates_layout_overprint": "Papel pré-impresso (sobreposição)",
+	"certificates_offset_top_label": "Deslocamento vertical (mm)",
+	"certificates_offset_left_label": "Deslocamento horizontal (mm)"
 }

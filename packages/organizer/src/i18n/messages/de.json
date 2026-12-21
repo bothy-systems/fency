@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Ausrichter / Verband",
 	"certificates_document_title": "Urkunde",
 	"certificates_place_line": "{value1}. Platz",
-	"ref_clock_start": "Start"
+	"ref_clock_start": "Start",
+	"certificates_layout_label": "Vorlage",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Vordruck (Aufdruck auf Urkundenpapier)",
+	"certificates_offset_top_label": "Versatz oben (mm)",
+	"certificates_offset_left_label": "Versatz links (mm)"
 }

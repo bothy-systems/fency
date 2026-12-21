@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Organizador / Federación",
 	"certificates_document_title": "Diploma",
 	"certificates_place_line": "Puesto {value1}",
-	"ref_clock_start": "Iniciar"
+	"ref_clock_start": "Iniciar",
+	"certificates_layout_label": "Diseño",
+	"certificates_layout_standard": "Estándar (A4)",
+	"certificates_layout_overprint": "Papel preimpreso (sobreimpresión)",
+	"certificates_offset_top_label": "Desplazamiento vertical (mm)",
+	"certificates_offset_left_label": "Desplazamiento horizontal (mm)"
 }

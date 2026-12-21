@@ -2188,5 +2188,10 @@
 	"certificates_signatory_right_default": "Организатор / Федерация",
 	"certificates_document_title": "Диплом",
 	"certificates_place_line": "{value1} место",
-	"ref_clock_start": "Старт"
+	"ref_clock_start": "Старт",
+	"certificates_layout_label": "Макет",
+	"certificates_layout_standard": "Стандартный (A4)",
+	"certificates_layout_overprint": "Печать на готовом бланке",
+	"certificates_offset_top_label": "Сдвиг по вертикали (мм)",
+	"certificates_offset_left_label": "Сдвиг по горизонтали (мм)"
 }

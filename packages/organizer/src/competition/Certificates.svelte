@@ -31,6 +31,9 @@
 	} = $props();
 
 	let topN = $state<'3' | '8' | '16' | 'all'>('8');
+	let layoutMode = $state<'standard' | 'overprint'>('standard');
+	let offsetTopMm = $state(0);
+	let offsetLeftMm = $state(0);
 	let federation = $state('');
 	let leftSignatory = $state(t('certificates_signatory_left_default'));
 	let rightSignatory = $state(t('certificates_signatory_right_default'));
@@ -38,6 +41,10 @@
 	const cutoff = $derived(topN === 'all' ? null : Number(topN));
 	const items = $derived(buildCertificates(results, { topN: cutoff, isTeam, log, eventId }));
 	const venueDate = $derived([venue, dateLabel].filter(Boolean).join(' · '));
+	const isOverprint = $derived(layoutMode === 'overprint');
+	const overprintStyle = $derived(
+		`--cert-offset-y:${Number.isFinite(offsetTopMm) ? offsetTopMm : 0}mm;--cert-offset-x:${Number.isFinite(offsetLeftMm) ? offsetLeftMm : 0}mm;`
+	);
 </script>
 
 <section class="cert-panel" aria-labelledby="certificates-heading">
@@ -69,35 +76,64 @@
 			</select>
 		</label>
 		<label class="field">
-			<span>{t('certificates_federation_label')}</span>
-			<input
-				type="text"
-				placeholder={t('certificates_federation_placeholder')}
-				bind:value={federation}
-			/>
+			<span>{t('certificates_layout_label')}</span>
+			<select bind:value={layoutMode}>
+				<option value="standard">{t('certificates_layout_standard')}</option>
+				<option value="overprint">{t('certificates_layout_overprint')}</option>
+			</select>
 		</label>
-		<label class="field">
-			<span>{t('certificates_signatory_left_label')}</span>
-			<input type="text" bind:value={leftSignatory} />
-		</label>
-		<label class="field">
-			<span>{t('certificates_signatory_right_label')}</span>
-			<input type="text" bind:value={rightSignatory} />
-		</label>
+		{#if isOverprint}
+			<label class="field">
+				<span>{t('certificates_offset_top_label')}</span>
+				<input type="number" min="-60" max="120" step="1" bind:value={offsetTopMm} />
+			</label>
+			<label class="field">
+				<span>{t('certificates_offset_left_label')}</span>
+				<input type="number" min="-50" max="50" step="1" bind:value={offsetLeftMm} />
+			</label>
+		{:else}
+			<label class="field">
+				<span>{t('certificates_federation_label')}</span>
+				<input
+					type="text"
+					placeholder={t('certificates_federation_placeholder')}
+					bind:value={federation}
+				/>
+			</label>
+			<label class="field">
+				<span>{t('certificates_signatory_left_label')}</span>
+				<input type="text" bind:value={leftSignatory} />
+			</label>
+			<label class="field">
+				<span>{t('certificates_signatory_right_label')}</span>
+				<input type="text" bind:value={rightSignatory} />
+			</label>
+		{/if}
 	</div>
 
-	<div data-part="certificates" class="cert-sheets">
+	<div
+		data-part="certificates"
+		class="cert-sheets"
+		class:overprint={isOverprint}
+		style={overprintStyle}
+	>
 		{#each items as item (item.key)}
 			<article class="cert-sheet">
 				<div class="cert-frame">
-					<header class="cert-top">
-						{#if federation.trim()}
-							<p class="cert-federation">{federation.trim()}</p>
-						{/if}
-						<p class="cert-kicker">{t('certificates_document_title')}</p>
-						<h4 class="cert-comp">{competitionName}</h4>
-						<p class="cert-event">{eventTitle}</p>
-					</header>
+					{#if !isOverprint}
+						<header class="cert-top">
+							{#if federation.trim()}
+								<p class="cert-federation">{federation.trim()}</p>
+							{/if}
+							<p class="cert-kicker">{t('certificates_document_title')}</p>
+							<h4 class="cert-comp">{competitionName}</h4>
+							<p class="cert-event">{eventTitle}</p>
+						</header>
+					{:else}
+						<header class="cert-top overprint-top">
+							<p class="cert-event">{competitionName} · {eventTitle}</p>
+						</header>
+					{/if}
 
 					<div class="cert-body">
 						<p class="cert-place">{t('certificates_place_line', { value1: String(item.place) })}</p>
@@ -114,7 +150,7 @@
 						{#if venueDate}
 							<p class="cert-venue">{venueDate}</p>
 						{/if}
-						{#if leftSignatory.trim() || rightSignatory.trim()}
+						{#if !isOverprint && (leftSignatory.trim() || rightSignatory.trim())}
 							<div class="cert-signatures">
 								<div class="cert-sig">
 									<span class="cert-line"></span>
@@ -170,7 +206,7 @@
 	}
 	.cert-controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
 	}
@@ -211,11 +247,25 @@
 		justify-content: space-between;
 		text-align: center;
 	}
+	.overprint .cert-frame {
+		border: 1px dashed var(--rule);
+		outline: 0;
+		justify-content: center;
+		gap: 0.85rem;
+		transform: translate(
+			calc(var(--cert-offset-x, 0mm) * 0.35),
+			calc(var(--cert-offset-y, 0mm) * 0.35)
+		);
+	}
 	.cert-top p,
 	.cert-top h4,
 	.cert-body p,
 	.cert-foot p {
 		margin: 0;
+	}
+	.overprint-top .cert-event {
+		font-weight: 600;
+		color: var(--ink);
 	}
 	.cert-federation {
 		font-size: 0.72rem;
@@ -276,6 +326,9 @@
 		color: var(--ink-soft);
 		margin-bottom: 1.1rem;
 	}
+	.overprint .cert-venue {
+		margin-bottom: 0;
+	}
 	.cert-signatures {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -306,10 +359,12 @@
 		}
 		.cert-sheet {
 			width: 100%;
-			min-height: 268mm;
+			height: 252mm;
+			min-height: 252mm;
 			aspect-ratio: auto;
 			border: 0;
 			padding: 0;
+			box-sizing: border-box;
 			break-after: page;
 			page-break-after: always;
 		}
@@ -318,9 +373,17 @@
 			page-break-after: auto;
 		}
 		.cert-frame {
-			padding: 24mm 20mm;
+			height: 100%;
+			box-sizing: border-box;
+			padding: 18mm 18mm;
 			border-width: 2.5px;
 			outline-offset: -8px;
+		}
+		.overprint .cert-frame {
+			border: 0;
+			outline: 0;
+			background: transparent;
+			transform: translate(var(--cert-offset-x, 0mm), var(--cert-offset-y, 0mm));
 		}
 		.cert-federation {
 			font-size: 11pt;
@@ -355,6 +418,9 @@
 		.cert-venue {
 			font-size: 11pt;
 			margin-bottom: 16mm;
+		}
+		.overprint .cert-venue {
+			margin-bottom: 0;
 		}
 		.cert-signatures {
 			gap: 24mm;

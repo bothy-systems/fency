@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Organizzatore / Federazione",
 	"certificates_document_title": "Diploma",
 	"certificates_place_line": "{value1}° posto",
-	"ref_clock_start": "Avvia"
+	"ref_clock_start": "Avvia",
+	"certificates_layout_label": "Modello",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Carta prestampata (sovrastampa)",
+	"certificates_offset_top_label": "Spostamento verticale (mm)",
+	"certificates_offset_left_label": "Spostamento orizzontale (mm)"
 }

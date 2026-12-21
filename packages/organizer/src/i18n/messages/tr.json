@@ -2130,5 +2130,10 @@
 	"certificates_signatory_right_default": "Organizatör / Federasyon",
 	"certificates_document_title": "Başarı Belgesi",
 	"certificates_place_line": "{value1}. Sıra",
-	"ref_clock_start": "Başlat"
+	"ref_clock_start": "Başlat",
+	"certificates_layout_label": "Düzen",
+	"certificates_layout_standard": "Standart (A4)",
+	"certificates_layout_overprint": "Baskılı şablon üzerine yazdırma",
+	"certificates_offset_top_label": "Dikey kaydırma (mm)",
+	"certificates_offset_left_label": "Yatay kaydırma (mm)"
 }

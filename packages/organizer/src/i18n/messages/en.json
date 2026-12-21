@@ -2133,5 +2133,10 @@
 	"certificates_signatory_right_default": "Organiser / Federation",
 	"certificates_document_title": "Certificate",
 	"certificates_place_line": "Place {value1}",
-	"ref_clock_start": "Start"
+	"ref_clock_start": "Start",
+	"certificates_layout_label": "Layout",
+	"certificates_layout_standard": "Standard (A4)",
+	"certificates_layout_overprint": "Pre-printed stock (overprint)",
+	"certificates_offset_top_label": "Vertical offset (mm)",
+	"certificates_offset_left_label": "Horizontal offset (mm)"
 }
