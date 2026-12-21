@@ -148,6 +148,10 @@ export type EndingSide = {
 	reserve: boolean;
 };
 
+export function validHits(value: unknown): value is number {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 /** Typed scoring state reported by any scoring apparatus at bout end (in apparatus coordinates). */
 export type EndingInput = {
 	right: EndingSide;
@@ -851,10 +855,8 @@ export function validateEnding(input: EndingInput, bout: Bout): ValidatedEnding 
 	if (!orientation) return null;
 	const swapped = orientation === 'swapped';
 	const [right, left] = swapped ? [input.left, input.right] : [input.right, input.left];
-	const hits: [number, number] = [
-		Math.max(0, Math.trunc(right.score)),
-		Math.max(0, Math.trunc(left.score))
-	];
+	if (!validHits(right.score) || !validHits(left.score)) return null;
+	const hits: [number, number] = [right.score, left.score];
 
 	const cards: MachineCard[] = [];
 	collectSideCards(right, bout.right.id, cards);

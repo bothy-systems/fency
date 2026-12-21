@@ -1093,3 +1093,36 @@ test('live and retained retries preserve a score reduction without blocking othe
 	assert.equal(feed.ingestMessage('openpiste/1/software/score', old, 4000), true);
 	feed.close();
 });
+
+test('late clock retries cannot resume a halt and clock time does not order scores', () => {
+	const feed = new Level3LiveFeed({ url: 'ws://localhost:9001' });
+	const topic = 'openpiste/1/apparatus/clock';
+	const start = JSON.stringify({
+		protocol: OPP2_PROTOCOL,
+		version: OPP2_VERSION,
+		seq: 1,
+		ts: 1000,
+		running: true,
+		time_ms: 5000
+	});
+	const halt = JSON.stringify({
+		protocol: OPP2_PROTOCOL,
+		version: OPP2_VERSION,
+		seq: 3,
+		ts: 3000,
+		running: false,
+		time_ms: 3000
+	});
+	feed.ingestMessage(topic, start, 1000);
+	feed.ingestMessage(topic, halt, 3000);
+	for (const retained of [false, true])
+		assert.equal(feed.ingestMessage(topic, start, 3500, retained), false);
+	assert.equal(feed.getPisteTelemetry('1')?.clock?.running, false);
+	assert.equal(feed.getPisteTelemetry('1')?.clock?.time_ms, 3000);
+	assert.equal(
+		feed.ingestMessage('openpiste/1/apparatus/score', scoreFrame(2, 2000, 4), 4000),
+		true
+	);
+	assert.equal(feed.getPisteTelemetry('1')?.score?.left.score, 4);
+	feed.close();
+});

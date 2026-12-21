@@ -1285,3 +1285,45 @@ test('a pre-restart score retry cannot change the winner or consume the new END 
 	assert.deepEqual(bouts()[0]!.hits, [2, 15]);
 	assert.equal(bouts()[0]!.winner, 'left');
 });
+
+test('an old lineup cannot reverse a confirmed side exchange', () => {
+	const { hear, score, bouts, desk, command } = deSession();
+	hear('connection', { online: true });
+	hear('control', { command: 'NEXT' });
+	const { left, right } = bouts()[0]!;
+	hear('fencers', { right: { fencer: left }, left: { fencer: right }, ts: 4000 });
+	hear('clock', { time_ms: 0, running: false, ts: 8000 });
+	hear('fencers', { right: { fencer: right }, left: { fencer: left }, ts: 3000 });
+	score(15, 7);
+	const end = hear('control', { command: 'END' });
+	assert.equal(command(end), 'ACK');
+	for (const [key, value] of end.record) desk.write(key, value);
+	assert.equal(bouts()[0]!.winner, 'left');
+});
+
+test('late Waiting cannot load a bout during fencing, but a fresh Waiting can', () => {
+	const { hear } = deSession();
+	hear('connection', { online: true });
+	hear('state', { state: 'F', ts: 2000 });
+	hear('state', { state: 'W', ts: 1000 });
+	const next = () =>
+		hear('control', { command: 'NEXT' }).publish.some((p) => p.topic.endsWith('/software/match'));
+	assert.equal(next(), false);
+	hear('state', { state: 'W', ts: 3000 });
+	assert.equal(next(), true);
+});
+
+test('malformed corrections invalidate the previous result until a complete score arrives', () => {
+	const { hear, score, command } = deSession();
+	hear('connection', { online: true });
+	hear('control', { command: 'NEXT' });
+	for (const value of [-1, 1.5, '2', null, undefined]) {
+		score(15, 4);
+		hear('score', { right: { score: 15 }, left: { score: value } });
+		const end = hear('control', { command: 'END' });
+		assert.equal(command(end), 'NAK');
+		assert.deepEqual(end.record, []);
+	}
+	score(0, 15);
+	assert.equal(command(hear('control', { command: 'END' })), 'ACK');
+});

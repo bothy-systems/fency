@@ -22,6 +22,9 @@ import {
 import {
 	OPP2_PROTOCOL,
 	formatOpp2Time,
+	hasScore,
+	isSnapshot,
+	type SnapshotTimes,
 	pCardDisplay,
 	iocNation,
 	parseAnyLevel2Topic,
@@ -192,7 +195,7 @@ export type Level2PisteLive = {
 	weapon?: 'F' | 'E' | 'S';
 	score?: Opp2ScorePayload;
 	/** Wall clocks are comparable only within one publisher on this piste. */
-	scoreUtc?: Partial<Record<'apparatus' | 'software', number>>;
+	snapshotUtc?: Partial<Record<'apparatus' | 'software', SnapshotTimes>>;
 	clock?: Opp2ClockPayload;
 	clockReceivedAt?: number;
 	/** True when a retained or cloud-bridged running clock was clamped because its timestamp was stale (§31.7). */
@@ -1180,13 +1183,16 @@ export class Level3LiveFeed {
 			l2.type === 'connection' && json.online === false && json.protocol === undefined;
 		if (!isMinimalOffline && json.protocol !== OPP2_PROTOCOL) return false;
 
+		if (l2.type === 'score' && (!hasScore(json.left) || !hasScore(json.right))) return false;
 		const entry = this.ensurePisteEntry(key, l2.piste, effectiveNowMs);
-		if (l2.type === 'score' && (l2.publisher === 'apparatus' || l2.publisher === 'software')) {
+		if (isSnapshot(l2.type) && (l2.publisher === 'apparatus' || l2.publisher === 'software')) {
 			const stamp = timestampMs(json.ts);
 			if (stamp?.kind === 'ntp') {
-				const previous = entry.scoreUtc?.[l2.publisher];
+				entry.snapshotUtc ??= {};
+				const times: SnapshotTimes = (entry.snapshotUtc[l2.publisher] ??= {});
+				const previous = times[l2.type];
 				if (previous !== undefined && stamp.ms < previous) return false;
-				(entry.scoreUtc ??= {})[l2.publisher] = stamp.ms;
+				times[l2.type] = stamp.ms;
 			}
 		}
 		entry.updatedAt = effectiveNowMs;

@@ -7,6 +7,7 @@ import {
 	boutKey,
 	isBoutDone,
 	matchesFencerId,
+	validHits,
 	validateEnding,
 	type Bout,
 	type EndingInput,
@@ -107,8 +108,8 @@ export type Opp2PisteState = {
 	apparatusFencers?: Opp2FencersPayload;
 	recoveryMatch?: Record<string, unknown>;
 	liveScore?: boolean;
-	/** UTC score time survives a sequence reset. Session clocks cannot be compared across boots. */
-	scoreUtc?: number;
+	/** UTC snapshots survive a sequence reset. Session clocks are not comparable across boots. */
+	snapshotUtc?: SnapshotTimes;
 	/** Key of the active bout last sent to this piste (`boutKey(bout)`). */
 	shown: string | null;
 	/** An MQTT publish is not proof the apparatus loaded the assignment (§15). */
@@ -645,10 +646,18 @@ export function softwareControl(
 	};
 }
 
-function parseScoreSide(raw: unknown): Opp2ScoreSide {
-	const side = isRecord(raw) ? raw : {};
+/** Topics are delivered independently. A later clock must not suppress a valid score. */
+export type SnapshotTimes = Partial<Record<'score' | 'clock' | 'fencers' | 'state', number>>;
+export function isSnapshot(type: string): type is keyof SnapshotTimes {
+	return type === 'score' || type === 'clock' || type === 'fencers' || type === 'state';
+}
+
+export function hasScore(side: unknown): side is Record<string, unknown> & { score: number } {
+	return isRecord(side) && validHits(side.score);
+}
+function parseScoreSide(side: Record<string, unknown> & { score: number }): Opp2ScoreSide {
 	return {
-		score: Math.max(0, Math.trunc(asNumber(side.score, 0))),
+		score: side.score,
 		status: asString(side.status, 'U').toUpperCase() || 'U',
 		yellow_card: asBool(side.yellow_card, false),
 		red_cards: Math.max(0, Math.min(9, Math.trunc(asNumber(side.red_cards, 0)))),
@@ -874,7 +883,7 @@ export class Opp2Session {
 			piste.apparatusFencers = undefined;
 			piste.recoveryMatch = undefined;
 			piste.liveScore = false;
-			piste.scoreUtc = undefined;
+			piste.snapshotUtc = undefined;
 			piste.score = undefined;
 			piste.uw2f = undefined;
 		}
@@ -1146,8 +1155,12 @@ export class Opp2Session {
 
 		// Reject pre-reboot retries before they can pollute the new sequence window
 		// (including consuming a sequence number that belongs to a later END).
-		if (parsedTopic.publisher === 'apparatus' && parsedTopic.type === 'score' && ts !== null) {
-			const previous = this.pistes.get(parsedTopic.piste)?.scoreUtc;
+		const snapshot =
+			parsedTopic.publisher === 'apparatus' && isSnapshot(parsedTopic.type)
+				? parsedTopic.type
+				: undefined;
+		if (snapshot && ts !== null) {
+			const previous = this.pistes.get(parsedTopic.piste)?.snapshotUtc?.[snapshot];
 			if (previous !== undefined && ts < previous) return empty;
 		}
 		const isReconnect =
@@ -1170,6 +1183,8 @@ export class Opp2Session {
 		}
 
 		const pisteState = this.ensurePiste(parsedTopic.piste, now);
+		if (snapshot === 'score' && options?.retained && pisteState.liveScore) return empty;
+		if (snapshot && ts !== null) (pisteState.snapshotUtc ??= {})[snapshot] = ts;
 		pisteState.updatedAt = now;
 		const publish: Opp2Publish[] = [];
 		const record: [string, unknown][] = [];
@@ -1256,10 +1271,14 @@ export class Opp2Session {
 					break;
 				}
 				case 'score': {
-					// A late snapshot must not displace a live score from this connection.
-					if (options?.retained && pisteState.liveScore) break;
 					if (!options?.retained) pisteState.liveScore = true;
-					if (ts !== null) pisteState.scoreUtc = ts;
+					// Never commit the previous valid score after a malformed correction.
+					if (!hasScore(json.right) || !hasScore(json.left)) {
+						pisteState.score = undefined;
+						liveChanged = true;
+						urgent = true;
+						break;
+					}
 					const next: Opp2ScorePayload = {
 						right: parseScoreSide(json.right),
 						left: parseScoreSide(json.left),
@@ -1510,10 +1529,11 @@ export class Opp2Session {
 				pisteState.lastEndedSeq = seq;
 
 				const bout = this.assigned(pisteState, bouts);
-				if (!bout || pisteState.fencerMismatch) {
+				if (!bout || !pisteState.score || pisteState.fencerMismatch) {
 					const last = pisteState.activeBout;
 					const retry =
 						!pisteState.shown &&
+						pisteState.score &&
 						!pisteState.fencerMismatch &&
 						last &&
 						pisteState.confirmed === JSON.stringify(toEndingInput(pisteState, last)) &&
