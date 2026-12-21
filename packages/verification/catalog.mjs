@@ -1,5 +1,11 @@
 /** Minimum generated states, distinct states and search depth. */
 export const direct = {
+	field: [35, 19, 3],
+	ratings: [16, 11, 3],
+	pisteCapacity: [81, 7, 3],
+	interpolation: [79, 8, 3],
+	reconnect: [7, 5, 3],
+	livePair: [21, 9, 3],
 	clock: [9, 2, 2],
 	cut: [41, 2, 2],
 	directBox: [181, 73, 3],
@@ -14,6 +20,9 @@ export const direct = {
 };
 /** Expected independent scenarios per contract, at the smallest bound. */
 export const adapters = {
+	tournament: { partitions: 69, dispatch: 8, rematches: 54, homonyms: 36 },
+	feed: { feedPair: 54, feedRetry: 24, retained: 12 },
+	resolution: { resolution: 55986 },
 	scheduling: { composition: 96, seated: 36, calendar: 162, live: 72, rest: 48 },
 	assignments: {
 		prioritySeed: 8,
@@ -57,7 +66,7 @@ export const adapters = {
 	enumeration: { poolResults: 256000, drawResults: 510, relayResults: 96732 },
 	endings: { ending: 432, conflict: 6, restart: 4 },
 	team: { relay: 216 },
-	corrections: { deCorrection: 16, poolCorrection: 24, seeding: 8, review: 12 },
+	corrections: { deCorrection: 16, poolCorrection: 24, seeding: 8, review: 12, returnTrip: 12 },
 	handoff: { orders: 39 },
 	delivery: { delivery: 39 }
 };

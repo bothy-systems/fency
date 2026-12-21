@@ -152,3 +152,61 @@ model(
 		winner === (stale !== reversed ? 'left' : 'right'),
 	'revisionCheckedOnEnd'
 );
+
+// Bout.tla increments the assignment epoch even when the bout returns to its
+// original piste. Hold its first END until after the second piste has loaded.
+const returns = [];
+for (const kind of ['de', 'pools'])
+	for (const move of ['stay', 'away', 'back'])
+		for (const reverse of [false, true]) {
+			const desk = deskFor(kind === 'de' ? ['a', 'b'] : ['a', 'b', 'c'], kind);
+			const place = kind === 'de' ? 'de/t/2/1' : pools(desk.read(), 'open').pools[0].place;
+			const session = new Opp2Session({ makeSlotId: () => 'transfer' });
+			let seq = 0;
+			function send(piste, type, body) {
+				const ts = 1715540000000 + ++seq;
+				const output = session.onMessage(
+					'openpiste/' + piste + '/apparatus/' + type,
+					JSON.stringify({ protocol: 'OPP2', version: '1.0', seq, ts, ...body }),
+					onPiste(desk.read(), events, piste),
+					ts
+				);
+				return {
+					loaded: output.publish.some((m) => m.topic.endsWith('/software/match')),
+					writes: output.record.length,
+					commands: output.publish.map((m) => JSON.parse(m.payload).command).filter(Boolean)
+				};
+			}
+			const target = kind === 'de' ? 15 : 5;
+			function load(piste, right) {
+				send(piste, 'connection', { online: true });
+				if (!send(piste, 'control', { command: 'NEXT' }).loaded)
+					throw new Error('Missing assignment on ' + piste);
+				send(piste, 'score', {
+					right: { score: right ? target : 1, status: 'U' },
+					left: { score: right ? 1 : target, status: 'U' },
+					priority: 'N'
+				});
+			}
+			load('1', reverse);
+			if (move !== 'stay') {
+				desk.write(keys.where('open', place), { piste: '2', referee: 'Ref' });
+				load('2', !reverse);
+			}
+			if (move === 'back') desk.write(keys.where('open', place), { piste: '1', referee: 'Ref' });
+			const result = send('1', 'control', { command: 'END' });
+			returns.push({
+				kind,
+				move,
+				reverse,
+				result,
+				out: [move === 'stay', result.writes, result.commands[0]]
+			});
+		}
+model(
+	'returnTrip',
+	returns,
+	([current, writes, reply]) =>
+		current ? writes === 1 && reply === 'ACK' : writes === 0 && reply !== 'ACK',
+	'returnRequiresNewAssignment'
+);

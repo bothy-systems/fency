@@ -30,16 +30,21 @@ function save() {
 	evidence.elapsedMs = Math.round(performance.now() - startedAt);
 	evidence.command =
 		'pnpm --filter @fency/verification run ' + (single ? 'model ' + limit : 'verify');
+	const replay = records.filter((r) => r.method === 'Replay');
+	const cases = replay.reduce((n, r) => n + (r.count ?? 0), 0);
+	const mismatches = replay.reduce((n, r) => n + (r.failures ?? 0), 0);
 	const summary = [
 		'# Fency verification',
 		'',
 		`${sha} · tla ${version} · seed ${seed} · Bout bound ${limit} · ${evidence.elapsedMs} ms`,
 		'',
+		`${cases} replay cases, ${mismatches} mismatches. See results.json for counterexamples and runner errors.`,
+		'',
 		'| Check | Method | Status | Cases or generated states | Distinct | Depth |',
 		'|---|---|---|---:|---:|---:|',
 		...records.map(
 			(r) =>
-				`| ${r.id} | ${r.method} | ${r.error ? 'FAIL' : 'Pass'} | ${r.count ?? r.generated ?? ''} | ${r.distinct ?? ''} | ${r.depth ?? ''} |`
+				`| ${r.id} | ${r.method} | ${r.error ? (r.failures ? r.failures + ' failed' : 'FAIL') : 'Pass'} | ${r.count ?? r.generated ?? ''} | ${r.distinct ?? ''} | ${r.depth ?? ''} |`
 		),
 		'',
 		...Object.entries(evidence.durations).map(([name, ms]) => `- ${name} took ${ms} ms`),
@@ -69,7 +74,16 @@ function schedule(id, method, run) {
 		}
 		try {
 			const results = await run(execute, cwd);
-			for (const r of results) records.push({ method, group: id, ...r });
+			for (const r of results) {
+				records.push({ method, group: id, ...r });
+				if (r.error) {
+					process.exitCode = 1;
+					process.stderr.write(
+						`FAIL ${r.id} · ${r.failures}/${r.count} · ${r.invariant} · ${r.error}\n`
+					);
+				}
+			}
+			if (results.some((r) => r.error)) return;
 			const stats = results[0]?.distinct
 				? ' · ' + results[0].distinct + ' distinct states · ' + results[0].generated + ' generated'
 				: '';
@@ -79,8 +93,8 @@ function schedule(id, method, run) {
 				.filter(Boolean)
 				.join('\n')
 				.slice(-16000);
-			records.push({ id, method, error: detail });
-			process.stderr.write('FAIL ' + id + '\n' + detail + '\n');
+			records.push({ id, method, exitCode: error.code, error: detail });
+			process.stderr.write('FAIL ' + id + ' · ' + (Date.now() - started) + ' ms\n' + detail + '\n');
 			process.exitCode = 1;
 		} finally {
 			evidence.durations[id] = Date.now() - started;
@@ -94,7 +108,8 @@ for (const [id, minimum] of Object.entries({
 	Bout: [91, 48, limit + 1],
 	Delivery: [1 + messages * 2 ** messages, 2 ** messages, messages + 1],
 	Handoff: [15 * messages - 12, 5 * messages - 1, messages + 1],
-	Review: [32, 18, messages + 1]
+	Review: [32, 18, messages + 1],
+	Resolution: [1186, 250, messages + 1]
 })) {
 	if (single && id !== 'Bout') continue;
 	const native = Object.hasOwn(direct, id);
@@ -147,7 +162,7 @@ if (!single) {
 						? 2 ** draw - 2
 						: expected[row.id];
 				assert.equal(row.count, count, row.id);
-				assert.equal(row.bad, undefined, row.invariant);
+				if (row.bad !== undefined) row.error = JSON.stringify(row.bad);
 			}
 			return rows;
 		});

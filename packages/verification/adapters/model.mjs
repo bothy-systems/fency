@@ -52,7 +52,7 @@ const faults = {
 	]
 };
 export function model(id, rows, check, invariant) {
-	const bad = rows.find((row) => !check(row.out));
+	const failures = rows.filter((row) => !check(row.out));
 	const control = faults[id];
 	let rejected;
 	if (control) {
@@ -61,5 +61,14 @@ export function model(id, rows, check, invariant) {
 		mutate(altered);
 		if (!check(altered)) rejected = name;
 	}
-	process.stdout.write(JSON.stringify({ id, invariant, count: rows.length, bad, rejected }) + '\n');
+	process.stdout.write(
+		JSON.stringify({
+			id,
+			invariant,
+			count: rows.length,
+			failures: failures.length,
+			bad: failures[0],
+			rejected
+		}) + '\n'
+	);
 }
