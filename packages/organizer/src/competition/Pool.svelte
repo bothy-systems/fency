@@ -110,8 +110,10 @@
 			onfocusout={(event) => leave(bout, event)}
 			onsubmit={(submit) => submit.preventDefault()}
 		>
+			<span class="bout-pair print-only" aria-hidden="true"
+				>({bout.numbers[0]}–{bout.numbers[1]})
+			</span>
 			<label>
-				<span class="bout-pair print-only">({bout.numbers[0]}–{bout.numbers[1]}) </span>
 				<span
 					class:struck={bout.right.out}
 					class:winner={!needsAttention && bout.result?.winner === 'right' && !bout.annulled}
@@ -478,7 +480,11 @@
 		gap: var(--space-1);
 	}
 
-	ol label:first-child {
+	.bout-pair {
+		display: none;
+	}
+
+	ol label:first-of-type {
 		justify-content: flex-end;
 		text-align: end;
 	}
@@ -501,7 +507,7 @@
 			align-items: end;
 		}
 		ol label,
-		ol label:first-child {
+		ol label:first-of-type {
 			flex-direction: column;
 			justify-content: flex-start;
 			text-align: center;
@@ -569,10 +575,12 @@
 			display: inline;
 		}
 		.bout-pair {
+			display: inline;
+			margin-right: 0.25em;
 			font-variant-numeric: tabular-nums;
 			color: var(--ink-soft);
 		}
-		label:first-child::after {
+		label:first-of-type::after {
 			content: ' – ';
 			color: var(--ink-soft);
 		}

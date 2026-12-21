@@ -210,11 +210,11 @@
 				<th scope="col"><span class="sr-only">{t('a11y_number_column')}</span></th>
 				<th scope="col" class="name">{t('name_dcd1d5')}</th>
 				{#each pool.fencers as _, column (column)}<th scope="col">{column + 1}</th>{/each}
-				<th scope="col" class="gap">{t('v_de5a6f')}</th><th scope="col">{t('vm_ccceec')}</th><th
-					scope="col">{t('hs_6e314c')}</th
-				><th scope="col">{t('hr_15e68b')}</th><th scope="col">{t('ind_d7cf43')}</th><th scope="col"
-					>{t('pl_07e0f0')}</th
-				>
+				<th scope="col" class="gap">{t('v_de5a6f')}</th><th scope="col" class="vm-col"
+					>{t('vm_ccceec')}</th
+				><th scope="col">{t('hs_6e314c')}</th><th scope="col">{t('hr_15e68b')}</th><th scope="col"
+					>{t('ind_d7cf43')}</th
+				><th scope="col">{t('pl_07e0f0')}</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -274,7 +274,9 @@
 						</td>
 					{/each}
 					<td class="gap">{totals?.victories ?? ''}</td>
-					<td>{totals && totals.bouts ? (totals.victories / totals.bouts).toFixed(2) : ''}</td>
+					<td class="vm-col"
+						>{totals && totals.bouts ? (totals.victories / totals.bouts).toFixed(2) : ''}</td
+					>
 					<td>{totals?.scored ?? ''}</td>
 					<td>{totals?.received ?? ''}</td>
 					<td>{totals ? (totals.indicator > 0 ? '+' : '') + totals.indicator : ''}</td>
@@ -425,12 +427,19 @@
 		padding-left: 1em;
 	}
 
+	.vm-col {
+		display: none;
+	}
+
 	.error {
 		margin: 0.35rem 0;
 		font-size: var(--text-sm);
 	}
 
 	@media print {
+		.vm-col {
+			display: table-cell;
+		}
 		.written {
 			display: inline;
 		}

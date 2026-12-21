@@ -271,7 +271,7 @@
 							{who ? who.fencer.name : bout.bye ? t('bye_128901') : '–'}
 							{#if favoured === index}<PBlackMark />{/if}
 							{#if who && (who.fencer.division || who.fencer.club)}
-								<small class="print-aff print-only"
+								<small class="print-aff print-only" aria-hidden="true"
 									>{[who.fencer.division, who.fencer.club].filter(Boolean).join(' · ')}</small
 								>
 							{/if}
@@ -482,6 +482,9 @@
 	.bout-penalties {
 		padding: 0 var(--space-1) 0.3rem;
 		border-top: 1px solid var(--rule);
+	}
+	.print-aff {
+		display: none;
 	}
 
 	@media print {
