@@ -31,18 +31,26 @@ One run per bound on Linux x64, Node 26.15.1, tla 0.0.21, one checker worker, se
 pnpm --filter @fency/verification run verify
 ```
 
-The expanded suite includes 17 direct models, five TLA+ specifications, native replays and a checker self-test. A failed property returns a nonzero exit after the other checks finish. Check the exit code and first counterexample for each failed model in `verification-report/results.json`. A checker error or incomplete search is inconclusive.
+The expanded suite includes 23 direct models, five TLA+ specifications, native replays and a checker self-test. A failed property returns a nonzero exit after the other checks finish. Check the exit code and first counterexample for each failed model in `verification-report/results.json`. A checker error or incomplete search is inconclusive.
 
-For fast reproduction, run `node adapters/corrections.mjs`, `node adapters/feed.mjs` or `node adapters/tournament.mjs` in this directory. The JSON lines include the case count, mismatch count and first failing input for each property. These adapters use Node for full tournament projections, locale-sensitive ordering and MQTT client setup, which rely on host APIs outside the checker runtime.
+For fast reproduction, run `node adapters/calendar.mjs`, `node adapters/redelivery.mjs`, `node adapters/corrections.mjs`, `node adapters/feed.mjs` or `node adapters/tournament.mjs` in this directory. The JSON lines include the case count, mismatch count and first failing input for each property. These adapters use Node for full tournament projections, locale-sensitive ordering and MQTT client setup, which rely on host APIs outside the checker runtime.
 
-| Trace                   | Expected behaviour                                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| returnTrip              | Load a pool or DE score on piste 1, transfer and load on 2, then move back to 1. Without another NEXT the original END has no current assignment.              |
-| reconnect and feedRetry | Replay the original Level 3 match frame after a sequence restart with a newer timestamp. The new score must survive. Also replay across the uint32 boundary.   |
-| livePair and feedPair   | A nonblank apparatus ID outside the running match rules out a join, even if the other ID is blank. Check both orientations, offline status and reversed pairs. |
-| dispatch                | A ready semi-final occupies one venue piste under every equivalent spelling accepted by the venue parser.                                                      |
+| Trace                                  | Expected behaviour                                                                                                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| scoreRetry and scoreCommit             | OPP2 §§15, 25, 27. Redeliver an old score after a correction. In pools and DE, project END back through the log after ordinary delivery, restart and uint32 wrap. Only the corrected winner may stand. |
+| displayRetry                           | Through the live feed, repeat older apparatus packets as live or retained messages after both increases and decreases. Read the physical piste score.                                                  |
+| identityRetry and catalogueRetry       | OPP2 §31.5. Rename a tournament and repeat its old identity announcement on local and cloud topics, including sequence restarts and wraps.                                                             |
+| credentials, delegation and refereeXml | Referee weapons restrict assignments. XML 1.0 §2.3 permits either quote delimiter for each of family name, given name and licence.                                                                     |
+| resourceIdentity and occupancy         | Resolve named and legacy officials symmetrically. Compare capacity 1–3 with a minute-by-minute count across midnight on leap day, including venue aliases and adjacent slots.                          |
+| handover and scratches                 | FIE t.41 non-final relay boundaries and o.73–74 annulments. Compare every subset of withdrawals in a four-person pool with removing their bouts before ranking, for ordinary and priority wins.        |
+| returnTrip                             | Load a pool or DE score on piste 1, transfer and load on 2, then move back to 1. Without another NEXT the original END has no current assignment.                                                      |
+| reconnect and feedRetry                | Replay the original Level 3 match frame after a sequence restart with a newer timestamp. The new score must survive. Also replay across the uint32 boundary.                                           |
+| livePair and feedPair                  | A nonblank apparatus ID outside the running match rules out a join, even if the other ID is blank. Check both orientations, offline status and reversed pairs.                                         |
+| dispatch                               | A ready semi-final occupies one venue piste under every equivalent spelling accepted by the venue parser.                                                                                              |
 
 This also checks the smaller models, six-step delivery and transfer histories, and DE outcomes through 15 entrants. It uses two concurrent processes with one worker per search. The ten-minute timeout applies per process. The JSON and Markdown under `verification-report/` record timing by model and replay group, search counts, seed, checker version and the reproduction command. Uncommitted runs identify the base commit. To inspect a replay directly, run for example `node adapters/handoff.mjs 4` in this directory.
+
+The Level 2 retry checks assume a single publisher, strictly increasing wall-clock timestamps on new packets and byte-for-byte duplicates. The live-feed replay uses public message ingestion without a network broker. The uint32 wrap cases run in Node because the checker enumerates signed 32-bit action arguments.
 
 ## What a pass means
 

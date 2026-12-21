@@ -210,3 +210,60 @@ model(
 		current ? writes === 1 && reply === 'ACK' : writes === 0 && reply !== 'ACK',
 	'returnRequiresNewAssignment'
 );
+
+// OPP2 §§15, 25, 27. Send the identical old packet twice across a sequence
+// boundary, then project the END writes back through the actual tournament log.
+const results = [];
+for (const kind of ['pools', 'de'])
+	for (const boundary of ['none', 'wrap', 'reboot'])
+		for (const resend of ['none', 'live', 'retained'])
+			for (const reversed of [false, true]) {
+				const desk = deskFor(kind === 'de' ? ['a', 'b'] : ['a', 'b', 'c'], kind);
+				const session = new Opp2Session({ makeSlotId: () => 'retry' });
+				let now = 1715540000000;
+				const packet = (seq, fields) =>
+					JSON.stringify({ protocol: 'OPP2', version: '1.0', seq, ts: now, ...fields });
+				function send(type, body, retained = false) {
+					const output = session.onMessage(
+						'openpiste/1/apparatus/' + type,
+						body,
+						bouts(desk),
+						now,
+						{ retained }
+					);
+					now += 2000;
+					for (const [key, value] of output.record) desk.write(key, value);
+					return output;
+				}
+				send('connection', packet(1, { online: true }));
+				send('control', packet(2, { command: 'NEXT' }));
+				const target = kind === 'de' ? 15 : 5;
+				const score = (seq, right) =>
+					packet(seq, {
+						right: { score: right ? target : 2, status: 'U' },
+						left: { score: right ? 2 : target, status: 'U' },
+						priority: 'N'
+					});
+				const old = score(boundary === 'wrap' ? 4294967295 : 6, reversed);
+				send('score', old);
+				if (boundary === 'reboot') send('connection', packet(1, { online: true }));
+				const next = boundary === 'none' ? 7 : boundary === 'wrap' ? 1 : 2;
+				send('score', score(next, !reversed));
+				if (resend !== 'none') send('score', old, resend === 'retained');
+				const end = send('control', packet(next + 1, { command: 'END' }));
+				const current = bouts(desk)[0];
+				results.push({
+					kind,
+					boundary,
+					resend,
+					reversed,
+					hits: current.hits,
+					out: [end.record.length, current.winner, reversed ? 'left' : 'right']
+				});
+			}
+model(
+	'scoreCommit',
+	results,
+	([writes, actual, expected]) => writes === 1 && actual === expected,
+	'endUsesCorrectedScore'
+);
