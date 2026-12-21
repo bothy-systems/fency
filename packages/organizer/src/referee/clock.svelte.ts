@@ -1,19 +1,37 @@
 /**
  * Shared fencing bout countdown clock for referee phone scorers (`Bout.svelte` and `TeamBout.svelte`).
  * Tracks remaining milliseconds from `since` (epoch ms while running, or 0 while halted),
- * auto-halts at zero, and optionally persists to `localStorage` under a mount-stable key.
+ * formats tenths under 10 seconds, supports direct adjustment, auto-halts at zero with an
+ * optional `onZero` hook, and persists to `localStorage` under a mount-stable key.
  */
 
 export type ClockState = { left: number; since: number };
 
+export const MAX_CLOCK_MS = 599_000;
+
+const clampClockMs = (ms: number) =>
+	Math.max(0, Math.min(MAX_CLOCK_MS, Math.round(Number.isFinite(ms) ? ms : 0)));
+
 export function formatClock(ms: number): string {
-	const totalSec = Math.ceil(ms / 1000);
+	const clamped = Math.max(0, ms);
+	if (clamped > 0 && clamped < 10_000) {
+		const tenths = Math.ceil(clamped / 100);
+		if (tenths >= 100) return '0:10';
+		const s = Math.floor(tenths / 10);
+		const t = tenths % 10;
+		return `0:0${s}.${t}`;
+	}
+	const totalSec = Math.ceil(clamped / 1000);
 	const m = Math.floor(totalSec / 60);
 	const s = totalSec % 60;
 	return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function createCountdownClock(options: { periodMs: number; storageKey?: string }) {
+export function createCountdownClock(options: {
+	periodMs: number;
+	storageKey?: string;
+	onZero?: () => void;
+}) {
 	const storageKey = options.storageKey;
 
 	const readInitial = (): ClockState => {
@@ -28,7 +46,7 @@ export function createCountdownClock(options: { periodMs: number; storageKey?: s
 				typeof parsed.left === 'number' &&
 				typeof parsed.since === 'number'
 			) {
-				return { left: parsed.left, since: parsed.since };
+				return { left: clampClockMs(parsed.left), since: parsed.since };
 			}
 		} catch {
 			// Fall back to a fresh period clock.
@@ -54,7 +72,7 @@ export function createCountdownClock(options: { periodMs: number; storageKey?: s
 		if (!state.since) return;
 		const timer = setInterval(() => {
 			ticked = Date.now();
-		}, 200);
+		}, 100);
 		return () => clearInterval(timer);
 	});
 
@@ -69,6 +87,7 @@ export function createCountdownClock(options: { periodMs: number; storageKey?: s
 	}
 
 	function allez() {
+		if (remainingMs <= 0) return;
 		cleared = false;
 		ticked = Date.now();
 		state = { left: remainingMs, since: ticked };
@@ -76,7 +95,21 @@ export function createCountdownClock(options: { periodMs: number; storageKey?: s
 
 	function reset(ms = options.periodMs) {
 		cleared = false;
-		state = { left: ms, since: 0 };
+		state = { left: clampClockMs(ms), since: 0 };
+	}
+
+	function set(ms: number) {
+		cleared = false;
+		state = { left: clampClockMs(ms), since: 0 };
+	}
+
+	function adjust(deltaMs: number) {
+		cleared = false;
+		if (state.since) ticked = Date.now();
+		const base = state.since
+			? Math.max(0, state.left - Math.max(0, ticked - state.since))
+			: state.left;
+		state = { left: clampClockMs(base + deltaMs), since: 0 };
 	}
 
 	function clearStorage() {
@@ -90,7 +123,10 @@ export function createCountdownClock(options: { periodMs: number; storageKey?: s
 	}
 
 	$effect(() => {
-		if (state.since && !remainingMs) halt();
+		if (state.since && !remainingMs) {
+			halt();
+			options.onZero?.();
+		}
 	});
 
 	return {
@@ -110,6 +146,8 @@ export function createCountdownClock(options: { periodMs: number; storageKey?: s
 			else allez();
 		},
 		reset,
+		set,
+		adjust,
 		clearStorage
 	};
 }

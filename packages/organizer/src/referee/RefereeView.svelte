@@ -132,6 +132,70 @@
 			value2: now ? t('has_been_given_5473a8', { value1: now }) : t('is_no_longer_318bcb')
 		});
 	});
+
+	type InstallPromptEvent = Event & {
+		prompt: () => Promise<void>;
+		userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+	};
+	const INSTALL_DISMISSED_KEY = 'fency-referee-install-dismissed';
+	let installPrompt = $state<InstallPromptEvent | null>(null);
+	let showIosHint = $state(false);
+	let installDismissed = $state(false);
+
+	const onBeforeInstall = (event: Event) => {
+		event.preventDefault();
+		installPrompt = event as InstallPromptEvent;
+	};
+	const onInstalled = () => {
+		installPrompt = null;
+		showIosHint = false;
+	};
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const standalone =
+			window.matchMedia?.('(display-mode: standalone)').matches ||
+			(navigator as Navigator & { standalone?: boolean }).standalone === true;
+		if (standalone) return;
+		try {
+			if (localStorage.getItem(INSTALL_DISMISSED_KEY) === '1') {
+				installDismissed = true;
+				return;
+			}
+		} catch {
+			// Ignore storage errors.
+		}
+		const ua = navigator.userAgent ?? '';
+		const isIos = /iPhone|iPad|iPod/i.test(ua);
+		const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+		if (isIos && isSafari) showIosHint = true;
+
+		window.addEventListener('beforeinstallprompt', onBeforeInstall);
+		window.addEventListener('appinstalled', onInstalled);
+		return () => {
+			window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+			window.removeEventListener('appinstalled', onInstalled);
+		};
+	});
+
+	async function triggerInstall() {
+		if (!installPrompt) return;
+		const promptEvent = installPrompt;
+		installPrompt = null;
+		await promptEvent.prompt();
+		await promptEvent.userChoice.catch(() => {});
+	}
+
+	function dismissInstall() {
+		installDismissed = true;
+		installPrompt = null;
+		showIosHint = false;
+		try {
+			localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+		} catch {
+			// Ignore storage errors.
+		}
+	}
 </script>
 
 <svelte:head
@@ -177,6 +241,21 @@
 		</p>
 	{/if}
 
+	{#if !open && !desk && !installDismissed && (installPrompt || showIosHint)}
+		<div class="install-bar">
+			{#if installPrompt}
+				<button type="button" class="button quiet" onclick={triggerInstall}>
+					{t('ref_install_app')}
+				</button>
+			{:else}
+				<span>{t('ref_install_ios_hint')}</span>
+			{/if}
+			<button type="button" class="link-button" onclick={dismissInstall}>
+				{t('ok_565339')}
+			</button>
+		</div>
+	{/if}
+
 	{#if refused}
 		<p class="error" role="alert">{t('something_you_sent_61e2f3')}</p>
 	{/if}
@@ -216,6 +295,8 @@
 					sides={open.sides}
 					target={open.target}
 					epee={open.event.weapon === 'epee'}
+					weapon={open.event.weapon}
+					isDe={open.isDe}
 					seeds={open.seeds}
 					poolPCards={open.poolPCards}
 					poolRanks={open.poolRanks}
@@ -368,6 +449,20 @@
 		border-radius: var(--radius);
 		background: var(--sun-soft);
 		color: var(--sun-ink);
+	}
+	.install-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+		padding: var(--space-2);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		background: var(--paper);
+		font-size: var(--text-sm);
+		color: var(--ink-soft);
 	}
 	progress {
 		display: block;

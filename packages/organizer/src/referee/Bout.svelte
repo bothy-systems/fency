@@ -1,23 +1,38 @@
 <script lang="ts">
 	// One bout as its referee runs it, filling their phone: a panel a fencer, as they stand on the
-	// piste, a tap for each hit, a card when one's due, and the result sent only when the bout is
-	// ended. What's been tapped is kept on the phone, so a reload mid-bout loses nothing.
-	import { useI18n } from '../i18n/index.ts';
-	const { label: say, t } = useI18n();
+	// piste, a tap for each hit, adjustable clock, 1:00 priority overtime, DE periods & break,
+	// passivity timer, cards, wake lock & buzzer, and result sent only when the bout is ended.
 	import { untrack } from 'svelte';
 	import { COLOURS, type Card } from '@fency/rules/competition';
+	import type { Weapon } from '@fency/rules/events';
+	import { useI18n } from '../i18n/index.ts';
+	const { label: say, t } = useI18n();
+	import BoutOverlays from './BoutOverlays.svelte';
+	import BoutPrioritySheet from './BoutPrioritySheet.svelte';
+	import ClockControl from './ClockControl.svelte';
 	import {
+		BOUT_BREAK_MS,
+		BOUT_OVERTIME_MS,
 		BOUT_PERIOD_MS,
 		createBoutController,
 		type BoutCardColour,
 		type BoutFencer
 	} from './bout-scorer.svelte.ts';
+	import {
+		acquireWakeLock,
+		haptic,
+		playBuzzer,
+		readSoundEnabled,
+		writeSoundEnabled
+	} from './piste-feedback.ts';
 
 	let {
 		title,
 		sides,
 		target,
 		epee,
+		weapon,
+		isDe = false,
 		seeds,
 		poolPCards = true,
 		poolRanks,
@@ -35,6 +50,10 @@
 		target: number;
 		/** Both can be hit at once. */
 		epee: boolean;
+		/** Weapon for DE period & sabre 8-hit break rules. */
+		weapon?: Weapon;
+		/** True for direct-elimination bouts (multi-period when target > 5). */
+		isDe?: boolean;
 		/** Initial competition seeds for DE, or the drawn seeds for a pool bout. */
 		seeds: [number, number] | null;
 		/** Pool bouts use distinct entry rankings ahead of drawn seeds. */
@@ -55,9 +74,24 @@
 		onclose: () => void;
 	} = $props();
 
+	let swapped = $state(false);
+	let sound = $state(readSoundEnabled());
+	const order = $derived<[0 | 1, 0 | 1]>(swapped ? [1, 0] : [0, 1]);
+	const resolvedWeapon = $derived<Weapon>(weapon ?? (epee ? 'epee' : 'foil'));
+
+	$effect(() => acquireWakeLock());
+
+	function toggleSound() {
+		sound = !sound;
+		writeSoundEnabled(sound);
+		if (sound) playBuzzer('warn', true);
+	}
+
 	const ctrl = createBoutController({
 		sides: () => sides,
 		target: () => target,
+		weapon: () => resolvedWeapon,
+		isDe: () => isDe,
 		seeds: () => seeds,
 		poolRanks: () => poolRanks,
 		kept: () => kept,
@@ -67,8 +101,44 @@
 		onresult: (hits, winner) => onresult(hits, winner),
 		oncard: (id, fencer, colour) => oncard(id, fencer, colour),
 		onback: (card) => onback(card),
-		onclose: () => onclose()
+		onclose: () => onclose(),
+		onTimeUp: (phase) => {
+			playBuzzer(phase === 'break' ? 'warn' : 'end', sound);
+			haptic(phase === 'break' ? 60 : [80, 40, 80]);
+		}
 	});
+
+	const hasOverlay = $derived(
+		ctrl.excluded !== undefined ||
+			(poolPCards && ctrl.stalling) ||
+			ctrl.carding !== null ||
+			ctrl.ending
+	);
+
+	const clockModeLabel = $derived(
+		ctrl.overtime
+			? t('ref_priority_minute')
+			: ctrl.onBreak
+				? resolvedWeapon === 'sabre'
+					? t('ref_sabre_break_banner')
+					: t('ref_break_banner')
+				: ctrl.totalPeriods > 1
+					? t('ref_period_of', { value1: ctrl.period, value2: ctrl.totalPeriods })
+					: ''
+	);
+
+	const defaultClockMs = $derived(
+		ctrl.overtime ? BOUT_OVERTIME_MS : ctrl.onBreak ? BOUT_BREAK_MS : BOUT_PERIOD_MS
+	);
+
+	const showPriorityTrigger = $derived(
+		ctrl.canStartOvertime && (ctrl.clock.remainingMs === 0 || ctrl.score[0] > 0)
+	);
+
+	function scoreTap(made: { hit: 0 | 1 } | { both: true }) {
+		haptic(18);
+		ctrl.tap(made);
+	}
 </script>
 
 <section
@@ -76,257 +146,365 @@
 	aria-label={t('value1_against_value2_46ddcc', { value1: sides[0].name, value2: sides[1].name })}
 >
 	<div class="top">
-		<button class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button>
+		<button type="button" class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button>
 		<h1 class="bout-title">{title}</h1>
+		<div class="top-tools">
+			<button type="button" class="chip-btn" aria-pressed={sound} onclick={toggleSound}>
+				{sound ? t('ref_sound_on') : t('ref_sound_off')}
+			</button>
+			<button
+				type="button"
+				class="chip-btn"
+				aria-pressed={swapped}
+				onclick={() => (swapped = !swapped)}
+			>
+				⇄ {t('ref_swap_sides')}
+			</button>
+		</div>
 	</div>
 
-	{#if ctrl.excluded !== undefined}
-		<div class="card">
-			<h2>{t('value1_has_a_51f0c1', { value1: sides[ctrl.excluded].name })}</h2>
-			<p>{t('the_bout_is_9fbfa1', { value1: sides[ctrl.excluded].name })}</p>
-			<p class="tools">
-				<button class="button" onclick={onclose}>{t('back_to_your_98a517')}</button>
-				<button class="link-button" onclick={ctrl.undo}>{t('that_was_a_b925e7')}</button>
-			</p>
-		</div>
-	{:else if poolPCards && ctrl.stalling}
-		<div class="card">
-			<h2>{t('noncombativity_bcf01a')}</h2>
-			<p>{ctrl.stalled.says}</p>
-			<p class="tools">
-				{#if ctrl.stalled.colour}
-					<button class="button" onclick={() => ctrl.give(ctrl.stalled.to, ctrl.stalled.colour!)}>
-						{ctrl.stalled.button}
-					</button>
-				{/if}
-				<button class="button quiet" onclick={() => (ctrl.stalling = false)}
-					>{t('no_card_a9fac8')}</button
-				>
-			</p>
-		</div>
-	{:else if ctrl.carding !== null}
-		{@const side = ctrl.carding}
-		<div class="card">
-			<h2>{t('card_for_value1_a077fe', { value1: sides[side].name })}</h2>
-			<p>
-				{ctrl.held(side, 'yellow') ? t('they_already_have_931097') : t('no_cards_in_5a5cc9')}
-			</p>
-			{#each ['yellow', 'red', 'black'] as const as colour (colour)}
-				<button
-					class="choice"
-					disabled={colour === 'yellow' && ctrl.held(side, 'yellow') > 0}
-					onclick={() => ctrl.give([side], colour)}
-				>
-					<span class="penalty {colour}">{say(COLOURS[colour])}</span>
-					{ctrl.cardDescription(colour, side)}
-				</button>
-			{/each}
-			<button class="button quiet" onclick={() => (ctrl.carding = null)}
-				>{t('no_card_a9fac8')}</button
-			>
-		</div>
-	{:else if ctrl.ending}
-		<form
-			class="card"
-			onsubmit={(submitted) => {
-				submitted.preventDefault();
-				if (ctrl.lost === undefined && !ctrl.problem && ctrl.final[0] !== ctrl.final[1])
-					ctrl.send(ctrl.final[0] > ctrl.final[1] ? 0 : 1);
-			}}
-		>
-			<h2>{kept ? t('correct_the_result_605414') : t('the_result_366f22')}</h2>
-			<div class="result">
-				{#each sides as side, index (side.id)}
-					<label>
-						{side.name}
-						<input
-							type="number"
-							min="0"
-							max={target}
-							inputmode="numeric"
-							bind:value={ctrl.typed[index]}
-						/>
-					</label>
-				{/each}
-			</div>
-			{#if ctrl.stale}
-				<p class="error" role="alert">{t('review_changed')}</p>
-				{#if !kept}
-					<p>{sides[0].name} {ctrl.score[0]}–{ctrl.score[1]} {sides[1].name}</p>
-				{/if}
-				<button type="button" class="button" onclick={ctrl.review}>{t('ux_review')}</button>
-			{:else if ctrl.problem}
-				<p class="error" role="alert">{ctrl.problem}</p>
-			{:else if ctrl.lost !== undefined}
-				{@const winner = ctrl.lost === 0 ? 1 : 0}
-				<p>
-					{t('value1_has_a_bcd8a0', {
-						value1: sides[ctrl.lost].name,
-						value2: sides[winner].name
-					})}
-				</p>
-				<button type="button" class="button" onclick={() => ctrl.send(winner)}>
-					{t('send_it_value1_feb80d', { value1: sides[winner].name })}
-				</button>
-			{:else if ctrl.final[0] === ctrl.final[1]}
-				<p>{t('level_at_value1_c77a29', { value1: ctrl.final[0] })}</p>
-				<p class="tools">
-					{#each sides as side, index (side.id)}
-						<button type="button" class="button" onclick={() => ctrl.send(index as 0 | 1)}>
-							{side.name}
+	{#if hasOverlay}
+		<BoutOverlays
+			{sides}
+			{target}
+			{kept}
+			excluded={ctrl.excluded}
+			stalling={poolPCards && ctrl.stalling}
+			stalled={ctrl.stalled}
+			carding={ctrl.carding}
+			ending={ctrl.ending}
+			score={ctrl.score}
+			typed={ctrl.typed}
+			final={ctrl.final}
+			stale={ctrl.stale}
+			problem={ctrl.problem}
+			lost={ctrl.lost}
+			priority={ctrl.priority}
+			held={ctrl.held}
+			cardDescription={ctrl.cardDescription}
+			{onclose}
+			onundo={ctrl.undo}
+			ongive={ctrl.give}
+			oncancelstalling={() => (ctrl.stalling = false)}
+			oncancelcarding={() => (ctrl.carding = null)}
+			onreview={ctrl.review}
+			onsend={ctrl.send}
+			onbacktobout={() => (ctrl.ending = false)}
+			onundopblack={() => (ctrl.undo(), (ctrl.ending = false))}
+		/>
+	{:else}
+		{#if ctrl.totalPeriods > 1}
+			<div class="period-bar">
+				<div class="period-pills" role="group" aria-label={clockModeLabel}>
+					{#each Array.from({ length: ctrl.totalPeriods }, (_, idx) => idx + 1) as p (p)}
+						<button
+							type="button"
+							class="period-pill"
+							class:now={p === ctrl.period && !ctrl.overtime}
+							class:done={p < ctrl.period}
+							aria-current={p === ctrl.period && !ctrl.overtime ? 'step' : undefined}
+							onclick={() => ctrl.setPeriod(p)}
+						>
+							{t('ref_period_short', { value1: p })}
 						</button>
 					{/each}
-				</p>
-			{:else}
-				<button class="button">
-					{t('send_it_value1_54598e', {
-						value1: sides[ctrl.final[0] > ctrl.final[1] ? 0 : 1].name,
-						value2: Math.max(...ctrl.final),
-						value3: Math.min(...ctrl.final)
-					})}
-				</button>
-			{/if}
-			{#if !kept && ctrl.lost === undefined}
-				<button type="button" class="link-button" onclick={() => (ctrl.ending = false)}>
-					{t('back_to_the_38011c')}
-				</button>
-			{:else if ctrl.lost !== undefined}
+				</div>
 				<button
 					type="button"
-					class="link-button"
-					onclick={() => (ctrl.undo(), (ctrl.ending = false))}
+					class="chip-btn"
+					onclick={() => (ctrl.onBreak ? ctrl.finishBreak() : ctrl.startBreak())}
 				>
-					{t('that_was_a_6ac95b')}
+					{ctrl.onBreak ? t('ref_break_skip') : t('ref_break_one')}
 				</button>
-			{/if}
-		</form>
-	{:else}
-		<p class="clock">
-			<output
-				class="time"
-				role="timer"
-				aria-live="off"
-				aria-label={t('time_left_fc891b')}
-				class:up={!ctrl.clock.remainingMs}
-			>
-				{ctrl.clock.formatted}
-			</output>
-			{#if ctrl.clock.running}
-				<button class="button quiet" onclick={ctrl.clock.halt}>{t('halt_0fd998')}</button>
-			{:else if ctrl.clock.remainingMs}
-				<button class="button quiet" onclick={ctrl.clock.allez}>{t('allez_a1e624')}</button>
-			{:else}
-				<strong role="alert">{t('time_33b934')}</strong>
-			{/if}
-			{#if !ctrl.clock.running && ctrl.clock.remainingMs < BOUT_PERIOD_MS}
-				<button class="link-button" onclick={() => ctrl.clock.reset()}>
-					{t('back_to_300_895233')}
+			</div>
+		{/if}
+
+		{#if ctrl.overtime && ctrl.priority !== null}
+			<div class="mode-banner warn" role="status">
+				<span>{t('ref_priority_banner', { value1: sides[ctrl.priority].name })}</span>
+				<button type="button" class="link-button" onclick={() => (ctrl.priorityOpen = true)}>
+					{t('ref_priority_redraw')}
 				</button>
-			{/if}
-		</p>
-		<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-			{sides[0].name}
-			{ctrl.score[0]} – {ctrl.score[1]}
-			{sides[1].name}
-		</p>
-		<div dir="ltr" class="piste">
-			{#each sides as side, index (side.id)}
-				<div class="fencer">
-					<h2>{side.name}</h2>
-					<small>{index === 0 ? t('referee_on_your_left') : t('referee_on_your_right')}</small>
-					<output
-						class="score"
-						aria-label={t('value1s_score_0a438c', { value1: side.name })}
-						aria-live="off">{ctrl.score[index]}</output
-					>
-					<p class="held">
-						{#each ['yellow', 'red', 'p-red'] as const as colour (colour)}
-							{#if ctrl.held(index as 0 | 1, colour)}
-								<span class="penalty {colour}">
-									{say(COLOURS[colour])}{ctrl.held(index as 0 | 1, colour) > 1
-										? ` ×${ctrl.held(index as 0 | 1, colour)}`
-										: ''}
-								</span>
-							{/if}
-						{/each}
-					</p>
-					<button class="button hit" onclick={() => ctrl.tap({ hit: index as 0 | 1 })}>
-						{t('hit_for_value1_fdb662', { value1: side.name })}
-					</button>
-					<button
-						class="button quiet"
-						aria-label={t('card_for_value1_a077fe', { value1: side.name })}
-						onclick={() => (ctrl.carding = index as 0 | 1)}
-					>
-						{t('card_be3702')}
+			</div>
+		{:else if ctrl.onBreak}
+			<div class="mode-banner accent" role="status">
+				<span>
+					{resolvedWeapon === 'sabre' ? t('ref_sabre_break_banner') : t('ref_break_banner')}
+				</span>
+				<button type="button" class="link-button" onclick={ctrl.finishBreak}>
+					{t('ref_break_skip')}
+				</button>
+			</div>
+		{/if}
+
+		<ClockControl
+			clock={ctrl.clock}
+			modeLabel={clockModeLabel}
+			tone={ctrl.overtime ? 'warn' : ctrl.onBreak ? 'accent' : 'normal'}
+			oninteract={() => haptic(12)}
+		/>
+
+		<div class="sub-clock">
+			{#if poolPCards && ctrl.phase === 'regulation' && ctrl.stalled.says}
+				<div class="passivity">
+					<span class="p-pill" class:due={!ctrl.passivity.remainingMs}>
+						{t('ref_passivity_timer', { value1: ctrl.passivity.formatted })}
+					</span>
+					<button type="button" class="link-button" onclick={ctrl.resetPassivity}>
+						{t('ref_passivity_reset')}
 					</button>
 				</div>
-			{/each}
+			{/if}
+			<div class="sub-actions">
+				{#if showPriorityTrigger}
+					<button
+						type="button"
+						class="chip-btn warn-chip"
+						onclick={() => (ctrl.priorityOpen = true)}
+					>
+						{t('ref_priority_draw_btn')}
+					</button>
+				{/if}
+				{#if !ctrl.clock.running && ctrl.clock.remainingMs !== defaultClockMs}
+					<button
+						type="button"
+						class="link-button"
+						onclick={() => ctrl.clock.reset(defaultClockMs)}
+					>
+						{defaultClockMs === BOUT_PERIOD_MS ? t('back_to_300_895233') : t('ref_clock_reset_one')}
+					</button>
+				{/if}
+			</div>
 		</div>
-		<p class="tools">
-			<button class="button quiet" disabled={!ctrl.taps.length} onclick={ctrl.undo}
-				>{t('undo_a8283a')}</button
-			>
-			{#if epee}
-				<button
-					class="button quiet"
-					disabled={!ctrl.canDouble}
-					onclick={() => ctrl.tap({ both: true })}>{t('both_hit_eea3a3')}</button
+
+		{#if ctrl.priorityOpen}
+			<BoutPrioritySheet
+				{sides}
+				{order}
+				tiedScore={ctrl.score[0]}
+				ondraw={(side) => {
+					haptic(25);
+					ctrl.drawPriority(side);
+				}}
+				oncancel={() => (ctrl.priorityOpen = false)}
+			/>
+		{:else}
+			<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+				{sides[0].name}
+				{ctrl.score[0]} – {ctrl.score[1]}
+				{sides[1].name}
+			</p>
+			<div dir="ltr" class="piste">
+				{#each order as sideIndex, visualPos (sides[sideIndex].id)}
+					{@const side = sides[sideIndex]}
+					<div class="fencer" class:priority-side={ctrl.priority === sideIndex}>
+						<h2>{side.name}</h2>
+						<small class="side-meta">
+							{visualPos === 0 ? t('referee_on_your_left') : t('referee_on_your_right')}
+							{#if ctrl.priority === sideIndex}
+								<span class="prio-badge">{t('ref_priority_label')}</span>
+							{/if}
+						</small>
+						<output
+							class="score"
+							aria-label={t('value1s_score_0a438c', { value1: side.name })}
+							aria-live="off">{ctrl.score[sideIndex]}</output
+						>
+						<p class="held">
+							{#each ['yellow', 'red', 'p-red'] as const as colour (colour)}
+								{#if ctrl.held(sideIndex, colour)}
+									<span class="penalty {colour}">
+										{say(COLOURS[colour])}{ctrl.held(sideIndex, colour) > 1
+											? ` ×${ctrl.held(sideIndex, colour)}`
+											: ''}
+									</span>
+								{/if}
+							{/each}
+						</p>
+						<button
+							type="button"
+							class="button hit"
+							disabled={ctrl.onBreak}
+							onclick={() => scoreTap({ hit: sideIndex })}
+						>
+							{t('hit_for_value1_fdb662', { value1: side.name })}
+						</button>
+						<button
+							type="button"
+							class="button quiet"
+							aria-label={t('card_for_value1_a077fe', { value1: side.name })}
+							onclick={() => (ctrl.carding = sideIndex)}
+						>
+							{t('card_be3702')}
+						</button>
+					</div>
+				{/each}
+			</div>
+			<p class="tools">
+				<button type="button" class="button quiet" disabled={!ctrl.taps.length} onclick={ctrl.undo}
+					>{t('undo_a8283a')}</button
 				>
-			{/if}
-			{#if poolPCards && ctrl.stalled.says}
-				<button class="button quiet" onclick={() => (ctrl.stalling = true)}
-					>{t('no_fight_8b66e2')}</button
+				{#if epee}
+					<button
+						type="button"
+						class="button quiet"
+						disabled={!ctrl.canDouble}
+						onclick={() => scoreTap({ both: true })}>{t('both_hit_eea3a3')}</button
+					>
+				{/if}
+				{#if poolPCards && ctrl.stalled.says}
+					<button
+						type="button"
+						class="button quiet"
+						class:warn-action={!ctrl.passivity.remainingMs && ctrl.phase === 'regulation'}
+						onclick={() => (ctrl.stalling = true)}>{t('no_fight_8b66e2')}</button
+					>
+				{/if}
+				<button type="button" class="button quiet" onclick={ctrl.end}
+					>{t('end_the_bout_1b0fb5')}</button
 				>
-			{/if}
-			<button class="button quiet" onclick={ctrl.end}>{t('end_the_bout_1b0fb5')}</button>
-		</p>
+			</p>
+		{/if}
 	{/if}
 </section>
 
 <style>
+	.bout {
+		display: grid;
+		gap: var(--space-2);
+	}
 	.top {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
-		align-items: baseline;
-		gap: var(--space-2);
-		margin-block: var(--space-2);
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 	}
-
 	.bout-title {
 		margin: 0;
 		font: inherit;
 		color: inherit;
 	}
-
-	.clock {
+	.top-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		margin-left: auto;
+	}
+	.chip-btn {
+		padding: 0.2rem 0.55rem;
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-xs);
+		background: var(--card);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.chip-btn:hover {
+		background: var(--hover);
+	}
+	.chip-btn.warn-chip {
+		border-color: var(--warn-border);
+		background: var(--warn-soft);
+		color: var(--warn-ink);
+	}
+	.period-bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		margin-block: var(--space-2);
+		justify-content: space-between;
+		gap: var(--space-1);
 	}
-
-	.clock .time {
-		min-width: 4ch;
-		font-size: var(--text-xl);
+	.period-pills {
+		display: flex;
+		gap: 0.3rem;
+	}
+	.period-pill {
+		min-width: 2.3rem;
+		padding: 0.2rem 0.55rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-xs);
+		background: var(--paper);
+		color: var(--ink-soft);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.period-pill.done {
+		border-color: var(--good-border);
+		background: var(--good-soft);
+		color: var(--good);
+	}
+	.period-pill.now {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--card);
+	}
+	.mode-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-2);
+		padding: 0.45rem 0.7rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.mode-banner.warn {
+		border-color: var(--warn-border);
+		background: var(--warn-soft);
+		color: var(--warn-ink);
+	}
+	.mode-banner.accent {
+		border-color: var(--accent-border);
+		background: var(--accent-soft);
+		color: var(--ink);
+	}
+	.sub-clock {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-2);
+		font-size: var(--text-xs);
+	}
+	.passivity,
+	.sub-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.sub-actions {
+		margin-left: auto;
+	}
+	.p-pill {
+		padding: 0.15rem 0.45rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-xs);
+		background: var(--paper);
+		color: var(--ink-soft);
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 	}
-
-	.up {
-		color: var(--bad);
+	.p-pill.due {
+		border-color: var(--warn-border);
+		background: var(--warn-soft);
+		color: var(--warn-ink);
 	}
-
 	.piste {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-2);
 	}
-
 	.fencer {
 		display: grid;
 		align-content: start;
@@ -338,24 +516,37 @@
 		border: var(--border) solid var(--ink);
 		border-radius: var(--radius);
 	}
-
+	.fencer.priority-side {
+		border-color: var(--warn);
+	}
 	.fencer h2 {
 		margin: 0;
 		font-size: var(--text-lg);
 		line-height: 1.2;
 		overflow-wrap: anywhere;
 	}
-
-	small {
+	.side-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.3rem;
 		color: var(--ink-soft);
 	}
-
+	.prio-badge {
+		padding: 0.08rem 0.4rem;
+		border-radius: var(--radius-xs);
+		background: var(--warn-soft);
+		color: var(--warn-ink);
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+	}
 	.score {
 		margin: 0;
-		font: 700 4.5rem / 1.1 var(--font-display);
+		font: 700 4.2rem / 1.1 var(--font-display);
 		font-variant-numeric: tabular-nums;
 	}
-
 	.held {
 		display: flex;
 		flex-wrap: wrap;
@@ -365,84 +556,28 @@
 		min-height: 1.8rem;
 		margin: 0;
 	}
-
 	/* The one button pressed all bout, with eyes on the fencers: as big as the panel allows. */
-	/* The hit is what's tapped, without looking: it takes the room the phone has. */
 	.hit {
-		min-height: clamp(5.5rem, 30dvh, 16rem);
+		min-height: clamp(5.2rem, 26dvh, 14rem);
 		padding: 0.65em 0.75em;
 		font-size: var(--text-lg);
 		line-height: 1.2;
 		overflow-wrap: anywhere;
 	}
-
 	.tools {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr));
 		align-items: stretch;
 		gap: var(--space-2);
-		margin-top: var(--space-3);
+		margin: var(--space-1) 0 0;
 	}
-
 	.tools .button {
 		padding: 0.55em 0.75em;
 		line-height: 1.2;
 	}
-
-	.choice {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		width: 100%;
-		min-height: 4rem;
-		margin-bottom: var(--space-2);
-		padding: var(--space-2);
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
-		background: var(--card);
-		border: var(--border) solid var(--ink);
-		border-radius: var(--radius-sm);
-	}
-
-	.choice :global(.penalty) {
-		min-width: 5.5rem;
-	}
-
-	.choice:hover:not(:disabled) {
-		background: var(--hover);
-	}
-
-	.choice:disabled {
-		color: var(--ink-soft);
-		cursor: default;
-		border-style: dashed;
-	}
-
-	.result {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-2);
-		margin-bottom: var(--space-3);
-	}
-
-	.result label {
-		display: grid;
-		align-content: end;
-		min-width: 0;
-		gap: var(--space-1);
-		font-weight: 700;
-		overflow-wrap: anywhere;
-	}
-
-	.result input {
-		min-height: 3.5rem;
-		font-size: var(--text-xl);
-		text-align: center;
-	}
-
-	form .link-button {
-		display: block;
-		margin-top: var(--space-3);
+	.warn-action {
+		border-color: var(--warn-border);
+		background: var(--warn-soft);
+		color: var(--warn-ink);
 	}
 </style>

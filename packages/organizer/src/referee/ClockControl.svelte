@@ -1,0 +1,363 @@
+<script lang="ts">
+	import { useI18n } from '../i18n/index.ts';
+
+	const { t } = useI18n();
+
+	type ClockHandle = {
+		readonly running: boolean;
+		readonly remainingMs: number;
+		readonly formatted: string;
+		halt: () => void;
+		allez: () => void;
+		toggle: () => void;
+		reset: (ms?: number) => void;
+		set: (ms: number) => void;
+		adjust: (deltaMs: number) => void;
+	};
+
+	let {
+		clock,
+		modeLabel = '',
+		tone = 'normal',
+		presets = [180_000, 60_000],
+		oninteract
+	}: {
+		clock: ClockHandle;
+		modeLabel?: string;
+		tone?: 'normal' | 'warn' | 'accent';
+		presets?: number[];
+		oninteract?: () => void;
+	} = $props();
+
+	let adjustOpen = $state(false);
+	let minutesInput = $state('3');
+	let secondsInput = $state('00');
+
+	function syncInputs() {
+		const totalSec = Math.ceil(clock.remainingMs / 1000);
+		minutesInput = String(Math.floor(totalSec / 60));
+		secondsInput = String(totalSec % 60).padStart(2, '0');
+	}
+
+	function toggleAdjust() {
+		if (!adjustOpen) {
+			clock.halt();
+			syncInputs();
+		}
+		adjustOpen = !adjustOpen;
+	}
+
+	function handleToggleClock() {
+		oninteract?.();
+		if (adjustOpen) adjustOpen = false;
+		clock.toggle();
+	}
+
+	function applyDelta(deltaMs: number) {
+		clock.adjust(deltaMs);
+		syncInputs();
+	}
+
+	function applyPreset(ms: number) {
+		clock.set(ms);
+		syncInputs();
+	}
+
+	function applyCustom(event: SubmitEvent) {
+		event.preventDefault();
+		const m = Math.max(0, Math.min(9, Math.floor(Number(minutesInput) || 0)));
+		const s = Math.max(0, Math.min(59, Math.floor(Number(secondsInput) || 0)));
+		clock.set((m * 60 + s) * 1000);
+		adjustOpen = false;
+	}
+
+	const formatPreset = (ms: number) => {
+		const sec = Math.round(ms / 1000);
+		return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+	};
+</script>
+
+<div class="clock-shell">
+	<div class="clock-row">
+		<button
+			type="button"
+			class="clock-btn"
+			class:running={clock.running}
+			class:warn={tone === 'warn' && !clock.running}
+			class:accent={tone === 'accent' && !clock.running}
+			aria-label={clock.running ? t('halt_0fd998') : t('allez_a1e624')}
+			onclick={handleToggleClock}
+		>
+			<span class="clock-read">
+				{#if modeLabel}<span class="mode-label">{modeLabel}</span>{/if}
+				<output
+					class="time"
+					role="timer"
+					aria-live="off"
+					aria-label={t('time_left_fc891b')}
+					class:up={!clock.remainingMs}
+				>
+					{clock.formatted}
+				</output>
+			</span>
+			<span class="clock-pill" class:halt={clock.running} class:up={!clock.remainingMs}>
+				{#if clock.running}
+					{t('halt_0fd998')}
+				{:else if clock.remainingMs}
+					{t('allez_a1e624')}
+				{:else}
+					{t('time_33b934')}
+				{/if}
+			</span>
+		</button>
+
+		<button type="button" class="adjust-btn" aria-expanded={adjustOpen} onclick={toggleAdjust}>
+			<span class="adjust-sym" aria-hidden="true">±</span>
+			<span>{t('ref_clock_adjust')}</span>
+		</button>
+	</div>
+
+	{#if adjustOpen}
+		<div class="adjust-drawer">
+			<div class="adjust-head">
+				<strong>{t('ref_clock_adjust_title')}</strong>
+				<button type="button" class="link-button" onclick={() => (adjustOpen = false)}>
+					{t('ref_clock_done')}
+				</button>
+			</div>
+			<div class="delta-grid">
+				<button type="button" class="button quiet" onclick={() => applyDelta(-10_000)}>
+					{t('ref_clock_delta_sec', { value1: '−10' })}
+				</button>
+				<button type="button" class="button quiet" onclick={() => applyDelta(-1_000)}>
+					{t('ref_clock_delta_sec', { value1: '−1' })}
+				</button>
+				<button type="button" class="button quiet" onclick={() => applyDelta(1_000)}>
+					{t('ref_clock_delta_sec', { value1: '+1' })}
+				</button>
+				<button type="button" class="button quiet" onclick={() => applyDelta(10_000)}>
+					{t('ref_clock_delta_sec', { value1: '+10' })}
+				</button>
+			</div>
+			<div class="preset-row">
+				<div class="presets">
+					{#each presets as ms (ms)}
+						<button type="button" class="button quiet" onclick={() => applyPreset(ms)}>
+							{formatPreset(ms)}
+						</button>
+					{/each}
+				</div>
+				<form class="custom-form" onsubmit={applyCustom}>
+					<input
+						type="number"
+						min="0"
+						max="9"
+						inputmode="numeric"
+						aria-label={t('ref_clock_minutes')}
+						bind:value={minutesInput}
+					/>
+					<span aria-hidden="true">:</span>
+					<input
+						type="number"
+						min="0"
+						max="59"
+						inputmode="numeric"
+						aria-label={t('ref_clock_seconds')}
+						bind:value={secondsInput}
+					/>
+					<button type="submit" class="button">{t('ref_clock_set')}</button>
+				</form>
+			</div>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.clock-shell {
+		display: grid;
+		gap: var(--space-1);
+	}
+
+	.clock-row {
+		display: flex;
+		align-items: stretch;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+
+	.clock-btn {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		min-height: 3.6rem;
+		padding: 0.45rem 0.75rem;
+		border: 2px solid var(--control-border);
+		border-radius: var(--radius);
+		background: var(--card);
+		color: var(--ink);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.clock-btn.running,
+	.clock-btn.accent {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+
+	.clock-btn.warn {
+		border-color: var(--warn-border);
+		background: var(--warn-soft);
+	}
+
+	.clock-read {
+		display: grid;
+		min-width: 0;
+	}
+
+	.mode-label {
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+
+	.time {
+		min-width: 5ch;
+		font-size: clamp(1.65rem, 6vw, 2.2rem);
+		font-weight: 700;
+		line-height: 1.05;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.time.up {
+		color: var(--bad);
+	}
+
+	.clock-pill {
+		flex-shrink: 0;
+		padding: 0.35rem 0.75rem;
+		border-radius: var(--radius-sm);
+		background: var(--accent);
+		color: var(--card);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.clock-pill.halt {
+		background: var(--bad-soft);
+		color: var(--bad);
+		border: 1px solid var(--bad-border);
+	}
+
+	.clock-pill.up {
+		background: var(--surface);
+		color: var(--bad);
+		border: 1px solid var(--bad-border);
+	}
+
+	.adjust-btn {
+		flex: 0 0 auto;
+		display: grid;
+		place-items: center;
+		align-content: center;
+		min-width: 3.6rem;
+		padding: 0.35rem 0.55rem;
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius);
+		background: var(--card);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.adjust-btn:hover {
+		background: var(--hover);
+	}
+
+	.adjust-sym {
+		font-size: 1rem;
+		line-height: 1;
+	}
+
+	.adjust-drawer {
+		display: grid;
+		gap: var(--space-2);
+		padding: var(--space-2);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--paper);
+	}
+
+	.adjust-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
+	}
+
+	.delta-grid {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--space-1);
+	}
+
+	.delta-grid .button {
+		min-height: 2.6rem;
+		padding: 0.35rem 0.25rem;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.preset-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	.presets {
+		display: flex;
+		gap: var(--space-1);
+	}
+
+	.presets .button {
+		min-height: 2.3rem;
+		padding: 0.25rem 0.55rem;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.custom-form {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		margin-left: auto;
+	}
+
+	.custom-form input {
+		width: 3.1rem;
+		min-height: 2.3rem;
+		padding: 0.25rem 0.35rem;
+		text-align: center;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.custom-form .button {
+		min-height: 2.3rem;
+		padding: 0.25rem 0.65rem;
+		font-size: var(--text-sm);
+	}
+</style>

@@ -1,10 +1,19 @@
 <script lang="ts">
 	// Referee phone 9-leg FIE 45-touch team relay scorer.
-	// Runs 3-minute legs with debounced tap scoring, reserve substitution (no-return rule I8),
-	// 2026-27 P-cards (P-red -> P-black), priority OT, and atomic CRDT leg + match score writes.
+	// Runs 3-minute legs with adjustable countdown clock, debounced tap scoring, reserve
+	// substitution (no-return rule I8), 2026-27 P-cards, priority OT, wake lock & buzzer,
+	// and atomic CRDT leg + match score writes.
+	import type { State } from '@fency/rules/kept';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import type { State } from '@fency/rules/kept';
+	import ClockControl from './ClockControl.svelte';
+	import {
+		acquireWakeLock,
+		haptic,
+		playBuzzer,
+		readSoundEnabled,
+		writeSoundEnabled
+	} from './piste-feedback.ts';
 	import { createTeamBoutController, TEAM_LEGS } from './team-bout.svelte.ts';
 
 	let {
@@ -30,6 +39,15 @@
 		onclose: () => void;
 	} = $props();
 
+	let sound = $state(readSoundEnabled());
+	$effect(() => acquireWakeLock());
+
+	function toggleSound() {
+		sound = !sound;
+		writeSoundEnabled(sound);
+		if (sound) playBuzzer('warn', true);
+	}
+
 	const ctrl = createTeamBoutController({
 		eventId: () => eventId,
 		matchId: () => matchId,
@@ -38,7 +56,11 @@
 		onwrites: (writes) => onwrites(writes),
 		onresult: (hits, winner) => onresult(hits, winner),
 		reserveShortLabel: () => t('team_reserve_short'),
-		subInvalidLabel: () => t('team_sub_invalid')
+		subInvalidLabel: () => t('team_sub_invalid'),
+		onTimeUp: () => {
+			playBuzzer('end', sound);
+			haptic([80, 40, 80]);
+		}
 	});
 </script>
 
@@ -55,7 +77,13 @@
 				<small>({ctrl.active.slots[0]}–{ctrl.active.slots[1]})</small>
 			</h1>
 		</div>
-		<button type="button" class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button>
+		<div class="tb-actions">
+			<button type="button" class="chip-btn" aria-pressed={sound} onclick={toggleSound}>
+				{sound ? t('ref_sound_on') : t('ref_sound_off')}
+			</button>
+			<button type="button" class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button
+			>
+		</div>
 	</header>
 
 	<ol class="leg-strip" style:--legs={ctrl.legs} aria-label={t('team_col_leg')}>
@@ -94,29 +122,25 @@
 			<button type="button" class="button" onclick={onclose}>{t('derive_close')}</button>
 		</div>
 	{:else}
-		<div class="clock-bar">
+		<ClockControl
+			clock={ctrl.clock}
+			modeLabel={ctrl.overtime ? t('ref_priority_minute') : ''}
+			tone={ctrl.overtime ? 'warn' : 'normal'}
+			oninteract={() => haptic(12)}
+		/>
+
+		<div class="clock-tools">
+			<button type="button" class="button quiet" disabled={!ctrl.canUndo} onclick={ctrl.undoTap}>
+				{t('undo_a8283a')}
+			</button>
 			<button
 				type="button"
-				class="clock-btn"
-				class:running={ctrl.clock.running}
-				onclick={ctrl.clock.toggle}
+				class="button quiet"
+				disabled={!ctrl.canPCard}
+				onclick={ctrl.applyPCard}
 			>
-				<strong aria-hidden="true">{ctrl.clock.formatted}</strong>
-				<span>{ctrl.clock.running ? t('halt_0fd998') : t('allez_a1e624')}</span>
+				{ctrl.pCardsSoFar === 0 ? t('team_pcard_red') : t('team_pcard_black')}
 			</button>
-			<div class="clock-tools">
-				<button type="button" class="button quiet" disabled={!ctrl.canUndo} onclick={ctrl.undoTap}>
-					{t('undo_a8283a')}
-				</button>
-				<button
-					type="button"
-					class="button quiet"
-					disabled={!ctrl.canPCard}
-					onclick={ctrl.applyPCard}
-				>
-					{ctrl.pCardsSoFar === 0 ? t('team_pcard_red') : t('team_pcard_black')}
-				</button>
-			</div>
 		</div>
 
 		{#if ctrl.overtime}
@@ -144,7 +168,10 @@
 					type="button"
 					class="score-pad"
 					disabled={!ctrl.canScore}
-					onclick={() => ctrl.recordTap({ side })}
+					onclick={() => {
+						haptic(18);
+						ctrl.recordTap({ side });
+					}}
 				>
 					<span class="pad-top">
 						<span class="slot-chip">{ctrl.active.slots[side]}</span>
@@ -161,7 +188,10 @@
 				type="button"
 				class="button quiet double-btn"
 				disabled={!ctrl.canDouble}
-				onclick={() => ctrl.recordTap({ both: true })}
+				onclick={() => {
+					haptic(18);
+					ctrl.recordTap({ both: true });
+				}}
 			>
 				{t('team_double_hit')}
 			</button>
@@ -235,13 +265,30 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 	}
-	.tb-head > div {
+	.tb-head > div:first-child {
 		flex: 1 1 12rem;
 		min-width: 0;
 	}
-	.tb-head > button {
+	.tb-actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 		flex-shrink: 0;
+	}
+	.chip-btn {
+		padding: 0.2rem 0.55rem;
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius-xs);
+		background: var(--card);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		cursor: pointer;
 		white-space: nowrap;
+	}
+	.chip-btn:hover {
+		background: var(--hover);
 	}
 	.tb-head .tb-title {
 		margin: 0.15rem 0 0;
@@ -281,47 +328,13 @@
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 	}
-	.clock-bar,
 	.clock-tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: stretch;
-	}
-	.clock-bar {
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.clock-btn {
-		flex: 1 1 auto;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		min-height: 3.1rem;
-		padding: 0.45rem 0.9rem;
-		border: 2px solid var(--control-border);
-		border-radius: var(--radius);
-		background: var(--card);
-		color: var(--ink);
-		font: inherit;
-		cursor: pointer;
-	}
-	.clock-btn.running {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-	}
-	.clock-btn strong {
-		font-size: 1.5rem;
-		line-height: 1;
-		font-variant-numeric: tabular-nums;
-	}
-	.clock-tools {
-		flex: 1 1 auto;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-1);
 	}
 	.clock-tools button {
-		flex: 1 1 auto;
-		min-height: 3.1rem;
+		min-height: 2.8rem;
 	}
 	.ot-banner {
 		margin: 0;

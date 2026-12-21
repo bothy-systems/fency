@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { checkScore } from '@fency/rules';
 import type { Card } from '@fency/rules/competition';
+import type { Weapon } from '@fency/rules/events';
 import { randomId } from '@fency/rules/id';
 import { pBlackSide } from '../p-black.ts';
 import type { useI18n } from '../i18n/index.ts';
@@ -9,15 +10,21 @@ import { createCountdownClock } from './clock.svelte.ts';
 export type BoutFencer = { id: string; name: string };
 export type BoutCardColour = Card['colour'];
 export type BoutTap = { hit: 0 | 1 } | { both: true } | { cards: string[] };
+export type BoutPhase = 'regulation' | 'break' | 'overtime';
 
-/** FIE Technical Rules (August 2026), t.38.2, t.39.1 and t.42. One regulation period. */
+/** FIE Technical Rules (August 2026), t.38.2, t.39.1, t.40 and t.42. */
 export const BOUT_PERIOD_MS = 180_000;
+export const BOUT_OVERTIME_MS = 60_000;
+export const BOUT_BREAK_MS = 60_000;
+export const BOUT_PASSIVITY_MS = 60_000;
 
 export type BoutTranslate = ReturnType<typeof useI18n>['t'];
 
 export type BoutControllerOptions = {
 	sides: () => [BoutFencer, BoutFencer];
 	target: () => number;
+	weapon?: () => Weapon;
+	isDe?: () => boolean;
 	seeds: () => [number, number] | null;
 	poolRanks?: () => [number | null, number | null] | undefined;
 	kept: () => { hits: [number, number]; winner: 0 | 1 } | null;
@@ -28,17 +35,37 @@ export type BoutControllerOptions = {
 	oncard: (id: string, fencer: string, colour: BoutCardColour) => void;
 	onback: (card: string) => void;
 	onclose: () => void;
+	onTimeUp?: (phase: BoutPhase) => void;
 	now?: () => number;
+	random?: () => number;
 };
+
+type BoutMeta = {
+	phase: BoutPhase;
+	period: number;
+	priority: 0 | 1 | null;
+	sabreBreakDone: boolean;
+};
+
+const defaultMeta = (): BoutMeta => ({
+	phase: 'regulation',
+	period: 1,
+	priority: null,
+	sabreBreakDone: false
+});
 
 /**
  * Controller for the referee phone individual bout scorer (`Bout.svelte`).
- * Persists taps and clock in `localStorage`, enforces FIE t.124 non-combativity
- * (P-red then P-black), debounces thumb bounces, and handles result confirmation.
+ * Persists taps, period/priority metadata, and countdown clocks in `localStorage`,
+ * handles FIE 1:00 priority overtime, DE periods & 1:00 rest breaks, passivity
+ * sub-timer, FIE t.124 non-combativity (P-red then P-black), thumb debounce,
+ * and result confirmation.
  */
 export function createBoutController(options: BoutControllerOptions) {
 	const now = options.now ?? Date.now;
+	const random = options.random ?? Math.random;
 	const storageKey = options.storage;
+	const metaKey = `${storageKey}-meta`;
 
 	const readTaps = (): BoutTap[] => {
 		try {
@@ -65,8 +92,32 @@ export function createBoutController(options: BoutControllerOptions) {
 		}
 	};
 
+	const readMeta = (): BoutMeta => {
+		try {
+			const parsed: unknown = JSON.parse(localStorage.getItem(metaKey) ?? '');
+			if (typeof parsed !== 'object' || parsed === null) return defaultMeta();
+			const rawPhase = 'phase' in parsed ? parsed.phase : undefined;
+			const rawPeriod = 'period' in parsed ? parsed.period : undefined;
+			const rawPriority = 'priority' in parsed ? parsed.priority : undefined;
+			const rawSabre = 'sabreBreakDone' in parsed ? parsed.sabreBreakDone : undefined;
+			const phase: BoutPhase =
+				rawPhase === 'break' || rawPhase === 'overtime' ? rawPhase : 'regulation';
+			const period =
+				typeof rawPeriod === 'number' && Number.isInteger(rawPeriod) && rawPeriod >= 1
+					? Math.min(3, rawPeriod)
+					: 1;
+			const priority: 0 | 1 | null = rawPriority === 0 || rawPriority === 1 ? rawPriority : null;
+			const sabreBreakDone = rawSabre === true;
+			return { phase, period, priority, sabreBreakDone };
+		} catch {
+			return defaultMeta();
+		}
+	};
+
 	let taps = $state<BoutTap[]>(readTaps());
+	let meta = $state<BoutMeta>(readMeta());
 	let cleared = false;
+
 	$effect(() => {
 		const serialized = JSON.stringify(taps);
 		if (cleared) return;
@@ -77,10 +128,72 @@ export function createBoutController(options: BoutControllerOptions) {
 		}
 	});
 
-	const clock = createCountdownClock({
-		periodMs: BOUT_PERIOD_MS,
-		storageKey: `${storageKey}-clock`
+	$effect(() => {
+		const serialized = JSON.stringify(meta);
+		if (cleared) return;
+		try {
+			localStorage.setItem(metaKey, serialized);
+		} catch {
+			// Ignore storage errors.
+		}
 	});
+
+	const weapon = $derived<Weapon>(options.weapon?.() ?? 'foil');
+	const isDe = $derived(options.isDe?.() ?? false);
+	const totalPeriods = $derived(isDe && options.target() > 5 ? (weapon === 'sabre' ? 2 : 3) : 1);
+	const sabreBreakAt = $derived(weapon === 'sabre' && isDe && options.target() >= 15 ? 8 : null);
+
+	const passivityClock = createCountdownClock({
+		periodMs: BOUT_PASSIVITY_MS,
+		storageKey: `${storageKey}-passivity`
+	});
+
+	const boutClock = createCountdownClock({
+		periodMs: BOUT_PERIOD_MS,
+		storageKey: `${storageKey}-clock`,
+		onZero: () => handleClockZero()
+	});
+
+	const clock = {
+		get running() {
+			return boutClock.running;
+		},
+		get remainingMs() {
+			return boutClock.remainingMs;
+		},
+		get formatted() {
+			return boutClock.formatted;
+		},
+		halt() {
+			boutClock.halt();
+			passivityClock.halt();
+		},
+		allez() {
+			if (boutClock.remainingMs <= 0) return;
+			boutClock.allez();
+			if (meta.phase === 'regulation' && passivityClock.remainingMs > 0) passivityClock.allez();
+		},
+		toggle() {
+			if (boutClock.running) clock.halt();
+			else clock.allez();
+		},
+		reset(ms = BOUT_PERIOD_MS) {
+			boutClock.reset(ms);
+			passivityClock.halt();
+		},
+		set(ms: number) {
+			boutClock.set(ms);
+			passivityClock.halt();
+		},
+		adjust(deltaMs: number) {
+			boutClock.adjust(deltaMs);
+			passivityClock.halt();
+		},
+		clearStorage() {
+			boutClock.clearStorage();
+			passivityClock.clearStorage();
+		}
+	};
 
 	const held = (side: 0 | 1, colour: BoutCardColour) =>
 		options
@@ -93,10 +206,15 @@ export function createBoutController(options: BoutControllerOptions) {
 		held(side === 0 ? 1 : 0, 'p-red');
 
 	const score = $derived<[number, number]>([scoreFor(0), scoreFor(1)]);
+	const overtime = $derived(meta.phase === 'overtime');
+	const onBreak = $derived(meta.phase === 'break');
 
-	// FIE t.38.1.b (pool épée at 4–4). A double cannot end a bout tied at its target.
+	// FIE t.38.1.b (pool épée at 4–4) and t.40.3 (priority minute).
+	// A double cannot end a bout tied at target or change the score during priority OT.
 	const canDouble = $derived(
-		score.every((hits) => hits < options.target()) &&
+		!onBreak &&
+			!overtime &&
+			score.every((hits) => hits < options.target()) &&
 			!score.every((hits) => hits === options.target() - 1)
 	);
 
@@ -104,8 +222,7 @@ export function createBoutController(options: BoutControllerOptions) {
 	const lost = $derived(([0, 1] as const).find((side) => held(side, 'p-black')));
 
 	// FIE t.124.1 and t.124.3.a,d (August 2026, pp. 40–41). The referee judges
-	// the minute, including resets for off-target and annulled hits. This edition
-	// covers individual DE. Pool ranking and shorter targets are separate policies.
+	// the minute, including resets for off-target and annulled hits.
 	const stalled = $derived.by(() => {
 		const target = options.target();
 		const sides = options.sides();
@@ -158,6 +275,7 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	let stalling = $state(false);
 	let carding = $state<0 | 1 | null>(null);
+	let priorityOpen = $state(false);
 	const sent = untrack(() => options.kept());
 	let ending = $state(sent !== null);
 	let typed = $state<[string, string]>(
@@ -181,14 +299,89 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	function end() {
 		clock.halt();
+		priorityOpen = false;
 		confirmed = basis;
 		original = [...score];
 		typed = [String(score[0]), String(score[1])];
 		ending = true;
 	}
 
+	function startBreak() {
+		cleared = false;
+		clock.halt();
+		priorityOpen = false;
+		meta = { ...meta, phase: 'break' };
+		boutClock.reset(BOUT_BREAK_MS);
+	}
+
+	function finishBreak() {
+		cleared = false;
+		clock.halt();
+		const next = meta.period < totalPeriods ? meta.period + 1 : meta.period;
+		meta = { ...meta, phase: 'regulation', period: next };
+		boutClock.reset(BOUT_PERIOD_MS);
+		passivityClock.reset(BOUT_PASSIVITY_MS);
+	}
+
+	function setPeriod(period: number) {
+		const clamped = Math.max(1, Math.min(totalPeriods, period));
+		cleared = false;
+		clock.halt();
+		priorityOpen = false;
+		meta = { ...meta, phase: 'regulation', period: clamped, priority: null };
+		boutClock.reset(BOUT_PERIOD_MS);
+		passivityClock.reset(BOUT_PASSIVITY_MS);
+	}
+
+	function drawPriority(side?: 0 | 1) {
+		if (score[0] !== score[1]) return;
+		cleared = false;
+		clock.halt();
+		const chosen: 0 | 1 = side ?? (random() < 0.5 ? 0 : 1);
+		meta = { ...meta, phase: 'overtime', priority: chosen };
+		priorityOpen = false;
+		boutClock.reset(BOUT_OVERTIME_MS);
+		passivityClock.reset(BOUT_PASSIVITY_MS);
+	}
+
+	function exitOvertime() {
+		cleared = false;
+		clock.halt();
+		meta = { ...meta, phase: 'regulation', priority: null };
+		boutClock.reset(BOUT_PERIOD_MS);
+		passivityClock.reset(BOUT_PASSIVITY_MS);
+	}
+
+	function resetPassivity() {
+		const shouldRun = boutClock.running && meta.phase === 'regulation';
+		passivityClock.reset(BOUT_PASSIVITY_MS);
+		if (shouldRun) passivityClock.allez();
+	}
+
+	function handleClockZero() {
+		passivityClock.halt();
+		const phaseAtZero = meta.phase;
+		options.onTimeUp?.(phaseAtZero);
+		if (phaseAtZero === 'break') {
+			finishBreak();
+			return;
+		}
+		if (phaseAtZero === 'overtime') {
+			if (meta.priority !== null) end();
+			return;
+		}
+		// Regulation period ended.
+		if (totalPeriods > 1 && meta.period < totalPeriods && weapon !== 'sabre') {
+			return;
+		}
+		if (score[0] === score[1]) {
+			priorityOpen = true;
+		}
+	}
+
 	let tapped = { what: '', at: 0 };
 	function tap(made: BoutTap) {
+		if (onBreak) return;
 		if ('both' in made && !canDouble) return;
 		const current = { what: JSON.stringify(made), at: now() };
 		const bounced = current.what === tapped.what && current.at - tapped.at < 300;
@@ -196,8 +389,20 @@ export function createBoutController(options: BoutControllerOptions) {
 		if (bounced) return;
 		cleared = false;
 		clock.halt();
+		passivityClock.reset(BOUT_PASSIVITY_MS);
 		taps.push(made);
-		if (Math.max(...score) >= options.target()) end();
+		if (meta.phase === 'overtime') {
+			end();
+			return;
+		}
+		if (Math.max(...score) >= options.target()) {
+			end();
+			return;
+		}
+		if (sabreBreakAt !== null && !meta.sabreBreakDone && Math.max(...score) >= sabreBreakAt) {
+			meta = { ...meta, sabreBreakDone: true };
+			startBreak();
+		}
 	}
 
 	function undo() {
@@ -211,12 +416,17 @@ export function createBoutController(options: BoutControllerOptions) {
 				if (card && !card.appeal && !card.reported) options.onback(id);
 			}
 		}
+		if (sabreBreakAt !== null && meta.sabreBreakDone && Math.max(...score) < sabreBreakAt) {
+			meta = { ...meta, sabreBreakDone: false, phase: 'regulation', period: 1 };
+			boutClock.reset(BOUT_PERIOD_MS);
+		}
 	}
 
 	/** Gives a card to one fencer, or the same to both: one tap to undo. */
 	function give(to: (0 | 1)[], colour: BoutCardColour) {
 		cleared = false;
 		clock.halt();
+		if (colour === 'red' || colour === 'p-red') passivityClock.reset(BOUT_PASSIVITY_MS);
 		const sides = options.sides();
 		const given = to.map((side) => {
 			const id = `${new Date(now()).toISOString()}-${randomId().slice(0, 8)}`;
@@ -255,6 +465,7 @@ export function createBoutController(options: BoutControllerOptions) {
 		options.onresult(final, winner);
 		try {
 			localStorage.removeItem(storageKey);
+			localStorage.removeItem(metaKey);
 		} catch {
 			// Ignore storage errors.
 		}
@@ -275,12 +486,41 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	return {
 		clock,
+		passivity: passivityClock,
 		held,
 		get taps() {
 			return taps;
 		},
 		get score() {
 			return score;
+		},
+		get phase() {
+			return meta.phase;
+		},
+		get period() {
+			return meta.period;
+		},
+		get totalPeriods() {
+			return totalPeriods;
+		},
+		get priority() {
+			return meta.priority;
+		},
+		get overtime() {
+			return overtime;
+		},
+		get onBreak() {
+			return onBreak;
+		},
+		get priorityOpen() {
+			return priorityOpen;
+		},
+		set priorityOpen(v: boolean) {
+			if (v) clock.halt();
+			priorityOpen = v;
+		},
+		get canStartOvertime() {
+			return !overtime && !onBreak && score[0] === score[1] && !ending;
 		},
 		get canDouble() {
 			return canDouble;
@@ -333,6 +573,12 @@ export function createBoutController(options: BoutControllerOptions) {
 		undo,
 		give,
 		send,
+		drawPriority,
+		exitOvertime,
+		startBreak,
+		finishBreak,
+		setPeriod,
+		resetPassivity,
 		cardDescription
 	};
 }

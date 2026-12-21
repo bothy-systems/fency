@@ -37,6 +37,7 @@ export type Run = {
 	/** Canonical team sides (`[0, 1]` matching team CRDT keys: right/left in pool, top/bottom in DE). */
 	teamSides: [Fencer, Fencer];
 	target: number;
+	isDe: boolean;
 	seeds: [number, number] | null;
 	poolPCards?: boolean;
 	poolRanks?: [number | null, number | null];
@@ -152,6 +153,7 @@ export function refereeViewData(
 										sides: [bout.left, bout.right] as [typeof bout.left, typeof bout.right],
 										teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
 										target,
+										isDe: false,
 										seeds: [bout.left.seed, bout.right.seed] as [number, number],
 										poolPCards: bout.poolPCards,
 										poolRanks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
@@ -213,6 +215,7 @@ export function refereeViewData(
 							sides: [sure(bout.bottom).fencer, sure(bout.top).fencer] as [Fencer, Fencer],
 							teamSides: [sure(bout.top).fencer, sure(bout.bottom).fencer] as [Fencer, Fencer],
 							target,
+							isDe: true,
 							seeds: initialPair(entrySeeds, sure(bout.bottom).fencer.id, sure(bout.top).fencer.id),
 							kept:
 								bout.hits &&

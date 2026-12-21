@@ -31,6 +31,7 @@ export type TeamBoutControllerOptions = {
 	onresult: (hits: [number, number], winner: 0 | 1) => void;
 	reserveShortLabel: () => string;
 	subInvalidLabel: () => string;
+	onTimeUp?: () => void;
 	now?: () => number;
 	random?: () => number;
 };
@@ -92,7 +93,10 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 	let regulationTaps = $state(0);
 	let subAlert = $state('');
 
-	const clock = createCountdownClock({ periodMs: TEAM_LEG_MS });
+	const clock = createCountdownClock({
+		periodMs: TEAM_LEG_MS,
+		onZero: () => options.onTimeUp?.()
+	});
 
 	function scoreAfter(sequence: TeamTap[]): [number, number] {
 		const [a, b] = baseScore;

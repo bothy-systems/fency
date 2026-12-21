@@ -31,48 +31,77 @@ describe('referee controllers', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('formats countdown clocks, preserves sub-tick halt precision, clamps clock skew, and guards clearStorage', () => {
+	it('formats countdown clocks with tenths under 10s, supports adjust/set/onZero, preserves sub-tick halt precision, clamps clock skew, and guards clearStorage', () => {
 		expect(formatClock(180_000)).toBe('3:00');
 		expect(formatClock(61_001)).toBe('1:02');
+		expect(formatClock(10_000)).toBe('0:10');
+		expect(formatClock(9_950)).toBe('0:10');
+		expect(formatClock(9_900)).toBe('0:09.9');
+		expect(formatClock(1_000)).toBe('0:01.0');
+		expect(formatClock(850)).toBe('0:00.9');
 		expect(formatClock(0)).toBe('0:00');
 
 		vi.useFakeTimers();
 		vi.setSystemTime(10_000);
+		const onZero = vi.fn();
 
 		const { value: clock, cleanup } = inRoot(() =>
-			createCountdownClock({ periodMs: 1_000, storageKey: 'bout-clock' })
+			createCountdownClock({ periodMs: 1_000, storageKey: 'bout-clock', onZero })
 		);
 		try {
 			flushSync();
 			expect(localStorage.getItem('bout-clock')).toBe(JSON.stringify({ left: 1_000, since: 0 }));
 			expect(clock.running).toBe(false);
-			expect(clock.formatted).toBe('0:01');
+			expect(clock.formatted).toBe('0:01.0');
 
-			// Halting before the 200ms interval fires preserves exact remaining ms.
+			// Halting before the 100ms interval fires preserves exact remaining ms.
 			clock.allez();
 			flushSync();
 			expect(clock.running).toBe(true);
-			vi.advanceTimersByTime(150);
+			vi.advanceTimersByTime(50);
 			clock.halt();
 			flushSync();
 			expect(clock.running).toBe(false);
-			expect(clock.remainingMs).toBe(850);
+			expect(clock.remainingMs).toBe(950);
 
 			// Backward device clock skew cannot push remainingMs above state.left.
 			clock.allez();
 			flushSync();
 			vi.setSystemTime(Date.now() - 5_000);
-			vi.advanceTimersByTime(200);
+			vi.advanceTimersByTime(100);
 			flushSync();
-			expect(clock.remainingMs).toBe(850);
+			expect(clock.remainingMs).toBe(950);
 
-			// Advance past remaining 850ms: interval ticks and auto-halt stops the clock at 0.
+			// Advance past remaining 950ms: interval ticks, auto-halts at 0, and fires onZero once.
 			vi.setSystemTime(20_000);
-			vi.advanceTimersByTime(200);
+			vi.advanceTimersByTime(100);
 			flushSync();
 			expect(clock.remainingMs).toBe(0);
 			expect(clock.running).toBe(false);
 			expect(clock.formatted).toBe('0:00');
+			expect(onZero).toHaveBeenCalledTimes(1);
+
+			// allez() at 0:00 is a no-op.
+			clock.allez();
+			flushSync();
+			expect(clock.running).toBe(false);
+
+			// adjust() and set() halt, clamp to [0, 9:59], and do not fire onZero when manually set to 0.
+			clock.set(95_000);
+			flushSync();
+			expect(clock.formatted).toBe('1:35');
+			clock.allez();
+			flushSync();
+			clock.adjust(-10_000);
+			flushSync();
+			expect(clock.running).toBe(false);
+			expect(clock.remainingMs).toBe(85_000);
+			clock.adjust(1_000_000);
+			flushSync();
+			expect(clock.remainingMs).toBe(599_000);
+			clock.set(0);
+			flushSync();
+			expect(onZero).toHaveBeenCalledTimes(1);
 
 			// Mutating state WITHOUT flushing first, then clearStorage() + flushSync(), must not resurrect storage.
 			clock.reset(60_000);
@@ -578,6 +607,184 @@ describe('referee controllers', () => {
 			expect(localStorage.getItem('bout-test')).not.toBeNull();
 		} finally {
 			cleanup();
+		}
+	});
+
+	it('runs individual 1:00 priority overtime with random/manual draw, blocks epee doubles in OT, and auto-ends on expiry', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(100_000);
+		const { organizer } = createStubOrganizer();
+		const onresult = vi.fn();
+		const onTimeUp = vi.fn();
+		let tNow = 100_000;
+
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'f1', name: 'Alice' },
+					{ id: 'f2', name: 'Bob' }
+				],
+				target: () => 5,
+				weapon: () => 'epee',
+				isDe: () => false,
+				seeds: () => [1, 2],
+				kept: () => null,
+				cards: () => [],
+				storage: 'bout-ot',
+				t: organizer.i18n.t,
+				onresult,
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn(),
+				onTimeUp,
+				now: () => tNow,
+				random: () => 0.2
+			})
+		);
+		try {
+			// Tie at 3-3, run regulation clock to 0:00 -> opens priority sheet automatically.
+			ctrl.tap({ both: true });
+			tNow += 400;
+			ctrl.tap({ both: true });
+			tNow += 400;
+			ctrl.tap({ both: true });
+			expect(ctrl.score).toEqual([3, 3]);
+			ctrl.clock.set(1_000);
+			ctrl.clock.allez();
+			flushSync();
+			vi.advanceTimersByTime(1_100);
+			flushSync();
+			expect(onTimeUp).toHaveBeenCalledWith('regulation');
+			expect(ctrl.priorityOpen).toBe(true);
+
+			// Draw random priority (0.2 -> side 0) and set 1:00 overtime clock.
+			ctrl.drawPriority();
+			flushSync();
+			expect(ctrl.overtime).toBe(true);
+			expect(ctrl.priority).toBe(0);
+			expect(ctrl.clock.remainingMs).toBe(60_000);
+			expect(ctrl.canDouble).toBe(false);
+
+			// Manual override to mirror a scoring box (side 1).
+			ctrl.drawPriority(1);
+			flushSync();
+			expect(ctrl.priority).toBe(1);
+			expect(ctrl.clock.remainingMs).toBe(60_000);
+
+			// Expire 1:00 still tied -> opens result confirmation with priority holder preserved.
+			ctrl.clock.set(500);
+			ctrl.clock.allez();
+			flushSync();
+			vi.advanceTimersByTime(600);
+			flushSync();
+			expect(onTimeUp).toHaveBeenCalledWith('overtime');
+			expect(ctrl.ending).toBe(true);
+			expect(ctrl.final).toEqual([3, 3]);
+			ctrl.send(1);
+			flushSync();
+			expect(onresult).toHaveBeenCalledWith([3, 3], 1);
+			expect(localStorage.getItem('bout-ot-meta')).toBeNull();
+			expect(localStorage.getItem('bout-ot-passivity')).toBeNull();
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('handles DE multi-period breaks, Sabre 8-hit break + undo, and synced 1:00 passivity timer', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(200_000);
+		const { organizer } = createStubOrganizer();
+		let tNow = 200_000;
+
+		const foil = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'a', name: 'A' },
+					{ id: 'b', name: 'B' }
+				],
+				target: () => 15,
+				weapon: () => 'foil',
+				isDe: () => true,
+				seeds: () => [1, 2],
+				kept: () => null,
+				cards: () => [],
+				storage: 'bout-foil-de',
+				t: organizer.i18n.t,
+				onresult: vi.fn(),
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn(),
+				now: () => tNow
+			})
+		);
+		const sabre = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'c', name: 'C' },
+					{ id: 'd', name: 'D' }
+				],
+				target: () => 15,
+				weapon: () => 'sabre',
+				isDe: () => true,
+				seeds: () => [1, 2],
+				kept: () => null,
+				cards: () => [],
+				storage: 'bout-sabre-de',
+				t: organizer.i18n.t,
+				onresult: vi.fn(),
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn(),
+				now: () => tNow
+			})
+		);
+		try {
+			expect(foil.value.totalPeriods).toBe(3);
+			expect(foil.value.period).toBe(1);
+
+			// Passivity timer ticks with the bout clock and resets on hit or manual reset.
+			foil.value.clock.allez();
+			flushSync();
+			vi.advanceTimersByTime(5_000);
+			flushSync();
+			foil.value.clock.halt();
+			flushSync();
+			expect(foil.value.passivity.remainingMs).toBe(55_000);
+			foil.value.resetPassivity();
+			expect(foil.value.passivity.remainingMs).toBe(60_000);
+
+			// 1:00 rest break blocks taps and advances to Period 2 when it expires.
+			foil.value.startBreak();
+			flushSync();
+			expect(foil.value.onBreak).toBe(true);
+			expect(foil.value.clock.remainingMs).toBe(60_000);
+			tNow += 500;
+			foil.value.tap({ hit: 0 });
+			expect(foil.value.score).toEqual([0, 0]);
+			foil.value.clock.set(500);
+			foil.value.clock.allez();
+			flushSync();
+			vi.advanceTimersByTime(600);
+			flushSync();
+			expect(foil.value.onBreak).toBe(false);
+			expect(foil.value.period).toBe(2);
+			expect(foil.value.clock.remainingMs).toBe(180_000);
+
+			// Sabre DE auto-loads 1:00 break at 8 hits, and undo exits the break.
+			expect(sabre.value.totalPeriods).toBe(2);
+			for (let i = 0; i < 8; i++) {
+				tNow += 500;
+				sabre.value.tap({ hit: 0 });
+			}
+			expect(sabre.value.score).toEqual([8, 0]);
+			expect(sabre.value.onBreak).toBe(true);
+			expect(sabre.value.clock.remainingMs).toBe(60_000);
+			sabre.value.undo();
+			expect(sabre.value.score).toEqual([7, 0]);
+			expect(sabre.value.onBreak).toBe(false);
+		} finally {
+			foil.cleanup();
+			sabre.cleanup();
 		}
 	});
 });

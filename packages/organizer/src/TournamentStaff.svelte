@@ -86,6 +86,23 @@
 		addWeapons = [];
 	}
 
+	let copiedRefLink = $state(false);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+	async function copyRefereeLink() {
+		const path = `${organizer.base}/referee/${competition.id}`;
+		const url = typeof window !== 'undefined' ? new URL(path, window.location.origin).href : path;
+		try {
+			await navigator.clipboard?.writeText(url);
+			copiedRefLink = true;
+			clearTimeout(copiedTimer);
+			copiedTimer = setTimeout(() => {
+				copiedRefLink = false;
+			}, 2500);
+		} catch {
+			// Ignore clipboard failures in restricted contexts.
+		}
+	}
+
 	const formatWeapons = (raw?: string) => parseWeapons(raw).join(' · ');
 	const categoryLabel = (code?: string) => {
 		const c = (code ?? '').trim().toUpperCase();
@@ -163,6 +180,9 @@
 				<span class="count-pill">{referees.length}</span>
 			</h2>
 			<div class="head-links">
+				<button type="button" class="button quiet compact" onclick={copyRefereeLink}>
+					{copiedRefLink ? t('ref_link_copied') : t('ref_copy_link')}
+				</button>
 				<a
 					class="button quiet compact"
 					href={`${organizer.base}/referee/${competition.id}`}
