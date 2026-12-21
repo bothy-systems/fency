@@ -1,0 +1,154 @@
+// o.73 and o.76. Re-score each feeder after the next stage has been drawn.
+import { Opp2Session } from '@fency/openpiste/level2';
+import { bracket } from '@fency/rules/tableau';
+import { Log } from '@fency/rules/log';
+import { keys, standings, pools, tableau } from '@fency/rules/competition';
+import { onPiste } from '@fency/piste/bout';
+import { model } from './model.mjs';
+const events = [{ id: 'open', weapon: 'epee' }];
+const deskFor = (ids, kind) => {
+	const desk = new Log('desk');
+	for (const [rank, id] of ids.entries()) {
+		desk.write(keys.fencer('open', id), {
+			given: id,
+			family: 'Test',
+			nation: 'GBR',
+			rank: rank + 1
+		});
+		desk.write(keys.present('open', id), true);
+	}
+	const de = { kind: 'de', hits: 15, third: false };
+	desk.write(keys.rounds('open'), kind === 'de' ? [de] : [{ kind: 'pools', hits: 5 }, de]);
+	if (kind === 'de') {
+		desk.write(keys.tableau('open', 1), { id: 't', pools: '', seeds: ids, third: false });
+		for (const match of ['4/1', '4/2', '2/1'])
+			desk.write(keys.where('open', 'de/t/' + match), { piste: '1', referee: 'Ref' });
+	} else {
+		desk.write(keys.pools('open', 1), { id: 'p', sizes: [ids.length], order: ids });
+		desk.write(keys.where('open', pools(desk.read(), 'open').pools[0].place), {
+			piste: '1',
+			referee: 'Ref'
+		});
+	}
+	return desk;
+};
+const bouts = (desk) => onPiste(desk.read(), events, '1');
+function write(desk, bout, side) {
+	for (const [key, value] of bout.record(
+		side === 'right' ? [bout.target, 0] : [0, bout.target],
+		side
+	))
+		desk.write(key, value);
+}
+const de = [],
+	pool = [];
+for (const kind of ['pools', 'de'])
+	for (let mask = 0; mask < 8; mask++)
+		for (let index = 0; index < (kind === 'de' ? 2 : 3); index++) {
+			const desk = deskFor(kind === 'de' ? ['a', 'b', 'c', 'd'] : ['a', 'b', 'c'], kind);
+			const played = [];
+			for (let i = 0; i < 3; i++) {
+				const bout = bouts(desk).find((b) => !b.winner);
+				played.push(bout);
+				write(desk, bout, mask & (1 << i) ? 'right' : 'left');
+			}
+			const before = desk.read();
+			const seeds = pools(before, 'open')?.ranking.map((row) => row.id);
+			if (kind === 'pools')
+				desk.write(keys.tableau('open', 1), { id: 't', pools: 'p', seeds, third: false });
+			const ready =
+				kind === 'de' ? standings(before, 'open').final : !tableau(desk.read(), 'open').stale;
+			write(desk, played[index], mask & (1 << index) ? 'left' : 'right');
+			const after = desk.read();
+			if (kind === 'de') {
+				const final = tableau(after, 'open').tables.at(-1).bouts[0];
+				de.push({ mask, index, out: [ready, standings(after, 'open').final, final.winner] });
+			} else {
+				const ranking = pools(after, 'open').ranking;
+				const positions = seeds.map((id) => ranking.find((row) => row.id === id).place);
+				const changed = positions.some((place, i) => i > 0 && place < positions[i - 1]);
+				pool.push({ mask, index, out: [ready, changed, tableau(after, 'open').stale] });
+			}
+		}
+model(
+	'deCorrection',
+	de,
+	([ready, final, winner]) => ready && !final && !winner,
+	'oldFinalCannotStand'
+);
+model(
+	'poolCorrection',
+	pool,
+	([ready, changed, stale]) => ready && changed === stale,
+	'changedSeedsInvalidateDraw'
+);
+model(
+	'seeding',
+	[2, 4, 8, 16, 32, 64, 128, 256].map((n) => ({ n, out: bracket(n) })),
+	(seeds) =>
+		seeds[0] === 1 &&
+		seeds.at(-1) === 2 &&
+		seeds.every((seed, i) => seed + seeds[i ^ 1] === seeds.length + 1),
+	'complementarySeeds'
+);
+
+// OPP2 §25.8. A review belongs to the revision the referee loaded.
+const reviews = [];
+for (const kind of ['pools', 'de'])
+	for (const competing of ['none', 'before', 'after'])
+		for (const reversed of [false, true]) {
+			const desk = deskFor(kind === 'de' ? ['a', 'b'] : ['a', 'b', 'c'], kind);
+			const session = new Opp2Session({ makeSlotId: () => 'review' });
+			let seq = 0;
+			function send(type, body) {
+				const ts = 1715540000000 + ++seq;
+				const output = session.onMessage(
+					'openpiste/1/apparatus/' + type,
+					JSON.stringify({ protocol: 'OPP2', version: '1.0', seq, ts, ...body }),
+					bouts(desk),
+					ts
+				);
+				for (const [key, value] of output.record) desk.write(key, value);
+				return [
+					output.publish.map((m) => JSON.parse(m.payload).command).find(Boolean),
+					output.record.length
+				];
+			}
+			const target = kind === 'de' ? 15 : 5;
+			function score(loser) {
+				send('score', {
+					right: { score: reversed ? loser : target, status: 'U' },
+					left: { score: reversed ? target : loser, status: 'U' },
+					priority: 'N'
+				});
+			}
+			const control = (command) => send('control', { command });
+			send('connection', { online: true });
+			control('NEXT');
+			score(1);
+			const [first] = control('END');
+			const change = () => write(desk, bouts(desk)[0], reversed ? 'right' : 'left');
+			if (competing === 'before') change();
+			control('PREV');
+			if (competing === 'after') change();
+			score(2);
+			const [reply, writes] = control('END');
+			const winner = bouts(desk)[0].winner;
+			const stale = competing === 'after';
+			reviews.push({
+				kind,
+				competing,
+				reversed,
+				out: [first, reply, writes, winner, stale, reversed]
+			});
+		}
+model(
+	'review',
+	reviews,
+	([first, reply, writes, winner, stale, reversed]) =>
+		first === 'ACK' &&
+		reply === (stale ? 'NAK' : 'ACK') &&
+		writes === Number(!stale) &&
+		winner === (stale !== reversed ? 'left' : 'right'),
+	'revisionCheckedOnEnd'
+);

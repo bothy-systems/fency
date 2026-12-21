@@ -13,6 +13,7 @@ node --test packages/rules/src/fie-corpus.test.ts
 ```
 
 For a rules change, add a regression test alongside the fix. Include anonymised inputs, the expected result and the relevant rule article or federation guidance.
+Run the [bounded verification suite](packages/verification/README.md) when changing scoring, corrections, OpenPiste or log delivery.
 
 ## Develop the UI
 

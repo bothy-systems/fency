@@ -86,6 +86,19 @@ def check(app, passwords):
         send(desk, private, retain=True)
         with session("limited", passwords["limited"], will="openpiste/007/scoresheet/control", expected=5):
             pass
+        # MQTT topics are case-sensitive strings. A piste number is not an integer.
+        for websocket in (False, True):
+            with session("limited", passwords["limited"], ws=websocket) as client:
+                topics = [f"openpiste/{piste}/apparatus/score" for piste in ("7", "07", "007", "0070", "Blue")]
+                client[0].subscribe([(topic, 1) for topic in topics])
+                grants = client[1].get(timeout=5)
+                assert grants == [128, 128, 1, 128, 128], (topics, grants)
+                for topic in topics:
+                    if topic != score:
+                        send(desk, topic)
+                send(desk, score, b"marker")
+                assert client[2].get(timeout=5) == (score, b"marker")
+
         with session("limited", passwords["limited"]) as limited:
             limited[0].subscribe([("openpiste/#", 1), (private, 1), (other, 1), (score, 1)])
             assert limited[1].get(timeout=5) == [1, 128, 128, 1]
