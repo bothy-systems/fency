@@ -651,8 +651,11 @@
 	{#if ctrl.openMatch}
 		<TeamMatchSheet
 			competitionId={data.competition.id}
+			competitionName={data.competition.name}
 			event={ctrl.eventId}
 			eventTitle={title(data.event)}
+			{printMeta}
+			where={ctrl.openMatch.where}
 			log={session.log}
 			matchId={ctrl.openMatch.matchId}
 			heading={ctrl.openMatch.heading}

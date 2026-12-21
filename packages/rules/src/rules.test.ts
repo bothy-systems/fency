@@ -601,6 +601,11 @@ test('resolving pool boxes recalculates the winner when scores flip and rejects 
 		hits: [5, 3],
 		winner: 'right'
 	});
+	// German epee timeout victory under 5 hits: S3 vs N2 -> right wins 3–2.
+	assert.deepEqual(resolveBoxes(parseBox('S3', 5) as Half, parseBox('N2', 5) as Half, 5), {
+		hits: [3, 2],
+		winner: 'right'
+	});
 	// Editing a 5–3 bout: right changed to 3 (level -> ask priority), then left changed to 5 -> left wins!
 	assert.deepEqual(resolveBoxes({ hits: 3 }, { hits: 3 }, 5), { hits: [3, 3] });
 	assert.deepEqual(resolveBoxes({ hits: 3 }, { hits: 5 }, 5), { hits: [3, 5], winner: 'left' });

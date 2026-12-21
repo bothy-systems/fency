@@ -15,8 +15,11 @@
 	} from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import { get, put } from '@fency/rules/competition';
+	import { get, put, type Where } from '@fency/rules/competition';
 	import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
+	import { getRoster, printedReferee } from './referee-roster.ts';
+
+	const roster = getRoster();
 	import {
 		relaySpecForMatch,
 		relayMetaForMatch,
@@ -36,8 +39,11 @@
 
 	let {
 		competitionId = '',
+		competitionName = '',
 		event,
 		eventTitle = '',
+		printMeta = '',
+		where,
 		log,
 		matchId,
 		heading,
@@ -47,8 +53,11 @@
 		onclose
 	}: {
 		competitionId?: string;
+		competitionName?: string;
 		event: string;
 		eventTitle?: string;
+		printMeta?: string;
+		where?: Where;
 		log: State;
 		matchId: string;
 		heading: string;
@@ -57,6 +66,28 @@
 		onsyncscore: (hits: [number, number], winner: 0 | 1) => unknown;
 		onclose: () => void;
 	} = $props();
+
+	const wherePrintMeta = $derived.by(() => {
+		if (!where) return '';
+		const mainRef = printedReferee(where.referee, where.official, roster.people);
+		const videos = (where.assistants ?? [])
+			.filter((a) => a.role === 'V')
+			.map((a) => printedReferee(a.referee, a.official, roster.people))
+			.filter(Boolean);
+		const assists = (where.assistants ?? [])
+			.filter((a) => a.role === 'A')
+			.map((a) => printedReferee(a.referee, a.official, roster.people))
+			.filter(Boolean);
+		return [
+			where.piste ? t('piste_value1_53dc37', { value1: where.piste }) : '',
+			where.time ?? '',
+			mainRef ? t('referee_value1_c202fa', { value1: mainRef }) : '',
+			videos.length ? t('de_bout_video_ref', { value1: videos.join(', ') }) : '',
+			assists.length ? t('de_bout_assist_refs', { value1: assists.join(', ') }) : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
+	});
 
 	const eventTeams = $derived(allTeams(log, event));
 	const teamCodes = $derived<[string, string]>([
@@ -304,9 +335,16 @@
 	{/if}
 	<div dir="ltr" class="sheet-print" class:final-only={finalOnly} bind:this={sheetEl}>
 		<PrintHeader
-			eyebrow={eventTitle || heading}
-			title={`${pair[0].name} ${evaluation.score[0]} – ${evaluation.score[1]} ${pair[1].name}`}
-			meta={[heading, printedAt ? t('print_printed_at', { value1: printedAt }) : '']
+			eyebrow={[competitionName, eventTitle].filter(Boolean).join(' · ') || heading}
+			title={hasLegs
+				? `${pair[0].name} ${evaluation.score[0]} – ${evaluation.score[1]} ${pair[1].name}`
+				: `${pair[0].name} – ${pair[1].name}`}
+			meta={[
+				heading,
+				printMeta,
+				wherePrintMeta,
+				printedAt ? t('print_printed_at', { value1: printedAt }) : ''
+			]
 				.filter(Boolean)
 				.join(' · ')}
 		/>
@@ -421,6 +459,21 @@
 			onupdateleg={updateLeg}
 			onsub={triggerSub}
 		/>
+		<div class="print-cards print-only">
+			<strong>{t('team_print_cards_strip')}:</strong>
+			<span
+				>{pair[0].name}: <em class="chk"></em>
+				{t('slip_pcard_yellow_short')} <em class="chk"></em>
+				{t('slip_pcard_red_short')} <em class="chk"></em>
+				{t('slip_pcard_black_short')}</span
+			>
+			<span
+				>{pair[1].name}: <em class="chk"></em>
+				{t('slip_pcard_yellow_short')} <em class="chk"></em>
+				{t('slip_pcard_red_short')} <em class="chk"></em>
+				{t('slip_pcard_black_short')}</span
+			>
+		</div>
 		<PrintSignatures lines={[t('referees_signature_4b05f8'), pair[0].name, pair[1].name]} />
 	</div>
 </Modal>
@@ -509,6 +562,23 @@
 		.print-sides {
 			margin: 0 0 6pt;
 			font-size: 9.5pt;
+		}
+		.print-cards {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4pt 14pt;
+			margin-top: 8pt;
+			padding: 4pt 0;
+			border-top: 0.5pt solid var(--rule);
+			font-size: 8pt;
+		}
+		.chk {
+			display: inline-block;
+			width: 7pt;
+			height: 7pt;
+			border: 0.75pt solid var(--ink);
+			vertical-align: -1pt;
+			margin-left: 3pt;
 		}
 	}
 </style>

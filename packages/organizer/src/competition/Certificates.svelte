@@ -32,8 +32,11 @@
 
 	let topN = $state<'3' | '8' | '16' | 'all'>('8');
 	let layoutMode = $state<'standard' | 'overprint'>('standard');
-	let offsetTopMm = $state(0);
 	let offsetLeftMm = $state(0);
+	let yEventMm = $state(78);
+	let yPlaceMm = $state(114);
+	let yNameMm = $state(136);
+	let yDateMm = $state(202);
 	let federation = $state('');
 	let leftSignatory = $state(t('certificates_signatory_left_default'));
 	let rightSignatory = $state(t('certificates_signatory_right_default'));
@@ -42,8 +45,20 @@
 	const items = $derived(buildCertificates(results, { topN: cutoff, isTeam, log, eventId }));
 	const venueDate = $derived([venue, dateLabel].filter(Boolean).join(' · '));
 	const isOverprint = $derived(layoutMode === 'overprint');
+	const mm = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback);
 	const overprintStyle = $derived(
-		`--cert-offset-y:${Number.isFinite(offsetTopMm) ? offsetTopMm : 0}mm;--cert-offset-x:${Number.isFinite(offsetLeftMm) ? offsetLeftMm : 0}mm;`
+		[
+			`--cert-x:${mm(offsetLeftMm, 0)}mm`,
+			`--cert-y-event:${mm(yEventMm, 78)}mm`,
+			`--cert-y-place:${mm(yPlaceMm, 114)}mm`,
+			`--cert-y-name:${mm(yNameMm, 136)}mm`,
+			`--cert-y-date:${mm(yDateMm, 202)}mm`,
+			`--cert-pct-event:${((mm(yEventMm, 78) / 297) * 100).toFixed(2)}%`,
+			`--cert-pct-place:${((mm(yPlaceMm, 114) / 297) * 100).toFixed(2)}%`,
+			`--cert-pct-name:${((mm(yNameMm, 136) / 297) * 100).toFixed(2)}%`,
+			`--cert-pct-date:${((mm(yDateMm, 202) / 297) * 100).toFixed(2)}%`,
+			`--cert-pct-x:${((mm(offsetLeftMm, 0) / 210) * 100).toFixed(2)}%`
+		].join(';')
 	);
 </script>
 
@@ -84,8 +99,20 @@
 		</label>
 		{#if isOverprint}
 			<label class="field">
-				<span>{t('certificates_offset_top_label')}</span>
-				<input type="number" min="-60" max="120" step="1" bind:value={offsetTopMm} />
+				<span>{t('certificates_y_event_label')}</span>
+				<input type="number" min="15" max="240" step="1" bind:value={yEventMm} />
+			</label>
+			<label class="field">
+				<span>{t('certificates_y_place_label')}</span>
+				<input type="number" min="20" max="250" step="1" bind:value={yPlaceMm} />
+			</label>
+			<label class="field">
+				<span>{t('certificates_y_name_label')}</span>
+				<input type="number" min="25" max="260" step="1" bind:value={yNameMm} />
+			</label>
+			<label class="field">
+				<span>{t('certificates_y_date_label')}</span>
+				<input type="number" min="40" max="275" step="1" bind:value={yDateMm} />
 			</label>
 			<label class="field">
 				<span>{t('certificates_offset_left_label')}</span>
@@ -129,40 +156,53 @@
 							<h4 class="cert-comp">{competitionName}</h4>
 							<p class="cert-event">{eventTitle}</p>
 						</header>
+						<div class="cert-body">
+							<p class="cert-place">
+								{t('certificates_place_line', { value1: String(item.place) })}
+							</p>
+							<p class="cert-recipient">{item.recipient}</p>
+							{#if item.team}
+								<p class="cert-team">{item.team}</p>
+							{/if}
+							{#if item.club && item.club !== item.team}
+								<p class="cert-club">{item.club}</p>
+							{/if}
+						</div>
+						<footer class="cert-foot">
+							{#if venueDate}
+								<p class="cert-venue">{venueDate}</p>
+							{/if}
+							{#if leftSignatory.trim() || rightSignatory.trim()}
+								<div class="cert-signatures">
+									<div class="cert-sig">
+										<span class="cert-line"></span>
+										<span>{leftSignatory.trim()}</span>
+									</div>
+									<div class="cert-sig">
+										<span class="cert-line"></span>
+										<span>{rightSignatory.trim()}</span>
+									</div>
+								</div>
+							{/if}
+						</footer>
 					{:else}
-						<header class="cert-top overprint-top">
-							<p class="cert-event">{competitionName} · {eventTitle}</p>
-						</header>
-					{/if}
-
-					<div class="cert-body">
-						<p class="cert-place">{t('certificates_place_line', { value1: String(item.place) })}</p>
-						<p class="cert-recipient">{item.recipient}</p>
-						{#if item.team}
-							<p class="cert-team">{item.team}</p>
-						{/if}
-						{#if item.club && item.club !== item.team}
-							<p class="cert-club">{item.club}</p>
-						{/if}
-					</div>
-
-					<footer class="cert-foot">
+						<p class="ov-zone ov-event">{competitionName} · {eventTitle}</p>
+						<p class="ov-zone ov-place">
+							{t('certificates_place_line', { value1: String(item.place) })}
+						</p>
+						<div class="ov-zone ov-name">
+							<p class="cert-recipient">{item.recipient}</p>
+							{#if item.team}
+								<p class="cert-team">{item.team}</p>
+							{/if}
+							{#if item.club && item.club !== item.team}
+								<p class="cert-club">{item.club}</p>
+							{/if}
+						</div>
 						{#if venueDate}
-							<p class="cert-venue">{venueDate}</p>
+							<p class="ov-zone ov-date">{venueDate}</p>
 						{/if}
-						{#if !isOverprint && (leftSignatory.trim() || rightSignatory.trim())}
-							<div class="cert-signatures">
-								<div class="cert-sig">
-									<span class="cert-line"></span>
-									<span>{leftSignatory.trim()}</span>
-								</div>
-								<div class="cert-sig">
-									<span class="cert-line"></span>
-									<span>{rightSignatory.trim()}</span>
-								</div>
-							</div>
-						{/if}
-					</footer>
+					{/if}
 				</div>
 			</article>
 		{/each}
@@ -206,7 +246,7 @@
 	}
 	.cert-controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
 	}
@@ -236,6 +276,9 @@
 		aspect-ratio: 210 / 297;
 		display: flex;
 	}
+	.overprint .cert-sheet {
+		padding: 0;
+	}
 	.cert-frame {
 		flex: 1;
 		border: 2px solid var(--ink);
@@ -248,24 +291,51 @@
 		text-align: center;
 	}
 	.overprint .cert-frame {
+		position: relative;
 		border: 1px dashed var(--rule);
 		outline: 0;
-		justify-content: center;
-		gap: 0.85rem;
-		transform: translate(
-			calc(var(--cert-offset-x, 0mm) * 0.35),
-			calc(var(--cert-offset-y, 0mm) * 0.35)
-		);
+		padding: 0;
+		display: block;
+	}
+	.ov-zone {
+		position: absolute;
+		left: 8%;
+		right: 8%;
+		margin: 0;
+		text-align: center;
+		transform: translateX(var(--cert-pct-x, 0%));
+	}
+	.ov-event {
+		top: var(--cert-pct-event, 26%);
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--ink);
+	}
+	.ov-place {
+		top: var(--cert-pct-place, 38%);
+		font-family: var(--font-display);
+		font-size: 1.35rem;
+		font-weight: 700;
+		color: var(--ink);
+	}
+	.ov-name {
+		top: var(--cert-pct-name, 46%);
+		display: grid;
+		gap: 0.25rem;
+	}
+	.ov-name p {
+		margin: 0;
+	}
+	.ov-date {
+		top: var(--cert-pct-date, 68%);
+		font-size: 0.78rem;
+		color: var(--ink-soft);
 	}
 	.cert-top p,
 	.cert-top h4,
 	.cert-body p,
 	.cert-foot p {
 		margin: 0;
-	}
-	.overprint-top .cert-event {
-		font-weight: 600;
-		color: var(--ink);
 	}
 	.cert-federation {
 		font-size: 0.72rem;
@@ -303,7 +373,7 @@
 		font-family: var(--font-display);
 		font-size: 1.35rem;
 		font-weight: 700;
-		color: var(--accent);
+		color: var(--ink);
 	}
 	.cert-recipient {
 		font-family: var(--font-display);
@@ -325,9 +395,6 @@
 		font-size: 0.78rem;
 		color: var(--ink-soft);
 		margin-bottom: 1.1rem;
-	}
-	.overprint .cert-venue {
-		margin-bottom: 0;
 	}
 	.cert-signatures {
 		display: grid;
@@ -383,7 +450,27 @@
 			border: 0;
 			outline: 0;
 			background: transparent;
-			transform: translate(var(--cert-offset-x, 0mm), var(--cert-offset-y, 0mm));
+			padding: 0;
+		}
+		.ov-zone {
+			left: 10mm;
+			right: 10mm;
+			transform: translateX(var(--cert-x, 0mm));
+		}
+		.ov-event {
+			top: var(--cert-y-event, 78mm);
+			font-size: 13pt;
+		}
+		.ov-place {
+			top: var(--cert-y-place, 114mm);
+			font-size: 24pt;
+		}
+		.ov-name {
+			top: var(--cert-y-name, 136mm);
+		}
+		.ov-date {
+			top: var(--cert-y-date, 202mm);
+			font-size: 11pt;
 		}
 		.cert-federation {
 			font-size: 11pt;
@@ -419,9 +506,6 @@
 		.cert-venue {
 			font-size: 11pt;
 			margin-bottom: 16mm;
-		}
-		.overprint .cert-venue {
-			margin-bottom: 0;
 		}
 		.cert-signatures {
 			gap: 24mm;

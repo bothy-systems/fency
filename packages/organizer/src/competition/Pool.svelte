@@ -297,7 +297,10 @@
 			{/if}
 		</div>
 	</div>
-	<PrintSignatures lines={[t('referees_signature_4b05f8'), t('print_fencer_signatures')]} />
+	<PrintSignatures
+		lines={[t('referees_signature_4b05f8'), t('print_fencer_signatures')]}
+		fullWidthLast
+	/>
 </article>
 
 <style>

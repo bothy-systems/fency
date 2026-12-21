@@ -1,13 +1,15 @@
 <script lang="ts">
 	// Print-only verification signature lines for pool sheets and team relay match sheets.
 	let {
-		lines
+		lines,
+		fullWidthLast = false
 	}: {
 		lines: string[];
+		fullWidthLast?: boolean;
 	} = $props();
 </script>
 
-<footer class="print-signatures print-only">
+<footer class="print-signatures print-only" class:wide-last={fullWidthLast}>
 	{#each lines as label, index (index)}
 		<div class="sig-slot">
 			<span class="sig-label">{label}</span>
@@ -20,7 +22,7 @@
 	.print-signatures {
 		margin-top: 14pt;
 		padding-top: 8pt;
-		border-top: 0.75pt solid #888;
+		border-top: 0.75pt solid var(--ink-soft);
 		break-inside: avoid;
 	}
 	@media print {
@@ -29,6 +31,10 @@
 			grid-template-columns: repeat(auto-fit, minmax(120pt, 1fr));
 			gap: 10pt 16pt;
 		}
+		.print-signatures.wide-last {
+			grid-template-columns: 1fr;
+			gap: 12pt;
+		}
 	}
 	.sig-slot {
 		display: flex;
@@ -36,7 +42,7 @@
 		gap: 6pt;
 		min-width: 0;
 		font-size: 8.5pt;
-		color: #000;
+		color: var(--ink);
 	}
 	.sig-label {
 		flex-shrink: 1;

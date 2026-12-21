@@ -342,12 +342,13 @@
 	@media print {
 		.legs-table th.num {
 			width: auto;
-			max-width: 7.5rem;
+			max-width: 8.5rem;
 			overflow: visible;
 			text-overflow: clip;
 			white-space: normal;
 			overflow-wrap: break-word;
-			hyphens: auto;
+			hyphens: none;
+			font-size: 7.5pt;
 			line-height: 1.2;
 		}
 		.sub-btn,

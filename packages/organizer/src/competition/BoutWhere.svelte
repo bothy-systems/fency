@@ -4,7 +4,10 @@
 	// for a single direct-elimination bout card.
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import { printed, type Out, type tableau, type Where } from '@fency/rules/competition';
+	import type { Out, tableau, Where } from '@fency/rules/competition';
+	import { getRoster, printedReferee } from './referee-roster.ts';
+
+	const roster = getRoster();
 
 	type Table = NonNullable<ReturnType<typeof tableau>>;
 	type Bout = Table['tables'][number]['bouts'][number];
@@ -53,19 +56,21 @@
 	}
 
 	const placed = (where: Where, paper = false) => {
-		const fmt = (name: string) => (paper ? printed(name) : name);
+		const fmt = (name: string, official?: string) =>
+			paper ? printedReferee(name, official, roster.people) : name;
 		const videoNames = (where.assistants ?? [])
 			.filter((a) => a.role === 'V')
-			.map((a) => fmt(a.referee))
+			.map((a) => fmt(a.referee, a.official))
 			.filter(Boolean);
 		const assistNames = (where.assistants ?? [])
 			.filter((a) => a.role === 'A')
-			.map((a) => fmt(a.referee))
+			.map((a) => fmt(a.referee, a.official))
 			.filter(Boolean);
+		const mainRef = fmt(where.referee, where.official);
 		return [
 			where.time,
 			where.piste && t('piste_value1_53dc37', { value1: where.piste }),
-			fmt(where.referee) && t('referee_value1_c202fa', { value1: fmt(where.referee) }),
+			mainRef && t('referee_value1_c202fa', { value1: mainRef }),
 			videoNames.length && t('de_bout_video_ref', { value1: videoNames.join(', ') }),
 			assistNames.length && t('de_bout_assist_refs', { value1: assistNames.join(', ') })
 		]

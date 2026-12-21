@@ -381,6 +381,7 @@
 
 	<BoutSlips
 		advantage={ctrl.advantage}
+		{entrySeeds}
 		{log}
 		{event}
 		{table}

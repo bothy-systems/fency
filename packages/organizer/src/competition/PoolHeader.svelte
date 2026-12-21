@@ -4,7 +4,10 @@
 	import { PrintHeader } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
-	import { printed, type Where } from '@fency/rules/competition';
+	import type { Where } from '@fency/rules/competition';
+	import { getRoster, printedReferee } from './referee-roster.ts';
+
+	const roster = getRoster();
 
 	export type PoolSlot = {
 		slot: 1 | 2;
@@ -121,13 +124,17 @@
 				<span>
 					{t('piste_value1_53dc37', { value1: group.slot })}:
 					<b>{group.where.piste}</b>
-					· {t('referee_24d350')}: <b>{printed(group.where.referee)}</b>
+					· {t('referee_24d350')}:
+					<b>{printedReferee(group.where.referee, group.where.official, roster.people)}</b>
 				</span>
 			{/each}
 		{:else}
 			<span>{t('piste_15e643')}: <b>{where.piste}</b></span>
 			<span>{t('schedule_time_label')}: <b>{where.time ?? ''}</b></span>
-			<span>{t('referee_24d350')}: <b>{printed(where.referee)}</b></span>
+			<span
+				>{t('referee_24d350')}:
+				<b>{printedReferee(where.referee, where.official, roster.people)}</b></span
+			>
 		{/if}
 	</div>
 </header>

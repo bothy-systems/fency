@@ -46,6 +46,7 @@ export type OpenTeamMatch = {
 	matchId: string;
 	heading: string;
 	teams: [{ id: string; name: string }, { id: string; name: string }];
+	where?: DrawnTableau['ready'][number]['where'];
 	onsyncscore: (hits: [number, number], winner: 0 | 1) => void;
 };
 
@@ -62,6 +63,7 @@ export const poolTeamMatch = (
 		{ id: bout.right.id, name: bout.right.name },
 		{ id: bout.left.id, name: bout.left.name }
 	],
+	where: bout.where ?? undefined,
 	onsyncscore: (hits, winner) =>
 		void set([
 			score(event, draws, bout.right.id, bout.left.id, hits, winner === 0 ? 'right' : 'left')
@@ -84,6 +86,7 @@ export const deTeamMatch = (
 			{ id: top.id, name: top.name },
 			{ id: bottom.id, name: bottom.name }
 		],
+		where: bout.where,
 		onsyncscore: (hits, winner) =>
 			void set([
 				tableScore(

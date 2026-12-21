@@ -1166,6 +1166,12 @@ input[type='file']::file-selector-button {
 	main[data-print^='pools'] > .print-header {
 		display: none;
 	}
+
+	.scroll,
+	:is(.card, .panel) .scroll {
+		overflow: visible;
+		background: none;
+	}
 }
 
 /* ============================================================================
