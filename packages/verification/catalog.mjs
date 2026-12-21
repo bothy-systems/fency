@@ -1,5 +1,12 @@
 /** Minimum generated states, distinct states and search depth. */
 export const direct = {
+	roundOrder: [9, 2, 2],
+	wholeHits: [25, 2, 2],
+	lineup: [9, 2, 2],
+	boxState: [13, 2, 2],
+	halt: [13, 2, 2],
+	discipline: [11, 4, 3],
+	fractions: [61, 8, 3],
 	handover: [154, 5, 3],
 	credentials: [37, 14, 3],
 	resourceIdentity: [37, 7, 3],
@@ -26,6 +33,8 @@ export const direct = {
 };
 /** Expected independent scenarios per contract, at the smallest bound. */
 export const adapters = {
+	telemetry: { swapCommit: 32, waiting: 32, clockRetry: 24, scoreDomain: 28 },
+	ratings: { eloOrder: 96, fieldWeights: 258, awards: 60, poolRatios: 17689 },
 	calendar: { occupancy: 2058, scratches: 2048, refereeXml: 8 },
 	redelivery: { displayRetry: 18, catalogueRetry: 12 },
 	tournament: { partitions: 69, dispatch: 8, rematches: 54, homonyms: 36 },
