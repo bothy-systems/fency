@@ -86,6 +86,16 @@ export function createCountdownClock(options: {
 		state = { left: remainingMs, since: 0 };
 	}
 
+	/**
+	 * Halts as a referee's "Halt" does. If the time ran out since the last tick, this is the end of
+	 * the period: `halt()` alone would stop the clock at 0:00 with `onZero` never called.
+	 */
+	function stop() {
+		if (!state.since) return;
+		halt();
+		if (!remainingMs) options.onZero?.();
+	}
+
 	function allez() {
 		if (remainingMs <= 0) return;
 		cleared = false;
@@ -124,8 +134,7 @@ export function createCountdownClock(options: {
 
 	$effect(() => {
 		if (state.since && !remainingMs) {
-			halt();
-			options.onZero?.();
+			stop();
 		}
 	});
 
@@ -140,9 +149,10 @@ export function createCountdownClock(options: {
 			return formatClock(remainingMs);
 		},
 		halt,
+		stop,
 		allez,
 		toggle() {
-			if (state.since) halt();
+			if (state.since) stop();
 			else allez();
 		},
 		reset,

@@ -7,13 +7,8 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import ClockControl from './ClockControl.svelte';
-	import {
-		acquireWakeLock,
-		haptic,
-		playBuzzer,
-		readSoundEnabled,
-		writeSoundEnabled
-	} from './piste-feedback.ts';
+	import SoundSettings from './SoundSettings.svelte';
+	import { acquireWakeLock, armAudio, haptic, playBuzzer, readSound } from './piste-feedback.ts';
 	import { createTeamBoutController, TEAM_LEGS } from './team-bout.svelte.ts';
 
 	let {
@@ -39,14 +34,10 @@
 		onclose: () => void;
 	} = $props();
 
-	let sound = $state(readSoundEnabled());
+	let sound = $state(readSound());
+	let soundOpen = $state(false);
 	$effect(() => acquireWakeLock());
-
-	function toggleSound() {
-		sound = !sound;
-		writeSoundEnabled(sound);
-		if (sound) playBuzzer('warn', true);
-	}
+	$effect(() => armAudio(() => sound));
 
 	const ctrl = createTeamBoutController({
 		eventId: () => eventId,
@@ -78,8 +69,13 @@
 			</h1>
 		</div>
 		<div class="tb-actions">
-			<button type="button" class="chip-btn" aria-pressed={sound} onclick={toggleSound}>
-				{sound ? t('ref_sound_on') : t('ref_sound_off')}
+			<button
+				type="button"
+				class="chip-btn"
+				aria-haspopup="dialog"
+				onclick={() => (soundOpen = true)}
+			>
+				{sound.on ? t('ref_sound_on') : t('ref_sound_off')}
 			</button>
 			<button type="button" class="link-button" onclick={onclose}>{t('back_to_your_98a517')}</button
 			>
@@ -252,6 +248,10 @@
 		{/if}
 	{/if}
 </section>
+
+{#if soundOpen}
+	<SoundSettings bind:sound onclose={() => (soundOpen = false)} />
+{/if}
 
 <style>
 	.team-bout {

@@ -11,6 +11,7 @@
 	import BoutOverlays from './BoutOverlays.svelte';
 	import BoutPrioritySheet from './BoutPrioritySheet.svelte';
 	import ClockControl from './ClockControl.svelte';
+	import SoundSettings from './SoundSettings.svelte';
 	import {
 		BOUT_BREAK_MS,
 		BOUT_OVERTIME_MS,
@@ -19,13 +20,7 @@
 		type BoutCardColour,
 		type BoutFencer
 	} from './bout-scorer.svelte.ts';
-	import {
-		acquireWakeLock,
-		haptic,
-		playBuzzer,
-		readSoundEnabled,
-		writeSoundEnabled
-	} from './piste-feedback.ts';
+	import { acquireWakeLock, armAudio, haptic, playBuzzer, readSound } from './piste-feedback.ts';
 
 	let {
 		title,
@@ -76,17 +71,13 @@
 	} = $props();
 
 	let swapped = $state(false);
-	let sound = $state(readSoundEnabled());
+	let sound = $state(readSound());
+	let soundOpen = $state(false);
 	const order = $derived<[0 | 1, 0 | 1]>(swapped ? [1, 0] : [0, 1]);
 	const resolvedWeapon = $derived<Weapon>(weapon ?? (epee ? 'epee' : 'foil'));
 
 	$effect(() => acquireWakeLock());
-
-	function toggleSound() {
-		sound = !sound;
-		writeSoundEnabled(sound);
-		if (sound) playBuzzer('warn', true);
-	}
+	$effect(() => armAudio(() => sound));
 
 	const ctrl = createBoutController({
 		sides: () => sides,
@@ -106,6 +97,11 @@
 		onTimeUp: (phase) => {
 			playBuzzer(phase === 'break' ? 'warn' : 'end', sound);
 			haptic(phase === 'break' ? 60 : [80, 40, 80]);
+		},
+		pCards: () => poolPCards,
+		onPassivityUp: () => {
+			playBuzzer('passivity', sound);
+			haptic([80, 40, 80]);
 		}
 	});
 
@@ -149,10 +145,10 @@
 	<BoutHeader
 		{title}
 		showTools={!hasOverlay && !ctrl.priorityOpen}
-		{sound}
+		sound={sound.on}
 		{swapped}
 		{onclose}
-		ontogglesound={toggleSound}
+		onsound={() => (soundOpen = true)}
 		onswap={() => (swapped = !swapped)}
 	/>
 
@@ -223,7 +219,8 @@
 		/>
 
 		{#if !ctrl.priorityOpen}
-			{@const hasPassivity = poolPCards && ctrl.phase === 'regulation' && !!ctrl.stalled.says}
+			{@const hasPassivity =
+				poolPCards && ctrl.phase === 'regulation' && ctrl.stalled.to.length > 0}
 			{@const hasReset = !ctrl.clock.running && ctrl.clock.remainingMs !== defaultClockMs}
 			{@const hasRedraw = ctrl.overtime && ctrl.priority !== null}
 			{#if hasPassivity || showPriorityTrigger || hasReset || hasRedraw}
@@ -364,6 +361,10 @@
 		{/if}
 	{/if}
 </section>
+
+{#if soundOpen}
+	<SoundSettings bind:sound onclose={() => (soundOpen = false)} />
+{/if}
 
 <style>
 	.bout {

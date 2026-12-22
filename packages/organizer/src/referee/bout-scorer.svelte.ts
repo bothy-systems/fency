@@ -36,6 +36,10 @@ export type BoutControllerOptions = {
 	onback: (card: string) => void;
 	onclose: () => void;
 	onTimeUp?: (phase: BoutPhase) => void;
+	/** Whether this bout is fenced with P-cards. Without them the passivity minute stops nothing. */
+	pCards?: () => boolean;
+	/** A minute passed without a hit, and the bout's clock has been halted for it. */
+	onPassivityUp?: () => void;
 	now?: () => number;
 	random?: () => number;
 };
@@ -145,7 +149,8 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	const passivityClock = createCountdownClock({
 		periodMs: BOUT_PASSIVITY_MS,
-		storageKey: `${storageKey}-passivity`
+		storageKey: `${storageKey}-passivity`,
+		onZero: () => handlePassivityZero()
 	});
 
 	const boutClock = createCountdownClock({
@@ -174,8 +179,10 @@ export function createBoutController(options: BoutControllerOptions) {
 			if (meta.phase === 'regulation' && passivityClock.remainingMs > 0) passivityClock.allez();
 		},
 		toggle() {
-			if (boutClock.running) clock.halt();
-			else clock.allez();
+			if (boutClock.running) {
+				passivityClock.halt();
+				boutClock.stop();
+			} else clock.allez();
 		},
 		reset(ms = BOUT_PERIOD_MS) {
 			boutClock.reset(ms);
@@ -356,6 +363,14 @@ export function createBoutController(options: BoutControllerOptions) {
 		const shouldRun = boutClock.running && meta.phase === 'regulation';
 		passivityClock.reset(BOUT_PASSIVITY_MS);
 		if (shouldRun) passivityClock.allez();
+	}
+
+	/** FIE t.124.1. A minute without a hit: halt, so the referee can give the P-cards. */
+	function handlePassivityZero() {
+		if (!boutClock.running || !(options.pCards?.() ?? true) || !stalled.to.length) return;
+		// Both can run out together, and then it's the period's end that counts.
+		boutClock.stop();
+		if (boutClock.remainingMs) options.onPassivityUp?.();
 	}
 
 	function handleClockZero() {

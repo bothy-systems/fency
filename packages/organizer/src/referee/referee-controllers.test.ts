@@ -21,6 +21,39 @@ function memoryStorage() {
 	};
 }
 
+const passivityBout = (storage: string, target = 5, pCards = true) => {
+	const { organizer } = createStubOrganizer();
+	const onTimeUp = vi.fn();
+	const onPassivityUp = vi.fn();
+	const { value: ctrl, cleanup } = inRoot(() =>
+		createBoutController({
+			sides: () => [
+				{ id: 'a', name: 'A' },
+				{ id: 'b', name: 'B' }
+			],
+			target: () => target,
+			seeds: () => [1, 2],
+			kept: () => null,
+			cards: () => [],
+			storage,
+			t: organizer.i18n.t,
+			onresult: vi.fn(),
+			oncard: vi.fn(),
+			onback: vi.fn(),
+			onclose: vi.fn(),
+			onTimeUp,
+			pCards: () => pCards,
+			onPassivityUp
+		})
+	);
+	return { ctrl, cleanup, onTimeUp, onPassivityUp };
+};
+const runFor = (ms: number) => {
+	flushSync();
+	vi.advanceTimersByTime(ms);
+	flushSync();
+};
+
 describe('referee controllers', () => {
 	beforeEach(() => {
 		vi.stubGlobal('localStorage', memoryStorage());
@@ -786,5 +819,81 @@ describe('referee controllers', () => {
 			foil.cleanup();
 			sabre.cleanup();
 		}
+	});
+
+	describe('when the passivity minute runs out', () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.setSystemTime(300_000);
+		});
+
+		it('halts the bout and signals once, and Allez carries on', () => {
+			const { ctrl, cleanup, onTimeUp, onPassivityUp } = passivityBout('passivity');
+			try {
+				ctrl.clock.allez();
+				runFor(59_900);
+				expect(ctrl.clock.running).toBe(true);
+				runFor(100);
+				expect(ctrl.clock.running).toBe(false);
+				expect(ctrl.clock.remainingMs).toBe(120_000);
+				expect(ctrl.passivity.remainingMs).toBe(0);
+				expect(onPassivityUp).toHaveBeenCalledTimes(1);
+
+				ctrl.clock.allez();
+				runFor(5_000);
+				expect(ctrl.clock.running).toBe(true);
+				expect(onPassivityUp).toHaveBeenCalledTimes(1);
+				expect(onTimeUp).not.toHaveBeenCalled();
+			} finally {
+				cleanup();
+			}
+		});
+
+		it('leaves the bout running without P-cards, or at the last hit where none can be given', () => {
+			const without = passivityBout('no-p-cards', 5, false);
+			const lastHit = passivityBout('last-hit', 1);
+			try {
+				for (const { ctrl, onPassivityUp } of [without, lastHit]) {
+					ctrl.clock.allez();
+					runFor(61_000);
+					expect(ctrl.clock.running).toBe(true);
+					expect(onPassivityUp).not.toHaveBeenCalled();
+				}
+			} finally {
+				without.cleanup();
+				lastHit.cleanup();
+			}
+		});
+
+		it('ends the period, and only that, when both run out together', () => {
+			const { ctrl, cleanup, onTimeUp, onPassivityUp } = passivityBout('both');
+			try {
+				ctrl.clock.set(60_000);
+				ctrl.clock.allez();
+				runFor(60_100);
+				expect(onTimeUp).toHaveBeenCalledExactlyOnceWith('regulation');
+				expect(onPassivityUp).not.toHaveBeenCalled();
+				expect(ctrl.priorityOpen).toBe(true);
+			} finally {
+				cleanup();
+			}
+		});
+
+		it('still ends the priority minute when Halt lands just after 0:00', () => {
+			const { ctrl, cleanup, onTimeUp } = passivityBout('late-halt');
+			try {
+				ctrl.drawPriority(0);
+				ctrl.clock.allez();
+				runFor(59_900);
+				// Past zero, before the clock's next tick.
+				vi.setSystemTime(Date.now() + 150);
+				ctrl.clock.toggle();
+				runFor(0);
+				expect(onTimeUp).toHaveBeenCalledExactlyOnceWith('overtime');
+				expect(ctrl.ending).toBe(true);
+			} finally {
+				cleanup();
+			}
+		});
 	});
 });

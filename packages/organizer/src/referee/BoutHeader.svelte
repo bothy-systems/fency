@@ -9,7 +9,7 @@
 		sound,
 		swapped,
 		onclose,
-		ontogglesound,
+		onsound,
 		onswap
 	}: {
 		title: string;
@@ -17,7 +17,7 @@
 		sound: boolean;
 		swapped: boolean;
 		onclose: () => void;
-		ontogglesound: () => void;
+		onsound: () => void;
 		onswap: () => void;
 	} = $props();
 </script>
@@ -31,10 +31,11 @@
 				<button
 					type="button"
 					class="icon-btn"
-					aria-pressed={sound}
+					class:off={!sound}
+					aria-haspopup="dialog"
 					aria-label={sound ? t('ref_sound_on') : t('ref_sound_off')}
 					title={sound ? t('ref_sound_on') : t('ref_sound_off')}
-					onclick={ontogglesound}
+					onclick={onsound}
 				>
 					{#if sound}
 						<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
@@ -118,6 +119,7 @@
 	.icon-btn:hover {
 		background: var(--hover);
 	}
+	.icon-btn.off,
 	.icon-btn[aria-pressed='false'] {
 		color: var(--ink-soft);
 	}
