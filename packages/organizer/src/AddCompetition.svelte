@@ -320,15 +320,15 @@
 				<p class="hint">{t('the_fie_xml_195264')}</p>
 			</details>
 		{/if}
-		{#if problem}
-			<p class="error" role="alert" bind:this={notice}>{say(problem)}</p>
-		{/if}
-		<button class="button" disabled={busy || (multiple && !batch.length)}
-			>{multiple && batch.length > 1
-				? t('setup_add', { value1: batch.length })
-				: t('add_this_event_902a39')}</button
-		>
 	</fieldset>
+	{#if problem}
+		<p class="error" role="alert" bind:this={notice}>{say(problem)}</p>
+	{/if}
+	<button class="button" disabled={busy || (multiple && !batch.length)}
+		>{multiple && batch.length > 1
+			? t('setup_add', { value1: batch.length })
+			: t('add_this_event_902a39')}</button
+	>
 </form>
 
 <style>
