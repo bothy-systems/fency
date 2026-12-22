@@ -611,7 +611,7 @@ export function onPiste(
 		for (const stage of drawnStages) {
 			// Keep prior stages available for review. A corrected feeder can invalidate
 			// a later draw even when the saved pair and piste assignment still match.
-			if ((stage.kind === 'pools' ? stage.drawn : stage.table)?.stale) break;
+			if (stage.phase === 'stale' || stage.phase === 'contested') break;
 			if (stage.kind === 'pools') {
 				const drawn = stage.drawn;
 				for (const [index, pool] of (drawn?.pools ?? []).entries()) {

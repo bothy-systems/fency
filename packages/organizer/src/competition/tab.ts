@@ -37,23 +37,14 @@ export function keepTab(submitted: SubmitEvent, event: string, showing: string) 
 /** The tab where the event is up to when no tab is chosen. */
 export function upToTab(
 	over: boolean,
-	eventStages: CompetitionStage[],
+	active: CompetitionStage | undefined,
 	sparring?: { bouts: number }
 ): string {
 	if (sparring) return sparring.bouts > 0 ? 'sparring' : 'entries';
 	if (over) return 'results';
-	const last = eventStages.findLastIndex((stage) =>
-		stage.kind === 'pools' ? !!stage.drawn : !!stage.table
-	);
-	if (last < 0) return 'entries';
-	const current = eventStages[last];
-	if (!current) return 'entries';
-	const complete =
-		current.kind === 'pools'
-			? !!current.drawn && current.drawn.fenced === current.drawn.bouts
-			: !!current.table && current.table.finished;
-	const next = complete ? eventStages[last + 1] : undefined;
-	return stageTab(next ?? current);
+	if (!active || (active.stage === 1 && active.phase === 'ready')) return 'entries';
+	if (active.phase === 'review') return 'results';
+	return stageTab(active);
 }
 
 /** Timetable links carry a pool number or a private bout key after the stage. */

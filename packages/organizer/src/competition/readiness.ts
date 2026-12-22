@@ -1,16 +1,14 @@
+import { drawGate, minimumFor } from '@fency/rules/progression';
 import { focusScore, nextScore } from './score-navigation.ts';
 import {
 	conflicts,
 	incidents,
-	firstStaleStage,
+	competitionProgress,
 	fencers,
 	plan,
 	stageSeeds,
 	stages,
-	standings,
-	unassignedArrivals,
-	type CompetitionStage,
-	type Fencer
+	type CompetitionStage
 } from '@fency/rules/competition';
 import type { State } from '@fency/rules/kept';
 import { sparringBouts } from '@fency/rules/sparring';
@@ -19,22 +17,17 @@ import { exemptFrom, stageTab } from './bouts.ts';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
-export function minimumFor(stage: CompetitionStage) {
-	return stage.kind === 'pools' ? 3 : 2;
+function gate(stage: CompetitionStage, eligible: number, absent = 0) {
+	return drawGate(
+		stage.kind,
+		stage.phase,
+		stage.stage === 1 ? 'first' : stage.before?.complete ? 'qualified' : 'blocked',
+		eligible,
+		absent
+	);
 }
 export function canStart(stage: CompetitionStage, eligible: number) {
-	return (stage.stage === 1 || !!stage.before?.complete) && eligible >= minimumFor(stage);
-}
-
-export function stageProgression(list: readonly CompetitionStage[], present: Fencer[]) {
-	const unassigned = unassignedArrivals(list[0], present);
-	const stale = firstStaleStage(list);
-	return {
-		unassigned,
-		stale,
-		blocked: (stage: CompetitionStage) =>
-			(stage.stage > 1 && unassigned.length > 0) || (!!stale && stale.stage < stage.stage)
-	};
+	return gate(stage, eligible) === 'ready';
 }
 
 export type Readiness = {
@@ -101,7 +94,8 @@ export function readiness(
 			short: team ? t('team_add_button') : t('add_this_fencer_858b00')
 		};
 	const list = projected ?? stages(log, id);
-	const { stale, unassigned } = stageProgression(list, present);
+	const { current: active, final: complete, unassigned } = competitionProgress(list, present);
+	const stale = active?.phase === 'stale' ? active : undefined;
 	if (stale)
 		return {
 			part: stageTab(stale),
@@ -118,8 +112,8 @@ export function readiness(
 			say: t('late_review', { value1: arrival.name }),
 			attention: true
 		};
-	const last = list.findLastIndex((s) => (s.kind === 'pools' ? !!s.drawn : !!s.table));
-	const current = list[last];
+	const next = active?.phase === 'ready' ? active : undefined;
+	const current = next ? list[next.stage - 2] : active;
 	if (current?.kind === 'pools' && current.drawn) {
 		const d = current.drawn;
 		const remaining = d.bouts - d.fenced;
@@ -180,8 +174,8 @@ export function readiness(
 	}
 	if (current?.kind === 'de' && current.table?.review?.pending)
 		return { part: 'results', say: t('review_classification'), attention: true };
-	if (standings(log, id)?.final) return { part: 'results', say: t('next_over') };
-	const next = list[last + 1];
+	if (complete) return { part: 'results', say: t('next_over') };
+
 	if (!next)
 		return current
 			? { part: stageTab(current), say: count }
@@ -189,18 +183,20 @@ export function readiness(
 	const exempt = exemptFrom(plan(log, id), list, entered);
 	const eligible = stageSeeds(next, present, exempt, () => 0).order.length;
 	const missing = entered.filter((f) => !f.present && !exempt.includes(f.id)).length;
-	if (!canStart(next, eligible)) {
+	const actionNeeded = gate(next, eligible, missing);
+	if (actionNeeded !== 'ready') {
+		const minimum = minimumFor(next.kind);
 		if (current) return { part: stageTab(current), say: t('ux_review'), attention: true };
-		if (!present.length && missing >= minimumFor(next))
+		if (!present.length && missing >= minimum)
 			return {
 				part: 'entries',
 				target: 'check',
 				short: t('shell_checkin') + ' · ' + count,
 				say: t('next_check_in', { value1: entered.length })
 			};
-		const needed = minimumFor(next) - eligible;
+		const needed = minimum - eligible;
 		// Only recommend checking people in when the eligible roster can actually fill the draw.
-		const add = needed > missing;
+		const add = actionNeeded === 'registration';
 		const stage = next.kind === 'pools' ? t('pools_d46fbd') : t('direct_elimination_0df0c0');
 		const action = add
 			? t(team ? 'draw_add_teams' : 'draw_add_fencers', { count: needed - missing })

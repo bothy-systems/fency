@@ -34,6 +34,8 @@ export const direct = {
 	mergeDelivery: [4, 3, 3],
 	replicas: [2305, 512, 10],
 	exchange: [45, 9, 3],
+	intake: [41, 15, 9],
+	progression: [2241, 140, 4],
 	priority: [37, 2, 2],
 	reach: [35, 5, 3],
 	score: [129, 2, 2]

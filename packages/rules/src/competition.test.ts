@@ -2754,3 +2754,45 @@ test('roster imports distinguish issuers and flag conflicts before changing a li
 	const bare = { ...a, club: '', licence: '' };
 	assert.equal(mergeEntries([bare], [{ ...bare, rank: 1 }], false).doubtful.length, 1);
 });
+
+test('a reopened pool retracts qualification and a restored result revalidates the saved DE', () => {
+	const desk = new Log('director');
+	const ids = ['a', 'b', 'c'];
+	for (const id of ids) {
+		enter(desk, id, id.toUpperCase());
+		desk.write(keys.present(event, id), true);
+	}
+	const phases = () => stages(desk.read(), event).map((stage) => stage.phase);
+	assert.deepEqual(phases(), ['ready', 'waiting']);
+	desk.write(keys.pools(event), { id: 'p', order: ids, sizes: [3] });
+	assert.deepEqual(phases(), ['drawn', 'waiting']);
+	const first = score(event, 'p', 'a', 'b', [5, 1], 'right');
+	desk.write(...first);
+	assert.deepEqual(phases(), ['fencing', 'waiting']);
+	desk.write(...score(event, 'p', 'a', 'c', [5, 2], 'right'));
+	desk.write(...score(event, 'p', 'b', 'c', [5, 3], 'right'));
+	assert.deepEqual(phases(), ['complete', 'ready']);
+	const other = new Log('second', desk.entries);
+	desk.write(keys.tableau(event), { id: 't', pools: 'p', seeds: ids });
+	desk.write(...tableScore(event, 't', '4/2', ['c', 'b'], [15, 12], 'top'));
+	assert.deepEqual(phases(), ['complete', 'fencing']);
+	desk.write(...tableScore(event, 't', '2/1', ['a', 'c'], [15, 10], 'top'));
+	assert.equal(standings(desk.read(), event)?.final, true);
+	desk.write(first[0], null);
+	assert.deepEqual(phases(), ['fencing', 'stale']);
+	assert.equal(standings(desk.read(), event)?.final, false);
+	desk.write(...first);
+	assert.deepEqual(phases(), ['complete', 'complete']);
+	other.write(...score(event, 'p', 'a', 'b', [1, 5], 'left'));
+	sync(desk, other);
+	assert.deepEqual(phases(), ['disputed', 'stale']);
+	assert.equal(standings(other.read(), event)?.final, false);
+	desk.write(...first);
+	sync(desk, other);
+	assert.equal(standings(other.read(), event)?.final, true);
+	other.write(keys.tableau(event), { id: 'second', pools: 'p', seeds: ids });
+	desk.write(keys.tableau(event), { id: 'replacement', pools: 'p', seeds: ids });
+	sync(desk, other);
+	assert.deepEqual(phases(), ['complete', 'contested']);
+	assert.equal(stages(other.read(), event)[1]?.phase, 'contested');
+});

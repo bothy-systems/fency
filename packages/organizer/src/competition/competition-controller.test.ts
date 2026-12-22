@@ -267,7 +267,11 @@ describe('createEventController', () => {
 		ctrl.markAbsent('late');
 		expect(task()).toMatchObject({ part: 'elimination', target: 'draw' });
 		ctrl.make(stage);
-		expect(ctrl.deStages[0]?.table).toBeTruthy();
+		const made = ctrl.deStages[0]?.table?.id;
+		expect(made).toBeTruthy();
+		// A delayed second click on the old proposal cannot replace the saved draw.
+		ctrl.make(stage);
+		expect(ctrl.deStages[0]?.table?.id).toBe(made);
 		stop();
 		cleanup();
 	});

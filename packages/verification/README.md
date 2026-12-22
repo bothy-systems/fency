@@ -31,7 +31,7 @@ One run per bound on Linux x64, Node 26.15.1, tla 0.0.21, one checker worker, se
 pnpm --filter @fency/verification run verify
 ```
 
-The expanded suite includes 37 direct models, five TLA+ specifications, native replays and a checker self-test. A failed property returns a nonzero exit after the other checks finish. Check the exit code and first counterexample for each failed model in `verification-report/results.json`. A checker error or incomplete search is inconclusive.
+The expanded suite includes 39 direct models, five TLA+ specifications, native replays and a checker self-test. A failed property returns a nonzero exit after the other checks finish. Check the exit code and first counterexample for each failed model in `verification-report/results.json`. A checker error or incomplete search is inconclusive.
 
 For fast reproduction, run `node adapters/telemetry.mjs`, `node adapters/ratings.mjs`, `node adapters/calendar.mjs`, `node adapters/redelivery.mjs`, `node adapters/corrections.mjs`, `node adapters/feed.mjs` or `node adapters/tournament.mjs` in this directory. The JSON lines include the case count, mismatch count and first failing input for each property. These adapters use Node for full tournament projections, locale-sensitive ordering and MQTT client setup, which rely on host APIs outside the checker runtime.
 
@@ -50,6 +50,8 @@ For fast reproduction, run `node adapters/telemetry.mjs`, `node adapters/ratings
 | commit                                 | OPP2 §25.8. One bout and one desk. Explore disk failures, ACK retries, independent record delivery, corrections, exit timers and late completions after switching competitions.                        |
 | replicas                               | Three laptops each have an offline edit. Deliver a review of two edits and the original entries in any order with duplicates. The unreviewed edit survives.                                            |
 | exchange                               | One two-chunk exchange. Preserve the first checkpoint and its refusal status, coalesce mid-flight edits, and ignore delayed replies after failure, retry or retirement.                                |
+| intake                                 | Register up to four entrants, withdraw check-in or remove an absent entrant. Only the first draw can fill places by registering or checking in more entrants.                                          |
+| progression                            | Reopen pools or either of two DE stages in any order. A dispute, pending barrage, changed draw or classification review prevents premature advancement or final results.                               |
 | cascade                                | FIE o.76–82. Explore repeated semi-final corrections and erasures in a four-person tableau. A stored final counts only while both finalists match in order.                                            |
 | qualification                          | FIE o.73.3. For three ranked fencers and a cut at two, preserve an equal-place lot, include boundary ties and block advancement from incomplete stages.                                                |
 | scoreRetry and scoreCommit             | OPP2 §§15, 25, 27. Redeliver an old score after a correction. In pools and DE, project END back through the log after ordinary delivery, restart and uint32 wrap. Only the corrected winner may stand. |

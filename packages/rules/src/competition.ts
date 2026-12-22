@@ -67,6 +67,7 @@ import {
 	type State
 } from './kept.ts';
 import { at, sure } from './sure.ts';
+import { advanceStage, type StagePhase } from './progression.ts';
 import { classification } from './reclassify.ts';
 export { classification, type Decision } from './reclassify.ts';
 import { compareClassification, normalizeClassification, parseClassification } from './usfa.ts';
@@ -2949,7 +2950,10 @@ function poolBarrage(
 			const right = at(tiedFencers, i);
 			const left = at(tiedFencers, j);
 			const key = keys.bout(event, barrageDraw, right.id, left.id);
-			const found = get(state, 'bout', event, barrageDraw, right.id, left.id);
+			const found =
+				state.get(key)?.length === 1
+					? get(state, 'bout', event, barrageDraw, right.id, left.id)
+					: undefined;
 			const oriented = found && (right.id > left.id ? mirrored(found) : found);
 			const winner: Side = oriented?.winner === 0 ? 'right' : 'left';
 			const result = oriented ? { hits: oriented.hits, winner } : null;
@@ -2976,7 +2980,10 @@ function poolBarrage(
 	let ruling: BarrageState['ruling'];
 	if (residual) {
 		const basis = JSON.stringify([need.place, need.spots, bouts.map((b) => [b.key, b.result])]);
-		const decision = get(state, 'ruling', event, barrageDraw);
+		const decision =
+			state.get(keyOf('ruling', event, barrageDraw))?.length === 1
+				? get(state, 'ruling', event, barrageDraw)
+				: undefined;
 		const selected = new Set(decision?.selected);
 		const tied = residual.tied.map((line) => sure(byId.get(line.id)));
 		const valid =
@@ -3038,6 +3045,7 @@ function poolBarrage(
 }
 
 export type PoolStage = {
+	phase: StagePhase;
 	kind: 'pools';
 	/** 1-based position among playable stages in this event. */
 	stage: number;
@@ -3051,6 +3059,7 @@ export type PoolStage = {
 };
 
 export type DeStage = {
+	phase: StagePhase;
 	kind: 'de';
 	/** 1-based position among playable stages in this event. */
 	stage: number;
@@ -3067,9 +3076,9 @@ export type CompetitionStage = PoolStage | DeStage;
 function poolHandoff(
 	drawn: DrawnPools,
 	cut: Extract<Round, { kind: 'cut' }> | null,
-	barrage: BarrageState | null
+	barrage: BarrageState | null,
+	phase: StagePhase
 ): StageHandoff {
-	const poolsComplete = !drawn.disputed && drawn.bouts > 0 && drawn.fenced === drawn.bouts;
 	// o.73.3 is decided on the original pool indices. A tie can span both the
 	// o.86.2 exemption and the ordinary cut. Reordering that group for the
 	// exemption must not shrink the field when seeding or checking a saved draw.
@@ -3083,7 +3092,7 @@ function poolHandoff(
 	return {
 		draw: drawn.draw,
 		from: 'pools',
-		complete: !drawn.stale && poolsComplete && (!barrage || barrage.complete),
+		complete: phase === 'complete',
 		remaining: drawn.bouts - drawn.fenced + (barrage ? barrage.remaining : 0),
 		ranking: barrage?.complete ? barrage.resolvedRanking : drawn.ranking,
 		cut: effectiveCut,
@@ -3097,11 +3106,11 @@ function poolHandoff(
 	};
 }
 
-function deHandoff(table: DrawnTableau, poolOut: PoolOut[]): StageHandoff {
+function deHandoff(table: DrawnTableau, poolOut: PoolOut[], phase: StagePhase): StageHandoff {
 	return {
 		draw: table.id,
 		from: 'de',
-		complete: !table.stale && table.finished,
+		complete: phase === 'complete',
 		remaining: table.remaining,
 		ranking: table.advancing.map((one) => ({
 			id: one.fencer.id,
@@ -3128,6 +3137,11 @@ export function stages(state: State, event: string): CompetitionStage[] {
 	const carry: { before: StageHandoff | null } = { before: null };
 	let poolOrdinal = 0;
 	let deOrdinal = 0;
+	const contested = (key: string) => (state.get(key)?.length ?? 0) > 1;
+	const planConflict =
+		contested(keys.rounds(event)) ||
+		(!get(state, 'rounds', event) &&
+			(contested(keys.format(event)) || contested(keys.targets(event))));
 	let stageNumber = 0;
 
 	for (let index = 0; index < list.length; index++) {
@@ -3135,6 +3149,7 @@ export function stages(state: State, event: string): CompetitionStage[] {
 		if (round.kind === 'cut') continue;
 		stageNumber++;
 		const upstream = carry.before;
+		const previous = out.at(-1)?.phase ?? 'start';
 		if (round.kind === 'pools') {
 			poolOrdinal++;
 			const next = list[index + 1];
@@ -3169,9 +3184,25 @@ export function stages(state: State, event: string): CompetitionStage[] {
 						legacyTableau?.pools === drawn.draw && !legacyTableau.basis
 					)
 				: null;
+			const phase = advanceStage(
+				previous,
+				planConflict || contested(keys.pools(event, poolOrdinal))
+					? { kind: 'conflict' }
+					: drawn
+						? {
+								kind: 'pools',
+								stale: drawn.stale,
+								disputed: drawn.disputed,
+								bouts: drawn.bouts,
+								fenced: drawn.fenced,
+								barragePending: !!barrage && !barrage.complete
+							}
+						: { kind: 'planned' }
+			);
 			out.push({
 				kind: 'pools',
 				stage: stageNumber,
+				phase,
 				ordinal: poolOrdinal,
 				spec: round,
 				cut,
@@ -3179,16 +3210,33 @@ export function stages(state: State, event: string): CompetitionStage[] {
 				barrage,
 				before: upstream
 			});
-			carry.before = drawn ? poolHandoff(drawn, cut, barrage) : null;
+			carry.before = drawn ? poolHandoff(drawn, cut, barrage, phase) : null;
 		} else {
 			deOrdinal++;
 			const table =
 				stageNumber === 1 || upstream
 					? drawnDeStage(state, event, deOrdinal, round, upstream)
 					: null;
+			const phase = advanceStage(
+				previous,
+				planConflict ||
+					contested(keys.tableau(event, deOrdinal)) ||
+					(table && contested(keyOf('classification', event, table.id)))
+					? { kind: 'conflict' }
+					: table
+						? {
+								kind: 'de',
+								stale: table.stale,
+								started: table.fencedIds.size > 0,
+								finished: table.finished,
+								reviewPending: !!table.review?.pending
+							}
+						: { kind: 'planned' }
+			);
 			out.push({
 				kind: 'de',
 				stage: stageNumber,
+				phase,
 				ordinal: deOrdinal,
 				...(stageNumber === 1 && competitionRegulations(state, event).teamDraw
 					? { teamDraw: competitionRegulations(state, event).teamDraw }
@@ -3197,7 +3245,7 @@ export function stages(state: State, event: string): CompetitionStage[] {
 				table,
 				before: upstream
 			});
-			carry.before = table ? deHandoff(table, upstream?.poolOut ?? []) : null;
+			carry.before = table ? deHandoff(table, upstream?.poolOut ?? [], phase) : null;
 		}
 	}
 	return out;
@@ -3362,7 +3410,26 @@ export function unassignedArrivals(
 
 /** A completed later round cannot validate a draw based on superseded seeding. */
 export function firstStaleStage(list: readonly CompetitionStage[]) {
-	return list.find((s) => (s.kind === 'pools' ? s.drawn : s.table)?.stale);
+	return list.find((s) => s.phase === 'stale');
+}
+
+/** Use the earliest unresolved stage, including after an upstream correction. */
+function currentStage(list: readonly CompetitionStage[]) {
+	return list.find((stage) => stage.phase !== 'complete') ?? list.at(-1);
+}
+
+export function competitionProgress(list: readonly CompetitionStage[], present: Fencer[]) {
+	const unassigned = unassignedArrivals(list[0], present);
+	const stale = firstStaleStage(list);
+	const current = unassigned.length ? list[0] : currentStage(list);
+	return {
+		current,
+		unassigned,
+		stale,
+		final: !unassigned.length && list.at(-1)?.phase === 'complete',
+		blocked: (stage: CompetitionStage) =>
+			(stage.stage > 1 && unassigned.length > 0) || (!!stale && stale.stage < stage.stage)
+	};
 }
 
 /**
@@ -3373,17 +3440,15 @@ export function standings(state: State, event: string) {
 	const list = stages(state, event);
 	const last = list.at(-1);
 	if (!last) return null;
-	const valid =
-		!firstStaleStage(list) &&
-		!unassignedArrivals(
-			list[0],
-			fencers(state, event).filter((f) => f.present)
-		).length;
+	const { final } = competitionProgress(
+		list,
+		fencers(state, event).filter((f) => f.present)
+	);
 	if (last.kind === 'de') {
 		const table = last.table;
 		return (
 			table && {
-				final: valid && table.finished && !table.review?.pending,
+				final,
 				places: table.places,
 				unplaced: table.unplaced
 			}
@@ -3391,7 +3456,7 @@ export function standings(state: State, event: string) {
 	}
 	const drawn = last.drawn;
 	if (!drawn || !drawn.fenced) return null;
-	const final = valid && !drawn.disputed && drawn.fenced === drawn.bouts;
+
 	const ranked = drawn.ranking.map(({ place, fencer }) => ({
 		place,
 		fencer: fencer as Fencer,
@@ -3519,7 +3584,7 @@ export function stageCandidates(stage: CompetitionStage): {
 	if (stage.kind === 'pools') {
 		const drawn = stage.drawn;
 		if (!drawn || (!drawn.fenced && !drawn.out.length)) return null;
-		const { cut, ranking, complete } = poolHandoff(drawn, stage.cut, stage.barrage);
+		const { cut, ranking, complete } = poolHandoff(drawn, stage.cut, stage.barrage, stage.phase);
 		const through = promoted(ranking, cutKeep(cut, ranking.length)).length;
 		return {
 			draw: drawn.draw,
@@ -3554,7 +3619,7 @@ export function stageCandidates(stage: CompetitionStage): {
 			}));
 		return {
 			draw: table.id,
-			complete: !table.stale && table.finished,
+			complete: stage.phase === 'complete',
 			candidates: [...advancing, ...eliminated]
 		};
 	}
@@ -3575,7 +3640,7 @@ export function stageCandidates(stage: CompetitionStage): {
 	}));
 	return {
 		draw: table.id,
-		complete: !table.stale && table.finished,
+		complete: stage.phase === 'complete',
 		candidates: [...alive, ...placedCandidates]
 	};
 }

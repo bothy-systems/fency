@@ -12,6 +12,8 @@ import {
 	plan,
 	put,
 	competitionRegulations,
+	competitionProgress,
+	stageSeeds,
 	formatWrite,
 	drawBasis,
 	type Regulations,
@@ -55,7 +57,7 @@ import {
 	tableauMakeWrite,
 	undoLabel
 } from './bouts.ts';
-import { stageProgression } from './readiness.ts';
+import { canStart } from './readiness.ts';
 import { changePreview } from './change-preview.ts';
 import {
 	localDay,
@@ -123,7 +125,7 @@ export function createEventController(
 	);
 	const list = $derived(plan(session.log, eventId));
 	const summary = $derived(stageSummary(eventStages));
-	const progression = $derived(stageProgression(eventStages, present));
+	const progression = $derived(competitionProgress(eventStages, present));
 	const decisions = $derived(incidents(session.log, eventId));
 	const given = $derived(cards(session.log, eventId));
 	const working = $derived(data.referees.filter((referee) => referee.here));
@@ -159,7 +161,7 @@ export function createEventController(
 	const upTo = $derived(
 		upToTab(
 			Boolean(results?.final),
-			eventStages,
+			progression.current,
 			isSparring ? { bouts: sparringList.length } : undefined
 		)
 	);
@@ -326,8 +328,21 @@ export function createEventController(
 		await write([put('card', eventId, id, { ...next, ...details })]);
 	};
 	const removeCard = (card: string): Promise<void> => write([put('card', eventId, card, null)]);
-	const draw = (stage: PoolStage, shuffle = false, assign = false): void => {
-		if (progression.blocked(stage)) return;
+	const mayDraw = (stage: CompetitionStage) =>
+		!progression.blocked(stage) &&
+		canStart(
+			stage,
+			stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding).order.length
+		);
+	const draw = (requested: PoolStage, shuffle = false, assign = false): void => {
+		const stage = eventStages[requested.stage - 1];
+		if (
+			stage?.kind !== 'pools' ||
+			stage.ordinal !== requested.ordinal ||
+			stage.drawn?.draw !== requested.drawn?.draw ||
+			!mayDraw(stage)
+		)
+			return;
 		const writes = poolDrawWrites({
 			pistes: assign ? freePistes(session.log, data.competition.pistes ?? []) : [],
 			event: eventId,
@@ -353,8 +368,15 @@ export function createEventController(
 		void write(writes);
 		open(poolTab(stage.ordinal));
 	};
-	const make = (stage: DeStage): void => {
-		if (progression.blocked(stage)) return;
+	const make = (requested: DeStage): void => {
+		const stage = eventStages[requested.stage - 1];
+		if (
+			stage?.kind !== 'de' ||
+			stage.ordinal !== requested.ordinal ||
+			stage.table?.id !== requested.table?.id ||
+			!mayDraw(stage)
+		)
+			return;
 		if (organizer.desktop.available) {
 			void organizer.desktop.vault.snapshotNow(competitionId, 'pre-de-draw');
 		}
