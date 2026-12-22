@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The "Add an event" form on a competition page: weapon, gender, category, and whether the
 	// event is fenced standing or seated (defaulting to seated when a seated/para category is typed).
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { Autocomplete, ChoiceMatrix } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { label: say, t, title } = useI18n();
@@ -23,7 +23,9 @@
 	const INDIVIDUAL_ADD_FORMATS = ['standard', 'sparring'] as const;
 	const TEAM_ADD_FORMATS = ['relay'] as const;
 
+	let notice = $state<HTMLParagraphElement>();
 	let {
+		problem,
 		competitionId,
 		events,
 		desktop,
@@ -32,6 +34,7 @@
 		scope = 'tournament',
 		onsubmit
 	}: {
+		problem?: string;
 		competitionId: string;
 		events: EventSummary[];
 		desktop: boolean;
@@ -135,6 +138,8 @@
 		} finally {
 			busy = false;
 		}
+		await tick();
+		notice?.scrollIntoView({ block: 'center' });
 	}}
 >
 	<fieldset disabled={busy}>
@@ -314,6 +319,9 @@
 				/>
 				<p class="hint">{t('the_fie_xml_195264')}</p>
 			</details>
+		{/if}
+		{#if problem}
+			<p class="error" role="alert" bind:this={notice}>{say(problem)}</p>
 		{/if}
 		<button class="button" disabled={busy || (multiple && !batch.length)}
 			>{multiple && batch.length > 1

@@ -15,7 +15,7 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 	const { path: pagePath, t } = organizer.i18n;
 	const id = $derived(getId());
 
-	let form = $state<CompetitionFormAnswer>();
+	let form = $state<CompetitionFormAnswer & { action?: string }>();
 	let done = $state<string>();
 	let added = $state<string[]>([]);
 	let creation = $state(0);
@@ -187,7 +187,7 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 		if (saved) await Promise.all([competitionResource.settled(), venuesResource.settled()]);
 		if (currentId !== id) return;
 		added = savedIds;
-		form = ok ? undefined : answer;
+		form = ok ? undefined : { ...answer, action };
 		done = answer?.done;
 		// Only reset creation/confirmation forms; controlled update forms track loaded data directly.
 		await tick();

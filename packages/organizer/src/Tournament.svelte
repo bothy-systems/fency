@@ -200,7 +200,9 @@
 		{#if !ctrl.createdIds.size && ctrl.done && ctrl.done in ctrl.doneLabels && !ctrl.form}
 			<p class="note" role="status">{ctrl.doneLabels[ctrl.done]}</p>
 		{/if}
-		{#if ctrl.form?.problem}<p class="error" role="alert">{say(ctrl.form.problem)}</p>{/if}
+		{#if ctrl.form?.problem && ctrl.form.action !== 'add'}<p class="error" role="alert">
+				{say(ctrl.form.problem)}
+			</p>{/if}
 
 		{#if ctrl.tab === 'events'}
 			<div class="columns">
@@ -209,6 +211,7 @@
 					<svelte:element this={live ? 'details' : 'div'} id="add-event"
 						>{#if live}<summary>{t('add_an_event_e72b77')}</summary
 							>{/if}{#key id + ':' + ctrl.creation}<AddEvent
+								problem={ctrl.form?.action === 'add' ? ctrl.form.problem : undefined}
 								competitionId={id}
 								events={ctrl.data.events}
 								desktop={organizer.desktop.available}

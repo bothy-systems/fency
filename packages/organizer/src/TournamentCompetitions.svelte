@@ -265,6 +265,7 @@
 							}}>{t('event_rename')}</button
 						>{/if}
 					{#if !confirming}<form onsubmit={ctrl.act('remove')}>
+							<input type="hidden" name="confirmationResponse" value="ok" />
 							<input type="hidden" name="id" value={event.id} />
 							<button
 								class="danger"
