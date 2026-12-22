@@ -128,13 +128,14 @@ it('ignores a late server response after the coordinator is disposed', async () 
 
 // OpenPiste §25.8, https://github.com/OpenPiste/protocols/blob/main/docs/level2.md
 const fencer = (id: string) => ({ id, given: id, family: 'Test', nation: 'GBR', name: id });
-async function ending() {
+async function ending(target: 5 | 15 = 15) {
 	const session = await openCompetition('event', undefined, post);
 	add.mockClear();
 	const bout: Bout = {
 		compe: 'open',
 		phase: '1',
-		poultab: 'A2',
+		poultab: target === 5 ? '1' : 'A2',
+		isPool: target === 5,
 		match: '1',
 		weapon: 'E',
 		referee: 'Ref',
@@ -142,7 +143,7 @@ async function ending() {
 		right: fencer('Ada'),
 		hits: null,
 		winner: null,
-		target: 15,
+		target,
 		record: (hits, winner) => [['result', { hits, winner }]]
 	};
 	const opp = new Opp2Session();
@@ -154,21 +155,29 @@ async function ending() {
 			[bout]
 		);
 	send('control', { command: 'NEXT' });
-	send('score', { right: { score: 15 }, left: { score: 11 } });
+	send('score', { right: { score: target }, left: { score: target - 4 } });
 	send('state', { state: 'E' });
-	const respond = createEndResponder();
+	const endings = createEndResponder(vi.fn());
 	const publish = vi.fn<(messages: Opp2Publish[]) => Promise<boolean>>().mockResolvedValue(true);
 	const end = (current = () => true) => {
 		const res = send('control', { command: 'END' });
 		const control = res.publish.find((m) => m.topic.endsWith('/control'));
 		if (!control) throw Error('missing control');
-		return respond(res, control, opp.getPiste('7')?.activeBout ?? null, session, current, publish);
+		return endings.respond(
+			res,
+			control,
+			opp.getPiste('7')?.activeBout ?? null,
+			session,
+			current,
+			publish,
+			() => opp.getPiste('7')?.state === 'E'
+		);
 	};
 	const sent = () =>
 		publish.mock.calls.flatMap(([messages]) =>
 			messages.map((m) => JSON.parse(m.payload).command ?? m.topic)
 		);
-	return { session, end, publish, sent, send };
+	return { session, end, publish, sent, send, endings, opp };
 }
 
 it('retries an append before ACK and never rewrites the result on a repeated END', async () => {
@@ -236,4 +245,99 @@ it('keeps earlier scores but blocks new writes and retries without offline backo
 	await session.sync();
 	expect(session.waiting()).toBe(0);
 	expect(session.log.entries.map((entry) => entry.value)).toEqual([1]);
+});
+
+it.each([5, 15] as const)(
+	'rechecks the local revision before retrying a rejected ACK at %i hits',
+	async (target) => {
+		const { session, end, publish, sent } = await ending(target);
+		publish.mockImplementationOnce(async () => {
+			await session.write([['result', { hits: [target - 4, target] }]]);
+			return false;
+		});
+		expect(await end()).toBe('save');
+		expect(sent()).toEqual(['ACK', 'NAK']);
+		expect(await end()).toBe('save');
+		expect(sent()).toEqual(['ACK', 'NAK', 'NAK']);
+	}
+);
+
+it('suppresses an obsolete retained record after a correction during ACK publication', async () => {
+	const { session, end, publish, sent } = await ending();
+	publish.mockImplementationOnce(async () => {
+		await session.write([['result', { hits: [11, 15] }]]);
+		return true;
+	});
+	await end();
+	expect(sent()).toEqual(['ACK']);
+	expect(await end()).toBe('save');
+	expect(sent()).toEqual(['ACK', 'NAK']);
+});
+
+it('keeps the original record for a fresh END without duplicating a durable result', async () => {
+	const { session, end, publish, sent } = await ending();
+	publish.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+	expect(await end()).toBe('accepted');
+	expect(sent()).toEqual(['ACK', 'openpiste/7/software/record']);
+	expect(await end()).toBe('accepted');
+	expect(await end()).toBe('accepted');
+	expect(sent()).toEqual([
+		'ACK',
+		'openpiste/7/software/record',
+		'ACK',
+		'openpiste/7/software/record',
+		'ACK'
+	]);
+	expect(session.log.entries).toHaveLength(1);
+});
+
+it('drops pending effects on a competition switch during the broker request', async () => {
+	const { end, publish, sent, endings } = await ending();
+	const reply = Promise.withResolvers<boolean>();
+	publish.mockReturnValueOnce(reply.promise);
+	const response = end();
+	await vi.waitFor(() => expect(sent()).toEqual(['ACK']));
+	endings.clear();
+	reply.resolve(false);
+	await response;
+	expect(sent()).toEqual(['ACK']);
+	expect(endings.warnings().size).toBe(0);
+});
+
+it('only the latest END can time out, and the timer never publishes a command', async () => {
+	const { end, endings, sent, opp } = await ending();
+	vi.useFakeTimers();
+	try {
+		await end();
+		vi.advanceTimersByTime(2000);
+		await end();
+		vi.advanceTimersByTime(1000);
+		expect(endings.warnings().size).toBe(0);
+		vi.advanceTimersByTime(2000);
+		expect(endings.warnings().get('7')).toBe('opp2_end_send');
+		expect(sent()).toEqual(['ACK', 'openpiste/7/software/record', 'ACK']);
+		endings.observe('7', opp.getPiste('7')?.activeBout ?? null, 'W');
+		expect(endings.warnings().size).toBe(0);
+		await end();
+		endings.observe('7', null);
+		vi.advanceTimersByTime(3000);
+		expect(endings.warnings().size).toBe(0);
+	} finally {
+		endings.clear();
+		vi.useRealTimers();
+	}
+});
+
+it('a duplicate END during the first append cannot start a second save or send an early ACK', async () => {
+	const { session, end, sent } = await ending(5);
+	const disk = Promise.withResolvers<void>();
+	add.mockReturnValueOnce(disk.promise);
+	const first = end();
+	await end();
+	expect(sent()).toEqual([]);
+	expect(add).toHaveBeenCalledTimes(1);
+	disk.resolve();
+	expect(await first).toBe('accepted');
+	expect(session.log.entries).toHaveLength(1);
+	expect(sent()).toEqual(['ACK', 'openpiste/7/software/record']);
 });

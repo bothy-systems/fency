@@ -31,7 +31,7 @@ One run per bound on Linux x64, Node 26.15.1, tla 0.0.21, one checker worker, se
 pnpm --filter @fency/verification run verify
 ```
 
-The expanded suite includes 32 direct models, five TLA+ specifications, native replays and a checker self-test. A failed property returns a nonzero exit after the other checks finish. Check the exit code and first counterexample for each failed model in `verification-report/results.json`. A checker error or incomplete search is inconclusive.
+The expanded suite includes 33 direct models, five TLA+ specifications, native replays and a checker self-test. A failed property returns a nonzero exit after the other checks finish. Check the exit code and first counterexample for each failed model in `verification-report/results.json`. A checker error or incomplete search is inconclusive.
 
 For fast reproduction, run `node adapters/telemetry.mjs`, `node adapters/ratings.mjs`, `node adapters/calendar.mjs`, `node adapters/redelivery.mjs`, `node adapters/corrections.mjs`, `node adapters/feed.mjs` or `node adapters/tournament.mjs` in this directory. The JSON lines include the case count, mismatch count and first failing input for each property. These adapters use Node for full tournament projections, locale-sensitive ordering and MQTT client setup, which rely on host APIs outside the checker runtime.
 
@@ -47,6 +47,7 @@ For fast reproduction, run `node adapters/telemetry.mjs`, `node adapters/ratings
 | fractions and poolRatios               | FIE o.73. Unequal pool sizes with identical indicators and hits, covering 2–15 bouts and all victory totals.                                                                                           |
 | acceptance                             | OPP2 §§27–28. Deliver stale snapshots and retained controls after ordinary delivery, reboot and wrap. A live END must still be accepted exactly once.                                                  |
 | assignment                             | OPP2 §§15–17, 25. For pools and DE, vary the match echo, side swaps, draw, revisions and pairing. Only a current assignment may commit, and only an unchanged retry may receive another ACK.           |
+| commit                                 | OPP2 §25.8. One bout and one desk. Explore disk failures, ACK retries, independent record delivery, corrections, exit timers and late completions after switching competitions.                        |
 | scoreRetry and scoreCommit             | OPP2 §§15, 25, 27. Redeliver an old score after a correction. In pools and DE, project END back through the log after ordinary delivery, restart and uint32 wrap. Only the corrected winner may stand. |
 | displayRetry                           | Through the live feed, repeat older apparatus packets as live or retained messages after both increases and decreases. Read the physical piste score.                                                  |
 | identityRetry and catalogueRetry       | OPP2 §31.5. Rename a tournament and repeat its old identity announcement on local and cloud topics, including sequence restarts and wraps.                                                             |
