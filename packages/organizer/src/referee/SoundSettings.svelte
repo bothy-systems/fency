@@ -43,6 +43,7 @@
 			<span>{t('ref_sound_volume')} <output>{sound.volume}%</output></span>
 			<input
 				type="range"
+				aria-label={t('ref_sound_volume')}
 				min={MIN_VOLUME}
 				max="100"
 				step="10"
