@@ -514,7 +514,7 @@
 		"few": "{count}-є",
 		"other": "{count}-е"
 	},
-	"already_has_event": "У програмі цього турніру вже є дисципліна «{event}».",
+	"already_has_event": "У програмі цього турніру вже є дисципліна «{event}». Відкрийте наявне змагання або виберіть іншу категорію.",
 	"table_of": "Сітка на {count}",
 	"label_semi_finals": "Півфінали",
 	"label_quarter_finals": "Чвертьфінали",

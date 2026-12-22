@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}."
 	},
-	"already_has_event": "Dieses Turnier enthält bereits {event}.",
+	"already_has_event": "Dieses Turnier enthält bereits {event}. Öffne den bestehenden Wettbewerb oder wähle eine andere Kategorie.",
 	"table_of": "{count}er-Tableau",
 	"label_semi_finals": "Halbfinale",
 	"label_quarter_finals": "Viertelfinale",

@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}η"
 	},
-	"already_has_event": "Η διοργάνωση περιλαμβάνει ήδη το αγώνισμα {event}.",
+	"already_has_event": "Η διοργάνωση περιλαμβάνει ήδη το αγώνισμα {event}. Ανοίξτε το υπάρχον αγώνισμα ή επιλέξτε άλλη κατηγορία.",
 	"table_of": "Ταμπλό των {count}",
 	"label_semi_finals": "Ημιτελικοί",
 	"label_quarter_finals": "Προημιτελικοί",

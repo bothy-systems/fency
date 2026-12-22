@@ -427,7 +427,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 	if (action === 'remove') {
 		const removing = String(form.get('id') ?? '');
 		if (form.get('sure') !== 'yes' && (await fencedIn(competition.id, removing)))
-			return answer({ removing }, 400);
+			return answer({ removing });
 		change(competition.id, (one) => ({
 			...one,
 			events: one.events.filter((kept) => kept.id !== removing),

@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}."
 	},
-	"already_has_event": "Bu turnuvada {event} zaten var.",
+	"already_has_event": "Bu turnuvada {event} zaten var. Mevcut yarışmayı açın veya farklı bir kategori seçin.",
 	"table_of": "Tablo {count}",
 	"label_semi_finals": "Yarı finaller",
 	"label_quarter_finals": "Çeyrek finaller",

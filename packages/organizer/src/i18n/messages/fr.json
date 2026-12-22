@@ -514,7 +514,7 @@
 		"one": "{count}er",
 		"other": "{count}e"
 	},
-	"already_has_event": "Ce tournoi comporte déjà l’épreuve {event}.",
+	"already_has_event": "Ce tournoi comporte déjà l’épreuve {event}. Ouvrez l’épreuve existante ou choisissez une autre catégorie.",
 	"table_of": "Tableau de {count}",
 	"label_semi_finals": "Demi-finales",
 	"label_quarter_finals": "Quarts de finale",

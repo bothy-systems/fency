@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}.º"
 	},
-	"already_has_event": "Este torneio já tem a prova {event}.",
+	"already_has_event": "Este torneio já tem a prova {event}. Abra a prova existente ou escolha outra categoria.",
 	"table_of": "Quadro de {count}",
 	"label_semi_finals": "Meias-finais",
 	"label_quarter_finals": "Quartos de final",

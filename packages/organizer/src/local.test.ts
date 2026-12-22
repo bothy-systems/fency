@@ -53,7 +53,9 @@ it('restores the removed event at its original address only for the same local e
 	const event = { weapon: 'foil', gender: 'men', category: 'Under 12' };
 	upsertLocalCompetition({ id: 'open' }, [{ id: 'original', ...event, category: 'Senior' }]);
 	expect((await post('rename', { id: 'original', category: event.category })).ok).toBe(true);
-	expect(await (await post('remove', { id: 'original' })).json()).toEqual({ removing: 'original' });
+	const prompt = await post('remove', { id: 'original' });
+	expect(prompt.status).toBe(200);
+	expect(await prompt.json()).toEqual({ removing: 'original' });
 	expect((await post('remove', { id: 'original', sure: 'yes' })).ok).toBe(true);
 	const address = path + '/competitions/original';
 	expect((await local(address, {}, organizer.i18n)).status).toBe(404);

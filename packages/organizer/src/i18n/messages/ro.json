@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}"
 	},
-	"already_has_event": "Acest turneu include deja proba {event}.",
+	"already_has_event": "Acest turneu include deja proba {event}. Deschide proba existentă sau alege altă categorie.",
 	"table_of": "Tabloul de {count}",
 	"label_semi_finals": "Semifinale",
 	"label_quarter_finals": "Sferturi de finală",

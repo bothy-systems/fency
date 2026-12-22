@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}e"
 	},
-	"already_has_event": "Dit toernooi heeft al {event}.",
+	"already_has_event": "Dit toernooi heeft al {event}. Open de bestaande wedstrijd of kies een andere categorie.",
 	"table_of": "Tableau van {count}",
 	"label_semi_finals": "Halve finales",
 	"label_quarter_finals": "Kwartfinales",

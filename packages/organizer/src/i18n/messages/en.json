@@ -516,7 +516,7 @@
 		"few": "{count}rd",
 		"other": "{count}th"
 	},
-	"already_has_event": "This tournament already has {event}.",
+	"already_has_event": "This tournament already has {event}. Open the existing competition or choose a different category.",
 	"table_of": "Table of {count}",
 	"label_semi_finals": "Semi-finals",
 	"label_quarter_finals": "Quarter-finals",

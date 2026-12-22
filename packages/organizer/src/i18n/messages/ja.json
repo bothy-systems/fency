@@ -513,7 +513,7 @@
 		"other": "{count}位",
 		"ordinal": true
 	},
-	"already_has_event": "この大会にはすでに{event}があります。",
+	"already_has_event": "この大会にはすでに{event}があります。 既存の種目を開くか、別のカテゴリーを選択してください。",
 	"table_of": "{count}人のトーナメント",
 	"label_semi_finals": "準決勝",
 	"label_quarter_finals": "準々決勝",

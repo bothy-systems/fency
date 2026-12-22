@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}"
 	},
-	"already_has_event": "تضم هذه البطولة بالفعل مسابقة {event}.",
+	"already_has_event": "تضم هذه البطولة بالفعل مسابقة {event}. افتح المسابقة الحالية أو اختر فئة أخرى.",
 	"table_of": "دور الـ{count}",
 	"label_semi_finals": "نصف النهائي",
 	"label_quarter_finals": "ربع النهائي",

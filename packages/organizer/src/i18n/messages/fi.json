@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}."
 	},
-	"already_has_event": "Kilpailussa on jo sarja {event}.",
+	"already_has_event": "Kilpailussa on jo sarja {event}. Avaa nykyinen kilpailu tai valitse toinen sarja.",
 	"table_of": "{count} parhaan kierros",
 	"label_semi_finals": "Välierät",
 	"label_quarter_finals": "Puolivälierät",

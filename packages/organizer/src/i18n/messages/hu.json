@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}."
 	},
-	"already_has_event": "Ebben a versenyben már szerepel ez a versenyszám: {event}.",
+	"already_has_event": "Ebben a versenyben már szerepel ez a versenyszám: {event}. Nyisd meg a meglévő versenyszámot, vagy válassz másik kategóriát.",
 	"table_of": "{count}-as tábla",
 	"label_semi_finals": "Elődöntők",
 	"label_quarter_finals": "Negyeddöntők",

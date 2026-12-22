@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "第{count}名"
 	},
-	"already_has_event": "本赛事已包含“{event}”项目。",
+	"already_has_event": "本赛事已包含“{event}”项目。 请打开已有的比赛或选择其他组别。",
 	"table_of": "{count}强",
 	"label_semi_finals": "半决赛",
 	"label_quarter_finals": "四分之一决赛",

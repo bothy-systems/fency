@@ -514,7 +514,7 @@
 		"one": "{count}:a",
 		"other": "{count}:e"
 	},
-	"already_has_event": "Den här tävlingen har redan {event}.",
+	"already_has_event": "Den här tävlingen har redan {event}. Öppna den befintliga tävlingen eller välj en annan kategori.",
 	"table_of": "Tablå {count}",
 	"label_semi_finals": "Semifinaler",
 	"label_quarter_finals": "Kvartsfinaler",

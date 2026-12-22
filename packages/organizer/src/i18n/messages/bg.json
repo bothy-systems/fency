@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}."
 	},
-	"already_has_event": "Този турнир вече има {event}.",
+	"already_has_event": "Този турнир вече има {event}. Отворете съществуващата дисциплина или изберете друга категория.",
 	"table_of": "Табло {count}",
 	"label_semi_finals": "Полуфинали",
 	"label_quarter_finals": "Четвъртфинали",

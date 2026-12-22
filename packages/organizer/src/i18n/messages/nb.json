@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}."
 	},
-	"already_has_event": "Dette stevnet har allerede {event}.",
+	"already_has_event": "Dette stevnet har allerede {event}. Åpne den eksisterende konkurransen eller velg en annen kategori.",
 	"table_of": "Tablå {count}",
 	"label_semi_finals": "Semifinaler",
 	"label_quarter_finals": "Kvartfinaler",

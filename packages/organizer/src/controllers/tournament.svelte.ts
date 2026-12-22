@@ -158,6 +158,8 @@ export function createCompetitionController(getId: () => string, organizer: Prov
 				}
 				// oxlint-disable-next-line no-await-in-loop -- local event adds read and update the same competition.
 				({ ok, answer } = await organizer.api.competitions.action(currentId, action, body));
+				// A removal prompt needs a second submission, even with a successful response.
+				if (answer?.removing) ok = false;
 				if (!ok || currentId !== id) break;
 				if (action === 'add' && answer.id) savedIds.push(answer.id);
 			}

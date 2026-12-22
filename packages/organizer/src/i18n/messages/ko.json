@@ -513,7 +513,7 @@
 		"ordinal": true,
 		"other": "{count}위"
 	},
-	"already_has_event": "이 대회에 이미 {event} 종목이 있습니다.",
+	"already_has_event": "이 대회에 이미 {event} 종목이 있습니다. 기존 경기를 열거나 다른 부문을 선택하세요.",
 	"table_of": "{count}강",
 	"label_semi_finals": "준결승",
 	"label_quarter_finals": "8강",
