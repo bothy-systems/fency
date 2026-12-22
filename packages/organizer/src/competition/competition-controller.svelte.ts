@@ -621,8 +621,10 @@ export function createEventController(
 			void write(next.writes);
 			return true;
 		},
-		pickClash(key: string, value: unknown) {
-			return write([[key, value]]);
+		pickClash(key: string, shown: string[], selected: string) {
+			const result = session.resolveConflict(key, shown, selected);
+			changed = !result;
+			return result;
 		},
 		restoreMissingFencers() {
 			return write(

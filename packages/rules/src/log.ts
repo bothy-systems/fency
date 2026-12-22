@@ -33,11 +33,47 @@ export const cleanEntry = <T extends { value?: unknown }>(entry: T): T => {
 	return value === entry.value ? entry : { ...entry, value };
 };
 
+/** A key is empty, settled or awaiting an explicit choice between concurrent writes. */
+export type KeyState =
+	| { kind: 'empty'; heads: readonly [] }
+	| { kind: 'settled'; heads: readonly [Entry] }
+	| { kind: 'conflict'; heads: readonly Entry[] };
+const emptyKey: KeyState = { kind: 'empty', heads: [] };
+
+/** Apply an unseen log entry. Replacement links are indexed per key by Log.
+ * A late ancestor still retires its parents, even when it has already been
+ * superseded itself. All laptops order concurrent entries by the same IDs. */
+export function advanceKey(state: KeyState, entry: Entry, superseded: boolean): KeyState {
+	const heads = state.heads.filter((head) => !entry.replaces.includes(head.id));
+	if (!superseded) heads.push(entry);
+	if (!heads.length) return emptyKey;
+	if (heads.length === 1 && heads[0]) return { kind: 'settled', heads: [heads[0]] };
+	return {
+		kind: 'conflict',
+		heads: heads.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+	};
+}
+
+/** A choice is valid only for the exact alternatives the user reviewed. */
+export function reviewedChoice(
+	heads: readonly Entry[],
+	shown: readonly string[],
+	selected: string
+) {
+	if (
+		heads.length < 2 ||
+		heads.length !== shown.length ||
+		heads.some((head, i) => head.id !== shown[i])
+	)
+		return;
+	return heads.find((head) => head.id === selected);
+}
+
 export class Log {
 	readonly device: string;
 	#entries = new Map<string, Entry>();
 	#replaced = new Map<string, Set<string>>();
-	#live = new Map<string, Entry[]>();
+	#live = new Map<string, KeyState>();
 	#written = 0;
 
 	constructor(device: string, entries: Entry[] = []) {
@@ -51,30 +87,22 @@ export class Log {
 
 	#index(entry: Entry) {
 		this.#entries.set(entry.id, entry);
-		let rep = this.#replaced.get(entry.key);
+		// Keep the replacement index incremental even for long-lived keys.
+		let retired = this.#replaced.get(entry.key);
 		if (entry.replaces.length) {
-			if (!rep) {
-				rep = new Set();
-				this.#replaced.set(entry.key, rep);
+			if (!retired) {
+				retired = new Set();
+				this.#replaced.set(entry.key, retired);
 			}
-			const repSet = rep;
-			for (const id of entry.replaces) repSet.add(id);
-			const existing = this.#live.get(entry.key);
-			if (existing) {
-				const kept = existing.filter((item) => !repSet.has(item.id));
-				if (kept.length) this.#live.set(entry.key, kept);
-				else this.#live.delete(entry.key);
-			}
+			for (const id of entry.replaces) retired.add(id);
 		}
-		if (!rep?.has(entry.id)) {
-			const list = this.#live.get(entry.key);
-			if (list) {
-				list.push(entry);
-				if (list.length > 1) list.sort((a, b) => a.id.localeCompare(b.id));
-			} else {
-				this.#live.set(entry.key, [entry]);
-			}
-		}
+		const next = advanceKey(
+			this.#live.get(entry.key) ?? emptyKey,
+			entry,
+			retired?.has(entry.id) ?? false
+		);
+		if (next.kind === 'empty') this.#live.delete(entry.key);
+		else this.#live.set(entry.key, next);
 	}
 
 	/** Adds another laptop's entries, or this one's from its store. Returns those that were new. */
@@ -93,7 +121,7 @@ export class Log {
 	/** Sets a key, over whatever this laptop has seen for it. */
 	write(key: string, value: unknown, at = new Date().toISOString()): Entry {
 		const id = `${this.device}/${String(++this.#written).padStart(6, '0')}`;
-		const replaces = (this.#live.get(key) ?? []).map((entry) => entry.id);
+		const replaces = (this.#live.get(key)?.heads ?? []).map((entry) => entry.id);
 		const entry = { id, key, value, replaces, at };
 		this.#index(entry);
 		return entry;
@@ -103,7 +131,7 @@ export class Log {
 	read(): Map<string, Entry[]> {
 		const state = new Map<string, Entry[]>();
 		for (const [key, values] of this.#live) {
-			state.set(key, [...values]);
+			state.set(key, [...values.heads]);
 		}
 		return state;
 	}

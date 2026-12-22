@@ -1,3 +1,4 @@
+import { MAX_SYNC_BATCH } from '@fency/rules/sync';
 import { Opp2Session, type Opp2Publish } from '@fency/openpiste/level2';
 import type { Bout } from '@fency/piste/bout';
 import { createEndResponder } from './opp2-ending.ts';
@@ -340,4 +341,157 @@ it('a duplicate END during the first append cannot start a second save or send a
 	expect(await first).toBe('accepted');
 	expect(session.log.entries).toHaveLength(1);
 	expect(sent()).toEqual(['ACK', 'openpiste/7/software/record']);
+});
+
+it('retains a remote checkpoint until a failed disk write is actually durable', async () => {
+	const session = await openCompetition('event', 'owner', post);
+	const remote = new Log('peer').write('score', 5);
+	const after: number[] = [];
+	post.mockImplementation(async (init) => {
+		const body = JSON.parse(String(init.body));
+		after.push(body.after);
+		return Response.json({ entries: body.after ? [] : [remote], next: 1 });
+	});
+	add.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+	await expect(session.sync()).rejects.toBe(failure);
+	await expect(session.sync(true)).rejects.toThrow();
+	await session.sync(true);
+	await session.sync();
+	expect(after).toEqual([0, 0, 0, 1]);
+	expect(session.log.entries).toEqual([remote]);
+	expect(session.hasUnsaved()).toBe(false);
+});
+
+it('rejects a late reply when the account is locked, retaining the batch for its owner', async () => {
+	let locked = false;
+	const session = await openCompetition('event', 'owner', post, {
+		accountGate: { blocked: () => locked, onResume: () => () => {} }
+	});
+	await session.write([['score', 1]]);
+	const reply = Promise.withResolvers<Response>();
+	post.mockReturnValueOnce(reply.promise);
+	const attempt = session.sync();
+	locked = true;
+	reply.resolve(Response.json({ entries: [new Log('other').write('score', 4)], next: 1 }));
+	await expect(attempt).rejects.toMatchObject({ kind: 'account_changed' });
+	expect(session.log.entries).toHaveLength(1);
+	expect(session.waiting()).toBe(1);
+	locked = false;
+	await session.sync();
+	expect(session.waiting()).toBe(0);
+});
+
+it('coalesces writes during a poll and only acknowledges the batch actually sent', async () => {
+	const session = await openCompetition('event', 'owner', post);
+	const first = Promise.withResolvers<Response>();
+	post.mockReturnValueOnce(first.promise);
+	const poll = session.sync();
+	await session.write([['score', 1]]);
+	const next = session.sync(true);
+	await session.write([['score', 2]]);
+	const also = session.sync(true);
+	expect(post).toHaveBeenCalledTimes(1);
+	first.resolve(Response.json({ entries: [], next: 6 }));
+	await Promise.all([poll, next, also]);
+	expect(post).toHaveBeenCalledTimes(2);
+	expect(JSON.parse(String(post.mock.calls[1]?.[0].body))).toEqual({
+		after: 6,
+		entries: session.log.entries
+	});
+	expect(session.waiting()).toBe(0);
+});
+
+it('converges three offline laptops through a lost reply, a review and a late third score', async () => {
+	const server = new Log('server');
+	let drop = true;
+	const transport = async (init: RequestInit) => {
+		const { entries, after } = JSON.parse(String(init.body));
+		server.merge(entries);
+		if (drop) {
+			drop = false;
+			throw new Error('lost reply');
+		}
+		return Response.json({ entries: server.entries.slice(after), next: server.entries.length });
+	};
+	const left = await openCompetition('event', 'a', transport);
+	const right = await openCompetition('event', 'b', transport);
+	const third = await openCompetition('event', 'c', transport);
+	const desks = [left, right, third];
+	await Promise.all(desks.map((desk, index) => desk.write([['score', index + 1]])));
+	await expect(left.sync()).rejects.toThrow('lost reply');
+	expect(left.waiting()).toBe(1);
+	await right.sync();
+	await left.sync(true);
+	expect(server.entries).toHaveLength(2);
+	const heads = left.log.read().get('score')!;
+	expect(heads.map((e) => e.value)).toEqual([1, 2]);
+	await left.write([['score', heads[0]!.value]]);
+	await left.sync();
+	await third.sync();
+	await right.sync();
+	await left.sync();
+	for (const desk of desks)
+		expect(
+			desk.log
+				.read()
+				.get('score')
+				?.map((e) => e.value)
+		).toEqual([1, 3]);
+	await right.write([['score', 3]]);
+	await right.sync();
+	await Promise.all(desks.map((desk) => desk.sync()));
+	for (const desk of desks) {
+		expect(desk.waiting()).toBe(0);
+		expect(desk.log.read()).toEqual(server.read());
+		expect(desk.log.entries).toHaveLength(5);
+	}
+	expect(
+		server
+			.read()
+			.get('score')
+			?.map((e) => e.value)
+	).toEqual([3]);
+});
+
+it('resumes at the last acknowledged chunk and keeps refused scores visible after disconnect', async () => {
+	const session = await openCompetition('event', 'owner', post);
+	await session.write(Array.from({ length: MAX_SYNC_BATCH + 1 }, (_, i) => ['bout/' + i, i]));
+	const entries = session.log.entries;
+	const refused = entries[0]!;
+	const last = entries.at(-1)!;
+	post
+		.mockResolvedValueOnce(Response.json({ entries: [], next: 17, refused: [refused.id] }))
+		.mockRejectedValueOnce(new Error('offline'));
+	await expect(session.sync()).rejects.toThrow('offline');
+	expect(session.waiting()).toBe(1);
+	expect(session.delivery(refused.id)).toBe('refused');
+	expect(session.delivery(last.id)).toBe('pending');
+	expect(session.refused()).toBe(1);
+	post.mockResolvedValueOnce(Response.json({ entries: [], next: 18 }));
+	await session.sync(true);
+	expect(JSON.parse(String(post.mock.calls.at(-1)?.[0].body))).toEqual({
+		after: 17,
+		entries: [last]
+	});
+	expect(session.delivery(last.id)).toBe('received');
+	await session.write([[refused.key, 'reviewed']]);
+	expect(session.refused()).toBe(0);
+	expect(session.waiting()).toBe(1);
+});
+
+it('rechecks ownership before posting another chunk after a disk wait', async () => {
+	let blocked = false;
+	const session = await openCompetition('event', 'owner', post, {
+		accountGate: { blocked: () => blocked, onResume: () => () => {} }
+	});
+	await session.write(Array.from({ length: MAX_SYNC_BATCH + 1 }, (_, i) => ['bout/' + i, i]));
+	post.mockResolvedValueOnce(
+		Response.json({ entries: [new Log('remote').write('remote', 1)], next: 9 })
+	);
+	add.mockImplementationOnce(async () => {
+		blocked = true;
+	});
+	await expect(session.sync()).rejects.toMatchObject({ kind: 'account_changed' });
+	expect(post).toHaveBeenCalledTimes(1);
+	expect(session.waiting()).toBe(MAX_SYNC_BATCH + 1);
 });

@@ -32,6 +32,8 @@ export const direct = {
 	draw: [9, 2, 2],
 	lastLeg: [31, 13, 3],
 	mergeDelivery: [4, 3, 3],
+	replicas: [2305, 512, 10],
+	exchange: [45, 9, 3],
 	priority: [37, 2, 2],
 	reach: [35, 5, 3],
 	score: [129, 2, 2]

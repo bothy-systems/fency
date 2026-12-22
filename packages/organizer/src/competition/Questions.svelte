@@ -17,7 +17,7 @@
 		event: string;
 		/** This laptop's name in the log, to say which answer is its own. */
 		device: string | undefined;
-		onpick: (key: string, value: unknown) => void;
+		onpick: (key: string, shown: string[], selected: string) => void;
 	} = $props();
 
 	/** When and where an entry was made, as far as its laptop said: "14:32, laptop 9e57". */
@@ -41,10 +41,11 @@
 
 {#each clashes as [key, values], index (key)}
 	{@const asked = explain(log, event, key)}
+	{@const shown = values.map((value) => value.id)}
 	<div class="error question" id={index ? undefined : 'settle'}>
 		<span role="alert">{t('two_devices_disagree_edb03f', { value1: asked.what })}</span>
 		{#each values as entry (entry.id)}
-			<button class="button quiet" onclick={() => onpick(key, entry.value)}>
+			<button class="button quiet" onclick={() => onpick(key, shown, entry.id)}>
 				{asked.says(entry.value)}
 				<small>{from(entry)}</small>
 			</button>

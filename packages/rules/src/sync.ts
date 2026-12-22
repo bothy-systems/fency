@@ -135,3 +135,85 @@ export async function exchangeLogChunked(
 
 	return { entries: received, next: cursor, refused, events, chunks };
 }
+
+type Delivery = 'received' | 'refused';
+type ExchangePhase =
+	| { kind: 'ready' | 'exchanging' | 'queued' | 'blocked' | 'retired' }
+	| { kind: 'backoff'; reason: Exclude<SyncErrorKind, 'account_changed'>; retryAt: number };
+export type SyncState = {
+	phase: ExchangePhase;
+	attempt: number;
+	cursor: number;
+	delivery: ReadonlyMap<string, Delivery>;
+	delay: number;
+	authExpired: boolean;
+	events: string[] | null;
+};
+const FIRST_DELAY = 1500;
+const MAX_DELAY = 60000;
+export const initialSync = (): SyncState => ({
+	phase: { kind: 'ready' },
+	attempt: 0,
+	cursor: 0,
+	delivery: new Map(),
+	delay: FIRST_DELAY,
+	authExpired: false,
+	events: null
+});
+type SyncEvent =
+	| { type: 'request'; immediate: boolean; now: number }
+	| { type: 'retire' }
+	| {
+			type: 'checkpoint';
+			attempt: number;
+			next: number;
+			sent: readonly string[];
+			refused: readonly string[];
+	  }
+	| { type: 'success'; attempt: number; events: string[] | null }
+	| { type: 'failure'; attempt: number; reason: SyncErrorKind; now: number };
+
+/** One active exchange per laptop. Each durable chunk is a checkpoint, so
+ * losing the next reply never rolls back previous acknowledgements. */
+export function advanceSync(state: SyncState, event: SyncEvent): SyncState {
+	const { phase } = state;
+	if (phase.kind === 'retired') return state;
+	if (event.type === 'retire') return { ...state, phase: { kind: 'retired' } };
+	if (event.type === 'request') {
+		if (phase.kind === 'queued') return state;
+		if (phase.kind === 'exchanging')
+			return event.immediate ? { ...state, phase: { kind: 'queued' } } : state;
+		if (phase.kind === 'backoff' && !event.immediate && event.now < phase.retryAt) return state;
+		return { ...state, phase: { kind: 'exchanging' }, attempt: state.attempt + 1 };
+	}
+	if (event.attempt !== state.attempt || (phase.kind !== 'exchanging' && phase.kind !== 'queued'))
+		return state;
+	switch (event.type) {
+		case 'checkpoint': {
+			if (!event.sent.length) return { ...state, cursor: event.next };
+			const delivery = new Map(state.delivery);
+			const refused = new Set(event.refused);
+			for (const id of event.sent) delivery.set(id, refused.has(id) ? 'refused' : 'received');
+			return { ...state, cursor: event.next, delivery };
+		}
+		case 'success':
+			return {
+				...state,
+				phase: { kind: 'ready' },
+				events: event.events ?? state.events,
+				authExpired: false,
+				delay: FIRST_DELAY
+			};
+		case 'failure': {
+			if (event.reason === 'account_changed') return { ...state, phase: { kind: 'blocked' } };
+			const expired = event.reason === 'auth_expired';
+			const delay = expired ? MAX_DELAY : Math.min(MAX_DELAY, state.delay * 2);
+			return {
+				...state,
+				phase: { kind: 'backoff', reason: event.reason, retryAt: event.now + delay },
+				delay,
+				authExpired: expired || state.authExpired
+			};
+		}
+	}
+}

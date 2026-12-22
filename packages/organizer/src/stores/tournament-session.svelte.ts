@@ -2,7 +2,7 @@
 // stack. Decouples attachCompetition() and persistence lifecycle from Svelte page components.
 import { classifySyncError } from '@fency/rules/sync';
 import type { State } from '@fency/rules/kept';
-import type { Entry } from '@fency/rules/log';
+import { reviewedChoice, type Entry } from '@fency/rules/log';
 import { attachCompetition, type CompetitionSession } from '../coordinator.ts';
 import type { Provided } from '../organizer.ts';
 
@@ -147,6 +147,18 @@ export class CompetitionSessionStore {
 			this.lastSyncedAt = Date.now();
 		this.log = current.log.read();
 		this.serverEvents = current.events() ?? null;
+	}
+
+	/** The shared laptop may have merged another edit since this view rendered. */
+	resolveConflict(key: string, shown: string[], selected: string) {
+		const current = this.session?.log.read();
+		if (!current) return;
+		const choice = reviewedChoice(current.get(key) ?? [], shown, selected);
+		if (!choice) {
+			this.log = current;
+			return;
+		}
+		return this.write([[key, choice.value]]);
 	}
 
 	async write(sets: [string, unknown][], undone = false): Promise<void> {

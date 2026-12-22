@@ -72,6 +72,37 @@ describe('CompetitionSessionStore', () => {
 		detachSpy.mockReset();
 	});
 
+	it('refreshes a stale review instead of replacing a third laptop’s unseen score', async () => {
+		const { organizer } = createStubOrganizer();
+		const { value: store, cleanup } = inRoot(
+			() => new CompetitionSessionStore(organizer, 'comp-1')
+		);
+		const stop = store.connect();
+		try {
+			const desk = makeFakeSession('A');
+			const key = 'score';
+			const first = desk.log.write(key, 1);
+			desk.log.merge([new Log('B').write(key, 2)]);
+			capturedHandlers?.onOpen(desk.session);
+			const shown = store.log.get(key)!.map((entry) => entry.id);
+			desk.log.merge([new Log('C').write(key, 3)]);
+			await store.resolveConflict(key, shown, first.id);
+			expect(desk.log.entries).toHaveLength(3);
+			const refreshed = store.log.get(key)!.map((entry) => entry.id);
+			expect(refreshed).toHaveLength(3);
+			await store.resolveConflict(key, refreshed, first.id);
+			expect(
+				desk.log
+					.read()
+					.get(key)
+					?.map((entry) => entry.value)
+			).toEqual([1]);
+			expect(desk.log.entries.at(-1)?.replaces).toEqual(refreshed);
+		} finally {
+			stop();
+			cleanup();
+		}
+	});
 	it('connects, updates reactive state on open/sync/local-merge/error, and detaches cleanly', async () => {
 		const { organizer } = createStubOrganizer();
 		const { value: store, cleanup } = inRoot(

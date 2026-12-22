@@ -352,7 +352,7 @@
 		log={session.log}
 		event={ctrl.eventId}
 		device={session.device}
-		onpick={(key, value) => ctrl.pickClash(key, value)}
+		onpick={ctrl.pickClash}
 	/>
 	{#if ctrl.sourceInfo}
 		<SourceBanner

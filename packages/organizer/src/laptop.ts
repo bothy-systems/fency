@@ -3,7 +3,13 @@
 import { randomId } from '@fency/rules/id';
 import { cleanEntry, Log, type Entry } from '@fency/rules/log';
 import type { AccountGate } from './organizer.ts';
-import { classifySyncError, exchangeLogChunked, SyncError } from '@fency/rules/sync';
+import {
+	advanceSync,
+	initialSync,
+	classifySyncError,
+	exchangeLogChunked,
+	SyncError
+} from '@fency/rules/sync';
 import { LOCAL } from './local.ts';
 import { notifyLocalEntries, onLogEntries, open, type LogEntriesEventDetail } from './store.ts';
 import { vaultSetUnsyncedCount } from './vault.ts';
@@ -61,6 +67,7 @@ export async function openCompetition(
 		cleaned.filter((entry, index) => entry !== entries[index]),
 		device
 	);
+	options.signal?.throwIfAborted();
 	const log = new Log(device, cleaned);
 	// A failed append is already in the in-memory log. Merging its ID again won't
 	// recover it, and writing the key again would change its replacement links.
@@ -100,92 +107,101 @@ export async function openCompetition(
 		if (retrying) await retrying;
 		return !saving && !unsaved.size;
 	}
-	const sent = new Set<string>();
-	const ours = (entry: Entry) => entry.id.startsWith(prefix) && !sent.has(entry.id);
+	let state = initialSync();
+	options.signal?.addEventListener(
+		'abort',
+		() => {
+			state = advanceSync(state, { type: 'retire' });
+		},
+		{ once: true }
+	);
+	const ours = (entry: Entry) => entry.id.startsWith(prefix) && !state.delivery.has(entry.id);
 	const reportUnsynced = () => {
 		if (!options.isLanHost) void vaultSetUnsyncedCount(id, log.entries.filter(ours).length);
 	};
 	reportUnsynced();
-	let read = 0;
-	const refused = new Set<string>();
-	let events: string[] | null = null;
-	let authExpired = false;
 	let syncing: Promise<void> | undefined;
 	let queuedSync: Promise<void> | undefined;
-	let pendingImmediate = false;
-	let retryAt = 0;
-	let delay = 1500;
 
 	function requireOwner() {
+		options.signal?.throwIfAborted();
 		if (options.accountGate?.blocked()) throw new SyncError('account_changed', 'Account changed');
 	}
 
-	async function sync() {
-		// Keep cloud backup available even if local storage is still unavailable.
+	async function exchange(attempt: number) {
+		// Retry failed local appends independently of the network. Unsent edits
+		// can still reach the server while the local store is unavailable.
 		if (unsaved.size) await retryLocal();
-		options.signal?.throwIfAborted();
 		requireOwner();
-		if (Date.now() < retryAt) throw new Error('Waiting to retry the log');
-		const mine = log.entries.filter(ours);
 		const result = await exchangeLogChunked({
-			after: read,
-			entries: mine,
-			post: (init) => post({ ...init, signal: options.signal }),
-			onChunkAck: async ({ sent: batch, received, next, refused: chunkRefused }) => {
-				// A deleted or renamed competition must not be recreated by a late reply.
-				options.signal?.throwIfAborted();
+			after: state.cursor,
+			entries: log.entries.filter(ours),
+			post: (init) => {
+				requireOwner();
+				return post({ ...init, signal: options.signal });
+			},
+			onChunkAck: async ({ sent, received, next, refused }) => {
+				requireOwner();
 				const fresh = log.merge(received);
-				if (fresh.length) {
-					await persist(fresh);
-				}
-				// Refused entries remain on this laptop, but must not hold up the rest.
-				for (const entry of batch) sent.add(entry.id);
-				for (const rejected of chunkRefused) refused.add(rejected);
-				read = next;
+				if (fresh.length) await persist(fresh);
+				requireOwner();
+				// A redelivery can already be in memory after a failed append.
+				// Do not checkpoint past it until its local retry has succeeded.
+				if (received.some((entry) => unsaved.has(entry.id)))
+					throw new Error('Waiting to save the received log');
+				state = advanceSync(state, {
+					type: 'checkpoint',
+					attempt,
+					next,
+					sent: sent.map((entry) => entry.id),
+					refused
+				});
 				reportUnsynced();
 			}
 		});
-		if (result.events !== null) events = result.events;
-		authExpired = false;
-		delay = 1500;
-		retryAt = 0;
-		reportUnsynced();
+		requireOwner();
+		return result.events;
+	}
+
+	async function runAttempt(attempt: number) {
+		try {
+			const events = await exchange(attempt);
+			requireOwner();
+			state = advanceSync(state, { type: 'success', attempt, events });
+			reportUnsynced();
+		} catch (error) {
+			state = advanceSync(state, {
+				type: 'failure',
+				attempt,
+				reason: classifySyncError(error),
+				now: Date.now()
+			});
+			throw error;
+		} finally {
+			syncing = undefined;
+		}
 	}
 
 	function runSync(immediate = false): Promise<void> {
-		if (immediate) retryAt = 0;
-		// Writes and the polling timer share one exchange. If an immediate sync arrives mid-flight
-		// (e.g. a new score saved during a poll), schedule one coalesced follow-up immediately
-		// instead of waiting 3s for the next poll.
+		state = advanceSync(state, { type: 'request', now: Date.now(), immediate });
+		if (state.phase.kind === 'retired') return Promise.reject(options.signal?.reason);
+		if (state.phase.kind === 'backoff') {
+			return retryLocal().then(() => {
+				requireOwner();
+				throw new Error('Waiting to retry the log');
+			});
+		}
 		if (syncing) {
-			if (!immediate) return syncing;
-			pendingImmediate = true;
+			if (!immediate || state.phase.kind !== 'queued') return syncing;
+			// All immediate requests in this exchange share one follow-up.
 			return (queuedSync ??= syncing
 				.catch(() => {})
 				.then(() => {
 					queuedSync = undefined;
-					if (!pendingImmediate) return;
-					pendingImmediate = false;
 					return runSync(true);
 				}));
 		}
-		return (syncing = sync()
-			.catch((error: unknown) => {
-				const kind = classifySyncError(error);
-				if (kind === 'account_changed') throw error;
-				if (kind === 'auth_expired') {
-					authExpired = true;
-					delay = 60_000;
-					retryAt = Date.now() + delay;
-				} else if (Date.now() >= retryAt) {
-					delay = Math.min(delay * 2, 60_000);
-					retryAt = Date.now() + delay;
-				}
-				throw error;
-			})
-			.finally(() => {
-				syncing = undefined;
-			}));
+		return (syncing = runAttempt(state.attempt));
 	}
 
 	return {
@@ -220,13 +236,15 @@ export async function openCompetition(
 		/** Sends what the server hasn't had and takes what it has. Throws with no connection. */
 		sync: runSync,
 		/** The competition's events as the server last said, or null before it has. */
-		events: () => events,
+		events: () => state.events,
 		/** True when the server returned 401/403 so the UI can prompt re-sign-in instead of claiming offline. */
-		authExpired: () => authExpired,
+		authExpired: () => state.authExpired,
 		/** How many of this laptop's entries the server wouldn't take: a bout no longer theirs to score. */
 		delivery: (entryId: string): 'refused' | 'received' | 'pending' =>
-			refused.has(entryId) ? 'refused' : sent.has(entryId) ? 'received' : 'pending',
-		refused: () => [...log.read().values()].flat().filter((entry) => refused.has(entry.id)).length,
+			state.delivery.get(entryId) ?? 'pending',
+		refused: () =>
+			[...log.read().values()].flat().filter((entry) => state.delivery.get(entry.id) === 'refused')
+				.length,
 		/** How many of this laptop's entries the server hasn't had. */
 		waiting: () => log.entries.filter(ours).length
 	};

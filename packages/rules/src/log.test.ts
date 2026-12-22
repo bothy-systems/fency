@@ -144,3 +144,23 @@ test('a repeated entry in one sync batch produces one live value and one additio
 	assert.deepEqual(values(peer, 'score'), [5]);
 	assert.deepEqual(peer.write('score', 4).replaces, [entry.id]);
 });
+
+test('conflicting device IDs use the same ordering across locales and arrival orders', () => {
+	const entries = ['z', 'Z', 'a', 'A'].map((name) => new Log(name).write('score', name));
+	for (const incoming of [entries, entries.toReversed()]) {
+		const desk = new Log('review', incoming);
+		assert.deepEqual(values(desk, 'score'), ['A', 'Z', 'a', 'z']);
+		assert.deepEqual(desk.write('score', 'A').replaces, entries.map((e) => e.id).toSorted());
+	}
+});
+
+test('a superseded intermediate edit still retires its parent after a delayed delivery', () => {
+	const a = new Log('a');
+	const first = a.write('score', 1);
+	const second = a.write('score', 2);
+	const last = a.write('score', 3);
+	const desk = new Log('desk', [last, first]);
+	assert.equal(desk.read().get('score')?.length, 2);
+	desk.merge([second, second]);
+	assert.deepEqual(values(desk, 'score'), [3]);
+});
