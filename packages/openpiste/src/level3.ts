@@ -5,6 +5,7 @@
 // Level 3 shares the "OPP2" protocol identifier and version space with Level 2 (§22),
 // uses retained QoS-1 JSON messages under `openpiste/{tournament_id}/...`, and aligns
 // 1:1 with FIE XML 3.3 codes (§3, §21) and FIE Organisation Rules o.7 / o.8 terminology.
+import { advanceTopic, type Watermark } from './acceptance.ts';
 import {
 	OPP2_PROTOCOL,
 	OPP2_VERSION,
@@ -2095,9 +2096,9 @@ const MAX_STORE_TOPIC_SEQ = 32_768;
 export class Level3Store {
 	readonly tournaments = new Map<string, Level3TournamentView>();
 	/** Per-tournament topic sequence watermarks (`tournamentKey -> (topic -> { seq, ts })`). */
-	private readonly topicSeq = new Map<string, Map<string, { seq: number; ts?: number }>>();
+	private readonly topicSeq = new Map<string, Map<string, Watermark>>();
 	/** Independent per-tournament `identity` sequence watermarks so identity updates never clear Level 3 watermarks. */
-	private readonly identitySeq = new Map<string, { seq: number; ts?: number }>();
+	private readonly identitySeq = new Map<string, Watermark>();
 	private topicSeqCount = 0;
 	/** Tournament keys with authoritative Level 3 `tournament/meta` (§31.5 precedence). */
 	private readonly l3MetaKeys = new Set<string>();
@@ -2215,22 +2216,10 @@ export class Level3Store {
 	}
 
 	private acceptIdentitySeq(tournamentKey: string, seq: number, ts?: number): boolean {
-		const prev = this.identitySeq.get(tournamentKey);
-		if (prev) {
-			// A pre-restart identity may carry a higher sequence than the latest announcement.
-			if (ts !== undefined && prev.ts !== undefined && ts < prev.ts) return false;
-			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
-			if (seq === prev.seq) {
-				if (!strictlyNewerTs) return false;
-			} else if (seq < prev.seq) {
-				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
-				if (!uint32Wrap) {
-					const rebootReset = strictlyNewerTs || seq <= 5;
-					if (!rebootReset) return false;
-				}
-			}
-		}
-		this.identitySeq.set(tournamentKey, { seq, ...(ts !== undefined ? { ts } : {}) });
+		const next = { seq, ts };
+		const decision = advanceTopic(this.identitySeq.get(tournamentKey), next, 'identity');
+		if (decision === 'stale' || decision === 'duplicate') return false;
+		this.identitySeq.set(tournamentKey, next);
 		return true;
 	}
 
@@ -2243,30 +2232,13 @@ export class Level3Store {
 	): boolean {
 		let tourneySeq = this.topicSeq.get(tournamentKey);
 		const prev = tourneySeq?.get(topic);
-		if (prev) {
-			// A delayed frame from before a reboot or wrap can have a higher sequence.
-			if (ts !== undefined && prev.ts !== undefined && ts < prev.ts) return false;
-			const strictlyNewerTs = ts !== undefined && prev.ts !== undefined && ts > prev.ts;
-			if (seq === prev.seq) {
-				if (!strictlyNewerTs) return false;
-				// Equal seq with strictly newer timestamp updates only this topic's watermark.
-			} else if (seq < prev.seq) {
-				const uint32Wrap = prev.seq - seq > 0x7fff_ffff;
-				if (!uint32Wrap) {
-					const metaTsLessReboot =
-						routeKind === 'tournament_meta' &&
-						(ts === undefined || prev.ts === undefined) &&
-						seq <= 5;
-					const rebootReset = strictlyNewerTs || metaTsLessReboot;
-					if (!rebootReset) return false;
-					// A metadata reboot restarts the sequence for all topics, including
-					// those without timestamps. Keep timestamp barriers against old retries.
-					if (routeKind === 'tournament_meta' && tourneySeq) {
-						for (const watermark of tourneySeq.values()) watermark.seq = -1;
-					}
-				}
-			}
-		} else if (this.topicSeqCount >= MAX_STORE_TOPIC_SEQ) {
+		const next = { seq, ts };
+		const decision = advanceTopic(prev, next, routeKind === 'tournament_meta' ? 'meta' : 'detail');
+		if (decision === 'duplicate' || decision === 'stale') return false;
+		if (decision === 'restart' && routeKind === 'tournament_meta' && tourneySeq) {
+			// Reset sequence numbers while preserving UTC barriers against delayed retransmits.
+			for (const [key, mark] of tourneySeq) tourneySeq.set(key, { ...mark, seq: -1 });
+		} else if (!prev && this.topicSeqCount >= MAX_STORE_TOPIC_SEQ) {
 			for (const [k, m] of this.topicSeq) {
 				const oldest = m.keys().next().value;
 				if (typeof oldest === 'string') {
@@ -2282,7 +2254,7 @@ export class Level3Store {
 			this.topicSeq.set(tournamentKey, tourneySeq);
 		}
 		const existed = tourneySeq.has(topic);
-		tourneySeq.set(topic, { seq, ...(ts !== undefined ? { ts } : {}) });
+		tourneySeq.set(topic, next);
 		if (!existed) this.topicSeqCount += 1;
 		return true;
 	}

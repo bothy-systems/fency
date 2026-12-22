@@ -11,6 +11,8 @@ export const direct = {
 	credentials: [37, 14, 3],
 	resourceIdentity: [37, 7, 3],
 	delegation: [9, 2, 2],
+	acceptance: [52, 5, 3],
+	assignment: [85, 7, 3],
 	scoreRetry: [11, 4, 3],
 	identityRetry: [7, 4, 3],
 	field: [35, 19, 3],

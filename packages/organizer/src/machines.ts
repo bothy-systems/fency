@@ -559,11 +559,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 		for (const machine of opp2.allPistes()) {
 			if (!machine.delivery || !data) continue;
 			const bouts = onPiste(state, data.events, machine.piste, data.referees);
-			if (!opp2.pendingBout(machine.piste, bouts)) {
-				machine.delivery = undefined;
-				machine.shown = null;
-				machine.activeBout = null;
-			}
+			opp2.revalidateDelivery(machine.piste, bouts);
 		}
 		pistes = pistesGiven(state);
 		logBoard = fromLog(state, data?.events ?? []);
@@ -656,16 +652,10 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	}
 
 	async function publishReply(piste: string, messages: Opp2Publish[]) {
-		const state = opp2.getPiste(piste);
-		const target = state?.activeBout;
+		const delivery = opp2.getPiste(piste)?.delivery;
 		const ok = await publishOpp2Strict(messages);
-		if (
-			!ok &&
-			state?.delivery &&
-			state.activeBout === target &&
-			messages.some((m) => m.topic.endsWith('/software/match'))
-		)
-			state.delivery.failed = true;
+		if (!ok && delivery && messages.some((m) => m.topic.endsWith('/software/match')))
+			opp2.deliveryFailed(piste, delivery);
 	}
 
 	async function heardOpp2(topic: string, payload: string, retained = false) {
@@ -731,7 +721,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 					piste,
 					setTimeout(() => {
 						awaitingExit.delete(piste);
-						if (!current() || pisteState.state !== 'E') return;
+						if (!current() || opp2.getPiste(piste)?.state !== 'E') return;
 						endWarnings.set(piste, 'opp2_end_send');
 						emit();
 					}, 3000)

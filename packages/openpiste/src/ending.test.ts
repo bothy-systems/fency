@@ -271,3 +271,44 @@ test('redelivering the online announcement does not reopen a confirmed NEXT', ()
 	assert.deepEqual(next.publish, []);
 	assert.equal(session.getPiste('1')?.activeBout, bout);
 });
+
+test('a late publish failure belongs only to its own delivery, even in the same millisecond', () => {
+	const { session, bout, send } = piste();
+	const first = session.getPiste('1')?.delivery;
+	assert.ok(first);
+	send('score', 3, { right: { score: 8 }, left: { score: 5 } });
+	const retry = session.resendBout('1', [bout], first.sentAt);
+	assert.deepEqual(
+		retry.map((m) => m.topic),
+		['openpiste/1/software/fencers', 'openpiste/1/software/match']
+	);
+	session.deliveryFailed('1', first);
+	const current = session.getPiste('1')?.delivery;
+	assert.ok(current);
+	assert.equal(current.failed, false);
+	session.deliveryFailed('1', current);
+	assert.equal(session.getPiste('1')?.delivery?.failed, true);
+	assert.equal(session.getPiste('1')?.score?.right.score, 8);
+	send('match', 4, JSON.parse(softwareMatch('1', bout, 4, 1715540000004).payload));
+	session.deliveryFailed('1', current);
+	assert.equal(session.getPiste('1')?.delivery, undefined);
+	assert.equal(session.getPiste('1')?.activeBout, bout);
+});
+
+test('withdrawing a pending assignment prevents a late END from recording a replacement', () => {
+	const { session, bout, send, end } = piste();
+	send('score', 3, { right: { score: 15 }, left: { score: 5 } });
+	session.revalidateDelivery('1', [{ ...bout, drawId: 'redrawn' }]);
+	assert.equal(session.getPiste('1')?.shown, null);
+	assert.deepEqual(session.resendBout('1', [bout], 5), []);
+	assert.deepEqual(end(4), { replies: ['NAK'], record: [] });
+});
+
+test('the live duplicate window evicts only after 256 distinct deliveries', () => {
+	const { send } = piste();
+	assert.equal(send('lights', 10, {}).piste, '1');
+	for (let i = 11; i <= 265; i++) send('lights', i, {});
+	assert.equal(send('lights', 10, {}).piste, null);
+	send('lights', 266, {});
+	assert.equal(send('lights', 10, {}).piste, '1');
+});

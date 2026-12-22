@@ -2,6 +2,7 @@
 // Connects directly to any OPP2/OPP3 WebSocket broker (Fency Desktop :9001, Mosquitto :9001,
 // or a §20 federation cloud broker) with zero REST calls, reconstructs Level 3 tournament state,
 // and dynamically subscribes to Level 2 piste telemetry for running matches (§4.3, §18-§20).
+import { acceptSnapshot, isSnapshot, type SnapshotTimes } from './acceptance.ts';
 import type { LivePiste, LiveSide, LiveTeam } from '@fency/piste/live';
 import {
 	Level3Store,
@@ -23,8 +24,6 @@ import {
 	OPP2_PROTOCOL,
 	formatOpp2Time,
 	hasScore,
-	isSnapshot,
-	type SnapshotTimes,
 	pCardDisplay,
 	iocNation,
 	parseAnyLevel2Topic,
@@ -1188,11 +1187,9 @@ export class Level3LiveFeed {
 		if (isSnapshot(l2.type) && (l2.publisher === 'apparatus' || l2.publisher === 'software')) {
 			const stamp = timestampMs(json.ts);
 			if (stamp?.kind === 'ntp') {
-				entry.snapshotUtc ??= {};
-				const times: SnapshotTimes = (entry.snapshotUtc[l2.publisher] ??= {});
-				const previous = times[l2.type];
-				if (previous !== undefined && stamp.ms < previous) return false;
-				times[l2.type] = stamp.ms;
+				const times = acceptSnapshot(entry.snapshotUtc?.[l2.publisher] ?? {}, l2.type, stamp.ms);
+				if (!times) return false;
+				(entry.snapshotUtc ??= {})[l2.publisher] = times;
 			}
 		}
 		entry.updatedAt = effectiveNowMs;
