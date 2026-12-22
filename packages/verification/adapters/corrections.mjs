@@ -1,4 +1,5 @@
 // o.73 and o.76. Re-score each feeder after the next stage has been drawn.
+import { Log } from '@fency/rules/log';
 import { Opp2Session } from '@fency/openpiste/level2';
 import { bracket } from '@fency/rules/tableau';
 import { deskFor, bouts, events } from './desk.mjs';
@@ -239,3 +240,51 @@ model(
 	([writes, actual, expected]) => writes === 1 && actual === expected,
 	'endUsesCorrectedScore'
 );
+
+// An assigned DE bout must stop accepting results when a pool correction
+// invalidates its draw, even when that bout's original pairing is still stored.
+const dispatch = [];
+for (const change of ['margin', 'winner', 'clear', 'conflict']) {
+	const desk = deskFor(['a', 'b', 'c'], 'pools');
+	const feeder = bouts(desk)[0];
+	for (const bout of bouts(desk)) write(desk, bout, 'right');
+	const seeds = pools(desk.read(), 'open').ranking.map((row) => row.id);
+	desk.write(keys.tableau('open', 1), { id: 't', pools: 'p', seeds, third: false });
+	desk.write(keys.where('open', 'de/t/4/2'), { piste: '1', referee: 'Ref' });
+	const session = new Opp2Session({ makeSlotId: () => 'pool-to-de' });
+	let seq = 0;
+	const send = (type, body) =>
+		session.onMessage(
+			'openpiste/1/apparatus/' + type,
+			JSON.stringify({ protocol: 'OPP2', version: '1.0', seq: ++seq, ...body }),
+			bouts(desk),
+			seq
+		);
+	send('control', { command: 'NEXT' });
+	const loaded = session.getPiste('1')?.activeBout?.drawId;
+	send('score', { right: { score: 15 }, left: { score: 10 } });
+	const [key, value] = feeder.record([5, 1], 'right')[0];
+	if (change === 'clear') desk.write(key, null);
+	else if (change === 'winner') write(desk, feeder, 'left');
+	else if (change === 'margin') desk.write(key, value);
+	else {
+		const peer = new Log('peer', desk.entries);
+		desk.write(key, value);
+		write(peer, feeder, 'left');
+		desk.merge(peer.entries);
+	}
+	const allowed = change === 'margin';
+	const available = bouts(desk);
+	const end = send('control', { command: 'END' });
+	dispatch.push({
+		change,
+		out: [
+			loaded === 't',
+			available.some((b) => b.drawId === 'p'),
+			available.some((b) => b.drawId === 't') === allowed,
+			end.record.length > 0 === allowed,
+			end.publish.some((m) => JSON.parse(m.payload).command === (allowed ? 'ACK' : 'NAK'))
+		]
+	});
+}
+model('correctedDispatch', dispatch, (row) => row.every(Boolean), 'onlyCurrentDrawMayRecord');

@@ -5,7 +5,15 @@
 // cards + UW2F P-cards, and LivePiste projection.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cards, keys, pools, put, stages, standings } from '@fency/rules/competition';
+import {
+	cards,
+	keys,
+	pools,
+	put,
+	score as poolScore,
+	stages,
+	standings
+} from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import {
 	OPP2_PROTOCOL,
@@ -1063,8 +1071,15 @@ test('an unconfirmed DE assignment survives NEXT and manual resend without resee
 		session.resendBout('07', bouts(), now).map((p) => p.topic),
 		topics
 	);
+	// An upstream correction changes qualification. The original assignment
+	// is unavailable until the redraw catches up with the new pool order.
+	desk.write(...poolScore(event, 'p1', 'a', 'b', [3, 5], 'left'));
+	assert.deepEqual(session.resendBout('07', bouts(), now), []);
+	assert.deepEqual(next(), []);
+	const corrected = pools(desk.read(), event, 1)!.ranking.map((row) => row.id);
+	assert.deepEqual(corrected, ['b', 'a', 'c']);
 	// Same tableau position after a redraw, with a different opponent.
-	desk.write(keys.tableau(event, 1), { id: 't1', pools: 'p1', seeds: ['b', 'a', 'c'] });
+	desk.write(keys.tableau(event, 1), { id: 't1', pools: 'p1', seeds: corrected });
 	assert.deepEqual(session.resendBout('07', bouts(), now), []);
 	const replacement = next();
 	assert.ok(replacement.some((p) => p.topic.endsWith('/software/score')));

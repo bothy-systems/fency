@@ -14,6 +14,8 @@ export const direct = {
 	acceptance: [52, 5, 3],
 	assignment: [85, 7, 3],
 	commit: [539, 86, 8],
+	cascade: [640, 81, 6],
+	qualification: [58, 4, 2],
 	scoreRetry: [11, 4, 3],
 	identityRetry: [7, 4, 3],
 	field: [35, 19, 3],
@@ -92,7 +94,8 @@ export const adapters = {
 		seeding: 8,
 		review: 12,
 		returnTrip: 12,
-		scoreCommit: 36
+		scoreCommit: 36,
+		correctedDispatch: 4
 	},
 	handoff: { orders: 39 },
 	delivery: { delivery: 39 }

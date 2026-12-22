@@ -26,6 +26,7 @@
 //
 // One key per fencer and per bout, so two laptops entering different fencers, or scoring
 // different bouts, never clash. A bout's score belongs to its draw: draw again and it starts clean.
+import { advanceCorrections, initialCorrections, drawStatus } from './corrections.ts';
 import { internationalIndividual } from './entry-defaults.ts';
 import { federationSnapshot, licenceOf, membershipMatch } from './events.ts';
 import {
@@ -43,8 +44,7 @@ import {
 	sheet,
 	type Bout,
 	type PlacementRound,
-	type RepechageFrom,
-	type TableBout
+	type RepechageFrom
 } from './index.ts';
 import {
 	get,
@@ -1522,28 +1522,10 @@ export function drawTeamBands(
 	return out;
 }
 
-/**
- * Whether those seeded from a ranking would now be others, or in another order (leaving aside
- * those only lots separate): its scores changed after they were.
- */
-const reseeded = (
-	ranking: Placed[],
-	seeds: string[],
-	cut?: Extract<Round, { kind: 'cut' }> | null,
-	lateIds: readonly string[] = []
-) => {
-	const want = cut?.keep != null ? cutKeep(cut, ranking.length) : seeds.length;
-	const now = seedTableau(ranking, want, () => 0);
-	const place = (id: string | undefined) => ranking.find((line) => line.id === id)?.place;
-	if (now.length !== seeds.length || seeds.some((id, index) => place(id) !== place(now[index])))
-		return true;
-	if (cut?.keep == null && lateIds.length) {
-		const inDraw = new Set(seeds);
-		const ranked = new Set(ranking.map((line) => line.id));
-		if (lateIds.some((id) => ranked.has(id) && !inDraw.has(id))) return true;
-	}
-	return false;
-};
+function staleDraw(before: StageHandoff, seeds: string[]) {
+	const cut = before.cut?.keep != null ? cutKeep(before.cut, before.ranking.length) : null;
+	return drawStatus(before, seeds, cut) !== 'current';
+}
 
 /**
  * Seeded fencers put into pools of these sizes, keeping nations (for FIE-seeded events, FIE
@@ -1778,6 +1760,11 @@ function drawnRound(
 		late,
 		draw: draws,
 		pools: made,
+		// Keep disputed bouts visible on the sheet. Their provisional ranking
+		// must not settle standings or validate a later draw.
+		disputed: made.some((pool) =>
+			pool.bouts.some((bout) => !bout.annulled && (state.get(bout.key)?.length ?? 0) > 1)
+		),
 		fenced: scored.length,
 		bouts: made.flatMap((pool) => pool.bouts).filter((bout) => !bout.annulled).length,
 		ranking,
@@ -1828,13 +1815,10 @@ function drawnRound(
 		// The stage before changed after this one was drawn from it.
 		stale:
 			!!before &&
-			(!before.complete ||
-				reseeded(
-					before.ranking,
-					seeded.map((fencer) => fencer.id).filter((id) => !before.exempt.includes(id)),
-					before.cut,
-					before.lateIds
-				))
+			staleDraw(
+				before,
+				seeded.map((fencer) => fencer.id).filter((id) => !before.exempt.includes(id))
+			)
 	};
 }
 
@@ -2465,12 +2449,10 @@ function drawnDeStage(
 	const targetSize = stopAt > 1 ? stopAt : 8;
 	const useRepechage = !!repechageFrom && bracketSize > targetSize && repechageFrom > targetSize;
 
-	// A score counts only for the two fencers it was typed for: correct an earlier bout, and
-	// what followed from it no longer does.
-	const scoreOf = (key: string, [a, b]: [string | null, string | null]) => {
-		const found = get(state, 'de', event, seeding.id, key);
-		return found && found.fencers[0] === a && found.fencers[1] === b ? found : null;
-	};
+	const readScore = (key: string) =>
+		state.get(keys.de(event, seeding.id, key))?.length === 1
+			? get(state, 'de', event, seeding.id, key)
+			: undefined;
 
 	// FIE o.82.4.a: preserve pool rankings within each elimination group. In formula A
 	// the exempt, bypass and preliminary qualifiers form distinct bands (o.87.2–5).
@@ -2501,8 +2483,7 @@ function drawnDeStage(
 	const initialRank = initialPlace.size ? initialPlace : undefined;
 
 	// Resolve scores to a fixed point across main, repêchage, final-of-8, and placement rounds.
-	const results: Record<string, string> = {};
-	const evaluate = () => {
+	const evaluate = (results: Record<string, string>) => {
 		const rep = useRepechage
 			? playRepechage(seeds, results, repechageFrom, stopAt, initialRank)
 			: null;
@@ -2514,28 +2495,25 @@ function drawnDeStage(
 				: null;
 		return { rep, mainTables, placements };
 	};
-	let current = evaluate();
-	for (let pass = 0; pass < 24; pass++) {
-		const boutsToCheck: TableBout[] = [
-			...current.mainTables.flat(),
-			...(current.rep?.repechageTables.flatMap((round) => round.bouts) ?? []),
-			...(current.rep?.finalTables.flat() ?? []),
-			...(current.placements?.tables.flatMap((round) => round.bouts) ?? [])
-		];
-		let changed = false;
-		for (const bout of boutsToCheck) {
-			const kept = scoreOf(bout.key, bout.fencers);
-			if (kept) {
-				const winnerId = kept.fencers[kept.winner];
-				if (results[bout.key] !== winnerId) {
-					results[bout.key] = winnerId;
-					changed = true;
-				}
-			}
-		}
-		if (!changed) break;
-		current = evaluate();
+	// Rebuild from the live log on each projection, including after a merge or undo.
+	// Each pass resolves another layer of the acyclic feeder graph.
+	let correction = initialCorrections();
+	let current = evaluate(correction.winners);
+	while (correction.kind === 'propagating') {
+		correction = advanceCorrections(
+			correction,
+			[
+				...current.mainTables.flat(),
+				...(current.rep?.repechageTables.flatMap((round) => (round.waiting ? [] : round.bouts)) ??
+					[]),
+				...(current.rep?.finalTables.flat() ?? []),
+				...(current.placements?.tables.flatMap((round) => round.bouts) ?? [])
+			],
+			readScore
+		);
+		if (correction.kind === 'propagating') current = evaluate(correction.winners);
 	}
+	const results = correction.winners;
 
 	const side = (id: string | null) =>
 		id ? { seed: sure(seedOf.get(id)), fencer: sure(byId.get(id)) } : null;
@@ -2546,7 +2524,8 @@ function drawnDeStage(
 		pair: [string | null, string | null],
 		bye: boolean
 	) => {
-		const kept = scoreOf(key, pair);
+		const decision = correction.decisions.get(key);
+		const kept = decision?.kind === 'scored' ? decision.result : null;
 		const bouts = `de/${seeding.id}/${key}`;
 		return {
 			key,
@@ -2753,20 +2732,12 @@ function drawnDeStage(
 		// through, or in a different order (leaving aside those only lots separate).
 		stale:
 			!!before &&
-			(!before.complete ||
-				reseeded(
-					before.ranking,
-					[
-						...bypassIds,
-						// Compare qualification with the original draw. A recorded swap changes
-						// positions deliberately, while a removed qualifier must invalidate the draw.
-						...seeding.seeds.filter(
-							(id) => id && !joiningExempt.has(id) && !upstreamBypassed.has(id)
-						)
-					],
-					before.cut,
-					before.lateIds
-				)),
+			staleDraw(before, [
+				...bypassIds,
+				// Compare qualification with the original draw. A recorded swap changes
+				// positions deliberately, while a removed qualifier must invalidate the draw.
+				...seeding.seeds.filter((id) => id && !joiningExempt.has(id) && !upstreamBypassed.has(id))
+			]),
 		tables: shaped,
 		repechage: shapedRepechage,
 		final: shapedFinal,
@@ -3098,7 +3069,7 @@ function poolHandoff(
 	cut: Extract<Round, { kind: 'cut' }> | null,
 	barrage: BarrageState | null
 ): StageHandoff {
-	const poolsComplete = drawn.bouts > 0 && drawn.fenced === drawn.bouts;
+	const poolsComplete = !drawn.disputed && drawn.bouts > 0 && drawn.fenced === drawn.bouts;
 	// o.73.3 is decided on the original pool indices. A tie can span both the
 	// o.86.2 exemption and the ordinary cut. Reordering that group for the
 	// exemption must not shrink the field when seeding or checking a saved draw.
@@ -3112,7 +3083,7 @@ function poolHandoff(
 	return {
 		draw: drawn.draw,
 		from: 'pools',
-		complete: poolsComplete && (!barrage || barrage.complete),
+		complete: !drawn.stale && poolsComplete && (!barrage || barrage.complete),
 		remaining: drawn.bouts - drawn.fenced + (barrage ? barrage.remaining : 0),
 		ranking: barrage?.complete ? barrage.resolvedRanking : drawn.ranking,
 		cut: effectiveCut,
@@ -3130,7 +3101,7 @@ function deHandoff(table: DrawnTableau, poolOut: PoolOut[]): StageHandoff {
 	return {
 		draw: table.id,
 		from: 'de',
-		complete: table.finished,
+		complete: !table.stale && table.finished,
 		remaining: table.remaining,
 		ranking: table.advancing.map((one) => ({
 			id: one.fencer.id,
@@ -3420,7 +3391,7 @@ export function standings(state: State, event: string) {
 	}
 	const drawn = last.drawn;
 	if (!drawn || !drawn.fenced) return null;
-	const final = valid && drawn.fenced === drawn.bouts;
+	const final = valid && !drawn.disputed && drawn.fenced === drawn.bouts;
 	const ranked = drawn.ranking.map(({ place, fencer }) => ({
 		place,
 		fencer: fencer as Fencer,
@@ -3583,7 +3554,7 @@ export function stageCandidates(stage: CompetitionStage): {
 			}));
 		return {
 			draw: table.id,
-			complete: table.finished,
+			complete: !table.stale && table.finished,
 			candidates: [...advancing, ...eliminated]
 		};
 	}
@@ -3604,7 +3575,7 @@ export function stageCandidates(stage: CompetitionStage): {
 	}));
 	return {
 		draw: table.id,
-		complete: table.finished,
+		complete: !table.stale && table.finished,
 		candidates: [...alive, ...placedCandidates]
 	};
 }

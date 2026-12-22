@@ -609,6 +609,9 @@ export function onPiste(
 		const drawnStages = stages(state, event.id);
 		const seeds = team ? initialSeeds(state, event.id, drawnStages) : undefined;
 		for (const stage of drawnStages) {
+			// Keep prior stages available for review. A corrected feeder can invalidate
+			// a later draw even when the saved pair and piste assignment still match.
+			if ((stage.kind === 'pools' ? stage.drawn : stage.table)?.stale) break;
 			if (stage.kind === 'pools') {
 				const drawn = stage.drawn;
 				for (const [index, pool] of (drawn?.pools ?? []).entries()) {

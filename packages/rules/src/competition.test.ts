@@ -1600,8 +1600,14 @@ test('Miller-Hallett: pools -> incomplete DE to 4 -> pools (with exempt) -> cut 
 		[15, 10],
 		flipBout.top!.fencer.id === 'e' ? 'top' : 'bottom'
 	);
+	const original = desk.read().get(flipKey)![0]!.value;
 	desk.write(flipKey, flipVal);
 	assert.equal(pools(desk.read(), event, 2)!.stale, true);
+	assert.equal(tableau(desk.read(), event, 2)!.stale, true);
+	assert.equal(standings(desk.read(), event)?.final, false);
+	desk.write(flipKey, original);
+	assert.equal(tableau(desk.read(), event, 2)!.stale, false);
+	assert.deepEqual(standings(desk.read(), event), final);
 });
 
 test('parseEntries reads optional gender from CSV and FIE XML', () => {
@@ -2027,6 +2033,35 @@ test('drawnDeStage runs placement matches from L8 and cascades score corrections
 	const afterFlip = tableau(desk.read(), event)!;
 	assert.equal(afterFlip.finished, false);
 	assert.ok(afterFlip.remaining > 0);
+	const affected = new Set([qf1.top!.fencer.id, qf1.bottom!.fencer.id]);
+	const changed = tableauBouts(afterFlip);
+	for (const old of tableauBouts(done)) {
+		if (old.key === qf1.key) continue;
+		const next = changed.find((b) => b.key === old.key)!;
+		const same =
+			next.top?.fencer.id === old.top?.fencer.id &&
+			next.bottom?.fencer.id === old.bottom?.fencer.id;
+		assert.deepEqual(next.hits, same ? old.hits : null, old.key);
+		if (affected.has(old.top!.fencer.id) || affected.has(old.bottom!.fencer.id)) {
+			assert.equal(next.winner, null, old.key);
+		}
+	}
+	// Both laptops edit the same feeder. Neither branch may settle a place
+	// until a review supersedes the conflicting entries.
+	const peer = new Log('peer', desk.entries);
+	const pair: [string, string] = [qf1.top!.fencer.id, qf1.bottom!.fencer.id];
+	desk.write(...tableScore(event, done.id, qf1.key, pair, [15, 9], 'top'));
+	peer.write(...tableScore(event, done.id, qf1.key, pair, [9, 15], 'bottom'));
+	sync(desk, peer);
+	for (const log of [desk, peer]) {
+		const pending = tableau(log.read(), event)!;
+		assert.equal(pending.tables[0]!.bouts[0]!.winner, null);
+		assert.equal(standings(log.read(), event)?.final, false);
+	}
+	desk.write(...tableScore(event, done.id, qf1.key, pair, [15, 8], 'top'));
+	sync(peer, desk);
+	assert.deepEqual(tableau(peer.read(), event)?.places, done.places);
+	assert.equal(standings(peer.read(), event)?.final, true);
 });
 
 test('drawnDeStage runs repêchage (16->8 with placements) and BF Format 5 (64->32 repêchage -> L32 placement)', () => {
