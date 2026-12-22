@@ -308,9 +308,9 @@ const oneRound: Reader<Round> = (value) => {
 };
 
 /**
- * Non-combativity (t.124). Fency also stores P-cards in pools. Check event applicability:
- * a P-red to both after a minute with no hit (a hit against each), and after a second minute a
- * P-black, which loses that bout only (the fencer continues in a pool, without o.74 annulment).
+ * Non-combativity (FIE December 2026 t.124.1, pools and DE): a P-red to both after a minute with
+ * no hit (a hit against each), and after a second minute a P-black, which loses that bout only
+ * (in pools the fencer continues the competition without o.74 annulment).
  * The P-yellow that came first until 2026 is kept only so that an old card still has its name.
  */
 export const COLOURS = {

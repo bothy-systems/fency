@@ -769,17 +769,18 @@ export const LOCAL_RULES: Readonly<Regulations> = Object.freeze({
 	exclusionPolicy: 'vacancy'
 });
 
-// Organisation Rules, August 2026, o.68.2 and o.86.2. The format supplies
-// the number of byes. This policy only decides how a tie there is settled.
+// Organisation & Technical Rules, December 2026, o.68.2, o.86.2 and t.124.1
+// (effective 1 January 2027). The format supplies the number of byes; this
+// policy sets tie resolution and enables P-red/P-black non-combativity in pools.
 const seniorRules = (competitionClass: string): Regulations => ({
 	version: '1',
 	authority: 'FIE',
-	edition: '2026-08',
+	edition: '2026-12',
 	competitionClass,
 	poolSeparation: 'nation',
 	bypassTie: 'barrage',
 	eliminationOrder: 'preLot',
-	poolPCards: false,
+	poolPCards: true,
 	cardGuide: standardGuide(),
 	reportDays: 10,
 	medicalMinutes: 5,
@@ -1694,8 +1695,8 @@ function drawnRound(
 			return {
 				key,
 				place: boutPlace,
-				// t.124.1 covers individual DE. A local pool extension must follow
-				// the frozen draw. Preserve already-issued cards and older draws.
+				// t.124.1 (December 2026) covers individual pools and DE; federations
+				// disabling pool P-cards freeze that choice on the draw. Preserve older draws.
 				poolPCards: draw.basis?.regulations?.poolPCards ?? true,
 				where: boutWhere ? { piste: '', referee: '', ...boutWhere } : null,
 				numbers: [right, left] as [number, number],

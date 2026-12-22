@@ -298,7 +298,7 @@
 			{/if}
 		</div>
 	</div>
-	<PoolPrintFooter fencers={pool.fencers} />
+	<PoolPrintFooter fencers={pool.fencers} pCards={pool.bouts[0]?.poolPCards ?? true} />
 </article>
 
 <style>

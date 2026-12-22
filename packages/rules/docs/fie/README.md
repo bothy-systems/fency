@@ -4,15 +4,15 @@ Start at the [FIE’s official rules index](https://fie.org/fie/documents/rules)
 
 ## English editions
 
-Checked on 16 December 2026. The dates below are the dates on the index. These PDF links identify specific editions and can go stale when the FIE updates the index.
+Checked on 22 December 2026. The dates below are the dates on the index. These PDF links identify specific editions and can go stale when the FIE updates the index.
 
-| Book                                                                                                          | Listed         | Use it for                                                               |
-| ------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------ |
-| [Introduction](https://static.fie.org/uploads/28/141005-RIntroduction%20ang.pdf)                              | 7 July 2022    | Background to the rules                                                  |
-| [Organisation rules](https://static.fie.org/uploads/40/204282-Organisation%20rules%20August%202026%20ang.pdf) | 3 August 2026  | Competition formats, seeding, pools, tableaux and classifications (`o.`) |
-| [Technical rules](https://static.fie.org/uploads/40/204126-Technical%20rules%20August%202026%20ang.pdf)       | 3 August 2026  | Conduct of bouts, scoring and penalties (`t.`)                           |
-| [Material rules](https://static.fie.org/uploads/40/204156-book%20material%20August%202026%20ang.pdf)          | 3 August 2026  | Equipment regulations (`m.`)                                             |
-| [Publicity code](https://static.fie.org/uploads/34/172609-Publicity%20Code%20ang.pdf)                         | 2 October 2024 | Advertising and sponsorship                                              |
+| Book                                                                                                            | Listed           | Use it for                                                               |
+| --------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------ |
+| [Introduction](https://static.fie.org/uploads/28/141005-RIntroduction%20ang.pdf)                                | 7 July 2022      | Background to the rules                                                  |
+| [Organisation rules](https://static.fie.org/uploads/42/213682-Organisation%20rules%20December%202026%20ang.pdf) | 17 December 2026 | Competition formats, seeding, pools, tableaux and classifications (`o.`) |
+| [Technical rules](https://static.fie.org/uploads/42/213688-Technical%20rules%20December%202026%20ang.pdf)       | 17 December 2026 | Conduct of bouts, scoring and penalties (`t.`)                           |
+| [Material rules](https://static.fie.org/uploads/40/204156-book%20material%20August%202026%20ang.pdf)            | 3 August 2026    | Equipment regulations (`m.`)                                             |
+| [Publicity code](https://static.fie.org/uploads/34/172609-Publicity%20Code%20ang.pdf)                           | 2 October 2024   | Advertising and sponsorship                                              |
 
 ## Find the implementation
 
@@ -44,7 +44,7 @@ For a new edition, keep the edition in the filename, compare the affected pages,
 
 Reviewed the English sources linked above, including the software-relevant provisions of the Material Rules. The [measuring sheet](https://static.fie.org/uploads/28/143507-FIE_Measuring%20AI%20ang.pdf) accompanies the publicity code. It deals with the size of identification marks. The introduction gives historical context. The software review excludes physical equipment, fencing technique and decisions that require observation by an official. PDF page numbers below refer to these editions.
 
-The individual presets follow the August 2026 Organisation Rules. For later events confirm the governing amendments and local variations. A passing regression suite does not confer FIE approval.
+The individual presets follow the December 2026 Organisation and Technical Rules (including pool P-cards under t.124.1, effective 1 January 2027). For later events confirm the governing amendments and local variations. A passing regression suite does not confer FIE approval.
 
 | Area                                         | What Fency does                                                                                                                                                                                  | Evidence and boundaries                                                                                                                                                                                                                            |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ A format is still a list of stages. A preset supplies both the stages and the in
 
 ### Sanctions and appeals
 
-- **Pool P-cards (t.124).** World Cup and Grand Prix disable them for individual pools. Local formats and historical draws retain the previous option. Change **Allow P-cards in pools** under More before drawing. The saved draw governs both the organizer and the referee. Direct elimination and team relay scoring keep their own procedures. A P-black ends a bout without a disciplinary exclusion.
+- **Pool P-cards (t.124).** World Cup, Grand Prix and local formats enable P-red then P-black in individual pools under the December 2026 Technical Rules (t.124.1, effective 1 January 2027; suspended at 4–4 under t.124.3.a). Uncheck **Allow P-cards in pools** under More before drawing for federations or events not applying pool P-cards. The saved draw governs both the organizer and the referee. Direct elimination and team relay scoring keep their own procedures. A P-black ends a pool bout without a disciplinary exclusion or o.74 annulment.
 - **Offence groups (t.163–169).** In Cards, select a fencer and a bout. Entering the offence group suggests a colour. Confirm the referee’s actual decision. Group 1 escalates on repetition or a prior Group 2 or 3 red. A second Group 3 offence in the same bout suggests black. Unclassified colours and P-cards do not establish a group. A changed draw starts a new history.
 - **Calls (t.118–119).** The two call entries refer only to failure to appear during competition. The first suggests yellow and the second red. A pre-start absence or third call requires an official elimination decision. Do not enter a disciplinary black card for it.
 - **Follow-up (t.169.2, t.171–178).** Open Decision details to record the appeal outcome or correct the date of issue. For a black card, check the date against the local event calendar. The senior international presets show a ten-day reporting deadline. Record the date sent after filing separately. An overturned card remains in the audit register and no longer counts for further sanctions. If a penalty changes before the referee sends the score, review the updated confirmation. Review any recorded score or exclusion separately.

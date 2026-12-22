@@ -4,7 +4,10 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 
-	let { fencers }: { fencers: readonly { id: string; name: string }[] } = $props();
+	let {
+		fencers,
+		pCards = true
+	}: { fencers: readonly { id: string; name: string }[]; pCards?: boolean } = $props();
 </script>
 
 <section class="pool-print-footer print-only">
@@ -15,7 +18,9 @@
 				#<em class="slot-num-line"></em>
 				<em class="chk"></em>{t('slip_card_yellow_short')}
 				<em class="chk"></em>{t('slip_card_red_short')}
-				<em class="chk"></em>{t('slip_card_black_short')}
+				<em class="chk"></em>{t('slip_card_black_short')}{#if pCards}
+					· {t('slip_pcard_prefix')}: <em class="chk"></em>{t('slip_pcard_red_short')}
+					<em class="chk"></em>{t('slip_pcard_black_short')}{/if}
 			</span>
 		{/each}
 	</div>

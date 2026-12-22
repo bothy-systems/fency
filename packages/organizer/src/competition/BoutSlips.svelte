@@ -119,9 +119,7 @@
 						{t('slip_card_red_short')}2 <em class="chk"></em>
 						{t('slip_card_red_short')}3 <em class="chk"></em>
 						{t('slip_card_black_short')} · {t('slip_pcard_prefix')}: <em class="chk"></em>
-						{t('slip_pcard_yellow_short')} <em class="chk"></em>
-						{t('slip_pcard_red_short')}1 <em class="chk"></em>
-						{t('slip_pcard_red_short')}2 <em class="chk"></em>
+						{t('slip_pcard_red_short')} <em class="chk"></em>
 						{t('slip_pcard_black_short')}</span
 					>
 				</div>

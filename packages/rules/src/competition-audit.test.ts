@@ -544,6 +544,11 @@ test('t.169.2: retain decisions in the log and calculate a deadline from an expl
 	assert.equal(reportDue({ at: '', by: '', fencer: 'a', colour: 'black' }, 10), undefined);
 });
 test('t.124: the pool option follows the draw even if the current format differs', () => {
+	for (const id of ['fie_world_cup', 'fie_grand_prix'] as const) {
+		const preset = FORMAT_PRESETS.find((p) => p.id === id);
+		assert.equal(preset?.regulations?.edition, '2026-12');
+		assert.equal(preset?.regulations?.poolPCards, true);
+	}
 	const desk = draw();
 	const enabled = () => pools(desk.read(), event)?.pools[0]?.bouts[0]?.poolPCards;
 	assert.equal(enabled(), true);
