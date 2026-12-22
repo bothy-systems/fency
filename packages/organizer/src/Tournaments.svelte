@@ -50,7 +50,7 @@
 		<div class="head-row">
 			<h1>{t('your_competitions_f7d095')}</h1>
 			<div class="import-actions">
-				{#if ctrl.app && listed.length}<a class="button quiet" href={pagePath('/tournaments/new')}
+				{#if listed.length}<a class="button" href={pagePath('/tournaments/new')}
 						>{t('set_up_a_acd45b')}</a
 					>{/if}
 				{#if !ctrl.app || listed.length}

@@ -5,10 +5,19 @@
 	import { useI18n } from './i18n/index.ts';
 	import type { ShellController } from './controllers/shell.svelte.ts';
 
-	const { path: pagePath, t } = useI18n();
+	const { path: pagePath, t, dates } = useI18n();
 
 	let { ctrl }: { ctrl: ShellController } = $props();
 
+	const duplicates = $derived.by(() => {
+		const seen = new Set<string>();
+		const names = new Set<string>();
+		for (const { name } of ctrl.competitions) {
+			if (seen.has(name)) names.add(name);
+			seen.add(name);
+		}
+		return names;
+	});
 	let open = $state(false);
 	let rootEl = $state<HTMLDivElement | null>(null);
 	let triggerBtn = $state<HTMLButtonElement | null>(null);
@@ -91,6 +100,9 @@
 				<span class="switcher-name" title={ctrl.activeCompetition.name}
 					>{ctrl.activeCompetition.name}</span
 				>
+				{#if duplicates.has(ctrl.activeCompetition.name)}<small
+						>{dates(ctrl.activeCompetition)}</small
+					>{/if}
 			</span>
 			<span class="switcher-icon"><Icon name="chevronsUpDown" size={15} /></span>
 		</button>
@@ -114,7 +126,10 @@
 								href={pagePath(`/tournaments/${comp.id}`)}
 								title={comp.name}
 							>
-								<span class="truncate">{comp.name}</span>
+								<span class="switcher-text"
+									><span class="truncate">{comp.name}</span>
+									{#if duplicates.has(comp.name)}<small>{dates(comp)}</small>{/if}</span
+								>
 								{#if selected}
 									<span class="menu-check"><Icon name="check" size={14} /></span>
 								{/if}

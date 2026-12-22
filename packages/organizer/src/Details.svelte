@@ -18,17 +18,26 @@
 	};
 	let {
 		details,
+		repeatNames,
 		venues = [],
 		compact = false,
 		past
 	}: {
 		details?: Values | null;
+		repeatNames?: string[];
 		venues?: Venue[];
 		compact?: boolean;
 		past?: boolean;
 	} = $props();
 
-	import { localDay, saturday, duration, setupDay, setupPeriod } from './tournament-start.ts';
+	import {
+		localDay,
+		saturday,
+		duration,
+		setupDay,
+		setupPeriod,
+		repeatName
+	} from './tournament-start.ts';
 	let editedName = $state<string>();
 	let editedDate = $state<string>();
 	let editedDays = $state<number | null>();
@@ -129,7 +138,10 @@
 			name="name"
 			required
 			maxlength="100"
-			value={editedName ?? details?.name ?? ''}
+			value={editedName ??
+				(repeatNames && details?.name && start
+					? repeatName(details.name, start, repeatNames)
+					: (details?.name ?? ''))}
 			oninput={(e) => (editedName = e.currentTarget.value)}
 		/>
 	</div>

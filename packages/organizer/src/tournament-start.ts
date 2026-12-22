@@ -66,3 +66,18 @@ export function setupPeriod(starts: string, days: number | undefined) {
 	end.setUTCDate(end.getUTCDate() + days - 1);
 	return { starts, ends: end.toISOString().slice(0, 10) };
 }
+
+/** Suggest a distinct edition without stacking dates when a repeat becomes the template. */
+export function repeatName(source: string, start: string, existing: readonly string[]) {
+	const base = source.replace(/ · \d{4}-\d{2}-\d{2}(?: \(\d+\))?$/, '');
+	const names = new Set(existing);
+	for (let edition = 1; ; edition++) {
+		const suffix = ' · ' + start + (edition > 1 ? ' (' + edition + ')' : '');
+		const stem = base
+			.slice(0, 100 - suffix.length)
+			.replace(/[\uD800-\uDBFF]$/, '')
+			.trimEnd();
+		const candidate = stem + suffix;
+		if (!names.has(candidate)) return candidate;
+	}
+}

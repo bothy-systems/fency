@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
 	duration,
+	repeatName,
 	isToday,
 	localDay,
 	saturday,
@@ -44,4 +45,13 @@ it('previews an inclusive calendar range only for valid durations', () => {
 	for (const days of [undefined, 0, 32, 1.5])
 		expect(setupPeriod('2026-12-01', days)).toBeUndefined();
 	expect(setupPeriod('', 2)).toBeUndefined();
+});
+
+it('gives repeated editions a single date and distinguishes same-day copies within the name limit', () => {
+	const name = repeatName('Club · 2026-12-01', '2027-01-01', []);
+	expect(name).toBe('Club · 2027-01-01');
+	expect(repeatName(name, '2027-01-01', [name])).toBe(name + ' (2)');
+	const long = repeatName('A'.repeat(100), '2027-01-01', []);
+	expect(long).toHaveLength(100);
+	expect(long.endsWith(' · 2027-01-01')).toBe(true);
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Setting up a competition: /tournaments/new.
 	import { useI18n } from './i18n/index.ts';
-	const { path: pagePath, label: say, title, t } = useI18n();
+	const { path: pagePath, label: say, title, t, dates } = useI18n();
 	import { formPayload, organizerScope, type CreateCompetitionAnswer } from './data/api.ts';
 	import { Resource } from './data/resource.svelte.ts';
 	import { isTeamFormat, TEAM_FORMATS } from '@fency/rules/events';
@@ -128,7 +128,8 @@
 								type="button"
 								class="link-button"
 								disabled={busy}
-								onclick={() => load(recent.id)}>{t('ux_repeat')} · {recent.name}</button
+								onclick={() => load(recent.id)}
+								>{t('ux_repeat')} · {recent.name} · {dates(recent)}</button
 							>
 						{/if}
 						{#if !sources || sources.competitions.length > (recent ? 1 : 0)}<button
@@ -175,7 +176,13 @@
 			{#if template}<p class="hint">{t('start_clean')}</p>{/if}
 			{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
 			<fieldset disabled={busy || !!created}>
-				<Details details={template?.competition} compact={desktop} past={completed} {venues} />
+				<Details
+					repeatNames={template ? sources?.competitions.map((c) => c.name) : undefined}
+					details={template?.competition}
+					compact={desktop}
+					past={completed}
+					{venues}
+				/>
 				{#if !desktop}<label class="check over">
 						<input
 							type="checkbox"

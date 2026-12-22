@@ -89,7 +89,8 @@
 	const printPages = $derived(printing ? buildBracketPrintPages(rounds, trees, say) : null);
 
 	const roundValue = (index: number) => {
-		if (explicitSingle && selection) {
+		// A different branch starts a fresh selection. Only connected rounds form ranges.
+		if (explicitSingle && selection && annotations[index]?.chain === activeChain) {
 			if (index === selection.from) return reset;
 			const from = Math.min(selection.from, index);
 			const to = Math.max(selection.from, index);
@@ -100,9 +101,6 @@
 
 	const isRoundCurrent = (index: number) =>
 		!every && selection !== null && index >= selection.from && index <= selection.to;
-
-	const isRoundDisabled = (index: number) =>
-		explicitSingle && activeChain !== undefined && annotations[index]?.chain !== activeChain;
 
 	const navPartition = $derived(partitionBracketNav(rounds.length, annotations));
 	const primaryIndices = $derived(navPartition.primaryIndices);
@@ -121,13 +119,9 @@
 
 {#snippet choice(value: string | null, current: boolean, name: string, index?: number)}
 	{@const ready = index === undefined ? undefined : waiting?.(index)}
-	{#if index !== undefined && isRoundDisabled(index)}
-		<span class="seg-disabled" aria-disabled="true">{name}</span>
-	{:else}
-		<a href={link(value)} aria-current={current ? 'page' : undefined} aria-label={ready?.label}
-			>{name}{#if ready}<span class="waiting">{ready.count}</span>{/if}</a
-		>
-	{/if}
+	<a href={link(value)} aria-current={current ? 'page' : undefined} aria-label={ready?.label}
+		>{name}{#if ready}<span class="waiting">{ready.count}</span>{/if}</a
+	>
 {/snippet}
 {#if !screen}
 	<nav class="rounds-nav" aria-label={labels.round} data-sveltekit-noscroll>
@@ -377,8 +371,7 @@
 		scrollbar-width: thin;
 	}
 
-	.rounds-strip > a,
-	.rounds-strip > .seg-disabled {
+	.rounds-strip > a {
 		flex: 0 0 auto;
 	}
 	.seg-sep {
@@ -387,20 +380,6 @@
 		height: 1.15rem;
 		margin-inline: 0.15rem;
 		background: var(--rule);
-	}
-	.seg-disabled {
-		display: inline-flex;
-		align-items: center;
-		min-height: 2rem;
-		padding: 0.25rem 0.7rem;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		line-height: 1.4;
-		color: var(--ink-soft);
-		opacity: 0.35;
-		white-space: nowrap;
-		cursor: not-allowed;
-		user-select: none;
 	}
 	.placement-nav {
 		max-width: 100%;
