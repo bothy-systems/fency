@@ -49,6 +49,7 @@ export type EventData = {
 		id: string;
 		label: string;
 		club: string;
+		division?: string;
 		nation?: string;
 		licence?: string;
 		category?: string;

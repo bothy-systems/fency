@@ -338,6 +338,7 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 				id: personId,
 				name,
 				club: form.get('club'),
+				division: form.get('division'),
 				nation: form.get('nation'),
 				licence: form.get('licence'),
 				category: form.get('category'),
@@ -347,6 +348,36 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		if (!person) return answer({ problem: t('not_found_e3ebaa') }, 400);
 		change(competition.id, (one) => ({ ...one, roster: [...roster, person] }));
 		return answer({ done: 'refereed', id: person.id });
+	}
+	if (action === 'update_roster_referee') {
+		const personId = String(form.get('id') ?? '');
+		const name = String(form.get('name') ?? '')
+			.trim()
+			.slice(0, 120);
+		if (!personId || !name) return answer({ problem: t('name_dcd1d5') }, 400);
+		const existing = roster.find((person) => person.id === personId);
+		if (!existing) return answer({ problem: t('not_found_e3ebaa') }, 404);
+		const updated: LocalOfficial = {
+			...existing,
+			name,
+			club: String(form.get('club') ?? '')
+				.trim()
+				.slice(0, 100)
+		};
+		for (const key of ['division', 'nation', 'licence', 'category', 'weapons'] as const) {
+			if (form.has(key)) {
+				const value = String(form.get(key) ?? '')
+					.trim()
+					.slice(0, 40);
+				if (value) updated[key] = value;
+				else delete updated[key];
+			}
+		}
+		change(competition.id, (one) => ({
+			...one,
+			roster: roster.map((person) => (person.id === personId ? updated : person))
+		}));
+		return answer({ done: 'updated', id: personId });
 	}
 	if (action === 'unreferee') {
 		change(competition.id, (one) => ({
@@ -540,7 +571,7 @@ function readRoster(raw: Record<string, unknown>[]): LocalOfficial[] {
 		if (!UUID.test(id))
 			person.transferId =
 				typeof transferId === 'string' && UUID.test(transferId) ? transferId : randomId();
-		for (const key of ['nation', 'licence', 'category', 'weapons'] as const) {
+		for (const key of ['division', 'nation', 'licence', 'category', 'weapons'] as const) {
 			const value = row[key];
 			if (typeof value === 'string') person[key] = value.trim().slice(0, 40);
 		}

@@ -33,8 +33,13 @@ const WEAPON_CODE: Record<string, WeaponCode> = {
 	foil: 'F',
 	epee: 'E',
 	sabre: 'S',
+	florett: 'F',
+	degen: 'E',
+	säbel: 'S',
+	saebel: 'S',
 	F: 'F',
 	E: 'E',
+	D: 'E',
 	S: 'S'
 };
 

@@ -75,6 +75,10 @@ export function entryMatches(entered: Fencer[], candidate: Details, suggested?: 
 	);
 }
 
-/** Formats club, regional division (e.g. LFV), nation, and licence for roster display. */
-export const fencerAffiliation = (fencer: Fencer) =>
-	[fencer.club, fencer.division, fencer.nation, fencer.licence].filter(Boolean).join(' · ');
+/** Formats club, regional division (e.g. LFV), nation, birth year, and licence for roster display. */
+export const fencerAffiliation = (fencer: Fencer) => {
+	const birthYear = fencer.dob ? fencer.dob.slice(0, 4) : '';
+	return [fencer.club, fencer.division, fencer.nation, birthYear, fencer.licence]
+		.filter(Boolean)
+		.join(' · ');
+};

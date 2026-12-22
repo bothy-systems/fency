@@ -5,7 +5,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { Where } from '@fency/rules/competition';
-	import { getRoster, printedReferee } from './referee-roster.ts';
+	import { formatPiste, getRoster, printedReferee } from './referee-roster.ts';
 
 	const roster = getRoster();
 
@@ -103,7 +103,12 @@
 				officialId={where.official}
 				name={where.referee}
 				onpick={(person) => onwhere(place, { ...where, ...person })}
-			/></label
+			/>{#if where.official}{@const refPerson = roster.people.find(
+					(p) => p.id === where.official
+				)}{@const refAffil = [refPerson?.division, refPerson?.club]
+					.filter(Boolean)
+					.join(' · ')}{#if refAffil}<span class="ref-affil no-print">({refAffil})</span
+					>{/if}{/if}</label
 		>
 		<label class="where time-field">
 			{t('schedule_time_label')}
@@ -129,7 +134,10 @@
 				</span>
 			{/each}
 		{:else}
-			<span>{t('piste_15e643')}: <b>{where.piste}</b></span>
+			{@const pisteLabel = formatPiste(where.piste, (v) => t('piste_value1_53dc37', { value1: v }))}
+			{#if pisteLabel}<span><b>{pisteLabel}</b></span>{:else}<span
+					>{t('piste_15e643')}: <b></b></span
+				>{/if}
 			<span>{t('schedule_time_label')}: <b>{where.time ?? ''}</b></span>
 			<span
 				>{t('referee_24d350')}:
@@ -154,7 +162,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-1) var(--space-3);
+		gap: var(--space-1) var(--space-2);
 	}
 	.identity {
 		display: flex;
@@ -185,14 +193,14 @@
 	}
 	.where :global(.ac-wrap),
 	.where input {
-		width: 9rem;
+		width: 7.75rem;
 		text-align: start;
 	}
 	.where.piste-field input {
-		width: 3.2rem;
+		width: 2.9rem;
 	}
 	.where.time-field input {
-		width: 4.75rem;
+		width: 4.1rem;
 	}
 	@container (max-width: 50rem) {
 		header {
@@ -221,6 +229,12 @@
 		.where-slot {
 			width: 100%;
 		}
+	}
+	.ref-affil {
+		color: var(--ink-soft);
+		font-size: var(--text-xs);
+		font-weight: 400;
+		white-space: nowrap;
 	}
 	@media print {
 		.where,

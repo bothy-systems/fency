@@ -11,6 +11,7 @@
 	import { fencerAffiliation, orderRoster, rankOf, rosterMatches } from './roster.ts';
 	import AttendanceFilter from './AttendanceFilter.svelte';
 	import EntryForm from './EntryForm.svelte';
+	import EntryName from './EntryName.svelte';
 	import Paste from './Paste.svelte';
 	import PaymentBadge, { type PaymentBadgeStatus } from './PaymentBadge.svelte';
 	import Rankings from './Rankings.svelte';
@@ -318,14 +319,13 @@
 								<td class="who">
 									<!-- The name changes them: the button says whose, as the row does. -->
 									<div class="who-head">
-										<button
-											class="name"
-											aria-label={t('change_value1_a6091e', { value1: fencer.name })}
+										<EntryName
+											given={fencer.given}
+											family={fencer.family}
+											givenFirst={sort === 'seeding'}
+											label={t('change_value1_a6091e', { value1: fencer.name })}
 											onclick={() => change(fencer.id)}
-											><strong class="work-name"
-												><span class="family">{fencer.family}</span> {fencer.given}</strong
-											></button
-										>
+										/>
 										{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span
 											>{:else if fencer.ratingReport}<span class="bf-flag muted"
 												>{t('classification_report', { value1: fencer.ratingReport.reported })} · {fencer
@@ -450,19 +450,6 @@
 		color: var(--ink-soft);
 		background: var(--surface);
 	}
-	.name {
-		padding: 0.2rem 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
-	}
-	.name:hover strong,
-	.name:focus-visible strong {
-		text-decoration: underline;
-	}
 	.entries small {
 		display: block;
 		color: var(--ink-soft);
@@ -502,7 +489,7 @@
 		font-weight: 700;
 	}
 	.finding {
-		flex: 1 1 11rem;
+		flex: 1 1 12.5rem;
 		min-width: 0;
 	}
 	.finding input {

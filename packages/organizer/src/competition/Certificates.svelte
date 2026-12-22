@@ -40,10 +40,12 @@
 	let federation = $state('');
 	let leftSignatory = $state(t('certificates_signatory_left_default'));
 	let rightSignatory = $state(t('certificates_signatory_right_default'));
+	let customDateLine = $state<string | null>(null);
 
 	const cutoff = $derived(topN === 'all' ? null : Number(topN));
 	const items = $derived(buildCertificates(results, { topN: cutoff, isTeam, log, eventId }));
-	const venueDate = $derived([venue, dateLabel].filter(Boolean).join(' · '));
+	const defaultVenueDate = $derived([venue, dateLabel].filter(Boolean).join(' · '));
+	const venueDate = $derived((customDateLine ?? defaultVenueDate).trim());
 	const isOverprint = $derived(layoutMode === 'overprint');
 	const mm = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback);
 	const overprintStyle = $derived(
@@ -96,6 +98,14 @@
 				<option value="standard">{t('certificates_layout_standard')}</option>
 				<option value="overprint">{t('certificates_layout_overprint')}</option>
 			</select>
+		</label>
+		<label class="field">
+			<span>{t('certificates_date_label')}</span>
+			<input
+				type="text"
+				value={customDateLine ?? defaultVenueDate}
+				oninput={(e) => (customDateLine = e.currentTarget.value)}
+			/>
 		</label>
 		{#if isOverprint}
 			<label class="field">
@@ -246,22 +256,24 @@
 	}
 	.cert-controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-		gap: var(--space-2);
+		grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+		gap: var(--space-2) var(--space-3);
 		margin-bottom: var(--space-3);
 	}
 	.field {
 		display: grid;
+		align-content: end;
 		gap: 0.25rem;
 		font-size: var(--text-xs);
 		color: var(--ink-soft);
 	}
 	.field input,
 	.field select {
+		width: 100%;
 		min-height: var(--target);
 		font-size: var(--text-sm);
 		color: var(--ink);
-		background: var(--paper);
+		background-color: var(--paper);
 	}
 	.cert-sheets {
 		display: grid;
@@ -338,10 +350,9 @@
 		margin: 0;
 	}
 	.cert-federation {
-		font-size: 0.72rem;
+		font-size: 0.78rem;
 		font-weight: 700;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
+		letter-spacing: 0.05em;
 		color: var(--ink-soft);
 		margin-bottom: 0.55rem;
 	}
@@ -399,14 +410,17 @@
 	.cert-signatures {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 1.5rem;
-		padding-inline: 0.5rem;
+		gap: 0.75rem;
+		padding-inline: 0;
 	}
 	.cert-sig {
 		display: grid;
 		gap: 0.3rem;
-		font-size: 0.7rem;
+		font-size: 0.64rem;
 		color: var(--ink-soft);
+	}
+	.cert-sig span:last-child {
+		white-space: nowrap;
 	}
 	.cert-line {
 		display: block;
@@ -508,11 +522,12 @@
 			margin-bottom: 16mm;
 		}
 		.cert-signatures {
-			gap: 24mm;
-			padding-inline: 8mm;
+			gap: 14mm;
+			padding-inline: 4mm;
 		}
 		.cert-sig {
-			font-size: 10pt;
+			font-size: 9.5pt;
+			white-space: nowrap;
 		}
 		.cert-line {
 			height: 12mm;

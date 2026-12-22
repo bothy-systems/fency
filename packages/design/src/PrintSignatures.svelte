@@ -9,7 +9,11 @@
 	} = $props();
 </script>
 
-<footer class="print-signatures print-only" class:wide-last={fullWidthLast}>
+<footer
+	class="print-signatures print-only"
+	class:wide-last={fullWidthLast}
+	class:multi={!fullWidthLast && lines.length > 1}
+>
 	{#each lines as label, index (index)}
 		<div class="sig-slot">
 			<span class="sig-label">{label}</span>
@@ -34,6 +38,17 @@
 		.print-signatures.wide-last {
 			grid-template-columns: 1fr;
 			gap: 12pt;
+		}
+		.print-signatures.multi .sig-slot {
+			flex-direction: column-reverse;
+			align-items: stretch;
+			gap: 3pt;
+			font-size: 7.8pt;
+		}
+		.print-signatures.multi .sig-line {
+			flex: 0 0 auto;
+			height: 16pt;
+			min-width: 0;
 		}
 	}
 	.sig-slot {

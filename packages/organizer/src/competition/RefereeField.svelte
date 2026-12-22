@@ -5,7 +5,13 @@
 	import { refereeName, uniqueReferee } from '@fency/rules/referee-identity';
 	import { useOrganizer } from '../organizer.ts';
 	import { useI18n } from '../i18n/index.ts';
-	import { getRoster, type PickReferee, type People } from './referee-roster.ts';
+	import {
+		formatRefereeCategory,
+		formatRefereeWeapons,
+		getRoster,
+		type PickReferee,
+		type People
+	} from './referee-roster.ts';
 	const { t } = useI18n();
 	const roster = getRoster();
 	const organizer = useOrganizer();
@@ -43,12 +49,23 @@
 		}
 	}
 	const options = $derived<AutocompleteOption[]>([
-		...people.map(({ id, label: personName, club, nation, licence }) => ({
-			id,
-			value: personName,
-			label: id === officialId ? '✓ ' + personName : personName,
-			detail: [club, nation, licence].filter(Boolean).join(' · ')
-		})),
+		...people.map(
+			({ id, label: personName, club, division, nation, category, weapons, licence }) => ({
+				id,
+				value: personName,
+				label: id === officialId ? '✓ ' + personName : personName,
+				detail: [
+					club,
+					division,
+					nation,
+					formatRefereeCategory(category, t),
+					formatRefereeWeapons(weapons, t),
+					licence
+				]
+					.filter(Boolean)
+					.join(' · ')
+			})
+		),
 		...(eligible || !editing || !draft.trim()
 			? []
 			: roster.saved.map((person) => ({

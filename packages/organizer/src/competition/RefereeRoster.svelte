@@ -9,7 +9,12 @@
 	import { useI18n } from '../i18n/index.ts';
 	import { useOrganizer } from '../organizer.ts';
 	import { refereeClubs } from '../referee-clubs.svelte.ts';
-	import type { People, PickReferee } from './referee-roster.ts';
+	import {
+		formatRefereeCategory,
+		formatRefereeWeapons,
+		type People,
+		type PickReferee
+	} from './referee-roster.ts';
 	const organizer = useOrganizer();
 	const { t, path } = useI18n();
 	let {
@@ -32,13 +37,16 @@
 	let name = $state('');
 	let club = $state('');
 	let request: { id: string; name: string; club: string } | undefined;
+	let editingId = $state('');
 	let removing = $state('');
 	let problem = $state('');
 	let busy = $state(false);
 	let pending = $state<{ id: string; remove: boolean }>();
 	const editable = $derived(organizer.lan?.()?.mode !== 'client');
 	const existing = $derived(
-		people.filter((person) => refereeName(person.label) === refereeName(name))
+		people.filter(
+			(person) => person.id !== editingId && refereeName(person.label) === refereeName(name)
+		)
 	);
 	const clubOptions = refereeClubs(
 		() => (editable && (inline || opened) ? country : null),
@@ -48,10 +56,18 @@
 	function reset() {
 		name = '';
 		club = '';
+		editingId = '';
 		problem = '';
 		removing = '';
 		pending = undefined;
 		request = undefined;
+	}
+	function startEdit(person: People[number]) {
+		editingId = person.id;
+		name = person.label;
+		club = person.club ?? '';
+		removing = '';
+		problem = '';
 	}
 	let recovery = $state<string>();
 	export function showSaved(id?: string) {
@@ -99,16 +115,20 @@
 		if (busy || pending || !editable) return;
 		busy = true;
 		problem = '';
+		const updating = !remove && !!editingId;
 		if (!remove) {
-			// Only an unchanged retry may reuse a creation ID after a lost response.
-			if (!request || request.name !== name.trim() || request.club !== club.trim())
+			if (updating) {
+				request = { id: editingId, name: name.trim(), club: club.trim() };
+			} else if (!request || request.name !== name.trim() || request.club !== club.trim()) {
+				// Only an unchanged retry may reuse a creation ID after a lost response.
 				request = { id: randomId(), name: name.trim(), club: club.trim() };
+			}
 			body.set('id', request.id);
 		}
 		try {
 			const { ok, answer } = await organizer.api.competitions.action(
 				competitionId,
-				remove ? 'unreferee' : 'add_roster_referee',
+				remove ? 'unreferee' : updating ? 'update_roster_referee' : 'add_roster_referee',
 				body
 			);
 			const id = remove ? removing : answer.id;
@@ -186,12 +206,17 @@
 							{/each}
 						</div>{/if}
 					<button class="button" class:field-action={inline} disabled={busy || !name.trim()}
-						>{pick
-							? t('ref_add_assign')
-							: inline
-								? t('pistes_add_button')
-								: t('add_this_referee_ecd05d')}</button
+						>{editingId
+							? t('save_the_change_d4566a')
+							: pick
+								? t('ref_add_assign')
+								: inline
+									? t('pistes_add_button')
+									: t('add_this_referee_ecd05d')}</button
 					>
+					{#if editingId}
+						<button type="button" class="link-button" onclick={reset}>{t('derive_close')}</button>
+					{/if}
 				</form>
 			{/if}</RefereeEntry
 		>
@@ -202,30 +227,48 @@
 				href={path('/tournaments/' + competitionId) + '#referees'}>{t('comp_tab_staff')} →</a
 			>{/if}
 		{#each people as person (person.id)}
-			{@const identity = [person.label, person.club, person.nation, person.licence]
+			{@const category = formatRefereeCategory(person.category, t)}
+			{@const weapons = formatRefereeWeapons(person.weapons, t)}
+			{@const meta = [person.club, person.division, person.nation].filter(Boolean).join(' · ')}
+			{@const identity = [person.label, person.club, person.division, person.nation, person.licence]
 				.filter(Boolean)
 				.join(' · ')}
 			<div class="person">
-				<strong>{person.label}</strong>
-				<span>{[person.club, person.nation, person.licence].filter(Boolean).join(' · ')}</span>
+				<div class="person-main">
+					<strong>{person.label}</strong>
+					{#if meta}<span class="sub">{meta}</span>{/if}
+				</div>
+				<div class="pills">
+					{#if category}<span class="pill accent">{category}</span>{/if}
+					{#if weapons}<span class="pill">{weapons}</span>{/if}
+					{#if person.licence}<span class="licence">{person.licence}</span>{/if}
+				</div>
 				{#if editable && !organizer.account()}
-					<button
-						class="link-button"
-						aria-label={removing === person.id
-							? t('yes_remove_it_1ca134') + ' · ' + identity
-							: t('remove_value1_0ab4d0', { value1: identity })}
-						disabled={busy || !!pending}
-						type="button"
-						onclick={() => {
-							if (removing !== person.id) {
-								removing = person.id;
-								return;
-							}
-							const body = new FormData();
-							body.set('account', person.id);
-							void save(body, true);
-						}}>{removing === person.id ? t('yes_remove_it_1ca134') : t('remove_c3812f')}</button
-					>
+					<div class="person-actions">
+						<button
+							class="link-button"
+							disabled={busy || !!pending}
+							type="button"
+							onclick={() => startEdit(person)}>{t('team_edit_button')}</button
+						>
+						<button
+							class="link-button"
+							aria-label={removing === person.id
+								? t('yes_remove_it_1ca134') + ' · ' + identity
+								: t('remove_value1_0ab4d0', { value1: identity })}
+							disabled={busy || !!pending}
+							type="button"
+							onclick={() => {
+								if (removing !== person.id) {
+									removing = person.id;
+									return;
+								}
+								const body = new FormData();
+								body.set('account', person.id);
+								void save(body, true);
+							}}>{removing === person.id ? t('yes_remove_it_1ca134') : t('remove_c3812f')}</button
+						>
+					</div>
 				{/if}
 			</div>
 		{/each}
@@ -276,15 +319,56 @@
 	}
 	.person {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto);
+		grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, auto);
 		align-items: center;
 		gap: var(--space-2);
 		padding-block: var(--space-2);
 		border-bottom: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
-	.person span {
-		margin-inline-end: auto;
+	.person-main {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem var(--space-2);
+		min-width: 0;
+	}
+	.sub {
+		font-size: var(--text-sm);
 		color: var(--ink-soft);
+	}
+	.pills {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.12rem 0.45rem;
+		border-radius: var(--radius-xs);
+		background: var(--surface);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		color: var(--ink);
+		white-space: nowrap;
+	}
+	.pill.accent {
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+	.licence {
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		color: var(--ink-soft);
+		white-space: nowrap;
+	}
+	.person-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		white-space: nowrap;
 	}
 </style>

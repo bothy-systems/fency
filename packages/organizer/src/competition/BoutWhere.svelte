@@ -5,7 +5,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { Out, tableau, Where } from '@fency/rules/competition';
-	import { getRoster, printedReferee } from './referee-roster.ts';
+	import { formatPiste, getRoster, printedReferee } from './referee-roster.ts';
 
 	const roster = getRoster();
 
@@ -55,9 +55,9 @@
 		});
 	}
 
-	const placed = (where: Where, paper = false) => {
-		const fmt = (name: string, official?: string) =>
-			paper ? printedReferee(name, official, roster.people) : name;
+	const fmt = (name: string, official?: string) => printedReferee(name, official, roster.people);
+
+	const placed = (where: Where) => {
 		const videoNames = (where.assistants ?? [])
 			.filter((a) => a.role === 'V')
 			.map((a) => fmt(a.referee, a.official))
@@ -69,13 +69,13 @@
 		const mainRef = fmt(where.referee, where.official);
 		return [
 			where.time,
-			where.piste && t('piste_value1_53dc37', { value1: where.piste }),
+			formatPiste(where.piste, (v) => t('piste_value1_53dc37', { value1: v })),
 			mainRef && t('referee_value1_c202fa', { value1: mainRef }),
 			videoNames.length && t('de_bout_video_ref', { value1: videoNames.join(', ') }),
 			assistNames.length && t('de_bout_assist_refs', { value1: assistNames.join(', ') })
 		]
 			.filter(Boolean)
-			.join(' · ');
+			.join('\u00A0· ');
 	};
 
 	const lost = $derived(
@@ -94,7 +94,7 @@
 		<span class="screen"
 			>{placed(bout.where) || (compact ? t('ux_more') : t('piste_referee_or_9d7158'))}</span
 		>
-		<span class="paper">{placed(bout.where, true)}</span>
+		<span class="paper">{placed(bout.where)}</span>
 	</summary>
 	<div class="more">
 		<label
@@ -193,12 +193,17 @@
 		padding: var(--space-0) var(--space-1);
 		font-weight: 400;
 		color: var(--ink-soft);
+		cursor: pointer;
 	}
 	.paper {
 		display: none;
 	}
 	.set summary {
 		color: inherit;
+		list-style: none;
+	}
+	.set summary::-webkit-details-marker {
+		display: none;
 	}
 	.more {
 		display: grid;

@@ -2127,6 +2127,7 @@ export type DtAuditOptions = {
 	cards?: readonly Card[];
 	results: Standings;
 	fencers?: readonly Fencer[];
+	manualChanges?: readonly { time?: string; area: string; summary: string; reason?: string }[];
 	locale?: 'de' | 'en';
 };
 
@@ -2240,7 +2241,7 @@ export function dtAuditReport(options: DtAuditOptions): string {
 
 	const lines: string[] = [
 		de
-			? 'Directoire Technique · Offizieller Prüfbericht'
+			? 'Technisches Direktorium (TD) · Offizieller Prüfbericht'
 			: 'Directoire Technique Official Audit Report',
 		de
 			? `Wettkampf: ${competitionName}${venue ? ` (${venue})` : ''}${date ? ` | Datum: ${date}` : ''}`
@@ -2343,12 +2344,27 @@ export function dtAuditReport(options: DtAuditOptions): string {
 		}
 	}
 
+	const manualChanges = options.manualChanges ?? [];
+	if (manualChanges.length) {
+		lines.push(
+			'',
+			de
+				? '3b. Manuelle TD-Änderungen (Kampfrichter-Tausch / Nachrücker / Sonderentscheidungen)'
+				: '3b. Manual Technical Directorate Changes (Referee Swaps / Reserves / Overrides)'
+		);
+		for (const entry of manualChanges) {
+			const prefix = entry.time ? `[${entry.time}] ` : '';
+			const why = entry.reason ? ` (${entry.reason})` : '';
+			lines.push(`  - ${prefix}${entry.area}: ${entry.summary}${why}`);
+		}
+	}
+
 	// This is a summary. Technical t.163 also requires the offence group on the
 	// scoresheet. A register alone does not discharge black-card reporting (t.169.2).
 	lines.push(
 		'',
 		de
-			? '4. Karten- und Sanktionsregister (Technische Leitung / FIE-Bericht)'
+			? '4. Karten- und Sanktionsregister (Technisches Direktorium / FIE-Bericht)'
 			: '4. Cards & Sanctions Register (Jury of Appeal / FIE Report)'
 	);
 	if (!cardList.length) {
@@ -2383,7 +2399,7 @@ export function dtAuditReport(options: DtAuditOptions): string {
 			const ruling = stage.barrage?.ruling;
 			if (ruling?.selected.length)
 				lines.push(
-					(de ? '  DT-Entscheidung: ' : '  Committee decision: ') +
+					(de ? '  TD-Entscheidung: ' : '  Committee decision: ') +
 						ruling.selected.map(identify).join(', ') +
 						' | ' +
 						ruling.reason.replace(/[\r\n]/g, ' ')

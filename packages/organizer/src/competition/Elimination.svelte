@@ -289,9 +289,6 @@
 					>
 				</span>
 			{/if}
-			{#if onderive && (table.advancing.length > 0 || table.places.length >= 2)}
-				<button class="button quiet" onclick={onderive}>{t('derive_button')}</button>
-			{/if}
 			{#if ctrl.sidesDrawnCount > 0}
 				<span class="hint" role="status">
 					{t('team_sides_drawn_status', { value1: ctrl.sidesDrawnCount })}
@@ -299,6 +296,9 @@
 			{/if}
 		{/snippet}
 		{#snippet secondary()}
+			{#if onderive && (table.advancing.length > 0 || table.places.length >= 2)}
+				<button type="button" onclick={onderive}>{t('derive_button')}</button>
+			{/if}
 			<button
 				class="danger"
 				type="button"

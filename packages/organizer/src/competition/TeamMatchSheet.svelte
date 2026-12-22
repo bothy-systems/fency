@@ -14,10 +14,18 @@
 		printTimestamp
 	} from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
-	const { t } = useI18n();
+	const { locale, t } = useI18n();
+	const formatDay = (iso?: string) => {
+		if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso ?? '';
+		return new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, {
+			day: '2-digit',
+			month: '2-digit',
+			year: 'numeric'
+		});
+	};
 	import { get, put, type Where } from '@fency/rules/competition';
 	import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
-	import { getRoster, printedReferee } from './referee-roster.ts';
+	import { formatPiste, getRoster, printedReferee } from './referee-roster.ts';
 
 	const roster = getRoster();
 	import {
@@ -35,6 +43,7 @@
 	} from '@fency/rules/team';
 	import CaptainAccessModal from './CaptainAccessModal.svelte';
 	import TeamLineups from './TeamLineups.svelte';
+	import TeamPrintCards from './TeamPrintCards.svelte';
 	import TeamRelayTable from './TeamRelayTable.svelte';
 
 	let {
@@ -67,6 +76,13 @@
 		onclose: () => void;
 	} = $props();
 
+	const headerPrintMeta = $derived.by(() => {
+		if (!where?.date) return printMeta;
+		const parts = printMeta.split(' · ').filter(Boolean);
+		const venueOnly = parts.length > 1 ? parts.slice(1).join(' · ') : '';
+		return [formatDay(where.date), venueOnly].filter(Boolean).join(' · ');
+	});
+
 	const wherePrintMeta = $derived.by(() => {
 		if (!where) return '';
 		const mainRef = printedReferee(where.referee, where.official, roster.people);
@@ -79,7 +95,7 @@
 			.map((a) => printedReferee(a.referee, a.official, roster.people))
 			.filter(Boolean);
 		return [
-			where.piste ? t('piste_value1_53dc37', { value1: where.piste }) : '',
+			formatPiste(where.piste, (v) => t('piste_value1_53dc37', { value1: v })),
 			where.time ?? '',
 			mainRef ? t('referee_value1_c202fa', { value1: mainRef }) : '',
 			videos.length ? t('de_bout_video_ref', { value1: videos.join(', ') }) : '',
@@ -90,6 +106,11 @@
 	});
 
 	const eventTeams = $derived(allTeams(log, event));
+	const teamTag = (idx: 0 | 1) => {
+		const rec = get(log, 'team', event, pair[idx].id);
+		const parts = [rec?.division, rec?.rank ? `#${rec.rank}` : ''].filter(Boolean);
+		return parts.length ? `${pair[idx].name} (${parts.join(' · ')})` : pair[idx].name;
+	};
 	const teamCodes = $derived<[string, string]>([
 		get(log, 'team', event, pair[0].id)?.captainCode ?? '',
 		get(log, 'team', event, pair[1].id)?.captainCode ?? ''
@@ -341,7 +362,7 @@
 				: `${pair[0].name} – ${pair[1].name}`}
 			meta={[
 				heading,
-				printMeta,
+				headerPrintMeta,
 				wherePrintMeta,
 				printedAt ? t('print_printed_at', { value1: printedAt }) : ''
 			]
@@ -425,8 +446,10 @@
 			</label>
 		</section>
 		<p class="print-sides print-only">
-			<strong>{pair[meta.slots123].name}</strong>: {firstSlots} ·
-			<strong>{pair[meta.slots123 === 0 ? 1 : 0].name}</strong>: {secondSlots}
+			<strong>{teamTag(meta.slots123)}</strong>: {firstSlots} ·
+			<strong>{teamTag(meta.slots123 === 0 ? 1 : 0)}</strong>: {secondSlots}{#if meta.pBlackAdvantage !== null}
+				{' · '}<strong>{t('p_black_mark')}</strong>: {teamTag(meta.pBlackAdvantage)}
+			{/if}
 		</p>
 
 		<TeamLineups
@@ -459,22 +482,14 @@
 			onupdateleg={updateLeg}
 			onsub={triggerSub}
 		/>
-		<div class="print-cards print-only">
-			<strong>{t('team_print_cards_strip')}:</strong>
-			<span
-				>{pair[0].name}: <em class="chk"></em>
-				{t('slip_pcard_yellow_short')} <em class="chk"></em>
-				{t('slip_pcard_red_short')} <em class="chk"></em>
-				{t('slip_pcard_black_short')}</span
-			>
-			<span
-				>{pair[1].name}: <em class="chk"></em>
-				{t('slip_pcard_yellow_short')} <em class="chk"></em>
-				{t('slip_pcard_red_short')} <em class="chk"></em>
-				{t('slip_pcard_black_short')}</span
-			>
-		</div>
-		<PrintSignatures lines={[t('referees_signature_4b05f8'), pair[0].name, pair[1].name]} />
+		<TeamPrintCards teams={pair} />
+		<PrintSignatures
+			lines={[
+				t('referees_signature_4b05f8'),
+				`${t('team_captain_heading')} (${pair[0].name})`,
+				`${t('team_captain_heading')} (${pair[1].name})`
+			]}
+		/>
 	</div>
 </Modal>
 
@@ -561,24 +576,8 @@
 		}
 		.print-sides {
 			margin: 0 0 6pt;
-			font-size: 9.5pt;
-		}
-		.print-cards {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 4pt 14pt;
-			margin-top: 8pt;
-			padding: 4pt 0;
-			border-top: 0.5pt solid var(--rule);
-			font-size: 8pt;
-		}
-		.chk {
-			display: inline-block;
-			width: 7pt;
-			height: 7pt;
-			border: 0.75pt solid var(--ink);
-			vertical-align: -1pt;
-			margin-left: 3pt;
+			font-size: 7.5pt;
+			line-height: 1.3;
 		}
 	}
 </style>

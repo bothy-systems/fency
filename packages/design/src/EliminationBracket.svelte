@@ -13,6 +13,7 @@
 		rounds,
 		screen = false,
 		every = false,
+		printing = false,
 		selected = null,
 		explicitSelected = true,
 		link,
@@ -29,6 +30,7 @@
 		rounds: Round[];
 		screen?: boolean;
 		every?: boolean;
+		printing?: boolean;
 		selected?: string | null;
 		explicitSelected?: boolean;
 		link: (value: string | null) => string;
@@ -82,6 +84,10 @@
 	});
 	const compactSingle = $derived(!screen && !every && selection?.kind === 'single');
 	const trees = $derived(bracketTrees(shownIndices, annotations));
+
+	import { buildBracketPrintPages, partitionBracketNav } from './elimination-print.ts';
+	const printPages = $derived(printing ? buildBracketPrintPages(rounds, trees, say) : null);
+
 	const roundValue = (index: number) => {
 		if (explicitSingle && selection) {
 			if (index === selection.from) return reset;
@@ -98,25 +104,9 @@
 	const isRoundDisabled = (index: number) =>
 		explicitSingle && activeChain !== undefined && annotations[index]?.chain !== activeChain;
 
-	const isDeepPlacement = (index: number) => {
-		const group = annotations[index]?.group ?? 'main';
-		return group.startsWith('placement-') && group !== 'placement-3-4';
-	};
-
-	const primaryIndices = $derived(
-		rounds.map((_, index) => index).filter((index) => !isDeepPlacement(index))
-	);
-	const placementGroups = $derived.by(() => {
-		const groups: { key: string; indices: number[] }[] = [];
-		for (let index = 0; index < rounds.length; index++) {
-			if (!isDeepPlacement(index)) continue;
-			const key = annotations[index]?.group ?? 'placement';
-			const last = groups.at(-1);
-			if (last && last.key === key) last.indices.push(index);
-			else groups.push({ key, indices: [index] });
-		}
-		return groups;
-	});
+	const navPartition = $derived(partitionBracketNav(rounds.length, annotations));
+	const primaryIndices = $derived(navPartition.primaryIndices);
+	const placementGroups = $derived(navPartition.placementGroups);
 	const placementCount = $derived(
 		placementGroups.reduce((sum, group) => sum + group.indices.length, 0)
 	);
@@ -187,55 +177,98 @@
 {/if}
 
 {@render legend?.(shownIndices)}
-<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide brackets horizontally.) -->
-<div dir="ltr" class="scroll" class:screen role="region" aria-label={labels.title} tabindex="0">
-	<div class="bracket" class:picked={compactSingle}>
-		{#each trees as tree, treeIndex (tree.indices.join('-') + '-' + treeIndex)}
-			{@const lanes = Math.max(1, rounds[tree.indices[0] ?? 0]?.bouts.length ?? 1)}
-			{#if tree.dividerBefore}
-				<div class="tree-divider" aria-hidden="true"></div>
-			{/if}
-			<div class="tree" style:--cols={tree.indices.length} style:--lanes={lanes}>
-				{#each tree.indices as roundIndex, col (roundIndex)}
-					{@const round = rounds[roundIndex]}
-					{#if round}
-						{@const span = Math.max(1, Math.round(lanes / Math.max(1, round.bouts.length)))}
-						{@const hasPrev = col > 0}
-						{@const hasNext = col < tree.indices.length - 1}
-
-						<section
-							class="round"
-							id={roundId(roundIndex)}
-							aria-label={say(round.name)}
-							style:grid-column={col + 1}
-						>
-							<header class="tree-head" class:sr-only={compactSingle && !progress}>
-								<h3>{say(round.name)}</h3>
-								{@render progress?.(roundIndex)}
-							</header>
-							<div class="bouts">
-								{#each round.bouts as bout, boutIndex (bout.key)}
-									{@const finished = decided(bout)}
-									<div
-										class="slot"
-										class:has-feeder={hasPrev}
-										class:feeder-top={hasNext && boutIndex % 2 === 0}
-										class:feeder-bottom={hasNext && boutIndex % 2 === 1}
-										class:decided={finished}
-										style:grid-row={compactSingle
-											? undefined
-											: `${boutIndex * span + 2} / span ${span}`}
-									>
-										{@render card(bout, roundIndex)}
-									</div>
-								{/each}
-							</div>
-						</section>
-					{/if}
-				{/each}
+{#snippet columnSlots(
+	bouts: readonly Bout[],
+	roundIndex: number,
+	span: number,
+	hasPrev: boolean,
+	hasNext: boolean,
+	compact: boolean
+)}
+	<div class="bouts">
+		{#each bouts as bout, boutIndex (bout.key)}
+			{@const finished = decided(bout)}
+			<div
+				class="slot"
+				class:has-feeder={hasPrev}
+				class:feeder-top={hasNext && boutIndex % 2 === 0}
+				class:feeder-bottom={hasNext && boutIndex % 2 === 1}
+				class:decided={finished}
+				style:grid-row={compact ? undefined : `${boutIndex * span + 2} / span ${span}`}
+			>
+				{@render card(bout, roundIndex)}
 			</div>
 		{/each}
 	</div>
+{/snippet}
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide brackets horizontally.) -->
+<div dir="ltr" class="scroll" class:screen role="region" aria-label={labels.title} tabindex="0">
+	{#if printPages}
+		<div class="print-pages">
+			{#each printPages as section (section.key)}
+				<div class="print-page">
+					{#if section.label}<p class="print-section-label">{section.label}</p>{/if}
+					<div class="bracket">
+						<div class="tree" style:--cols={section.columns.length} style:--lanes={section.lanes}>
+							{#each section.columns as column, col (column.roundIndex)}
+								{@const span = Math.max(
+									1,
+									Math.round(section.lanes / Math.max(1, column.bouts.length))
+								)}
+								<section class="round" aria-label={say(column.name)} style:grid-column={col + 1}>
+									<header class="tree-head"><h3>{say(column.name)}</h3></header>
+									{@render columnSlots(
+										column.bouts,
+										column.roundIndex,
+										span,
+										col > 0,
+										col < section.columns.length - 1,
+										false
+									)}
+								</section>
+							{/each}
+						</div>
+					</div>
+				</div>
+			{/each}
+		</div>
+	{:else}
+		<div class="bracket" class:picked={compactSingle}>
+			{#each trees as tree, treeIndex (tree.indices.join('-') + '-' + treeIndex)}
+				{@const lanes = Math.max(1, rounds[tree.indices[0] ?? 0]?.bouts.length ?? 1)}
+				{#if tree.dividerBefore}
+					<div class="tree-divider" aria-hidden="true"></div>
+				{/if}
+				<div class="tree" style:--cols={tree.indices.length} style:--lanes={lanes}>
+					{#each tree.indices as roundIndex, col (roundIndex)}
+						{@const round = rounds[roundIndex]}
+						{#if round}
+							{@const span = Math.max(1, Math.round(lanes / Math.max(1, round.bouts.length)))}
+							<section
+								class="round"
+								id={roundId(roundIndex)}
+								aria-label={say(round.name)}
+								style:grid-column={col + 1}
+							>
+								<header class="tree-head" class:sr-only={compactSingle && !progress}>
+									<h3>{say(round.name)}</h3>
+									{@render progress?.(roundIndex)}
+								</header>
+								{@render columnSlots(
+									round.bouts,
+									roundIndex,
+									span,
+									col > 0,
+									col < tree.indices.length - 1,
+									compactSingle
+								)}
+							</section>
+						{/if}
+					{/each}
+				</div>
+			{/each}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -517,6 +550,15 @@
 		white-space: nowrap;
 	}
 
+	.print-section-label {
+		margin: 0 0 0.4rem;
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+
 	@media print {
 		.rounds-nav {
 			display: none;
@@ -524,15 +566,27 @@
 		.scroll {
 			overflow: visible;
 		}
+		.print-page {
+			break-after: page;
+			page-break-after: always;
+		}
+		.print-page:last-child {
+			break-after: auto;
+			page-break-after: auto;
+		}
 		.bracket {
 			min-width: 0;
 			width: 100%;
-			--conn: 0.65rem;
+			--conn: 1rem;
 		}
 		.tree {
 			flex: var(--cols) 1 0;
 			min-width: 0;
 			grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+			grid-template-rows: auto repeat(var(--lanes), minmax(3.2rem, auto));
+		}
+		.slot {
+			padding-block: 0.18rem;
 		}
 	}
 </style>

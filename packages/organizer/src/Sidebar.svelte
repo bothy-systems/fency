@@ -17,7 +17,7 @@
 	import { useI18n } from './i18n/index.ts';
 	import type { ShellController } from './controllers/shell.svelte.ts';
 
-	const { path: pagePath, title, t } = useI18n();
+	const { locale, path: pagePath, title, t } = useI18n();
 
 	let {
 		ctrl,
@@ -100,7 +100,7 @@
 	<div class="body" id="navigation">
 		<button class="nav-row launcher no-print" onclick={() => commands.open()} aria-haspopup="dialog"
 			><Icon name="search" size={15} />{t('ux_commands')}
-			<kbd>{isMac ? '⌘K' : 'Ctrl + K'}</kbd></button
+			<kbd>{isMac ? '⌘K' : locale.startsWith('de') ? 'Strg + K' : 'Ctrl + K'}</kbd></button
 		>
 
 		{#if ctrl.activeCompetition}
@@ -207,12 +207,16 @@
 							title={ctrl.activeVenue.name}
 						>
 							<span class="row-icon"><Icon name="venue" size={15} /></span>
-							<span class="truncate">{ctrl.activeVenue.name}</span>
-							{#if ctrl.activeVenue.pistes.length > 0}
-								<span class="row-meta" aria-hidden="true"
-									>{t('venue_pistes_count_plural', { count: ctrl.activeVenue.pistes.length })}</span
-								>
-							{/if}
+							<span class="event-copy">
+								<span class="truncate">{ctrl.activeVenue.name}</span>
+								{#if ctrl.activeVenue.pistes.length > 0}
+									<span class="event-detail work-caption" aria-hidden="true"
+										>{t('venue_pistes_count_plural', {
+											count: ctrl.activeVenue.pistes.length
+										})}</span
+									>
+								{/if}
+							</span>
 						</a>
 					</li>
 					{#if ctrl.app}

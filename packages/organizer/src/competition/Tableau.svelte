@@ -186,12 +186,13 @@
 	labels={bracketLabels(t)}
 	selected={view}
 	every={queue || printing || view === 'all'}
+	{printing}
 	link={(value) => viewPrefix + (value ?? 'finals')}
 	reset="all"
 	{waiting}
 	roundId={(index) => anchorPrefix + rounds[index]!.id}
 	decided={(bout) => !!bout.winner}
-	--round-width="clamp(12.75rem, 25cqi - 1.875rem, 15.5rem)"
+	--round-width="clamp(17.5rem, 30cqi - 1rem, 20.5rem)"
 >
 	{#snippet legend()}
 		<PBlackMark legend inactive={!table.ready.some((bout) => advantage(bout) !== null)} />
@@ -267,11 +268,13 @@
 					{@const who = bout[side]}
 					<label class:won={bout.winner === side && !bout.bye}>
 						<span class="seed">{who?.seed ?? ''}</span>
-						<span class="name">
-							{who ? who.fencer.name : bout.bye ? t('bye_128901') : '–'}
-							{#if favoured === index}<PBlackMark />{/if}
+						<span class="fencer-info">
+							<span class="name-row">
+								<span class="name">{who ? who.fencer.name : bout.bye ? t('bye_128901') : '–'}</span>
+								{#if favoured === index}<PBlackMark />{/if}
+							</span>
 							{#if who && (who.fencer.division || who.fencer.club)}
-								<small class="print-aff print-only" aria-hidden="true"
+								<small class="aff"
 									>{[who.fencer.division, who.fencer.club].filter(Boolean).join(' · ')}</small
 								>
 							{/if}
@@ -425,11 +428,11 @@
 
 	form label {
 		display: grid;
-		grid-template-columns: 2rem minmax(0, 1fr) auto;
-		gap: 0.4rem;
+		grid-template-columns: 1.85rem minmax(0, 1fr) auto;
+		gap: 0.35rem;
 		align-items: center;
-		min-height: 3.3rem;
-		padding: 0.2rem var(--space-1);
+		min-height: 2.65rem;
+		padding: 0.18rem var(--space-1);
 	}
 
 	form label + label {
@@ -443,8 +446,42 @@
 		color: var(--ink-soft);
 	}
 
+	.fencer-info {
+		display: grid;
+		min-width: 0;
+		line-height: 1.2;
+	}
+
+	.name-row {
+		display: inline-flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: 0.25rem;
+		min-width: 0;
+	}
+
 	.name {
-		overflow-wrap: anywhere;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		min-width: 0;
+	}
+
+	.aff {
+		display: block;
+		font-size: 0.6875rem;
+		font-weight: 400;
+		color: var(--ink-soft);
+		line-height: 1.15;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	@media screen {
+		:global(.bracket) {
+			padding-bottom: 4.5rem;
+		}
 	}
 
 	.won {
@@ -460,7 +497,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		margin: 0;
-		padding: 0.4rem var(--space-1);
+		padding: 0.35rem var(--space-1);
 		font-size: var(--text-sm);
 		border-width: 1px 0 0;
 		border-radius: 0;
@@ -471,7 +508,7 @@
 	}
 	.team-sheet-row {
 		margin: 0;
-		padding: 0.4rem var(--space-1);
+		padding: 0.35rem var(--space-1);
 		border-top: 1px solid var(--rule);
 	}
 	.team-sheet-row .button {
@@ -480,27 +517,26 @@
 		font-size: var(--text-sm);
 	}
 	.bout-penalties {
-		padding: 0 var(--space-1) 0.3rem;
+		padding: 0 var(--space-1) 0.25rem;
 		border-top: 1px solid var(--rule);
-	}
-	.print-aff {
-		display: none;
 	}
 
 	@media print {
-		.progress {
+		.progress,
+		.bout-penalties {
 			display: none;
 		}
 		.bout {
 			break-inside: avoid;
 			font-size: 8.5pt;
 		}
-		.print-aff {
-			display: block;
+		form label {
+			min-height: 1.9rem;
+			padding: 0.12rem 0.35rem;
+		}
+		.aff {
 			font-size: 7pt;
-			font-weight: 400;
-			color: var(--ink-soft);
-			line-height: 1.15;
+			white-space: normal;
 		}
 		.won {
 			background: none;

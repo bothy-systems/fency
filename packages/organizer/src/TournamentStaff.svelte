@@ -262,6 +262,7 @@
 									{#if referee.club}<span class="sub">{referee.club}</span>{/if}
 								</div>
 								<div class="pills">
+									{#if referee.division}<span class="pill">{referee.division}</span>{/if}
 									{#if referee.nation}<span class="pill">{referee.nation}</span>{/if}
 									{#if referee.category}<span class="pill accent"
 											>{categoryLabel(referee.category)}</span

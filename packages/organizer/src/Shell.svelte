@@ -134,7 +134,7 @@
 	.shell {
 		--pane-top: 0px;
 		display: grid;
-		--rail: 16rem;
+		--rail: 18rem;
 		grid-template-columns: var(--rail) minmax(0, 1fr);
 		min-height: 100dvh;
 		/* The sidebar's colour and rule run the page's length, however long the page beside it. */

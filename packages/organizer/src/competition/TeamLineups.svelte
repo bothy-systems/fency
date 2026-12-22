@@ -30,7 +30,12 @@
 		codes?: [string, string];
 		onupdate: (
 			side: 0 | 1,
-			patch: { starterIndex?: StarterIndex; value?: string; reserve?: string | null }
+			patch: {
+				starterIndex?: StarterIndex;
+				value?: string;
+				reserve?: string | null;
+				locked?: boolean;
+			}
 		) => void;
 		onclearsub: (side: 0 | 1) => void;
 		onshare?: (teamId: string) => void;
@@ -49,16 +54,25 @@
 		{@const lineup = lineups[side]}
 		{@const code = codes[side]}
 		{@const sub = side === 0 ? meta.sub0 : meta.sub1}
-		<div class="lineup-box">
+		<div class="lineup-box" class:locked={lineup.locked}>
 			<div class="lineup-head">
 				<h3>
 					{team.name}
-					<small>({labels.slice(0, minStarters).join('-')})</small>
+					<small>({labels.slice(0, minStarters).join('–')})</small>
 				</h3>
 				<div class="lineup-meta no-print">
 					<Badge tone={lineup.locked ? 'good' : 'warn'} pill size="xs">
 						{lineup.locked ? t('team_captain_locked_short') : t('team_captain_waiting_short')}
 					</Badge>
+					{#if lineup.locked}
+						<button
+							type="button"
+							class="link-button"
+							onclick={() => onupdate(side, { locked: false })}
+						>
+							{t('team_edit_button')}
+						</button>
+					{/if}
 					{#if code}
 						<span class="code-mini">{code}</span>
 					{/if}
@@ -79,31 +93,41 @@
 					{#each ([0, 1, 2] as const).slice(0, minStarters) as idx (idx)}
 						<label>
 							<span class="slot-num">{labels[idx]}</span>
-							<select
-								value={lineup.starters[idx]}
-								onchange={(e) =>
-									onupdate(side, { starterIndex: idx, value: e.currentTarget.value })}
-							>
-								<option value="">–</option>
-								{#each squad as m (m.id)}
-									<option value={m.id}>{m.name}</option>
-								{/each}
-							</select>
+							{#if lineup.locked}
+								<span class="slot-locked no-print"
+									>{memberLabel(squad, lineup.starters[idx]) || '–'}</span
+								>
+							{:else}
+								<select
+									value={lineup.starters[idx]}
+									onchange={(e) =>
+										onupdate(side, { starterIndex: idx, value: e.currentTarget.value })}
+								>
+									<option value="">–</option>
+									{#each squad as m (m.id)}
+										<option value={m.id}>{m.name}</option>
+									{/each}
+								</select>
+							{/if}
 							<span class="slot-written print-only">{memberLabel(squad, lineup.starters[idx])}</span
 							>
 						</label>
 					{/each}
 					<label>
 						<span class="slot-num">{t('team_reserve_short')}</span>
-						<select
-							value={lineup.reserve ?? ''}
-							onchange={(e) => onupdate(side, { reserve: e.currentTarget.value || null })}
-						>
-							<option value="">–</option>
-							{#each squad as m (m.id)}
-								<option value={m.id}>{m.name}</option>
-							{/each}
-						</select>
+						{#if lineup.locked}
+							<span class="slot-locked no-print">{memberLabel(squad, lineup.reserve) || '–'}</span>
+						{:else}
+							<select
+								value={lineup.reserve ?? ''}
+								onchange={(e) => onupdate(side, { reserve: e.currentTarget.value || null })}
+							>
+								<option value="">–</option>
+								{#each squad as m (m.id)}
+									<option value={m.id}>{m.name}</option>
+								{/each}
+							</select>
+						{/if}
 						<span class="slot-written print-only">{memberLabel(squad, lineup.reserve)}</span>
 					</label>
 				</div>
@@ -122,21 +146,22 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 		gap: var(--space-2);
-		margin-bottom: var(--space-3);
+		margin-bottom: var(--space-2);
 	}
 	.lineup-box {
-		padding: var(--space-2) var(--space-3);
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		padding: var(--space-2);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		background: var(--card);
 	}
 	.lineup-head {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-1);
-		min-height: 1.75rem;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.3rem;
 		margin-bottom: var(--space-2);
 	}
 	.lineup-head h3 {
@@ -177,7 +202,7 @@
 	.slot-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-1) var(--space-2);
+		gap: 0.35rem var(--space-2);
 	}
 	@media (max-width: 36rem) {
 		.slot-grid {
@@ -195,18 +220,31 @@
 		display: inline-grid;
 		place-items: center;
 		flex: 0 0 auto;
-		width: 1.6rem;
-		height: 1.6rem;
+		width: 1.5rem;
+		height: 1.5rem;
 		border-radius: 999px;
 		background: var(--paper);
 		border: 1px solid var(--control-border);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
 		font-weight: 700;
 		color: var(--ink-soft);
 	}
 	.slot-grid select {
 		flex: 1;
 		min-width: 0;
+	}
+	.slot-locked {
+		flex: 1;
+		min-width: 0;
+		padding: 0.2rem 0.5rem;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-xs);
+		background: var(--surface);
+		color: var(--ink);
+		font-weight: 500;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.warn-text {
 		color: var(--sun-ink);
@@ -224,7 +262,8 @@
 			padding: 6pt 8pt;
 			border-color: #000;
 		}
-		.slot-grid select {
+		.slot-grid select,
+		.slot-locked {
 			display: none;
 		}
 		.slot-written {

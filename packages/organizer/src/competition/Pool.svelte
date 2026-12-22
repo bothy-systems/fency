@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { getRoster } from './referee-roster.ts';
+	import { formatPiste, getRoster } from './referee-roster.ts';
 	const roster = getRoster();
 	const canReport = (id?: string) =>
 		id && roster.people.some((person) => person.id === id && !person.rosterOnly);
 	// One pool: its sheet, as referees know it (a row a fencer, V or D and their hits against each
 	// opponent), and its bouts in the order fenced, each with its score to type.
 	import { poolScores } from './pool-scores.svelte.ts';
-	import { PrintSignatures, ScoreInput } from '@fency/design/ui';
+	import { ScoreInput } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { type Card, type Out, type pools, type Where } from '@fency/rules/competition';
@@ -14,6 +14,7 @@
 	import { poolBoutAt } from './bouts.ts';
 	import PoolBoutTools from './PoolBoutTools.svelte';
 	import PoolHeader, { type PoolSheetHeader } from './PoolHeader.svelte';
+	import PoolPrintFooter from './PoolPrintFooter.svelte';
 	import Sheet from './Sheet.svelte';
 
 	type Pool = NonNullable<ReturnType<typeof pools>>['pools'][number];
@@ -204,7 +205,7 @@
 	{#if compact && !slots && (pool.where.piste || pool.where.time || pool.where.referee)}<small
 			class="meta no-print"
 			>{[
-				pool.where.piste ? t('piste_15e643') + ' ' + pool.where.piste : '',
+				formatPiste(pool.where.piste, (v) => t('piste_value1_53dc37', { value1: v })),
 				pool.where.time,
 				pool.where.referee
 			]
@@ -297,10 +298,7 @@
 			{/if}
 		</div>
 	</div>
-	<PrintSignatures
-		lines={[t('referees_signature_4b05f8'), t('print_fencer_signatures')]}
-		fullWidthLast
-	/>
+	<PoolPrintFooter fencers={pool.fencers} />
 </article>
 
 <style>

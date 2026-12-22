@@ -6,7 +6,12 @@
 	import { useI18n } from '../i18n/index.ts';
 	import { checkBox, parseBox, resolveBoxes, type Half } from '@fency/rules';
 	import type { pools } from '@fency/rules/competition';
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
+	const formatRatio = (victories: number, bouts: number) =>
+		(victories / bouts).toLocaleString(locale, {
+			minimumFractionDigits: 3,
+			maximumFractionDigits: 3
+		});
 	const hintId = $props.id();
 
 	type Pool = NonNullable<ReturnType<typeof pools>>['pools'][number];
@@ -275,7 +280,7 @@
 					{/each}
 					<td class="gap">{totals?.victories ?? ''}</td>
 					<td class="vm-col"
-						>{totals && totals.bouts ? (totals.victories / totals.bouts).toFixed(2) : ''}</td
+						>{totals && totals.bouts ? formatRatio(totals.victories, totals.bouts) : ''}</td
 					>
 					<td>{totals?.scored ?? ''}</td>
 					<td>{totals?.received ?? ''}</td>
@@ -428,7 +433,7 @@
 	}
 
 	.vm-col {
-		display: none;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.error {
@@ -437,9 +442,6 @@
 	}
 
 	@media print {
-		.vm-col {
-			display: table-cell;
-		}
 		.written {
 			display: inline;
 		}

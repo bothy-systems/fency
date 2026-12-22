@@ -85,6 +85,8 @@
 				<th scope="col" class="num">{t('team_col_delta')}</th>
 				<th scope="col">{pair[1].name}<span class="sr-only"> ({t('fencer_464e1e')})</span></th>
 				<th scope="col">{t('team_col_end')}</th>
+				<th scope="col" class="print-only print-col">{t('schedule_time_label')}</th>
+				<th scope="col" class="print-only print-col">{t('slip_cards_label')}</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -222,6 +224,8 @@
 							{/if}
 						{/if}
 					</td>
+					<td class="print-only print-col"><span class="write-box time-box"></span></td>
+					<td class="print-only print-col"><span class="write-box cards-box"></span></td>
 				</tr>
 			{/each}
 		</tbody>
@@ -241,7 +245,7 @@
 	}
 	.legs-table th,
 	.legs-table td {
-		padding: 0.45rem 0.5rem;
+		padding: 0.28rem 0.45rem;
 		border-bottom: 1px solid var(--rule);
 		text-align: left;
 		vertical-align: middle;
@@ -252,25 +256,26 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.legs-table th.num {
-		width: 5.5rem;
-		max-width: 8.5rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		min-width: 5.5rem;
+		max-width: 11.5rem;
+		white-space: normal;
+		overflow-wrap: break-word;
+		hyphens: none;
+		line-height: 1.2;
 	}
 	.legs-table input[type='number'] {
-		width: 4.2rem;
-		height: var(--target);
-		min-height: var(--target);
+		width: 4rem;
+		height: 2rem;
+		min-height: 2rem;
 		padding-block: 0;
 		margin-inline: auto;
 		text-align: center;
 	}
 	.legs-table select {
-		width: auto;
-		min-width: 9.5rem;
-		height: var(--target);
-		min-height: var(--target);
+		width: 100%;
+		min-width: 9rem;
+		height: 2rem;
+		min-height: 2rem;
 		padding-block: 0;
 	}
 	.leg-id {
@@ -340,16 +345,38 @@
 		background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
 	}
 	@media print {
+		.legs-table th,
+		.legs-table td {
+			padding: 0.3rem 0.35rem;
+			font-size: 8.2pt;
+		}
 		.legs-table th.num {
 			width: auto;
-			max-width: 8.5rem;
+			max-width: 7.5rem;
 			overflow: visible;
 			text-overflow: clip;
 			white-space: normal;
 			overflow-wrap: break-word;
 			hyphens: none;
-			font-size: 7.5pt;
-			line-height: 1.2;
+			font-size: 7.2pt;
+			line-height: 1.18;
+		}
+		.print-col {
+			display: table-cell !important;
+			text-align: center;
+			white-space: nowrap;
+		}
+		.write-box {
+			display: inline-block;
+			height: 1.35rem;
+			border: 0.75pt solid #000;
+			vertical-align: middle;
+		}
+		.time-box {
+			width: 2.8rem;
+		}
+		.cards-box {
+			width: 3.4rem;
 		}
 		.sub-btn,
 		input,
@@ -359,15 +386,15 @@
 		.score-written {
 			display: inline-grid;
 			place-items: center;
-			min-width: 2.6rem;
-			min-height: 1.5rem;
+			min-width: 2.3rem;
+			min-height: 1.35rem;
 			border: 0.75pt solid #000;
 			font-weight: 700;
 			font-variant-numeric: tabular-nums;
 		}
 		.end-written {
 			display: inline;
-			font-size: 8.5pt;
+			font-size: 8pt;
 		}
 		tr.recorded {
 			background: none;

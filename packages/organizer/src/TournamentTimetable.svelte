@@ -6,7 +6,28 @@
 	import { useI18n } from './i18n/index.ts';
 
 	import { poolTab, deTab } from './competition/bouts.ts';
-	const { dates, t, path } = useI18n();
+	const { dates, label: say, locale, t, path } = useI18n();
+	const formatDay = (iso: string) => {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+		return new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, {
+			day: '2-digit',
+			month: '2-digit',
+			year: 'numeric'
+		});
+	};
+	const formatRound = (label: string) => {
+		const trimmed = label.trim();
+		const poolMatch = /^Pool\s+(\d+)$/i.exec(trimmed);
+		if (poolMatch?.[1]) return t('pool_value1_29a55d', { value1: poolMatch[1] });
+		if (/^(?:Third|3rd)\s+place$/i.test(trimmed)) return `${t('3rd_c0d751')} ${t('place_e9463d')}`;
+		return say(label);
+	};
+	const formatDetail = (detail: string) => {
+		const countMatch = /^(\d+)\s+fencers$/i.exec(detail.trim());
+		if (countMatch) return `${countMatch[1]} ${t('fencers_7be305')}`;
+		if (detail.includes(' vs ')) return detail.replace(' vs ', ` ${t('v_4c9448')} `);
+		return detail;
+	};
 	import type { TimetableEntry } from '@fency/rules/schedule';
 	import { stageKey } from '@fency/rules/forecast';
 	import type { LiveSchedule } from './live-schedule.ts';
@@ -170,6 +191,9 @@
 							{@const issue = issues.get(row)}
 							{@const end = schedule.ends.get(row)}
 							{@const found = matches.get(row)}
+							{@const crewText = (row.assignment?.where.assistants ?? [])
+								.map((a) => `${a.role === 'V' ? 'V: ' : 'A: '}${a.referee}`)
+								.filter(Boolean)}
 							{@const assistants = [
 								...new Set([...(issue?.officials ?? []), ...(found?.assistants ?? [])])
 							].filter((name) => name !== row.referee)}
@@ -179,7 +203,7 @@
 								class:flag={flags.has(row)}
 								class:filtered={!found || (onlyIssues && !flags.has(row))}
 							>
-								{#if multiDay}<td class="num day">{row.date}</td>{/if}
+								{#if multiDay}<td class="num day">{formatDay(row.date)}</td>{/if}
 								<td class="num">{row.time || '–'}</td>
 								<td class="n" class:busy={issue?.piste}
 									><span class="mobile">{t('timetable_col_piste')} </span>{row.piste || '–'}</td
@@ -187,9 +211,9 @@
 								<td class="event"
 									><a class="work-action" href={slotLink(row)}>{row.eventName}</a></td
 								>
-								<td class="round">{row.label}</td>
+								<td class="round">{formatRound(row.label)}</td>
 								<td class="detail"
-									>{row.detail}{#if row.kind === 'pool' && found?.names.length}<strong
+									>{formatDetail(row.detail)}{#if row.kind === 'pool' && found?.names.length}<strong
 											class="no-print matched">{found.names.join(', ')}</strong
 										>{/if}</td
 								>
@@ -198,8 +222,10 @@
 									class:unassigned={!row.referee && !assistants.length}
 									class:busy={issue?.officials.size}
 									><span class="mobile">{t('timetable_col_referee')} · </span>{row.referee ||
-										'–'}{#each assistants as name (name)}
-										<span class:no-print={!issue?.officials.has(name)}>· {name}</span>{/each}</td
+										'–'}{#if crewText.length}<span class="crew-print"
+											>{' · '}{crewText.join(', ')}</span
+										>{:else}{#each assistants as name (name)}
+											<span>{' · '}{name}</span>{/each}{/if}</td
 								>
 								<td class="status">
 									<span class="print-status"
