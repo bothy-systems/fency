@@ -45,6 +45,7 @@ const publicRoots = new Set([
 	'search',
 	'vs',
 	'watch',
+	'about',
 	'contact',
 	'privacy',
 	'terms'
