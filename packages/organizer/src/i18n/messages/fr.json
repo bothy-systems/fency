@@ -1,4 +1,9 @@
 {
+	"google_continue": "Continuer avec Google",
+	"google_desktop_prompt": "Saisissez le code à usage unique affiché dans votre navigateur.",
+	"google_code": "Code à usage unique",
+	"google_error": "Impossible de se connecter avec Google. Réessayez ou utilisez votre adresse e-mail.",
+	"google_or": "ou",
 	"overview_ready_draw": "Prêts pour le tirage",
 	"entry_defaults": "Préremplir avec",
 	"entry_check_season": "Vérifiez la date de référence pour cette saison.",

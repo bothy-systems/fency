@@ -1,4 +1,9 @@
 {
+	"google_continue": "Continuar con Google",
+	"google_desktop_prompt": "Introduce el código de un solo uso que aparece en el navegador.",
+	"google_code": "Código de un solo uso",
+	"google_error": "No se pudo iniciar sesión con Google. Vuelve a intentarlo o usa el correo electrónico.",
+	"google_or": "o",
 	"overview_ready_draw": "Listos para el sorteo",
 	"entry_defaults": "Rellenar con",
 	"entry_check_season": "Comprueba la fecha de corte de esta temporada.",

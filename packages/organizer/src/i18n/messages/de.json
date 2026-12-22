@@ -1,4 +1,9 @@
 {
+	"google_continue": "Mit Google fortfahren",
+	"google_desktop_prompt": "Gib den Einmalcode ein, der in deinem Browser angezeigt wird.",
+	"google_code": "Einmalcode",
+	"google_error": "Die Anmeldung mit Google ist fehlgeschlagen. Versuche es erneut oder melde dich per E-Mail an.",
+	"google_or": "oder",
 	"overview_ready_draw": "Bereit zur Auslosung",
 	"entry_defaults": "Übernehmen von",
 	"entry_check_season": "Stichtag für diese Saison prüfen.",

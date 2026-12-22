@@ -1,4 +1,9 @@
 {
+	"google_continue": "Jatka Googlella",
+	"google_desktop_prompt": "Anna selaimessasi näkyvä kertakäyttökoodi.",
+	"google_code": "Kertakäyttökoodi",
+	"google_error": "Kirjautuminen Googlella epäonnistui. Yritä uudelleen tai käytä sähköpostia.",
+	"google_or": "tai",
 	"overview_ready_draw": "Valmiina arvontaan",
 	"entry_defaults": "Täytä mallista",
 	"entry_check_season": "Tarkista tämän kauden ikärajan määräpäivä.",

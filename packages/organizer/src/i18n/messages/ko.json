@@ -1,4 +1,9 @@
 {
+	"google_continue": "Google로 계속하기",
+	"google_desktop_prompt": "브라우저에 표시된 일회용 코드를 입력하세요.",
+	"google_code": "일회용 코드",
+	"google_error": "Google로 로그인할 수 없습니다. 다시 시도하거나 이메일로 로그인하세요.",
+	"google_or": "또는",
 	"overview_ready_draw": "대진 추첨 준비 완료",
 	"entry_defaults": "설정 불러오기",
 	"entry_check_season": "이번 시즌의 기준일을 확인하세요.",

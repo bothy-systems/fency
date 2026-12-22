@@ -1,10 +1,10 @@
 <script lang="ts">
-	// Signing in to the fency.events app (apps/fency/desktop): an address, the code emailed to it
-	// (@ngb-kit/auth's link.ts) or a password, and a name the first time.
-	import { tick } from 'svelte';
+	// Desktop sign-in by browser handoff, email code or password, followed by a name if needed.
+	import { onMount, tick } from 'svelte';
 	import { BrandMark, InputAction, PasswordInput } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { label: say, t } = useI18n();
+	import { desktopGoogle } from './data/google.ts';
 	import type { AuthAnswer } from './data/api.ts';
 	import { useOrganizer, type Account } from './organizer.ts';
 
@@ -28,6 +28,37 @@
 	let codeInput = $state<HTMLInputElement | null>(null);
 	let nameInput = $state<HTMLInputElement | null>(null);
 
+	const controller = new AbortController();
+	const google = desktopGoogle(organizer.base, controller.signal);
+	let googleEnabled = $state(false);
+	let verifier = $state<string>();
+
+	onMount(() => {
+		if (!app || !organizer.base || organizer.lan?.()?.mode === 'client') return;
+		void google
+			.enabled()
+			.then((enabled) => (googleEnabled = enabled))
+			.catch(() => {
+				// Offline sign-in screens keep their usual email options.
+			});
+		return () => controller.abort();
+	});
+
+	async function beginGoogle() {
+		if (busy) return;
+		busy = true;
+		problem = undefined;
+		try {
+			verifier = await google.begin();
+		} catch {
+			problem = t('google_error');
+		} finally {
+			busy = false;
+		}
+		await tick();
+		codeInput?.focus();
+	}
+
 	const runAuth = async (
 		request: () => Promise<{ ok: boolean; answer: AuthAnswer }>
 	): Promise<AuthAnswer | null> => {
@@ -36,6 +67,7 @@
 		problem = undefined;
 		try {
 			const { ok, answer } = await request();
+			if (controller.signal.aborted) return null;
 			problem = answer.problem;
 			return ok ? answer : null;
 		} catch {
@@ -89,7 +121,11 @@
 	async function enter(event: SubmitEvent) {
 		event.preventDefault();
 		const code = String(new FormData(event.currentTarget as HTMLFormElement).get('code') ?? '');
-		const answer = await runAuth(() => organizer.api.auth.verifyCode(email, code));
+		const proof = verifier;
+		const answer = await runAuth(() =>
+			proof ? google.exchange(code.trim(), proof) : organizer.api.auth.verifyCode(email, code)
+		);
+		if (proof && (!answer?.token || !answer.account)) problem = t('google_error');
 		if (!answer?.token || !answer.account) return;
 		token = answer.token;
 		if (answer.account.name) {
@@ -150,20 +186,23 @@
 					>
 				</div>
 			</form>
-		{:else if sent}
-			<h1>{t('check_your_email_773228')}</h1>
-			<p class="lede">{t('organizer_code_sent', { email })}</p>
+		{:else if sent || verifier}
+			<h1>{verifier ? t('google_continue') : t('check_your_email_773228')}</h1>
+			<p class="lede">
+				{verifier ? t('google_desktop_prompt') : t('organizer_code_sent', { email })}
+			</p>
 			{#if resent}<p class="note" role="status">{t('organizer_code_resent')}</p>{/if}
 			<form onsubmit={enter}>
 				{#if problem}<p id="signin-code-error" class="error" role="alert">{say(problem)}</p>{/if}
 				<div class="field">
-					<label for="code">{t('organizer_code')}</label>
+					<label for="code">{verifier ? t('google_code') : t('organizer_code')}</label>
 					<InputAction stack="always"
 						><input
 							bind:this={codeInput}
 							id="code"
 							name="code"
-							inputmode="numeric"
+							inputmode={verifier ? 'text' : 'numeric'}
+							pattern={verifier ? '[0-9a-fA-F]{12}' : undefined}
 							autocomplete="one-time-code"
 							required
 							maxlength="24"
@@ -176,23 +215,41 @@
 				</div>
 			</form>
 			<p class="code-actions">
-				<button type="button" class="link-button" disabled={busy} onclick={resend}
-					>{t('organizer_resend_code')}</button
-				>
-				<button
-					type="button"
-					class="link-button"
-					disabled={busy}
-					onclick={() => {
-						sent = false;
-						resent = false;
-						problem = undefined;
-					}}>{t('organizer_other_address')}</button
-				>
+				{#if verifier}
+					<button
+						type="button"
+						class="link-button"
+						disabled={busy}
+						onclick={() => {
+							verifier = undefined;
+							problem = undefined;
+						}}>{t('leave_them_as_32512b')}</button
+					>
+				{:else}
+					<button type="button" class="link-button" disabled={busy} onclick={resend}
+						>{t('organizer_resend_code')}</button
+					>
+					<button
+						type="button"
+						class="link-button"
+						disabled={busy}
+						onclick={() => {
+							sent = false;
+							resent = false;
+							problem = undefined;
+						}}>{t('organizer_other_address')}</button
+					>
+				{/if}
 			</p>
 		{:else}
 			<h1>{t('sign_in_bfd402')}</h1>
 			<p class="lede">{t('local_why_sign_in')}</p>
+			{#if googleEnabled}
+				<button type="button" class="button google" disabled={busy} onclick={beginGoogle}
+					>{t('google_continue')}</button
+				>
+				<p class="separator">{t('google_or')}</p>
+			{/if}
 			<form onsubmit={ask}>
 				{#if problem}<p id="signin-email-error" class="error" role="alert">{say(problem)}</p>{/if}
 				<div class="field">
@@ -272,6 +329,13 @@
 	h1 {
 		font-size: var(--text-xl);
 		margin-block: 0 var(--space-2);
+	}
+	.google {
+		width: 100%;
+	}
+	.separator {
+		text-align: center;
+		margin-block: var(--space-3);
 	}
 	.password {
 		margin-top: var(--space-3);

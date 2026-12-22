@@ -1,4 +1,9 @@
 {
+	"google_continue": "Fortsätt med Google",
+	"google_desktop_prompt": "Ange engångskoden som visas i din webbläsare.",
+	"google_code": "Engångskod",
+	"google_error": "Det gick inte att logga in med Google. Försök igen eller använd e-post.",
+	"google_or": "eller",
 	"overview_ready_draw": "Klara för lottning",
 	"entry_defaults": "Fyll i från",
 	"entry_check_season": "Kontrollera brytdatumet för den här säsongen.",

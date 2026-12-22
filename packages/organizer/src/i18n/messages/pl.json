@@ -1,4 +1,9 @@
 {
+	"google_continue": "Kontynuuj z Google",
+	"google_desktop_prompt": "Wpisz jednorazowy kod wyświetlony w przeglądarce.",
+	"google_code": "Kod jednorazowy",
+	"google_error": "Nie udało się zalogować przez Google. Spróbuj ponownie lub użyj adresu e-mail.",
+	"google_or": "lub",
 	"overview_ready_draw": "Gotowe do losowania",
 	"entry_defaults": "Wypełnij według",
 	"entry_check_season": "Sprawdź datę graniczną na ten sezon.",

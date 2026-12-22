@@ -1,4 +1,9 @@
 {
+	"google_continue": "Folytatás Google-fiókkal",
+	"google_desktop_prompt": "Add meg a böngésződben megjelenő egyszer használatos kódot.",
+	"google_code": "Egyszer használatos kód",
+	"google_error": "Nem sikerült bejelentkezni a Google-fiókkal. Próbáld újra, vagy használd az e-mail-címedet.",
+	"google_or": "vagy",
 	"overview_ready_draw": "Sorsolásra kész",
 	"entry_defaults": "Kitöltés innen",
 	"entry_check_season": "Ellenőrizze a korhatár dátumát erre az idényre.",

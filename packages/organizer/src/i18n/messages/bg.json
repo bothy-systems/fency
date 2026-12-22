@@ -1,4 +1,9 @@
 {
+	"google_continue": "Продължете с Google",
+	"google_desktop_prompt": "Въведете еднократния код, показан в браузъра ви.",
+	"google_code": "Еднократен код",
+	"google_error": "Неуспешно влизане с Google. Опитайте отново или използвайте имейл.",
+	"google_or": "или",
 	"overview_ready_draw": "Готови за жребий",
 	"entry_defaults": "Попълване от",
 	"entry_check_season": "Проверете граничната дата за този сезон.",

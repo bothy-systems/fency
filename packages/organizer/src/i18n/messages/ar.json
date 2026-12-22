@@ -1,4 +1,9 @@
 {
+	"google_continue": "المتابعة باستخدام Google",
+	"google_desktop_prompt": "أدخل الرمز الذي يظهر في متصفحك ويُستخدم لمرة واحدة.",
+	"google_code": "رمز لمرة واحدة",
+	"google_error": "تعذّر تسجيل الدخول باستخدام Google. حاول مجددًا أو استخدم البريد الإلكتروني.",
+	"google_or": "أو",
 	"overview_ready_draw": "جاهز للقرعة",
 	"entry_defaults": "تعبئة من",
 	"entry_check_season": "تحقق من التاريخ المرجعي لهذا الموسم.",

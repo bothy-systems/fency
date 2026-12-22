@@ -1,4 +1,9 @@
 {
+	"google_continue": "Fortsæt med Google",
+	"google_desktop_prompt": "Indtast engangskoden, der vises i din browser.",
+	"google_code": "Engangskode",
+	"google_error": "Kunne ikke logge ind med Google. Prøv igen, eller brug e-mail.",
+	"google_or": "eller",
 	"overview_ready_draw": "Klar til lodtrækning",
 	"entry_defaults": "Udfyld fra",
 	"entry_check_season": "Tjek skæringsdatoen for denne sæson.",

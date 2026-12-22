@@ -1,4 +1,9 @@
 {
+	"google_continue": "Continuar com o Google",
+	"google_desktop_prompt": "Introduza o código de utilização única apresentado no navegador.",
+	"google_code": "Código de utilização única",
+	"google_error": "Não foi possível iniciar sessão com o Google. Tente novamente ou utilize o email.",
+	"google_or": "ou",
 	"overview_ready_draw": "Prontos para o sorteio",
 	"entry_defaults": "Preencher com",
 	"entry_check_season": "Verifique a data de referência desta época.",

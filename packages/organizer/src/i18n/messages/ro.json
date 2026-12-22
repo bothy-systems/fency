@@ -1,4 +1,9 @@
 {
+	"google_continue": "Continuă cu Google",
+	"google_desktop_prompt": "Introdu codul de unică folosință afișat în browser.",
+	"google_code": "Cod de unică folosință",
+	"google_error": "Autentificarea cu Google a eșuat. Încearcă din nou sau folosește adresa de e-mail.",
+	"google_or": "sau",
 	"overview_ready_draw": "Gata de tragere la sorți",
 	"entry_defaults": "Completează din",
 	"entry_check_season": "Verifică data de referință pentru acest sezon.",

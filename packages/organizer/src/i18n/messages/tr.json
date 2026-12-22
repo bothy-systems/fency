@@ -1,4 +1,9 @@
 {
+	"google_continue": "Google ile devam et",
+	"google_desktop_prompt": "Tarayıcınızda gösterilen tek kullanımlık kodu girin.",
+	"google_code": "Tek kullanımlık kod",
+	"google_error": "Google ile giriş yapılamadı. Tekrar deneyin veya e-posta adresinizi kullanın.",
+	"google_or": "veya",
 	"overview_ready_draw": "Kuraya hazır",
 	"entry_defaults": "Ayarları al",
 	"entry_check_season": "Bu sezonun yaş sınırı tarihini kontrol edin.",

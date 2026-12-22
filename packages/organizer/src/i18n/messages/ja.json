@@ -1,4 +1,9 @@
 {
+	"google_continue": "Google で続行",
+	"google_desktop_prompt": "ブラウザに表示されたワンタイムコードを入力してください。",
+	"google_code": "ワンタイムコード",
+	"google_error": "Google でログインできませんでした。もう一度試すか、メールでログインしてください。",
+	"google_or": "または",
 	"overview_ready_draw": "組み合わせ作成可能",
 	"entry_defaults": "設定を反映",
 	"entry_check_season": "今シーズンの基準日を確認してください。",

@@ -1,4 +1,9 @@
 {
+	"google_continue": "Doorgaan met Google",
+	"google_desktop_prompt": "Voer de eenmalige code in die je in je browser ziet.",
+	"google_code": "Eenmalige code",
+	"google_error": "Aanmelden met Google is mislukt. Probeer het opnieuw of gebruik e-mail.",
+	"google_or": "of",
 	"overview_ready_draw": "Klaar voor loting",
 	"entry_defaults": "Invullen vanuit",
 	"entry_check_season": "Controleer de peildatum voor dit seizoen.",

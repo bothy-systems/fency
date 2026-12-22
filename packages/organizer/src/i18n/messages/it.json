@@ -1,4 +1,9 @@
 {
+	"google_continue": "Continua con Google",
+	"google_desktop_prompt": "Inserisci il codice monouso mostrato nel browser.",
+	"google_code": "Codice monouso",
+	"google_error": "Impossibile accedere con Google. Riprova o usa l’email.",
+	"google_or": "o",
 	"overview_ready_draw": "Pronti per il sorteggio",
 	"entry_defaults": "Compila da",
 	"entry_check_season": "Verifica la data di riferimento per questa stagione.",

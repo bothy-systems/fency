@@ -1,4 +1,9 @@
 {
+	"google_continue": "Continue with Google",
+	"google_desktop_prompt": "Enter the one-time code shown in your browser.",
+	"google_code": "One-time code",
+	"google_error": "Could not sign in with Google. Try again or use email.",
+	"google_or": "or",
 	"overview_ready_draw": "Ready to draw",
 	"entry_defaults": "Fill in from",
 	"entry_check_season": "Check the cutoff date for this season.",
