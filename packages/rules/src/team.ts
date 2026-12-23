@@ -1437,6 +1437,55 @@ export function evaluateRelay(
 }
 
 /**
+ * Returns the slot label (e.g. `"1"`, `"4"`, or `reserveLabel`) if `memberId` is already
+ * assigned to a different slot in `lineup`, or `null` when available for `currentSlot`.
+ */
+export function memberTakenSlot(
+	lineup: Pick<TeamLineup, 'starters' | 'reserve'>,
+	memberId: string,
+	currentSlot: StarterIndex | 'reserve',
+	slotLabels: readonly string[],
+	reserveLabel: string,
+	minStarters = 3
+): string | null {
+	if (!memberId) return null;
+	for (let i = 0; i < minStarters; i++) {
+		if (currentSlot !== i && lineup.starters[i] === memberId) {
+			return slotLabels[i] ?? String(i + 1);
+		}
+	}
+	if (currentSlot !== 'reserve' && lineup.reserve === memberId) return reserveLabel;
+	return null;
+}
+
+/**
+ * Groups `evaluateRelay` error messages by leg number so the relay table can show
+ * target/monotonicity errors directly on the offending row.
+ */
+export function relayLegErrors(errors: readonly string[]): Map<LegNumber, string[]> {
+	const byLeg = new Map<LegNumber, string[]>();
+	const push = (leg: LegNumber, message: string) => {
+		const list = byLeg.get(leg);
+		if (list) list.push(message);
+		else byLeg.set(leg, [message]);
+	};
+	for (const error of errors) {
+		const legMatch = /^Leg ([1-9])(?::\s*(.+)|\s+(.+))$/.exec(error);
+		if (legMatch) {
+			const leg = LEG_NUMBERS[Number(legMatch[1]) - 1];
+			if (leg) push(leg, (legMatch[2] ?? error).trim());
+			continue;
+		}
+		const missingMatch = /^Missing leg [1-9] before leg ([1-9])\b/.exec(error);
+		if (missingMatch) {
+			const leg = LEG_NUMBERS[Number(missingMatch[1]) - 1];
+			if (leg) push(leg, error);
+		}
+	}
+	return byLeg;
+}
+
+/**
  * Quick-fill relay helper ("5..45"): given a final match score and winner, synthesises
  * valid monotonic cumulative legs `1..spec.legs` so DT can record paper results fast without
  * skipping leg structure.

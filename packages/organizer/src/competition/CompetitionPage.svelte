@@ -387,7 +387,10 @@
 			<TeamEntries
 				bind:this={teamRoster}
 				competitionId={data.competition.id}
+				eventDate={data.competition.starts}
 				event={ctrl.eventId}
+				kind={data.event}
+				country={data.competition.country ?? ''}
 				eventTitle={title(data.event)}
 				events={data.events ?? []}
 				log={session.log}

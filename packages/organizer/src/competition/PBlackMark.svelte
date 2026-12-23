@@ -38,4 +38,13 @@
 		white-space: nowrap;
 		vertical-align: middle;
 	}
+	@media print {
+		.p-key {
+			margin: 0 0 3pt;
+			font-size: 7.5pt;
+		}
+		.p-key.inactive {
+			display: none;
+		}
+	}
 </style>

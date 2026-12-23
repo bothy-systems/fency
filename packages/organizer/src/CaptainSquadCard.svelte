@@ -3,7 +3,14 @@
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
 	import type { TeamLineup } from '@fency/rules/kept';
-	import { checkLineup, type StarterIndex, type TeamMember } from '@fency/rules/team';
+	import {
+		checkLineup,
+		memberTakenSlot,
+		type StarterIndex,
+		type TeamMember
+	} from '@fency/rules/team';
+
+	const DEFAULT_SLOTS = ['1', '2', '3'] as const;
 
 	let {
 		members,
@@ -67,7 +74,19 @@
 					>
 						<option value="">–</option>
 						{#each members as m (m.id)}
-							<option value={m.id}>{m.name}</option>
+							{@const taken =
+								m.id !== defaultLineup.starters[idx]
+									? memberTakenSlot(
+											defaultLineup,
+											m.id,
+											idx,
+											DEFAULT_SLOTS,
+											t('team_reserve_short')
+										)
+									: null}
+							<option value={m.id} disabled={taken !== null}>
+								{taken ? `${m.name} (${taken})` : m.name}
+							</option>
 						{/each}
 					</select>
 				</label>
@@ -80,7 +99,19 @@
 				>
 					<option value="">–</option>
 					{#each members as m (m.id)}
-						<option value={m.id}>{m.name}</option>
+						{@const taken =
+							m.id !== (defaultLineup.reserve ?? '')
+								? memberTakenSlot(
+										defaultLineup,
+										m.id,
+										'reserve',
+										DEFAULT_SLOTS,
+										t('team_reserve_short')
+									)
+								: null}
+						<option value={m.id} disabled={taken !== null}>
+							{taken ? `${m.name} (${taken})` : m.name}
+						</option>
 					{/each}
 				</select>
 			</label>

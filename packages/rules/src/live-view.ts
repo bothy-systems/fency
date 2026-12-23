@@ -85,7 +85,7 @@ const normName = (value: string) =>
 		.normalize('NFD')
 		.replace(/\p{M}/gu, '')
 		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, ' ')
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim();
 
 /** Normalized key used to match and persist followed fencers across events. */
@@ -776,4 +776,29 @@ export function filterTimetable(
 		}
 		return true;
 	});
+}
+
+/**
+ * Matches a spectator search query against an entrant's name, optional club, and optional team
+ * squad member names, returning whether the entrant matched plus any matching squad member names.
+ */
+export function matchLiveEntrant(
+	entrant: { name: string; club?: string; hidden?: boolean },
+	query: string,
+	options?: { matchClub?: boolean; members?: readonly { name: string; hidden?: boolean }[] }
+): { matched: boolean; matchedMembers: string[] } {
+	if (entrant.hidden) return { matched: false, matchedMembers: [] };
+	const needle = normName(query);
+	if (!needle) return { matched: false, matchedMembers: [] };
+	const nameHit = normName(entrant.name).includes(needle);
+	const clubHit = Boolean(
+		options?.matchClub && entrant.club && normName(entrant.club).includes(needle)
+	);
+	const matchedMembers = (options?.members ?? [])
+		.filter((member) => !member.hidden && normName(member.name).includes(needle))
+		.map((member) => member.name);
+	return {
+		matched: nameHit || clubHit || matchedMembers.length > 0,
+		matchedMembers
+	};
 }

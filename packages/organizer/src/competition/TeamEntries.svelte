@@ -6,8 +6,9 @@
 	const { t, locale } = useI18n();
 	import { tick } from 'svelte';
 	import { put, type Fencer } from '@fency/rules/competition';
-	import { title } from '@fency/rules/events';
+	import { title, type Gender, type Weapon } from '@fency/rules/events';
 	import type { State } from '@fency/rules/kept';
+	import { useOrganizer } from '../organizer.ts';
 	import CaptainAccessModal from './CaptainAccessModal.svelte';
 	import { createTeamEntriesController, type SiblingEvent } from './team-entries.svelte.ts';
 	import TeamImport from './TeamImport.svelte';
@@ -15,7 +16,10 @@
 
 	let {
 		competitionId,
+		eventDate = '',
 		event,
+		kind,
+		country = '',
 		eventTitle = '',
 		events = [],
 		log,
@@ -28,7 +32,10 @@
 		id
 	}: {
 		competitionId: string;
+		eventDate?: string;
 		event: string;
+		kind?: { weapon: Weapon; gender: Gender; category: string };
+		country?: string;
 		eventTitle?: string;
 		events?: SiblingEvent[];
 		log: State;
@@ -41,6 +48,18 @@
 		id: () => string;
 	} = $props();
 
+	const organizer = useOrganizer();
+	const ask = $derived(
+		kind
+			? (path: string) =>
+					organizer.api.lookup.query(
+						path.startsWith('/fencers?') && eventDate
+							? `${path}&asOf=${encodeURIComponent(eventDate)}`
+							: path,
+						kind
+					)
+			: undefined
+	);
 	const ctrl = createTeamEntriesController({
 		event: () => event,
 		events: () => events,
@@ -53,9 +72,7 @@
 		set: (sets) => set(sets),
 		id: () => id()
 	});
-
 	const minimum = $derived(ctrl.minimum);
-
 	export async function showMember(teamId: string, member: string) {
 		ctrl.finding = '';
 		if (!ctrl.expanded[teamId]) ctrl.toggleExpanded(teamId);
@@ -74,7 +91,6 @@
 		await tick();
 		document.getElementById('team-name')?.focus();
 	}
-
 	async function closeForm(teamId?: string) {
 		adding = false;
 		ctrl.editingTeam = null;
@@ -308,6 +324,9 @@
 							{event}
 							{team}
 							{members}
+							{country}
+							{ready}
+							{ask}
 							clubOptions={ctrl.clubOptions}
 							nationOptions={ctrl.nationOptions}
 							{set}

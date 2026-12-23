@@ -325,6 +325,23 @@ export function pBlackSide(pair: [number, number] | null): 0 | 1 | null {
 	return pair === null ? null : pair[0] < pair[1] ? 0 : 1;
 }
 
+/**
+ * FIE t.124.1.b (August/December 2026) pool bout P-black tie-break advantage.
+ * Uses distinct entry rankings ahead of drawn seeds, matching the referee scorer.
+ */
+export function poolPBlackSide(
+	first: { rank: number | null; seed: number },
+	second: { rank: number | null; seed: number },
+	poolPCards = true
+): 0 | 1 | null {
+	if (!poolPCards) return null;
+	const pair: [number, number] =
+		first.rank !== null && second.rank !== null && first.rank !== second.rank
+			? [first.rank, second.rank]
+			: [first.seed, second.seed];
+	return pair[0] === pair[1] ? null : pBlackSide(pair);
+}
+
 export type BracketRoundDescriptor = {
 	section?: 'main' | 'repechage' | 'final' | 'placement';
 	placement?: { from: number; to: number };

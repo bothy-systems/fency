@@ -10,6 +10,7 @@
 	import {
 		checkLineup,
 		legFencers,
+		memberTakenSlot,
 		teamMatchFromState,
 		teamDefaultLineup,
 		teamMembers,
@@ -315,6 +316,25 @@
 						<p class="hint prefill-note">{t('team_captain_prefilled_default')}</p>
 					{/if}
 
+					{#snippet memberOptions(currentValue: string, slot: StarterIndex | 'reserve')}
+						<option value="">–</option>
+						{#each members as m (m.id)}
+							{@const taken =
+								m.id !== currentValue
+									? memberTakenSlot(
+											match.lineup,
+											m.id,
+											slot,
+											slotLabels,
+											t('team_reserve_short'),
+											minStarters
+										)
+									: null}
+							<option value={m.id} disabled={taken !== null}
+								>{taken ? `${m.name} (${taken})` : m.name}</option
+							>
+						{/each}
+					{/snippet}
 					<div class="slot-list">
 						{#each ([0, 1, 2] as const).slice(0, minStarters) as idx (idx)}
 							<label class="slot-row">
@@ -323,15 +343,9 @@
 									disabled={locked}
 									value={match.lineup.starters[idx]}
 									onchange={(e) =>
-										updateLineup(match, {
-											starterIndex: idx,
-											value: e.currentTarget.value
-										})}
+										updateLineup(match, { starterIndex: idx, value: e.currentTarget.value })}
 								>
-									<option value="">–</option>
-									{#each members as m (m.id)}
-										<option value={m.id}>{m.name}</option>
-									{/each}
+									{@render memberOptions(match.lineup.starters[idx], idx)}
 								</select>
 							</label>
 						{/each}
@@ -342,10 +356,7 @@
 								value={match.lineup.reserve ?? ''}
 								onchange={(e) => updateLineup(match, { reserve: e.currentTarget.value || null })}
 							>
-								<option value="">–</option>
-								{#each members as m (m.id)}
-									<option value={m.id}>{m.name}</option>
-								{/each}
+								{@render memberOptions(match.lineup.reserve ?? '', 'reserve')}
 							</select>
 						</label>
 					</div>

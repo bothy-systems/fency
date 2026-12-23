@@ -10,6 +10,7 @@
 		starterHasFenced,
 		legSlots,
 		legFencers,
+		relayLegErrors,
 		type EvaluatedRelayLeg,
 		type LegNumber,
 		type StarterIndex
@@ -25,6 +26,7 @@
 		rawLineups,
 		legMap,
 		memberName,
+		errors = [],
 		complete = false,
 		onupdateleg,
 		onsub
@@ -36,6 +38,7 @@
 		rawLineups: [TeamLineup | null, TeamLineup | null];
 		legMap: Map<LegNumber, EvaluatedRelayLeg>;
 		memberName: Map<string, string>;
+		errors?: readonly string[];
 		complete?: boolean;
 		onupdateleg: (
 			legNum: LegNumber,
@@ -45,6 +48,8 @@
 		) => void;
 		onsub: (side: 0 | 1, legNum: LegNumber, replacedIndex: StarterIndex) => void;
 	} = $props();
+
+	const errorsByLeg = $derived(relayLegErrors(errors));
 
 	function canSub(side: 0 | 1, leg: LegNumber, index: StarterIndex) {
 		const existing = side === 0 ? meta.sub0 : meta.sub1;
@@ -64,6 +69,7 @@
 		}
 		return [0, 0];
 	};
+	const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll wide tables horizontally.) -->
@@ -96,8 +102,11 @@
 				{@const rec = legMap.get(legNum)}
 				{@const prev = previousCumulative(legNum)}
 				{@const active = legFencers(meta, rawLineups, legNum, spec)}
-				{@const delta = rec ? [rec.cumulative[0] - prev[0], rec.cumulative[1] - prev[1]] : null}
-				<tr class:recorded={!!rec}>
+				{@const delta = rec
+					? ([rec.cumulative[0] - prev[0], rec.cumulative[1] - prev[1]] as const)
+					: null}
+				{@const rowErrors = errorsByLeg.get(legNum) ?? []}
+				<tr class:recorded={!!rec} class:has-error={rowErrors.length > 0}>
 					<th scope="row" class="leg-id">
 						<strong>{legNum}</strong>
 						<small>{slotA}–{slotB}</small>
@@ -128,6 +137,8 @@
 							min="0"
 							max={target + 1}
 							inputmode="numeric"
+							aria-invalid={rowErrors.length > 0 ? 'true' : undefined}
+							aria-describedby={rowErrors.length > 0 ? `leg-errors-${legNum}` : undefined}
 							aria-label="{t('team_col_leg')} {legNum} {pair[0].name}"
 							value={rec?.cumulative[0] ?? ''}
 							onchange={(e) =>
@@ -141,6 +152,8 @@
 							min="0"
 							max={target + 1}
 							inputmode="numeric"
+							aria-invalid={rowErrors.length > 0 ? 'true' : undefined}
+							aria-describedby={rowErrors.length > 0 ? `leg-errors-${legNum}` : undefined}
 							aria-label="{t('team_col_leg')} {legNum} {pair[1].name}"
 							value={rec?.cumulative[1] ?? ''}
 							onchange={(e) =>
@@ -149,7 +162,7 @@
 						<span class="score-written print-only">{rec?.cumulative[1] ?? ''}</span>
 					</td>
 					<td class="num delta">
-						{#if delta}+{delta[0]} / +{delta[1]}{:else}–{/if}
+						{#if delta}{signed(delta[0])} / {signed(delta[1])}{:else}–{/if}
 					</td>
 					<td>
 						<div class="fencer-row">
@@ -227,6 +240,13 @@
 					<td class="print-only print-col"><span class="write-box time-box"></span></td>
 					<td class="print-only print-col"><span class="write-box cards-box"></span></td>
 				</tr>
+				{#if rowErrors.length}
+					<tr class="leg-error-row no-print">
+						<td colspan="8" id="leg-errors-{legNum}">
+							<div class="leg-error-text">{rowErrors.join(' · ')}</div>
+						</td>
+					</tr>
+				{/if}
 			{/each}
 		</tbody>
 	</table>
@@ -236,6 +256,7 @@
 	/* Anchor screen-reader column labels inside the scrolling table. */
 	.legs-wrap {
 		position: relative;
+		container-type: inline-size;
 	}
 
 	.legs-table {
@@ -344,6 +365,30 @@
 	tr.recorded {
 		background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
 	}
+	tr.has-error {
+		background: color-mix(in srgb, var(--bad) 10%, transparent);
+	}
+	tr.has-error th,
+	tr.has-error td {
+		border-bottom: 0;
+	}
+	tr.has-error input[aria-invalid='true'] {
+		border-color: var(--bad);
+	}
+	tr.leg-error-row td {
+		padding-top: 0.15rem;
+		padding-bottom: 0.45rem;
+		color: var(--bad);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		background: color-mix(in srgb, var(--bad) 10%, transparent);
+	}
+	.leg-error-text {
+		position: sticky;
+		left: 0;
+		max-width: calc(100cqi - 1rem);
+		white-space: normal;
+	}
 	@media print {
 		.legs-table th,
 		.legs-table td {
@@ -396,7 +441,8 @@
 			display: inline;
 			font-size: 8pt;
 		}
-		tr.recorded {
+		tr.recorded,
+		tr.has-error {
 			background: none;
 		}
 	}

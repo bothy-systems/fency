@@ -390,19 +390,19 @@
 				<Notice tone="bad" class="sheet-notice">
 					<ul class="error-list">
 						{#each errors as err (err)}
-							<li>{err}</li>
+							<li>
+								{err.replace(/^Side (0|1):/, (_, s) => `${pair[s === '1' ? 1 : 0].name}:`)}
+							</li>
 						{/each}
 					</ul>
 				</Notice>
 			{/if}
-
 			{#if warnings.length || subMessage}
 				<Notice tone="warn" class="sheet-notice">
 					{[...warnings, ...(subMessage ? [subMessage] : [])].join(' · ')}
 				</Notice>
 			{/if}
 		</div>
-
 		<section class="setup-bar no-print aligned-fields dense">
 			<div class="side-draw">
 				<span>
@@ -480,6 +480,7 @@
 				rawLineups={[rawLineup0, rawLineup1]}
 				{legMap}
 				{memberName}
+				{errors}
 				complete={match.status === 'complete'}
 				onupdateleg={updateLeg}
 				onsub={triggerSub}

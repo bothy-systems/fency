@@ -6,6 +6,7 @@ import {
 	evaluateLiveUsfa,
 	filterTimetable,
 	liveScoreForBout,
+	matchLiveEntrant,
 	publicRefereeRoster,
 	relayAnchorId,
 	stripAssignments,
@@ -271,4 +272,48 @@ test('filterTimetable filters by date, event, strip, active state, and search te
 	assert.equal(filterTimetable(rows, { date: '2026-12-07' }).length, 1);
 	assert.equal(filterTimetable(rows, { query: 'zoe' })[0]?.piste, '4');
 	assert.equal(filterTimetable(rows, { piste: '1', activeOnly: true }).length, 0);
+});
+
+test('matchLiveEntrant finds fencers on teams, matches clubs optionally, folds accents, and hides hidden entrants', () => {
+	const team = { name: 'North Club A', club: 'North Club' };
+	const members = [{ name: 'Zoë Smith' }, { name: 'Beth Jones' }];
+
+	assert.deepEqual(matchLiveEntrant(team, 'zoe', { members }), {
+		matched: true,
+		matchedMembers: ['Zoë Smith']
+	});
+	assert.deepEqual(matchLiveEntrant(team, 'north club a', { members }), {
+		matched: true,
+		matchedMembers: []
+	});
+	assert.deepEqual(matchLiveEntrant(team, 'north', { matchClub: false }), {
+		matched: true,
+		matchedMembers: []
+	});
+	assert.deepEqual(
+		matchLiveEntrant({ name: 'Alpha', club: 'North Club' }, 'north', { matchClub: true }),
+		{ matched: true, matchedMembers: [] }
+	);
+	assert.deepEqual(
+		matchLiveEntrant({ name: 'Alpha', club: 'North Club' }, 'north', { matchClub: false }),
+		{ matched: false, matchedMembers: [] }
+	);
+	assert.deepEqual(
+		matchLiveEntrant({ name: 'Hidden Team', club: 'Secret', hidden: true }, 'zoe', { members }),
+		{ matched: false, matchedMembers: [] }
+	);
+	assert.deepEqual(
+		matchLiveEntrant(team, 'secret', {
+			members: [{ name: 'Secret Kid', hidden: true }, { name: 'Visible Kid' }]
+		}),
+		{ matched: false, matchedMembers: [] }
+	);
+	assert.deepEqual(matchLiveEntrant({ name: 'Søren Lind', club: '' }, 'søren'), {
+		matched: true,
+		matchedMembers: []
+	});
+	assert.deepEqual(matchLiveEntrant({ name: '山田 太郎', club: '' }, '山田'), {
+		matched: true,
+		matchedMembers: []
+	});
 });

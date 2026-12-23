@@ -1,16 +1,25 @@
 <script lang="ts">
 	// Expandable squad member editor for one team inside TeamEntries.svelte.
+	import { untrack } from 'svelte';
 	import { Autocomplete, type AutocompleteOption } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { put } from '@fency/rules/competition';
 	import type { Team, TeamMember } from '@fency/rules/team';
 	import { parseQuickRosterNames } from '@fency/rules/team-import';
+	import {
+		fencerSuggestionNames,
+		fencerSuggestionOptions,
+		type FencerSuggestion
+	} from '../autocomplete.ts';
 
 	let {
 		event,
 		team,
 		members,
+		country = '',
+		ready = true,
+		ask,
 		clubOptions = [],
 		nationOptions = [],
 		set,
@@ -19,6 +28,9 @@
 		event: string;
 		team: Team;
 		members: TeamMember[];
+		country?: string;
+		ready?: boolean;
+		ask?: (path: string) => Promise<Response>;
 		clubOptions?: readonly AutocompleteOption[];
 		nationOptions?: readonly AutocompleteOption[];
 		set: (sets: [string, unknown][]) => unknown;
@@ -28,34 +40,114 @@
 	let pasteOpen = $state(false);
 	let pasteText = $state('');
 
+	let family = $state('');
+	let given = $state('');
+	let memberClub = $state(untrack(() => team.club));
+	let memberNation = $state(untrack(() => team.nation));
+	let licence = $state('');
+	let memberRank = $state<number | string | null>('');
+	let lastTeamDefaults = untrack(() => ({ club: team.club, nation: team.nation }));
+
+	$effect(() => {
+		const nextClub = team.club;
+		const nextNation = team.nation;
+		if (untrack(() => memberClub) === lastTeamDefaults.club) memberClub = nextClub;
+		if (untrack(() => memberNation) === lastTeamDefaults.nation) memberNation = nextNation;
+		lastTeamDefaults = { club: nextClub, nation: nextNation };
+	});
+
+	// Debounced inline fencer lookup while typing a family name (same flow as EntryForm.svelte).
+	let inlineMatches = $state<FencerSuggestion[]>([]);
+	let lookupSeq = 0;
+	let suppressLookupFor = '';
+	let suggested = $state<{ club: string; nation: string; licence: string }>();
+
+	$effect(() => {
+		const fam = family.trim();
+		const giv = given.trim();
+		const query = [giv, fam].filter(Boolean).join(' ');
+		const nation = memberNation.trim().toUpperCase() || country.trim().toUpperCase();
+		const lookup = ask;
+		if (!lookup || !ready || fam.length < 3 || query === suppressLookupFor) {
+			lookupSeq++;
+			inlineMatches = [];
+			return;
+		}
+		inlineMatches = [];
+		const seq = ++lookupSeq;
+		const params = new URLSearchParams({ q: query, country });
+		const timer = setTimeout(() => {
+			if (/^[A-Z]{3}$/.test(nation)) params.set('nation', nation);
+			void Promise.resolve()
+				.then(() => lookup(`/fencers?${params}`))
+				.then(async (response) => {
+					if (!response.ok || seq !== lookupSeq) return;
+					const body = (await response.json()) as { fencers?: FencerSuggestion[] };
+					if (seq === lookupSeq && Array.isArray(body.fencers)) {
+						inlineMatches = body.fencers;
+					}
+				})
+				.catch(() => {});
+		}, 250);
+		return () => {
+			clearTimeout(timer);
+			lookupSeq++;
+		};
+	});
+
+	const fencerDropdown = $derived(fencerSuggestionOptions(inlineMatches));
+
+	function pickFencer(option: AutocompleteOption) {
+		const key = `${option.value}\0${option.label ?? option.value}\0${option.detail ?? ''}`;
+		const picked = fencerDropdown.byOption.get(key);
+		if (!picked) return;
+		const parsed = fencerSuggestionNames(picked);
+		suppressLookupFor = [parsed.given, parsed.family].filter(Boolean).join(' ');
+		family = parsed.family;
+		given = parsed.given;
+		const nextClub = picked.club || team.club;
+		const nextNation = picked.nation || team.nation;
+		const nextLicence = picked.licence || '';
+		if (picked.club || suggested?.club === memberClub) memberClub = nextClub;
+		if (picked.nation || suggested?.nation === memberNation) memberNation = nextNation;
+		if (picked.licence || suggested?.licence === licence) licence = nextLicence;
+		suggested = { club: nextClub, nation: nextNation, licence: nextLicence };
+		inlineMatches = [];
+	}
+
 	function addMember(submitted: SubmitEvent) {
 		submitted.preventDefault();
-		const form = submitted.currentTarget as HTMLFormElement;
-		const family = String(form.family.value ?? '').trim();
-		const given = String(form.given.value ?? '').trim();
-		if (!family && !given) return;
-		const club = String(form.memberClub.value ?? '').trim() || team.club;
-		const nation = (String(form.memberNation.value ?? '').trim() || team.nation)
-			.toUpperCase()
-			.slice(0, 3);
-		const licence = String(form.licence.value ?? '').trim();
-		const rawRank = String(form.memberRank.value ?? '').trim();
+		const fam = family.trim();
+		const giv = given.trim();
+		if (!fam && !giv) return;
+		const club = memberClub.trim() || team.club;
+		const nation = (memberNation.trim() || team.nation).toUpperCase().slice(0, 3);
+		const lic = licence.trim();
+		const rawRank = String(memberRank ?? '').trim();
 		const rank =
 			rawRank && Number.isInteger(Number(rawRank)) && Number(rawRank) > 0 ? Number(rawRank) : null;
 		const memberId = id();
 		void set([
 			put('member', event, team.id, memberId, {
-				family: family || given,
-				given: family ? given : '',
+				family: fam || giv,
+				given: fam ? giv : '',
 				club,
 				nation,
-				licence,
+				licence: lic,
 				rank
 			}),
 			put('memberPresent', event, team.id, memberId, true)
 		]);
-		form.reset();
-		form.family.focus();
+		family = '';
+		given = '';
+		memberClub = team.club;
+		memberNation = team.nation;
+		licence = '';
+		memberRank = '';
+		suppressLookupFor = '';
+		suggested = undefined;
+		inlineMatches = [];
+		document.getElementById(`roster-family-${team.id}`)?.focus();
 	}
 
 	function addPasted(submitted: SubmitEvent) {
@@ -148,13 +240,35 @@
 		</form>
 	{:else}
 		<form class="add-member aligned-fields dense" onsubmit={addMember}>
-			<label class="m-field">
-				<span>{t('ffe_family')}</span>
-				<input name="family" autocomplete="family-name" required maxlength="60" />
-			</label>
+			<div class="m-field">
+				<label id="roster-family-label-{team.id}" for="roster-family-{team.id}"
+					>{t('ffe_family')}</label
+				>
+				<Autocomplete
+					id="roster-family-{team.id}"
+					name="family"
+					options={fencerDropdown.options}
+					filter={false}
+					minChars={3}
+					pattern=".*\S.*"
+					required
+					autocomplete="family-name"
+					ariaLabelledby="roster-family-label-{team.id}"
+					maxlength={60}
+					bind:value={family}
+					oninput={() => (suppressLookupFor = '')}
+					onselect={pickFencer}
+				/>
+			</div>
 			<label class="m-field">
 				<span>{t('ffe_given')}</span>
-				<input name="given" autocomplete="given-name" maxlength="60" />
+				<input
+					name="given"
+					autocomplete="given-name"
+					maxlength="60"
+					bind:value={given}
+					oninput={() => (suppressLookupFor = '')}
+				/>
 			</label>
 			<div class="m-field">
 				<label id="roster-club-label-{team.id}" for="roster-club-{team.id}"
@@ -165,8 +279,7 @@
 					name="memberClub"
 					maxlength={100}
 					ariaLabelledby="roster-club-label-{team.id}"
-					defaultValue={team.club}
-					value={team.club}
+					bind:value={memberClub}
 					options={clubOptions}
 				/>
 			</div>
@@ -179,18 +292,17 @@
 					name="memberNation"
 					maxlength={3}
 					ariaLabelledby="roster-nation-label-{team.id}"
-					defaultValue={team.nation}
-					value={team.nation}
+					bind:value={memberNation}
 					options={nationOptions}
 				/>
 			</div>
 			<label class="m-field">
 				<span>{t('licence_field')}</span>
-				<input name="licence" maxlength="40" />
+				<input name="licence" maxlength="40" bind:value={licence} />
 			</label>
 			<label class="m-field short">
 				<span>{t('ranking_2ef9d5')}</span>
-				<input name="memberRank" type="number" min="1" max="9999" />
+				<input name="memberRank" type="number" min="1" max="9999" bind:value={memberRank} />
 			</label>
 			<button class="button quiet field-action add-btn">{t('team_add_member_button')}</button>
 		</form>

@@ -7,6 +7,7 @@ import {
 	initialPair,
 	parseRoundSelection,
 	pBlackSide,
+	poolPBlackSide,
 	roundsConnect,
 	tableauSectionGroup,
 	type BracketRoundDescriptor
@@ -23,6 +24,15 @@ test('initialPair and pBlackSide resolve FIE t.124 tiebreak advantage from initi
 	assert.equal(pBlackSide(initialPair(seeds, 'b', 'a')), 0);
 	assert.equal(pBlackSide(initialPair(seeds, 'a', 'unknown')), null);
 	assert.equal(pBlackSide(initialPair(seeds, 'a', 'a')), null);
+});
+
+test('poolPBlackSide uses distinct entry rankings ahead of drawn seeds and respects poolPCards', () => {
+	assert.equal(poolPBlackSide({ rank: 4, seed: 10 }, { rank: 9, seed: 2 }), 0);
+	assert.equal(poolPBlackSide({ rank: 9, seed: 2 }, { rank: 4, seed: 10 }), 1);
+	assert.equal(poolPBlackSide({ rank: 5, seed: 8 }, { rank: 5, seed: 3 }), 1);
+	assert.equal(poolPBlackSide({ rank: null, seed: 3 }, { rank: 2, seed: 7 }), 0);
+	assert.equal(poolPBlackSide({ rank: null, seed: 5 }, { rank: null, seed: 5 }), null);
+	assert.equal(poolPBlackSide({ rank: 1, seed: 1 }, { rank: 2, seed: 2 }, false), null);
 });
 
 test('annotateBracketRounds groups main, 3rd place, 5-8th, and 9-16th placement branches with dividers and chains', () => {

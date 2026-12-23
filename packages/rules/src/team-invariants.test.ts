@@ -43,6 +43,8 @@ import {
 	fixtureFromState,
 	generateCaptainCode,
 	leagueTableFromState,
+	memberTakenSlot,
+	relayLegErrors,
 	legFencers,
 	normalizeCaptainCode,
 	quickFillRelayLegs,
@@ -1471,5 +1473,38 @@ describe('Team Events Formal Invariants (I1–I18)', () => {
 		assert.equal(seeded.get('t2'), 1);
 		assert.equal(seeded.get('t1'), 2);
 		assert.equal(seeded.has('t3'), false);
+	});
+});
+
+describe('memberTakenSlot and relayLegErrors', () => {
+	it('reports which other slot already holds a squad member and ignores the current slot', () => {
+		const lineup = { starters: ['m1', 'm2', ''] as [string, string, string], reserve: 'm3' };
+		const labels = ['4', '5', '6'];
+		assert.equal(memberTakenSlot(lineup, 'm1', 0, labels, 'R'), null);
+		assert.equal(memberTakenSlot(lineup, 'm1', 1, labels, 'R'), '4');
+		assert.equal(memberTakenSlot(lineup, 'm2', 2, labels, 'R'), '5');
+		assert.equal(memberTakenSlot(lineup, 'm3', 2, labels, 'R'), 'R');
+		assert.equal(memberTakenSlot(lineup, 'm3', 'reserve', labels, 'R'), null);
+		assert.equal(memberTakenSlot(lineup, 'm4', 2, labels, 'R'), null);
+		assert.equal(memberTakenSlot(lineup, '', 2, labels, 'R'), null);
+		// Teams of 2 only check starter slots 0..1.
+		const twoLineup = { starters: ['m1', 'm2', 'm9'] as [string, string, string], reserve: null };
+		assert.equal(memberTakenSlot(twoLineup, 'm9', 0, labels, 'R', 2), null);
+	});
+
+	it('groups relay leg target, monotonicity, and missing-leg errors by leg number', () => {
+		const grouped = relayLegErrors([
+			'Leg 1: score 7–2 exceeds leg target 5 (I2).',
+			'Leg 2: cumulative score 4–5 cannot drop below previous leg 5–2 (I1).',
+			'Missing leg 3 before leg 4 (I5).',
+			'Assign the P-black advantage before deciding a tied match (t.124.2.b).'
+		]);
+		assert.deepEqual(grouped.get(1), ['score 7–2 exceeds leg target 5 (I2).']);
+		assert.deepEqual(grouped.get(2), [
+			'cumulative score 4–5 cannot drop below previous leg 5–2 (I1).'
+		]);
+		assert.deepEqual(grouped.get(4), ['Missing leg 3 before leg 4 (I5).']);
+		assert.equal(grouped.has(3), false);
+		assert.equal(grouped.size, 3);
 	});
 });

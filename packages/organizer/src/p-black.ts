@@ -1,1 +1,1 @@
-export { initialPair, pBlackSide } from '@fency/rules/tableau';
+export { initialPair, pBlackSide, poolPBlackSide } from '@fency/rules/tableau';

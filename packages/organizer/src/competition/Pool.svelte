@@ -12,7 +12,9 @@
 	import { type Card, type Out, type pools, type Where } from '@fency/rules/competition';
 	import type { CompetitionFormat } from '@fency/rules/events';
 	import { relaySpecForHits } from '@fency/rules/team';
+	import { poolPBlackSide } from '../p-black.ts';
 	import { poolBoutAt } from './bouts.ts';
+	import PBlackMark from './PBlackMark.svelte';
 	import PoolBoutTools from './PoolBoutTools.svelte';
 	import PoolHeader, { type PoolSheetHeader } from './PoolHeader.svelte';
 	import PoolPrintFooter from './PoolPrintFooter.svelte';
@@ -69,26 +71,30 @@
 	}
 
 	const active = $derived(pool.bouts.filter((bout) => !bout.annulled).length);
+	const isIndividual = $derived(!onopenmatch && (!format || format === 'standard'));
+	const showPBlackLegend = $derived(
+		isIndividual &&
+			pool.bouts.some((b) => !b.annulled && poolPBlackSide(b.right, b.left, b.poolPCards) !== null)
+	);
+	const anyPBlack = $derived(
+		isIndividual &&
+			pool.bouts.some(
+				(b) => !b.annulled && !b.result && poolPBlackSide(b.right, b.left, b.poolPCards) !== null
+			)
+	);
 	const slots = $derived(
 		pool.second
-			? [
-					{
-						slot: 1 as const,
-						place: pool.place,
-						where: pool.where,
-						bouts: pool.bouts
-							.map((bout, order) => ({ bout, order }))
-							.filter(({ bout }) => bout.piste !== 2)
-					},
-					{
-						slot: 2 as const,
-						place: pool.second.place,
-						where: pool.second.where,
-						bouts: pool.bouts
-							.map((bout, order) => ({ bout, order }))
-							.filter(({ bout }) => bout.piste === 2)
-					}
-				]
+			? (
+					[
+						{ slot: 1 as const, place: pool.place, where: pool.where },
+						{ slot: 2 as const, place: pool.second.place, where: pool.second.where }
+					] as const
+				).map((group) => ({
+					...group,
+					bouts: pool.bouts
+						.map((bout, order) => ({ bout, order }))
+						.filter(({ bout }) => (group.slot === 1 ? bout.piste !== 2 : bout.piste === 2))
+				}))
 			: null
 	);
 </script>
@@ -99,6 +105,10 @@
 	{@const draft = drafts.read(bout, target)}
 	{@const resume = draft?.view === 'bouts' ? draft.pair : undefined}
 	{@const needsAttention = !!level[bout.key] || !!problems[bout.key]}
+	{@const pBlack =
+		isIndividual && !bout.annulled && !bout.result
+			? poolPBlackSide(bout.right, bout.left, bout.poolPCards)
+			: null}
 	<li
 		value={order + 1}
 		data-pool-bout={bout.key}
@@ -121,7 +131,7 @@
 				<span
 					class:struck={bout.right.out}
 					class:winner={!needsAttention && bout.result?.winner === 'right' && !bout.annulled}
-					>{bout.right.name}</span
+					>{#if pBlack === 0}<PBlackMark />{' '}{/if}{bout.right.name}</span
 				>
 				<ScoreInput
 					invalidMessage={t('score_digits')}
@@ -146,7 +156,7 @@
 				<span
 					class:struck={bout.left.out}
 					class:winner={!needsAttention && bout.result?.winner === 'left' && !bout.annulled}
-					>{bout.left.name}</span
+					>{#if pBlack === 1}<PBlackMark />{' '}{/if}{bout.left.name}</span
 				>
 			</label>
 		</form>
@@ -260,6 +270,7 @@
 					value1: pool.rule === 'fallback' ? t('our_own_order_137fa3') : ''
 				})}
 			</h4>
+			{#if showPBlackLegend}<PBlackMark legend inactive={!anyPBlack} />{/if}
 			{#if slots}
 				<div class="split-pistes">
 					{#each slots as group (group.slot)}
@@ -310,13 +321,11 @@
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 	}
-
 	/* Alone on a wide screen, a pool has its sheet and its bouts side by side. */
 	.pool {
 		container-type: inline-size;
 		scroll-margin-top: 8rem;
 	}
-
 	@container (min-width: 60rem) {
 		/* The sheet is as wide as it needs, with room for a name; the bouts have the rest. */
 		.body {
@@ -324,27 +333,22 @@
 			grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 			gap: var(--space-3);
 		}
-
 		.body h4 {
 			margin-top: 0;
 		}
 	}
-
 	.struck {
 		text-decoration: line-through;
 	}
-
 	.annulled {
 		color: var(--ink-soft);
 	}
-
 	.body > div {
 		min-width: 0;
 	}
 	.winner {
 		font-weight: 700;
 	}
-
 	.body {
 		margin-top: var(--space-2);
 	}
@@ -352,11 +356,9 @@
 		margin-top: var(--space-2);
 		font-size: var(--text-sm);
 	}
-
 	.status p {
 		margin: var(--space-1) 0;
 	}
-
 	.status label {
 		display: flex;
 		align-items: center;
@@ -364,14 +366,12 @@
 		gap: var(--space-2);
 		padding-block: 0.2rem;
 	}
-
 	.status select {
 		width: auto;
 		min-height: var(--target);
 		padding-block: 0.1em;
 		font-size: var(--text-sm);
 	}
-
 	h4 {
 		margin: var(--space-3) 0 var(--space-1);
 		font-size: var(--text-sm);
@@ -421,6 +421,7 @@
 		:global(.incomplete) li:is(.scored, .annulled):not(:focus-within, .needsAttention),
 		:global(.incomplete) .piste-bouts:not(:has([data-missing], :focus-within, .needsAttention)),
 		.compact h4,
+		.compact :global(.p-key),
 		.compact :global(header .where),
 		.compact :global(.where-slots) {
 			display: none;
