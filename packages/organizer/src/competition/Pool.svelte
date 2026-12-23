@@ -72,16 +72,10 @@
 
 	const active = $derived(pool.bouts.filter((bout) => !bout.annulled).length);
 	const isIndividual = $derived(!onopenmatch && (!format || format === 'standard'));
-	const showPBlackLegend = $derived(
-		isIndividual &&
-			pool.bouts.some((b) => !b.annulled && poolPBlackSide(b.right, b.left, b.poolPCards) !== null)
-	);
-	const anyPBlack = $derived(
-		isIndividual &&
-			pool.bouts.some(
-				(b) => !b.annulled && !b.result && poolPBlackSide(b.right, b.left, b.poolPCards) !== null
-			)
-	);
+	const pBlackOf = (b: Pool['bouts'][number]) =>
+		isIndividual && !b.annulled ? poolPBlackSide(b.right, b.left, b.poolPCards) : null;
+	const showPBlackLegend = $derived(pool.bouts.some((b) => pBlackOf(b) !== null));
+	const anyPBlack = $derived(pool.bouts.some((b) => !b.result && pBlackOf(b) !== null));
 	const slots = $derived(
 		pool.second
 			? (
@@ -105,10 +99,7 @@
 	{@const draft = drafts.read(bout, target)}
 	{@const resume = draft?.view === 'bouts' ? draft.pair : undefined}
 	{@const needsAttention = !!level[bout.key] || !!problems[bout.key]}
-	{@const pBlack =
-		isIndividual && !bout.annulled && !bout.result
-			? poolPBlackSide(bout.right, bout.left, bout.poolPCards)
-			: null}
+	{@const pBlack = bout.result ? null : pBlackOf(bout)}
 	<li
 		value={order + 1}
 		data-pool-bout={bout.key}
@@ -127,38 +118,44 @@
 			<span class="bout-pair print-only" aria-hidden="true"
 				>({bout.numbers[0]}–{bout.numbers[1]})
 			</span>
-			<label>
-				<span
-					class:struck={bout.right.out}
-					class:winner={!needsAttention && bout.result?.winner === 'right' && !bout.annulled}
-					>{#if pBlack === 0}<PBlackMark />{' '}{/if}{bout.right.name}</span
-				>
-				<ScoreInput
-					invalidMessage={t('score_digits')}
-					oncancel={(form) => resetScore(bout, form)}
-					compact
-					name="right"
-					max={target}
-					disabled={bout.annulled}
-					value={edit?.right ?? bout.result?.hits[0] ?? resume?.[0]?.hits ?? ''}
-				/>
-			</label>
-			<label>
-				<ScoreInput
-					invalidMessage={t('score_digits')}
-					oncancel={(form) => resetScore(bout, form)}
-					compact
-					name="left"
-					max={target}
-					disabled={bout.annulled}
-					value={edit?.left ?? bout.result?.hits[1] ?? resume?.[1]?.hits ?? ''}
-				/>
-				<span
-					class:struck={bout.left.out}
-					class:winner={!needsAttention && bout.result?.winner === 'left' && !bout.annulled}
-					>{#if pBlack === 1}<PBlackMark />{' '}{/if}{bout.left.name}</span
-				>
-			</label>
+			<span class="side right">
+				{#if pBlack === 0}<PBlackMark />{/if}
+				<label>
+					<span
+						class:struck={bout.right.out}
+						class:winner={!needsAttention && bout.result?.winner === 'right' && !bout.annulled}
+						>{bout.right.name}</span
+					>
+					<ScoreInput
+						invalidMessage={t('score_digits')}
+						oncancel={(form) => resetScore(bout, form)}
+						compact
+						name="right"
+						max={target}
+						disabled={bout.annulled}
+						value={edit?.right ?? bout.result?.hits[0] ?? resume?.[0]?.hits ?? ''}
+					/>
+				</label>
+			</span>
+			<span class="side left">
+				{#if pBlack === 1}<PBlackMark />{/if}
+				<label>
+					<ScoreInput
+						invalidMessage={t('score_digits')}
+						oncancel={(form) => resetScore(bout, form)}
+						compact
+						name="left"
+						max={target}
+						disabled={bout.annulled}
+						value={edit?.left ?? bout.result?.hits[1] ?? resume?.[1]?.hits ?? ''}
+					/>
+					<span
+						class:struck={bout.left.out}
+						class:winner={!needsAttention && bout.result?.winner === 'left' && !bout.annulled}
+						>{bout.left.name}</span
+					>
+				</label>
+			</span>
 		</form>
 		<PoolBoutTools
 			{bout}
@@ -477,22 +474,23 @@
 		gap: var(--space-1);
 		align-items: center;
 	}
-
+	.side,
 	label {
 		display: flex;
 		align-items: center;
 		gap: var(--space-1);
+		min-width: 0;
 	}
-
 	.bout-pair {
 		display: none;
 	}
-
-	ol label:first-of-type {
+	.side.right {
 		justify-content: flex-end;
 		text-align: end;
 	}
-
+	.side.left > :global(.p-mark) {
+		order: 1;
+	}
 	.team-sheet-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -505,18 +503,18 @@
 		min-height: 2.15rem;
 		font-size: var(--text-sm);
 	}
-
 	@container (max-width: 26rem) {
 		ol form {
 			align-items: end;
 		}
-		ol label,
-		ol label:first-of-type {
+		.side,
+		ol label {
 			flex-direction: column;
 			justify-content: flex-start;
 			text-align: center;
 		}
-		ol label span {
+		ol label span,
+		.side > :global(.p-mark) {
 			order: -1;
 		}
 		.status label {
@@ -568,15 +566,18 @@
 			background: none;
 		}
 		/* A bout to a line: a name too long for its column is cut short, not wrapped. */
-		form,
-		ol label {
+		form {
 			display: block;
 			overflow: hidden;
 			white-space: nowrap;
 			text-overflow: ellipsis;
 		}
+		.side,
 		ol label {
 			display: inline;
+		}
+		.side > :global(.p-mark) {
+			margin-right: 0.2em;
 		}
 		.bout-pair {
 			display: inline;
@@ -584,7 +585,7 @@
 			font-variant-numeric: tabular-nums;
 			color: var(--ink-soft);
 		}
-		label:first-of-type::after {
+		.side.right::after {
 			content: ' – ';
 			color: var(--ink-soft);
 		}
