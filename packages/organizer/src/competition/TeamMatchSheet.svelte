@@ -175,7 +175,15 @@
 	const finalOnly = $derived(mode === 'final' && !hasLegs);
 	/** Whether the typed final score is one this match can end on. */
 	const canQuickFill = $derived.by(() => {
-		if (hasLegs || quickA === undefined || quickB === undefined || quickA === quickB) return false;
+		if (
+			hasLegs ||
+			quickA === undefined ||
+			quickB === undefined ||
+			!Number.isInteger(quickA) ||
+			!Number.isInteger(quickB) ||
+			quickA === quickB
+		)
+			return false;
 		const [low, high] = [Math.min(quickA, quickB), Math.max(quickA, quickB)];
 		if (low < 0 || high > maxScore) return false;
 		if (match.kind === 'relay') return true;

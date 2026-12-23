@@ -1703,12 +1703,12 @@ export function bestOfNineFromState(
 	state: State,
 	event: string,
 	matchId: string,
-	spec: BestOfNineSpec = WINTON_BEST_OF_9_SPEC
-): EvaluatedBestOfNine {
-	const meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
+	spec: BestOfNineSpec = WINTON_BEST_OF_9_SPEC,
+	meta: MatchMeta = get(state, 'matchMeta', event, matchId) ?? {
 		slots123: 0,
 		pBlackAdvantage: null
-	};
+	}
+): EvaluatedBestOfNine {
 	const lineups: [TeamLineup | null, TeamLineup | null] = [
 		get(state, 'lineup', event, matchId, 0) ?? null,
 		get(state, 'lineup', event, matchId, 1) ?? null
@@ -1750,7 +1750,7 @@ export function teamMatchFromState(
 			...bestOfNineSpecForHits(stage?.hits ?? stageHits ?? BEST_OF_9_ALL_BOUTS),
 			tacticalReturn: stage?.policy.tacticalReturn ?? false
 		};
-		const bestOfNine = bestOfNineFromState(state, event, matchId, spec);
+		const bestOfNine = bestOfNineFromState(state, event, matchId, spec, meta);
 		return {
 			kind: 'best_of_9',
 			spec,
