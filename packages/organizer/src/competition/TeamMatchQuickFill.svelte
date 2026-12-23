@@ -7,17 +7,18 @@
 		maxScore,
 		kind,
 		stopAtFiveWins = false,
+		quickA = $bindable(),
+		quickB = $bindable(),
 		onsave
 	}: {
 		pair: [{ id: string; name: string }, { id: string; name: string }];
 		maxScore: number;
 		kind: 'relay' | 'best_of_9';
 		stopAtFiveWins?: boolean;
+		quickA?: number;
+		quickB?: number;
 		onsave: (score: [number, number], winner: 0 | 1) => void;
 	} = $props();
-
-	let quickA = $state<number>();
-	let quickB = $state<number>();
 
 	/** Whether the typed final score is one this match can end on. */
 	const canSave = $derived.by(() => {

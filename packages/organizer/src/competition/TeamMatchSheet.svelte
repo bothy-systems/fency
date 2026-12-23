@@ -170,6 +170,8 @@
 			: []
 	);
 
+	let quickA = $state<number>();
+	let quickB = $state<number>();
 	let mode = $state<'legs' | 'final'>('legs');
 	const finalOnly = $derived(mode === 'final' && !hasLegs);
 	const modes = $derived([
@@ -359,6 +361,8 @@
 			{maxScore}
 			kind={match.kind}
 			stopAtFiveWins={match.kind === 'best_of_9' && match.spec.stopAtFiveWins}
+			bind:quickA
+			bind:quickB
 			onsave={(score, winner) => {
 				onsyncscore(score, winner);
 				onclose();
