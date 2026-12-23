@@ -241,3 +241,29 @@ it('retries a large roster with legacy IDs in bounded batches after scores are r
 	expect(attempts[0]).toEqual(attempts[2]);
 	expect(attempts[0]?.[0]).not.toBe('legacy');
 });
+
+it('starts each team format on its own default rounds', async () => {
+	const data = new Map<string, string>();
+	vi.stubGlobal('localStorage', {
+		getItem: (key: string) => data.get(key) ?? null,
+		setItem: (key: string, value: string) => data.set(key, value)
+	});
+	const { organizer } = createStubOrganizer();
+	upsertLocalCompetition({ id: 'teams' }, []);
+	const rounds = async (format: string) => {
+		writes.mockClear();
+		const body = new FormData();
+		const fields = { weapon: 'foil', gender: 'men', category: 'Senior', participants: 'team' };
+		for (const [key, value] of Object.entries({ action: 'add', format, ...fields }))
+			body.set(key, value);
+		const added = await local('/tournaments/teams', { method: 'POST', body }, organizer.i18n);
+		expect(added.ok).toBe(true);
+		return (writes.mock.calls[0] as [{ value: unknown }[]] | undefined)?.[0][0]?.value;
+	};
+	const relay = await rounds('relay');
+	expect(relay).toMatchObject([{ kind: 'de', hits: 45 }]);
+	expect(relay).not.toMatchObject([{ regulations: { tacticalReturn: true } }]);
+	expect(await rounds('best_of_9')).toMatchObject([
+		{ kind: 'de', hits: 9, regulations: { tacticalReturn: true } }
+	]);
+});

@@ -17,6 +17,16 @@ export type Setup = {
 	mode: CompetitionMode;
 };
 
+/** The message key that names an event format in the event forms. */
+export const formatLabel = (format: CompetitionFormat) =>
+	format === 'best_of_9'
+		? 'event_format_team_best_of_9'
+		: format === 'relay'
+			? 'event_format_team_relay'
+			: format === 'sparring'
+				? 'event_format_sparring'
+				: 'event_format_standard';
+
 export function eventOptions(setup: Setup, events: EventSummary[]) {
 	const category = setup.category.trim();
 	// Matches the competition event key in both local storage and the server. Mode isn't a separate event.
@@ -51,7 +61,7 @@ export function readSetup(id: string): Setup | undefined {
 			!isCompetitionMode(value.mode)
 		)
 			return;
-		if (!['standard', 'sparring', 'relay'].includes(value.format)) return;
+		if (!['standard', 'sparring', 'relay', 'best_of_9'].includes(value.format)) return;
 		return {
 			category: value.category,
 			mode: value.mode,
