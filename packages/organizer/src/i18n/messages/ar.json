@@ -2200,5 +2200,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "حدّد حضور ثلاثة فرق على الأقل، ثم أجرِ قرعة المجموعات.",
+	"team_a_team": "فريق واحد",
+	"team_value1_teams": "{value1} فرق",
+	"team_moved_clubmates_plural": {
+		"one": "نُقل فريق واحد ({value1}) للفصل بين فرق النادي نفسه",
+		"other": "نُقل {value1} من الفرق للفصل بين فرق النادي نفسه"
+	},
+	"team_because_moved_by_hand": "، لأن الفرق نُقلت يدوياً.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "عدد الفرق المعفية التي لم يُسجّل حضورها بعد: {value1}. لن تشارك حتى يُحدّد حضورها: {value2}.",
+		"other": "عدد الفرق المعفية التي لم يُسجّل حضورها بعد: {value1}. لن تشارك حتى يُحدّد حضورها: {value2}."
+	},
+	"team_pools_how_many": "عدد الفرق: {value1} {value2}. كم مجموعة تريد؟",
+	"team_pool_shuffle_label": "ترتيب الفرق عشوائياً في أوراق المجموعات",
+	"team_move_to_pool": "نقل فريق إلى مجموعة أخرى",
+	"team_pool_count_lower": "المجموعة {value1} ({value2} فرق)",
+	"team_pool_count_upper": "المجموعة {value1} ({value2} فرق)",
+	"team_pool_size_hint": "تضم المجموعة بين 3 و12 فريقاً. النتائج المسجّلة سابقاً في المجموعة القديمة لن تُحتسب بعد الآن.",
+	"team_print_signatures": "توقيعات الفرق",
+	"team_barrage_bye_intro": "تتأهل جميع الفرق المتعادلة. تُقام مباريات إلى 5 لمسات لتحديد من يتجاوز الدور التمهيدي. المقاعد المباشرة المتاحة: {value1}.",
+	"team_barrage_intro_one": "{value1} فرق متعادلة في المركز {value2} على مقعد تأهل واحد.",
+	"team_barrage_intro": "{value1} فرق متعادلة في المركز {value2} على {value3} مقاعد تأهل.",
+	"team_de_advancing_all": "تتأهل جميع الفرق ({value1}) دون خوض مباريات (العدد {value2} أو أقل).",
+	"team_de_advancing_done": "اكتملت جميع المباريات: تتأهل {value1} فرق وفق ترتيب التصنيف السابق.",
+	"team_go_into_tableau": "يتأهل إلى جدول الإقصاء {value1} من الفرق وفق ترتيبها بعد المجموعات{value2}.",
+	"team_de_from_de": "تتأهل {value1} فرق من مرحلة الإقصاء المباشر السابقة{value2}.",
+	"team_all_go_into_tableau": "تدخل جميع الفرق الحاضرة وعددها {value1} جدول الإقصاء وفق تصنيفها.",
+	"team_de_tick_at_least": "حدّد حضور فريقين على الأقل، ثم أنشئ جدول الإقصاء.",
+	"team_tableau_swap_fenced_error": "لا يمكن تبديل فريق لديه مباراة مسجّلة في الإقصاء المباشر.",
+	"team_tableau_swap_summary": "تبديل فريقين",
+	"team_tableau_swap_first": "الفريق الأول",
+	"team_tableau_swap_second": "الفريق الثاني",
+	"team_tableau_swap_apply": "تبديل الفرق",
+	"team_cut_unit_label": "الفرق أو نسبة منها",
+	"team_cut_barrage_note": "الفرق المتعادلة عند حدّ التأهل تخوض جولة فاصلة."
 }

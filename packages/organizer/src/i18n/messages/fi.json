@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Merkitse vähintään kolme joukkuetta läsnä oleviksi ja arvo sitten erät.",
+	"team_a_team": "Yksi joukkue",
+	"team_value1_teams": "{value1} joukkuetta",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} joukkue siirrettiin saman seuran joukkueiden erottamiseksi",
+		"other": "{value1} joukkuetta siirrettiin saman seuran joukkueiden erottamiseksi"
+	},
+	"team_because_moved_by_hand": ", koska joukkueita siirrettiin käsin.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} vapautettu joukkue ei ole vielä ilmoittautunut paikalle eikä osallistu ilman merkintää: {value2}.",
+		"other": "{value1} vapautettua joukkuetta ei ole vielä ilmoittautunut paikalle eivätkä ne osallistu ilman merkintää: {value2}."
+	},
+	"team_pools_how_many": "{value1} joukkuetta {value2}. Kuinka monta erää?",
+	"team_pool_shuffle_label": "Arvo joukkueiden järjestys eräpöytäkirjoissa",
+	"team_move_to_pool": "Siirrä joukkue toiseen erään",
+	"team_pool_count_lower": "erä {value1} ({value2} joukkuetta)",
+	"team_pool_count_upper": "Erä {value1} ({value2} joukkuetta)",
+	"team_pool_size_hint": "Erässä on 3–12 joukkuetta. Vanhaan erään jo kirjatut tulokset eivät enää jää voimaan.",
+	"team_print_signatures": "Joukkueiden kuittaukset",
+	"team_barrage_bye_intro": "Kaikki tasapisteissä olevat joukkueet jatkavat. Otellaan 5 pistoon siitä, kuka ohittaa karsintakierroksen. Suoria paikkoja: {value1}.",
+	"team_barrage_intro_one": "{value1} joukkuetta tasoissa sijalla {value2} yhdestä jatkopaikasta.",
+	"team_barrage_intro": "{value1} joukkuetta tasoissa sijalla {value2} {value3} jatkopaikasta.",
+	"team_de_advancing_all": "Kaikki {value1} joukkuetta jatkavat ottelematta (jo {value2} tai vähemmän).",
+	"team_de_advancing_done": "Kaikki ottelut on kirjattu: {value1} joukkuetta jatkaa saapumisjärjestyksessä.",
+	"team_go_into_tableau": "Pudotuskaavioon etenee {value1} joukkuetta erien jälkeisessä sijoitusjärjestyksessä{value2}.",
+	"team_de_from_de": "{value1} joukkuetta etenee edellisestä pudotuskaaviosta{value2}.",
+	"team_all_go_into_tableau": "Kaikki {value1} paikalla olevaa joukkuetta sijoitetaan kaavioon rankingjärjestyksessä.",
+	"team_de_tick_at_least": "Merkitse vähintään kaksi joukkuetta läsnä oleviksi ja luo sitten kaavio.",
+	"team_tableau_swap_fenced_error": "Joukkuetta, jolla on jo kirjattu pudotusottelu, ei voi vaihtaa.",
+	"team_tableau_swap_summary": "Vaihda kaksi joukkuetta",
+	"team_tableau_swap_first": "Ensimmäinen joukkue",
+	"team_tableau_swap_second": "Toinen joukkue",
+	"team_tableau_swap_apply": "Vaihda joukkueet",
+	"team_cut_unit_label": "Joukkueet tai osuus niistä",
+	"team_cut_barrage_note": "Karsintarajalla tasapisteissä olevat joukkueet ratkaisevat paikan uusinnassa."
 }

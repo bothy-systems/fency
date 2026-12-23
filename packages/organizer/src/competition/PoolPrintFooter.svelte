@@ -6,8 +6,13 @@
 
 	let {
 		fencers,
+		team = false,
 		pCards = true
-	}: { fencers: readonly { id: string; name: string }[]; pCards?: boolean } = $props();
+	}: {
+		fencers: readonly { id: string; name: string }[];
+		team?: boolean;
+		pCards?: boolean;
+	} = $props();
 </script>
 
 <section class="pool-print-footer print-only">
@@ -24,7 +29,7 @@
 			</span>
 		{/each}
 	</div>
-	<p class="pool-sig-heading">{t('print_fencer_signatures')}</p>
+	<p class="pool-sig-heading">{t(team ? 'team_print_signatures' : 'print_fencer_signatures')}</p>
 	<div class="pool-sig-grid">
 		{#each fencers as fencer, idx (fencer.id)}
 			<div class="pool-sig-item">

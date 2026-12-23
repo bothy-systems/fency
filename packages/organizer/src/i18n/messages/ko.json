@@ -2165,5 +2165,37 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "팀 3개 이상을 출석 처리한 후 풀을 편성하세요.",
+	"team_a_team": "한 팀",
+	"team_value1_teams": "팀 {value1}개",
+	"team_moved_clubmates_plural": {
+		"other": "같은 클럽 팀을 분리하기 위해 팀 {value1}개 이동"
+	},
+	"team_because_moved_by_hand": ", 팀을 수동으로 이동했기 때문입니다.",
+	"team_exempt_waiting_checkin_plural": {
+		"other": "면제 팀 {value1}개가 아직 출석하지 않았습니다. 출석 처리해야 참가할 수 있습니다: {value2}."
+	},
+	"team_pools_how_many": "팀 {value1}개 {value2}. 풀을 몇 개로 나눌까요?",
+	"team_pool_shuffle_label": "풀 기록지 팀 순서 무작위 배정",
+	"team_move_to_pool": "팀을 다른 풀로 이동",
+	"team_pool_count_lower": "풀 {value1} ({value2}팀)",
+	"team_pool_count_upper": "풀 {value1} ({value2}팀)",
+	"team_pool_size_hint": "한 풀은 3~12팀을 유지합니다. 이전 풀에 이미 입력한 점수는 더 이상 반영되지 않습니다.",
+	"team_print_signatures": "팀 확인 서명",
+	"team_barrage_bye_intro": "동점 팀은 모두 진출합니다. 예선 라운드 면제를 가리기 위해 5점 경기를 진행합니다. 직행 자리: {value1}.",
+	"team_barrage_intro_one": "{value2}위 동점 {value1}팀이 진출권 1장을 놓고 겨룹니다.",
+	"team_barrage_intro": "{value2}위 동점 {value1}팀이 진출권 {value3}장을 놓고 겨룹니다.",
+	"team_de_advancing_all": "팀 {value1}개 전원이 경기 없이 진출합니다(이미 {value2}팀 이하).",
+	"team_de_advancing_done": "모든 경기 입력 완료: 팀 {value1}개가 기존 시드 순으로 진출합니다.",
+	"team_go_into_tableau": "팀 {value1}개가 풀 경기 후 순위에 따라 시드를 받아 대진표에 진출합니다{value2}.",
+	"team_de_from_de": "이전 토너먼트에서 팀 {value1}개가 진출합니다{value2}.",
+	"team_all_go_into_tableau": "출석한 팀 {value1}개 전원이 순위에 따라 시드를 받아 대진표에 진출합니다.",
+	"team_de_tick_at_least": "팀 2개 이상을 출석 처리한 후 대진표를 만드세요.",
+	"team_tableau_swap_fenced_error": "이미 토너먼트 경기 결과가 기록된 팀은 맞바꿀 수 없습니다.",
+	"team_tableau_swap_summary": "두 팀 맞바꾸기",
+	"team_tableau_swap_first": "첫 번째 팀",
+	"team_tableau_swap_second": "두 번째 팀",
+	"team_tableau_swap_apply": "팀 맞바꾸기",
+	"team_cut_unit_label": "팀 수 또는 비율",
+	"team_cut_barrage_note": "통과선에서 동점인 팀은 바라주로 결정합니다."
 }

@@ -8,6 +8,7 @@
 		context,
 		ranking,
 		drawn,
+		team = false,
 		startMove,
 		savedPoolScores,
 		discard
@@ -15,6 +16,7 @@
 		context: string;
 		ranking?: string;
 		drawn: DrawnPools;
+		team?: boolean;
 		startMove: () => void;
 		savedPoolScores: (draw: string) => number;
 		discard: () => Promise<boolean>;
@@ -50,7 +52,9 @@
 {#if drawn.pools.length > 1}
 	<ActionMenu label={t('more_d47d7c')} align="end">
 		{#if ranking}<a href={ranking}>{t('pools_see_ranking')}</a>{/if}
-		<button type="button" onclick={startMove}>{t('move_a_fencer_22ddfe')}</button>
+		<button type="button" onclick={startMove}
+			>{t(team ? 'team_move_to_pool' : 'move_a_fencer_22ddfe')}</button
+		>
 		<button type="button" class="danger" onclick={ask}>{t('throw_this_draw_a31050')}</button>
 	</ActionMenu>
 {:else}

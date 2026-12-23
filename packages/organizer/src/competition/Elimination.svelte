@@ -19,7 +19,7 @@
 		type Where
 	} from '@fency/rules/competition';
 	import type { State } from '@fency/rules/kept';
-	import type { CompetitionFormat } from '@fency/rules/events';
+	import { isTeamFormat, type CompetitionFormat } from '@fency/rules/events';
 	import type { WorkingReferee } from '@fency/rules/pods';
 	import BoutSlips from './BoutSlips.svelte';
 	import CallRoom from './CallRoom.svelte';
@@ -118,6 +118,7 @@
 		onopenmatch?: (tableId: string, bout: EliminationBout, heading: string) => unknown;
 	} = $props();
 
+	const team = $derived(Boolean(onopenmatch) || isTeamFormat(format));
 	const ctrl = createEliminationController({
 		entrySeeds: () => entrySeeds,
 		log: () => log,
@@ -127,7 +128,7 @@
 		exemptNow: () => exemptNow,
 		sourceOrder: () => sourceOrder,
 		seeding: () => seeding,
-		isTeam: () => Boolean(onopenmatch),
+		isTeam: () => team,
 		score: (key, pair, hits, winner, out) => score(key, pair, hits, winner, out),
 		onwrites: (writes, silent) => onwrites(writes, silent)
 	});
@@ -231,6 +232,7 @@
 		{event}
 		ordinal={stage.ordinal}
 		{table}
+		{team}
 		{onwrites}
 		confirming={ctrl.asking}
 		compact={queue && !ctrl.asking}
@@ -334,6 +336,7 @@
 		<CallRoom
 			{event}
 			{table}
+			{team}
 			callRoomFrom={stage.spec.callRoomFrom}
 			callRoomMinutes={stage.spec.callRoomMinutes}
 			videoFrom={stage.spec.videoFrom}
@@ -342,10 +345,17 @@
 	{/if}
 	{#if table.to > 1 && tableauRounds(table).length === 0}
 		<p class="work-section">
-			{t('de_advancing_all', { value1: table.advancing.length, value2: table.to })}
+			{t(team ? 'team_de_advancing_all' : 'de_advancing_all', {
+				value1: table.advancing.length,
+				value2: table.to
+			})}
 		</p>
 	{:else if table.to > 1 && table.finished}
-		<p class="work-section">{t('de_advancing_done', { value1: table.advancing.length })}</p>
+		<p class="work-section">
+			{t(team ? 'team_de_advancing_done' : 'de_advancing_done', {
+				value1: table.advancing.length
+			})}
+		</p>
 	{/if}
 	{#if tableauRounds(table).length > 0}
 		<div
@@ -389,7 +399,7 @@
 		target={ctrl.target}
 		{heading}
 		tag={ctrl.tag}
-		isTeam={Boolean(onopenmatch)}
+		isTeam={team}
 		{format}
 	/>
 {:else if canStart(stage, ctrl.upcoming.order.length)}
@@ -402,7 +412,7 @@
 			{@const going = ctrl.upcoming.throughCount}
 			{@const last = ctrl.before.ranking[cut - 1]?.place}
 			<p>
-				{t('value1_fencers_go_a76e5b', {
+				{t(team ? 'team_go_into_tableau' : 'value1_fencers_go_a76e5b', {
 					value1:
 						going === ctrl.before.ranking.length
 							? t('all_value1_5b827d', { value1: going })
@@ -441,7 +451,7 @@
 			{/if}
 		{:else if ctrl.before?.from === 'de'}
 			<p>
-				{t('de_from_de', {
+				{t(team ? 'team_de_from_de' : 'de_from_de', {
 					value1: ctrl.upcoming.throughCount,
 					value2: joining ? t('behind_the_value1_88fc94', { value1: joining }) : ''
 				})}
@@ -459,11 +469,11 @@
 				</p>
 			{/if}
 		{:else}
-			<p>{t('all_value1_fencers_39eabd', { value1: all })}</p>
+			<p>{t(team ? 'team_all_go_into_tableau' : 'all_value1_fencers_39eabd', { value1: all })}</p>
 		{/if}
 		{#if ctrl.upcoming.absentExempt.length}
 			<p class="hint">
-				{t('exempt_waiting_checkin_plural', {
+				{t(team ? 'team_exempt_waiting_checkin_plural' : 'exempt_waiting_checkin_plural', {
 					count: ctrl.upcoming.absentExempt.length,
 					value1: ctrl.upcoming.absentExempt.length,
 					value2: entered
@@ -479,7 +489,7 @@
 {:else}
 	<p>
 		{#if stage.stage === 1}
-			{t('tick_at_least_15d3e7')}
+			{t(team ? 'team_de_tick_at_least' : 'tick_at_least_15d3e7')}
 		{:else if !ctrl.before}
 			{t('de_wait_draw')}
 		{:else if ctrl.before.from === 'pools'}

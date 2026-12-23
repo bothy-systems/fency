@@ -18,7 +18,7 @@
 		type SeedingConfig,
 		type Where
 	} from '@fency/rules/competition';
-	import type { CompetitionFormat } from '@fency/rules/events';
+	import { isTeamFormat, type CompetitionFormat } from '@fency/rules/events';
 	import { poolTab } from './bouts.ts';
 	import type { Place } from './give.ts';
 	import Pool from './Pool.svelte';
@@ -136,6 +136,7 @@
 	} = $props();
 	const round = $derived(stage.ordinal);
 	const drawn = $derived(stage.drawn);
+	const team = $derived(Boolean(onopenmatch) || isTeamFormat(format));
 	const recoverable = $derived(drawn ? undefined : discardedPoolScores(round));
 	const before = $derived(stage.before);
 	const target = $derived(stage.spec.hits);
@@ -180,8 +181,8 @@
 			{t('value1_in_the_934a27_plural', {
 				value1:
 					missing.length === 1
-						? t('a_fencer_f28736')
-						: t('value1_fencers_33007b', { value1: missing.length }),
+						? t(team ? 'team_a_team' : 'a_fencer_f28736')
+						: t(team ? 'team_value1_teams' : 'value1_fencers_33007b', { value1: missing.length }),
 				count: missing.length
 			})}
 		</span>
@@ -215,12 +216,12 @@
 		</p>
 	{/if}
 	{#if stage.stage === 1 && unassigned.length}
-		<PoolArrivals {drawn} {unassigned} {laterDrawn} {late} {markAbsent} />
+		<PoolArrivals {drawn} {unassigned} {laterDrawn} {team} {late} {markAbsent} />
 	{/if}
 	{#if drawn.moves.length}
 		<details class="moves">
 			<summary>
-				{t('value1_value2_moved_bcd21f_plural', {
+				{t(team ? 'team_moved_clubmates_plural' : 'value1_value2_moved_bcd21f_plural', {
 					value1: drawn.moves.length,
 					count: drawn.moves.length
 				})}
@@ -246,7 +247,9 @@
 				value1: clash.pool + 1,
 				value2: clash.ids.length,
 				value3: clash.value,
-				value4: clash.byHand ? t('because_fencers_were_f40968') : t('and_no_move_011b68')
+				value4: clash.byHand
+					? t(team ? 'team_because_moved_by_hand' : 'because_fencers_were_f40968')
+					: t('and_no_move_011b68')
 			})}
 		</p>
 	{/each}
@@ -291,6 +294,7 @@
 				{ranking}
 				context={total > 1 ? t('round_value1_e7071d', { value1: round }) : t('pools_d46fbd')}
 				{drawn}
+				{team}
 				startMove={() => mover?.show()}
 				{savedPoolScores}
 				discard={() => discard(round)}
@@ -298,7 +302,7 @@
 		{/snippet}
 	</PoolIndex>
 	{#key drawn.draw}
-		<PoolMove bind:this={mover} {drawn} {tag} refused={refused[drawn.draw]} onmove={move} />
+		<PoolMove bind:this={mover} {drawn} {tag} {team} refused={refused[drawn.draw]} onmove={move} />
 	{/key}
 	<div
 		id={panel}
@@ -388,6 +392,7 @@
 			{drawn}
 			barrage={stage.barrage}
 			{target}
+			{team}
 			{list}
 			{round}
 			{total}
@@ -411,7 +416,7 @@
 			: t('drawn_once_every_b64f66', { value1: round - 1, value2: before.remaining })}
 	</p>
 {:else if !canStart(stage, upcoming.order.length)}
-	<p>{t(onopenmatch ? 'pools_tick_at_least_teams' : 'tick_at_least_e33404')}</p>
+	<p>{t(team ? 'pools_tick_at_least_teams' : 'tick_at_least_e33404')}</p>
 {:else}
 	{@const going = upcoming.order.length}
 	{@const joining = upcoming.joining.length}
@@ -428,7 +433,7 @@
 	{/if}
 	{#if upcoming.absentExempt.length}
 		<p class="hint">
-			{t('exempt_waiting_checkin_plural', {
+			{t(team ? 'team_exempt_waiting_checkin_plural' : 'exempt_waiting_checkin_plural', {
 				count: upcoming.absentExempt.length,
 				value1: upcoming.absentExempt.length,
 				value2: namesFor(upcoming.absentExempt)
@@ -438,7 +443,7 @@
 	<div class="work-section pool-options-card">
 		<fieldset class="pool-options">
 			<legend>
-				{t('value1_fencers_value2_d90d06', {
+				{t(team ? 'team_pools_how_many' : 'value1_fencers_value2_d90d06', {
 					value1: going,
 					value2: before
 						? joining
@@ -481,7 +486,7 @@
 	{/if}
 	<label class="shuffle-check">
 		<input type="checkbox" bind:checked={shuffleSheet} />
-		{t('pool_shuffle_label')}
+		{t(team ? 'team_pool_shuffle_label' : 'pool_shuffle_label')}
 	</label>
 	{#if recoverable !== undefined}
 		<p class="hint">{t('redraw_pistes')}</p>

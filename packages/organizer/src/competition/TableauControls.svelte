@@ -18,6 +18,7 @@
 		secondary,
 		confirming,
 		compact,
+		team = false,
 		log,
 		event,
 		ordinal,
@@ -28,6 +29,7 @@
 		secondary: Snippet;
 		confirming: boolean;
 		compact: boolean;
+		team?: boolean;
 		log: State;
 		event: string;
 		ordinal: number;
@@ -56,7 +58,10 @@
 		swapError = '';
 		const check = canSwapInTableau(table, firstId, secondId);
 		if (!check.ok) {
-			swapError = check.reason === 'fenced' ? t('tableau_swap_fenced_error') : '';
+			swapError =
+				check.reason === 'fenced'
+					? t(team ? 'team_tableau_swap_fenced_error' : 'tableau_swap_fenced_error')
+					: '';
 			return;
 		}
 		const existing: TableauSwap[] = get(log, 'swap', event, table.id) ?? [];
@@ -92,7 +97,7 @@
 						>{t('tableau_hold_button')}</button
 					>{/if}
 				{#if swappable.length >= 2}<button type="button" onclick={startSwap}
-						>{t('tableau_swap_summary')}</button
+						>{t(team ? 'team_tableau_swap_summary' : 'tableau_swap_summary')}</button
 					>{/if}
 				{@render secondary()}
 			</ActionMenu>{/if}
@@ -133,10 +138,10 @@
 
 		{#if swappable.length >= 2}
 			<details bind:open={swapping} class="work-fold swap-panel work-section">
-				<summary>{t('tableau_swap_summary')}</summary>
+				<summary>{t(team ? 'team_tableau_swap_summary' : 'tableau_swap_summary')}</summary>
 				<form bind:this={swapForm} class="swap-form" onsubmit={submitSwap}>
 					<label>
-						<span>{t('tableau_swap_first')}</span>
+						<span>{t(team ? 'team_tableau_swap_first' : 'tableau_swap_first')}</span>
 						<select bind:value={firstId} required>
 							<option value=""></option>
 							{#each swappable as entry (entry.fencer.id)}
@@ -145,7 +150,7 @@
 						</select>
 					</label>
 					<label>
-						<span>{t('tableau_swap_second')}</span>
+						<span>{t(team ? 'team_tableau_swap_second' : 'tableau_swap_second')}</span>
 						<select bind:value={secondId} required>
 							<option value=""></option>
 							{#each swappable as entry (entry.fencer.id)}
@@ -164,7 +169,7 @@
 						class="button quiet"
 						disabled={!firstId || !secondId || firstId === secondId}
 					>
-						{t('tableau_swap_apply')}
+						{t(team ? 'team_tableau_swap_apply' : 'tableau_swap_apply')}
 					</button>
 				</form>
 				{#if swapError}

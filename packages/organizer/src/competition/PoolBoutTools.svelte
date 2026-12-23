@@ -9,6 +9,7 @@
 	let {
 		bout,
 		at,
+		team = false,
 		level,
 		problem,
 		cards,
@@ -19,6 +20,7 @@
 	}: {
 		bout: Bout;
 		at: string;
+		team?: boolean;
 		level?: [number, number];
 		problem?: string;
 		cards: (Card & { id: string; name: string })[];
@@ -70,6 +72,7 @@
 		fencers={[bout.right, bout.left]}
 		cards={cards.filter((one) => one.at === at)}
 		{at}
+		{team}
 		pCards={bout.poolPCards}
 		disabled={bout.annulled}
 		{oncard}

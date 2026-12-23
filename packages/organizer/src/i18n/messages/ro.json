@@ -2223,5 +2223,41 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Marchează cel puțin trei echipe ca prezente, apoi trage grupele.",
+	"team_a_team": "O echipă",
+	"team_value1_teams": "{value1} echipe",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} echipă a fost mutată pentru a separa colegii de club",
+		"few": "{value1} echipe au fost mutate pentru a separa colegii de club",
+		"other": "{value1} de echipe au fost mutate pentru a separa colegii de club"
+	},
+	"team_because_moved_by_hand": ", deoarece echipele au fost mutate manual.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} echipă scutită nu a confirmat încă prezența și nu va intra fără bifă: {value2}.",
+		"few": "{value1} echipe scutite nu au confirmat încă prezența și nu vor intra fără bifă: {value2}.",
+		"other": "{value1} de echipe scutite nu au confirmat încă prezența și nu vor intra fără bifă: {value2}."
+	},
+	"team_pools_how_many": "{value1} echipe {value2}. Câte grupe?",
+	"team_pool_shuffle_label": "Amestecă ordinea echipelor pe foile de grupă",
+	"team_move_to_pool": "Mută o echipă în altă grupă",
+	"team_pool_count_lower": "grupa {value1} ({value2} echipe)",
+	"team_pool_count_upper": "Grupa {value1} ({value2} echipe)",
+	"team_pool_size_hint": "O grupă are între 3 și 12 echipe. Scorurile deja introduse în vechea grupă nu se mai iau în calcul.",
+	"team_print_signatures": "Confirmarea echipelor",
+	"team_barrage_bye_intro": "Toate echipele la egalitate avansează. Meciuri la 5 tușe pentru a decide cine sare peste turul preliminar. Locuri directe disponibile: {value1}.",
+	"team_barrage_intro_one": "{value1} echipe la egalitate pe locul {value2} pentru 1 loc de calificare.",
+	"team_barrage_intro": "{value1} echipe la egalitate pe locul {value2} pentru {value3} locuri de calificare.",
+	"team_de_advancing_all": "Toate cele {value1} echipe avansează fără meci (deja {value2} sau mai puține).",
+	"team_de_advancing_done": "Toate meciurile sunt introduse: {value1} echipe avansează în ordinea capilor de serie.",
+	"team_go_into_tableau": "Pe tablou intră {value1} echipe, în ordinea clasamentului după grupe{value2}.",
+	"team_de_from_de": "{value1} echipe avansează din eliminarea directă anterioară{value2}.",
+	"team_all_go_into_tableau": "Toate cele {value1} echipe prezente intră pe tablou în ordinea clasamentului.",
+	"team_de_tick_at_least": "Marchează cel puțin două echipe ca prezente, apoi creează tabloul.",
+	"team_tableau_swap_fenced_error": "Nu se poate schimba o echipă care are deja un meci înregistrat pe tablou.",
+	"team_tableau_swap_summary": "Schimbă două echipe",
+	"team_tableau_swap_first": "Prima echipă",
+	"team_tableau_swap_second": "A doua echipă",
+	"team_tableau_swap_apply": "Schimbă echipele",
+	"team_cut_unit_label": "Echipe sau o cotă dintre ele",
+	"team_cut_barrage_note": "Echipele aflate la egalitate la linia de calificare dispută baraj."
 }

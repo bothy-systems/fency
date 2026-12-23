@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Bestätige mindestens drei Mannschaften als anwesend und lose dann die Runden aus.",
+	"team_a_team": "Eine Mannschaft",
+	"team_value1_teams": "{value1} Mannschaften",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} Mannschaft wurde versetzt, um Vereins- oder Verbands-Kollegen zu trennen",
+		"other": "{value1} Mannschaften wurden versetzt, um Vereins- oder Verbands-Kollegen zu trennen"
+	},
+	"team_because_moved_by_hand": ", weil Mannschaften von Hand versetzt wurden.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} befreite Mannschaft ist noch nicht eingecheckt und nimmt erst nach dem Abhaken teil: {value2}.",
+		"other": "{value1} befreite Mannschaften sind noch nicht eingecheckt und nehmen erst nach dem Abhaken teil: {value2}."
+	},
+	"team_pools_how_many": "{value1} Mannschaften {value2}. Wie viele Runden?",
+	"team_pool_shuffle_label": "Reihenfolge der Mannschaften auf Rundenzetteln auslosen",
+	"team_move_to_pool": "Eine Mannschaft in eine andere Runde versetzen",
+	"team_pool_count_lower": "Runde {value1} ({value2} Mannschaften)",
+	"team_pool_count_upper": "Runde {value1} ({value2} Mannschaften)",
+	"team_pool_size_hint": "Eine Runde hat zwischen 3 und 12 Mannschaften. Bereits eingetragene Ergebnisse aus der alten Runde zählen nicht mehr.",
+	"team_print_signatures": "Bestätigung der Mannschaften",
+	"team_barrage_bye_intro": "Alle punktgleichen Mannschaften kommen weiter. Gefochten wird auf 5 Treffer, um zu entscheiden, wer die Vorrunde überspringt. Direkte Plätze: {value1}.",
+	"team_barrage_intro_one": "{value1} Mannschaften sind punktgleich auf Platz {value2} um 1 Qualifikationsplatz.",
+	"team_barrage_intro": "{value1} Mannschaften sind punktgleich auf Platz {value2} um {value3} Qualifikationsplätze.",
+	"team_de_advancing_all": "Alle {value1} Mannschaften kommen kampflos weiter (bereits {value2} oder weniger).",
+	"team_de_advancing_done": "Alle Gefechte sind eingetragen: {value1} Mannschaften kommen in der gesetzten Reihenfolge weiter.",
+	"team_go_into_tableau": "{value1} Mannschaften kommen ins Tableau, gesetzt nach der Rangfolge der Runden{value2}.",
+	"team_de_from_de": "{value1} Mannschaften kommen aus der vorherigen Direktausscheidung weiter{value2}.",
+	"team_all_go_into_tableau": "Alle {value1} anwesenden Mannschaften kommen nach ihrer Rangfolge ins Tableau.",
+	"team_de_tick_at_least": "Bestätige mindestens zwei Mannschaften als anwesend und erstelle dann das Tableau.",
+	"team_tableau_swap_fenced_error": "Eine Mannschaft mit bereits eingetragenem KO-Gefecht kann nicht getauscht werden.",
+	"team_tableau_swap_summary": "Zwei Mannschaften tauschen",
+	"team_tableau_swap_first": "Erste Mannschaft",
+	"team_tableau_swap_second": "Zweite Mannschaft",
+	"team_tableau_swap_apply": "Mannschaften tauschen",
+	"team_cut_unit_label": "Mannschaften oder ein Anteil davon",
+	"team_cut_barrage_note": "Punktgleiche Mannschaften am Cut fechten ein Stechen aus."
 }

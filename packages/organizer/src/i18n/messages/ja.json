@@ -2172,5 +2172,37 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "3チーム以上を受付済みにしてから、プールを編成してください。",
+	"team_a_team": "1チーム",
+	"team_value1_teams": "{value1}チーム",
+	"team_moved_clubmates_plural": {
+		"other": "同じクラブを分けるため{value1}チームを移動しました"
+	},
+	"team_because_moved_by_hand": "、チームを手動で移動したためです。",
+	"team_exempt_waiting_checkin_plural": {
+		"other": "免除チーム {value1} 件が未受付のため、チェックを入れるまで参加しません：{value2}。"
+	},
+	"team_pools_how_many": "{value1}チームが{value2}。プール数を選んでください。",
+	"team_pool_shuffle_label": "プールシート上のチーム順をランダムにする",
+	"team_move_to_pool": "チームを別のプールへ移動",
+	"team_pool_count_lower": "プール{value1}（{value2}チーム）",
+	"team_pool_count_upper": "プール{value1}（{value2}チーム）",
+	"team_pool_size_hint": "1プールは3〜12チームです。移動前のプールで入力済みのスコアは無効になります。",
+	"team_print_signatures": "チーム確認署名",
+	"team_barrage_bye_intro": "同順位のチームはすべて進出します。予選ラウンド免除を決めるため5本勝負を行います。シード枠：{value1}。",
+	"team_barrage_intro_one": "{value2}位タイの{value1}チームで残り1枠を争います。",
+	"team_barrage_intro": "{value2}位タイの{value1}チームで残り{value3}枠を争います。",
+	"team_de_advancing_all": "全{value1}チームが試合なしで進出します（すでに{value2}以下です）。",
+	"team_de_advancing_done": "全試合の入力が完了しました：{value1}チームが元のシード順で進出します。",
+	"team_go_into_tableau": "{value1}チームがトーナメントに進出し、プール終了後の順位でシードされます{value2}。",
+	"team_de_from_de": "前のトーナメントから{value1}チームが進出します{value2}。",
+	"team_all_go_into_tableau": "受付済みの全{value1}チームがランキング順でトーナメントに進出します。",
+	"team_de_tick_at_least": "2チーム以上を受付済みにしてから、トーナメント表を作成してください。",
+	"team_tableau_swap_fenced_error": "すでに試合結果が記録されているチームは入れ替えられません。",
+	"team_tableau_swap_summary": "2チームを入れ替える",
+	"team_tableau_swap_first": "1つ目のチーム",
+	"team_tableau_swap_second": "2つ目のチーム",
+	"team_tableau_swap_apply": "チームを入れ替える",
+	"team_cut_unit_label": "チーム数または割合",
+	"team_cut_barrage_note": "通過ラインで同順位のチームはバラージュを行います。"
 }

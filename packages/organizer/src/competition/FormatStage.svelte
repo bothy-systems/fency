@@ -151,7 +151,7 @@
 				/>
 			</label>
 			<select
-				aria-label={t('fencers_or_a_d3e417')}
+				aria-label={t(team ? 'team_cut_unit_label' : 'fencers_or_a_d3e417')}
 				disabled={locked}
 				value={round.percent ? 'percent' : 'fencers'}
 				onchange={(picked) => onAlter({ percent: picked.currentTarget.value === 'percent' })}
@@ -182,7 +182,11 @@
 				{t('cut_barrage_label')}
 			</label>
 		{/if}
-		<small>{round.barrage ? t('cut_barrage_note') : t('those_level_at_78fcbe')}</small>
+		<small
+			>{round.barrage
+				? t(team ? 'team_cut_barrage_note' : 'cut_barrage_note')
+				: t('those_level_at_78fcbe')}</small
+		>
 	</div>
 {:else}
 	<div

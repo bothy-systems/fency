@@ -2197,5 +2197,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Bocka av minst tre lag som närvarande och lotta sedan poulerna.",
+	"team_a_team": "Ett lag",
+	"team_value1_teams": "{value1} lag",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} lag flyttades för att skilja lag från samma klubb åt",
+		"other": "{value1} lag flyttades för att skilja lag från samma klubb åt"
+	},
+	"team_because_moved_by_hand": ", eftersom lag flyttades för hand.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} direktkvalificerat lag har inte checkat in ännu och deltar inte utan bock: {value2}.",
+		"other": "{value1} direktkvalificerade lag har inte checkat in ännu och deltar inte utan bock: {value2}."
+	},
+	"team_pools_how_many": "{value1} lag {value2}. Hur många pouler?",
+	"team_pool_shuffle_label": "Slumpa lagordningen på pouleprotokollen",
+	"team_move_to_pool": "Flytta ett lag till en annan poule",
+	"team_pool_count_lower": "poule {value1} ({value2} lag)",
+	"team_pool_count_upper": "Poule {value1} ({value2} lag)",
+	"team_pool_size_hint": "En poule har mellan 3 och 12 lag. Resultat som redan skrivits in för den gamla poulen räknas inte längre.",
+	"team_print_signatures": "Lagens godkännande",
+	"team_barrage_bye_intro": "Alla lag med lika resultat går vidare. Fäkta till 5 stötar för att avgöra vilka som står över första omgången. Direktplatser: {value1}.",
+	"team_barrage_intro_one": "{value1} lag delar plats {value2} om 1 kvalplats.",
+	"team_barrage_intro": "{value1} lag delar plats {value2} om {value3} kvalplatser.",
+	"team_de_advancing_all": "Alla {value1} lag går vidare utan match (redan {value2} eller färre).",
+	"team_de_advancing_done": "Alla matcher är inne: {value1} lag går vidare i ingående seedningsordning.",
+	"team_go_into_tableau": "{value1} lag går till tablån, seedade enligt rankingen efter poulerna{value2}.",
+	"team_de_from_de": "{value1} lag går vidare från föregående direkteliminering{value2}.",
+	"team_all_go_into_tableau": "Alla {value1} närvarande lag går direkt till tablån, seedade enligt sin ranking.",
+	"team_de_tick_at_least": "Bocka av minst två lag som närvarande och skapa sedan tablån.",
+	"team_tableau_swap_fenced_error": "Kan inte byta ett lag som redan har en registrerad match i direktelimineringen.",
+	"team_tableau_swap_summary": "Byt plats på två lag",
+	"team_tableau_swap_first": "Första laget",
+	"team_tableau_swap_second": "Andra laget",
+	"team_tableau_swap_apply": "Byt lag",
+	"team_cut_unit_label": "Lag eller en andel av dem",
+	"team_cut_barrage_note": "Lag som ligger lika vid gränsen fäktar omfäktning."
 }

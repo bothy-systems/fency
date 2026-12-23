@@ -10,6 +10,7 @@
 	let {
 		event,
 		table,
+		team = false,
 		callRoomFrom,
 		callRoomMinutes,
 		videoFrom,
@@ -17,6 +18,7 @@
 	}: {
 		event: string;
 		table: DrawnTableau;
+		team?: boolean;
 		callRoomFrom: number;
 		callRoomMinutes?: number;
 		videoFrom?: number;
@@ -46,7 +48,7 @@
 					<tr>
 						<th scope="col">{t('call_room_col_call')}</th>
 						<th scope="col">{t('call_room_col_bout')}</th>
-						<th scope="col">{t('call_room_col_fencers')}</th>
+						<th scope="col">{t(team ? 'team_entries_heading' : 'call_room_col_fencers')}</th>
 					</tr>
 				</thead>
 				<tbody>

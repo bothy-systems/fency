@@ -10,7 +10,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { type Card, type Out, type pools, type Where } from '@fency/rules/competition';
-	import type { CompetitionFormat } from '@fency/rules/events';
+	import { isTeamFormat, type CompetitionFormat } from '@fency/rules/events';
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { poolPBlackSide } from '../p-black.ts';
 	import { poolBoutAt } from './bouts.ts';
@@ -56,6 +56,7 @@
 		onopenmatch?: (bout: Pool['bouts'][number], heading: string) => unknown;
 	} = $props();
 
+	const team = $derived(Boolean(onopenmatch) || isTeamFormat(format));
 	// A bout typed level, waiting to hear who won on priority; and what's wrong with one, to say.
 	let sheet = $state<ReturnType<typeof Sheet>>();
 	const { drafts, editing, level, problems, cancel, input, leave } = poolScores(
@@ -160,6 +161,7 @@
 		<PoolBoutTools
 			{bout}
 			{at}
+			{team}
 			level={level[bout.key]}
 			problem={problems[bout.key]}
 			{cards}
@@ -226,7 +228,7 @@
 				{pool}
 				{number}
 				{target}
-				team={Boolean(onopenmatch)}
+				{team}
 				{format}
 				onscore={(bout, hits, winner) => {
 					delete problems[bout.key];
@@ -240,9 +242,7 @@
 				}}
 			/>
 			<details class="status">
-				<summary
-					>{onopenmatch ? t('team_pool_withdrawn_summary') : t('a_fencer_has_87a19a')}</summary
-				>
+				<summary>{team ? t('team_pool_withdrawn_summary') : t('a_fencer_has_87a19a')}</summary>
 				<p>{t('their_bouts_in_f9565a')}</p>
 				{#each pool.fencers as fencer (fencer.id)}
 					<label>
@@ -308,7 +308,7 @@
 			{/if}
 		</div>
 	</div>
-	<PoolPrintFooter fencers={pool.fencers} pCards={pool.bouts[0]?.poolPCards ?? true} />
+	<PoolPrintFooter fencers={pool.fencers} {team} pCards={pool.bouts[0]?.poolPCards ?? true} />
 </article>
 
 <style>

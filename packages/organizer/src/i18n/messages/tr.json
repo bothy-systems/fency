@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "En az üç takımı burada olarak işaretleyip pulları çekin.",
+	"team_a_team": "Bir takım",
+	"team_value1_teams": "{value1} takım",
+	"team_moved_clubmates_plural": {
+		"one": "Aynı kulüp takımlarını ayırmak için {value1} takım taşındı",
+		"other": "Aynı kulüp takımlarını ayırmak için {value1} takım taşındı"
+	},
+	"team_because_moved_by_hand": ", çünkü takımlar elle taşındı.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "Muaf olan {value1} takım henüz yoklama yaptırmadı; işaretlenmeden katılamaz: {value2}.",
+		"other": "Muaf olan {value1} takım henüz yoklama yaptırmadı; işaretlenmeden katılamazlar: {value2}."
+	},
+	"team_pools_how_many": "{value1} takım {value2}. Kaç pul olsun?",
+	"team_pool_shuffle_label": "Pul kağıtlarında takım sırasını rastgele belirle",
+	"team_move_to_pool": "Bir takımı başka pula taşı",
+	"team_pool_count_lower": "pul {value1} ({value2} takım)",
+	"team_pool_count_upper": "Pul {value1} ({value2} takım)",
+	"team_pool_size_hint": "Bir pulda 3 ile 12 arasında takım bulunur. Eski pul için girilmiş skorlar artık geçerli olmaz.",
+	"team_print_signatures": "Takım onayları",
+	"team_barrage_bye_intro": "Eşit puanlı tüm takımlar tur atlar. Ön eleme turunu kimin geçeceğini belirlemek için 5 tuşluk maç yapılır. Doğrudan kontenjan: {value1}.",
+	"team_barrage_intro_one": "{value2}. sırada eşit {value1} takım 1 eleme hakkı için yarışıyor.",
+	"team_barrage_intro": "{value2}. sırada eşit {value1} takım {value3} eleme hakkı için yarışıyor.",
+	"team_de_advancing_all": "Tüm {value1} takım maç yapmadan tur atlar (zaten {value2} veya daha az).",
+	"team_de_advancing_done": "Tüm maçlar girildi: {value1} takım giriş sıralamasına göre ilerliyor.",
+	"team_go_into_tableau": "{value1} takım pul sonrası sıralamaya göre tabloya yerleştirilir{value2}.",
+	"team_de_from_de": "Önceki doğrudan elemeden {value1} takım ilerliyor{value2}.",
+	"team_all_go_into_tableau": "Buradaki {value1} takımın tamamı sıralamalarına göre tabloya yerleştirilir.",
+	"team_de_tick_at_least": "En az iki takımı burada olarak işaretleyip tabloyu oluşturun.",
+	"team_tableau_swap_fenced_error": "Kayıtlı doğrudan eleme maçı olan bir takım değiştirilemez.",
+	"team_tableau_swap_summary": "İki takımı değiştir",
+	"team_tableau_swap_first": "İlk takım",
+	"team_tableau_swap_second": "İkinci takım",
+	"team_tableau_swap_apply": "Takımları değiştir",
+	"team_cut_unit_label": "Takımlar veya bir yüzdesi",
+	"team_cut_barrage_note": "Eleme sınırında eşit kalan takımlar baraj maçı yapar."
 }

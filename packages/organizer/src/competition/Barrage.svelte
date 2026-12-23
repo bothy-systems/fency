@@ -8,10 +8,12 @@
 	let {
 		barrage,
 		target: poolTarget = 5,
+		team = false,
 		onscore
 	}: {
 		barrage: BarrageState;
 		target?: number;
+		team?: boolean;
 		onscore: (
 			draws: string,
 			bout: Pick<BarrageBout, 'key' | 'right' | 'left'>,
@@ -70,13 +72,13 @@
 	</h3>
 	<p class="hint">
 		{barrage.exemption
-			? t('barrage_bye_intro', { value1: barrage.spots })
+			? t(team ? 'team_barrage_bye_intro' : 'barrage_bye_intro', { value1: barrage.spots })
 			: barrage.spots === 1
-				? t('barrage_intro_one', {
+				? t(team ? 'team_barrage_intro_one' : 'barrage_intro_one', {
 						value1: barrage.fencers.length,
 						value2: barrage.place
 					})
-				: t('barrage_intro', {
+				: t(team ? 'team_barrage_intro' : 'barrage_intro', {
 						value1: barrage.fencers.length,
 						value2: barrage.place,
 						value3: barrage.spots

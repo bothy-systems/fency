@@ -15,6 +15,7 @@
 		drawn,
 		barrage = null,
 		target = 5,
+		team = false,
 		list,
 		round,
 		total,
@@ -29,6 +30,7 @@
 		drawn: DrawnPools;
 		barrage?: BarrageState | null;
 		target?: number;
+		team?: boolean;
 		list: Round[];
 		round: number;
 		total: number;
@@ -52,7 +54,7 @@
 </script>
 
 {#if barrage && onbarrage}
-	<Barrage {barrage} {target} onscore={onbarrage} />
+	<Barrage {barrage} {target} {team} onscore={onbarrage} />
 {/if}
 <div data-part="ranking{tag}">
 	<h2 class="ranked" id="ranking{tag}">

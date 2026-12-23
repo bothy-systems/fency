@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Marker mindst tre hold som fremmødt, og træk derefter puljerne.",
+	"team_a_team": "Et hold",
+	"team_value1_teams": "{value1} hold",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} hold blev flyttet for at skille klubkammerater ad",
+		"other": "{value1} hold blev flyttet for at skille klubkammerater ad"
+	},
+	"team_because_moved_by_hand": ", fordi hold blev flyttet manuelt.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} fritaget hold er endnu ikke tjekket ind og deltager ikke uden afkrydsning: {value2}.",
+		"other": "{value1} fritagne hold er endnu ikke tjekket ind og deltager ikke uden afkrydsning: {value2}."
+	},
+	"team_pools_how_many": "{value1} hold {value2}. Hvor mange puljer?",
+	"team_pool_shuffle_label": "Bland rækkefølgen af hold på puljeskemaerne",
+	"team_move_to_pool": "Flyt et hold til en anden pulje",
+	"team_pool_count_lower": "pulje {value1} ({value2} hold)",
+	"team_pool_count_upper": "Pulje {value1} ({value2} hold)",
+	"team_pool_size_hint": "En pulje har mellem 3 og 12 hold. Resultater, der allerede er tastet ind for deres gamle pulje, tæller ikke længere.",
+	"team_print_signatures": "Holdenes bekræftelse",
+	"team_barrage_bye_intro": "Alle lige hold går videre. Fægt til 5 træf for at afgøre, hvem der springer indledende runde over. Direkte pladser: {value1}.",
+	"team_barrage_intro_one": "{value1} hold er lige på {value2}. pladsen om 1 plads videre.",
+	"team_barrage_intro": "{value1} hold er lige på {value2}. pladsen om {value3} pladser videre.",
+	"team_de_advancing_all": "Alle {value1} hold går videre uden kamp (allerede {value2} eller færre).",
+	"team_de_advancing_done": "Alle kampe er inde: {value1} hold går videre i indgående seedningsorden.",
+	"team_go_into_tableau": "{value1} hold går videre til tableauet, seedet efter placeringen efter puljerne{value2}.",
+	"team_de_from_de": "{value1} hold går videre fra forrige direkte udslagning{value2}.",
+	"team_all_go_into_tableau": "Alle {value1} fremmødte hold går i tableauet, seedet efter deres ranglisteplacering.",
+	"team_de_tick_at_least": "Marker mindst to hold som fremmødt, og opret derefter tableauet.",
+	"team_tableau_swap_fenced_error": "Kan ikke bytte et hold, der allerede har en registreret kamp i udslagningen.",
+	"team_tableau_swap_summary": "Byt to hold",
+	"team_tableau_swap_first": "Første hold",
+	"team_tableau_swap_second": "Andet hold",
+	"team_tableau_swap_apply": "Byt hold",
+	"team_cut_unit_label": "Hold eller en andel af dem",
+	"team_cut_barrage_note": "Hold, der står lige ved cuttet, fægter omkamp."
 }

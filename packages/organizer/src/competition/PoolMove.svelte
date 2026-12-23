@@ -9,11 +9,13 @@
 	let {
 		drawn,
 		tag,
+		team = false,
 		refused,
 		onmove
 	}: {
 		drawn: DrawnPools;
 		tag: string;
+		team?: boolean;
 		refused?: string;
 		onmove: (submitted: SubmitEvent, inRound: DrawnPools) => unknown;
 	} = $props();
@@ -29,7 +31,7 @@
 </script>
 
 <details bind:open class="work-fold move work-section" hidden={drawn.pools.length < 2 || !open}>
-	<summary>{t('move_a_fencer_22ddfe')}</summary>
+	<summary>{t(team ? 'team_move_to_pool' : 'move_a_fencer_22ddfe')}</summary>
 	<form
 		oninput={() => (submitted = false)}
 		onsubmit={(event) => {
@@ -58,7 +60,7 @@
 			<select id="pool{tag}" name="pool" required>
 				{#each drawn.pools as pool, number (number)}
 					<option value={number}
-						>{t('pool_value1_value2_7bbd2c', {
+						>{t(team ? 'team_pool_count_upper' : 'pool_value1_value2_7bbd2c', {
 							value1: number + 1,
 							value2: pool.fencers.length
 						})}</option
@@ -90,7 +92,7 @@
 			</InputAction>
 		</div>
 	</form>
-	<p class="hint">{t('a_pool_keeps_7b3de7')}</p>
+	<p class="hint">{t(team ? 'team_pool_size_hint' : 'a_pool_keeps_7b3de7')}</p>
 	{#if submitted && refused}<p class="error" role="alert">{refused}</p>{/if}
 </details>
 

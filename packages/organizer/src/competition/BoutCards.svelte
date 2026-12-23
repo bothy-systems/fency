@@ -10,6 +10,7 @@
 		fencers,
 		cards,
 		at,
+		team = false,
 		pCards = false,
 		disabled = false,
 		oncard,
@@ -18,6 +19,7 @@
 		fencers: [Side, Side];
 		cards: (Card & { id: string; name: string })[];
 		at: string;
+		team?: boolean;
 		/** Whether P-cards (non-combativity, DE bouts) are offered alongside standard cards. */
 		pCards?: boolean;
 		disabled?: boolean;
@@ -75,7 +77,11 @@
 		{#if !disabled}
 			{#if open}
 				<form class="add-card" onsubmit={submit}>
-					<select aria-label={t('fencer_464e1e')} bind:value={pickedFencer} required>
+					<select
+						aria-label={t(team ? 'fencer_team_column' : 'fencer_464e1e')}
+						bind:value={pickedFencer}
+						required
+					>
 						{#each fencers as fencer (fencer.id)}
 							<option value={fencer.id}>{fencer.name}</option>
 						{/each}

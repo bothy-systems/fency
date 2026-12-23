@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Отбележете поне три явили се отбора, след което изтеглете групите.",
+	"team_a_team": "Един отбор",
+	"team_value1_teams": "{value1} отбора",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} отбор беше преместен, за да се разделят съотборници от един клуб",
+		"other": "{value1} отбора бяха преместени, за да се разделят съотборници от един клуб"
+	},
+	"team_because_moved_by_hand": ", защото отбори бяха преместени ръчно.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} освободен отбор още не е потвърдил явяване и няма да участва без отметка: {value2}.",
+		"other": "{value1} освободени отбора още не са потвърдили явяване и няма да участват без отметка: {value2}."
+	},
+	"team_pools_how_many": "{value1} отбора {value2}. Колко групи?",
+	"team_pool_shuffle_label": "Разбъркай реда на отборите в протоколите на групите",
+	"team_move_to_pool": "Премести отбор в друга група",
+	"team_pool_count_lower": "група {value1} ({value2} отбора)",
+	"team_pool_count_upper": "Група {value1} ({value2} отбора)",
+	"team_pool_size_hint": "Една група има между 3 и 12 отбора. Вече въведените резултати в старата група вече не важат.",
+	"team_print_signatures": "Подписи на отборите",
+	"team_barrage_bye_intro": "Всички равни отбори продължават. Фехтувайте до 5 туша, за да се реши кой пропуска предварителния кръг. Свободни директни места: {value1}.",
+	"team_barrage_intro_one": "{value1} отбора са равни на {value2}. място за 1 квота.",
+	"team_barrage_intro": "{value1} отбора са равни на {value2}. място за {value3} квоти.",
+	"team_de_advancing_all": "Всички {value1} отбора продължават без срещи (вече са {value2} или по-малко).",
+	"team_de_advancing_done": "Всички срещи са въведени: {value1} отбора продължават по начално поставяне.",
+	"team_go_into_tableau": "{value1} отбора преминават в таблото, поставени според класирането след групите{value2}.",
+	"team_de_from_de": "{value1} отбора продължават от предишната директна елиминация{value2}.",
+	"team_all_go_into_tableau": "Всички {value1} явили се отбора преминават в таблото, поставени според ранглистите си.",
+	"team_de_tick_at_least": "Отбележете поне два явили се отбора, след което изгответе таблото.",
+	"team_tableau_swap_fenced_error": "Не може да размените отбор, който вече има записана среща в директната елиминация.",
+	"team_tableau_swap_summary": "Размени два отбора",
+	"team_tableau_swap_first": "Първи отбор",
+	"team_tableau_swap_second": "Втори отбор",
+	"team_tableau_swap_apply": "Размени отборите",
+	"team_cut_unit_label": "Отбори или дял от тях",
+	"team_cut_barrage_note": "Отборите с равен резултат на границата играят бараж."
 }

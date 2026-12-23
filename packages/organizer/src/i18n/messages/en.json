@@ -2199,5 +2199,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools.",
+	"team_a_team": "A team",
+	"team_value1_teams": "{value1} teams",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} team was moved to keep clubmates apart",
+		"other": "{value1} teams were moved to keep clubmates apart"
+	},
+	"team_because_moved_by_hand": ", because teams were moved by hand.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} exempt team hasn’t checked in yet and won’t join unless ticked in: {value2}.",
+		"other": "{value1} exempt teams haven’t checked in yet and won’t join unless ticked in: {value2}."
+	},
+	"team_pools_how_many": "{value1} teams {value2}. How many pools?",
+	"team_pool_shuffle_label": "Randomise team order on pool sheets",
+	"team_move_to_pool": "Move a team to another pool",
+	"team_pool_count_lower": "pool {value1} ({value2} teams)",
+	"team_pool_count_upper": "Pool {value1} ({value2} teams)",
+	"team_pool_size_hint": "A pool keeps between 3 and 12 teams. Scores already typed for their old pool no longer count.",
+	"team_print_signatures": "Teams’ verification",
+	"team_barrage_bye_intro": "All tied teams advance. Fence to 5 hits to decide who skips the preliminary round. Direct places available: {value1}.",
+	"team_barrage_intro_one": "{value1} teams tied at place {value2} for 1 qualifying spot.",
+	"team_barrage_intro": "{value1} teams tied at place {value2} for {value3} qualifying spots.",
+	"team_de_advancing_all": "All {value1} teams advance without fencing (already {value2} or fewer).",
+	"team_de_advancing_done": "Every bout is in: {value1} teams advance in incoming seed order.",
+	"team_go_into_tableau": "{value1} teams go into the tableau, seeded by the ranking after the pools{value2}.",
+	"team_de_from_de": "{value1} teams advance from the previous direct elimination{value2}.",
+	"team_all_go_into_tableau": "All {value1} teams here go into the tableau, seeded by their rankings.",
+	"team_de_tick_at_least": "Tick at least two teams as here, then make the tableau.",
+	"team_tableau_swap_fenced_error": "Cannot swap a team that already has a recorded DE bout.",
+	"team_tableau_swap_summary": "Swap two teams",
+	"team_tableau_swap_first": "First team",
+	"team_tableau_swap_second": "Second team",
+	"team_tableau_swap_apply": "Swap teams",
+	"team_cut_unit_label": "Teams, or a share of them",
+	"team_cut_barrage_note": "Teams tied at the cut fence off in a barrage."
 }

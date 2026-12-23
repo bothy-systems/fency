@@ -2166,5 +2166,37 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "请至少勾选三支队伍完成检录，再抽签分组。",
+	"team_a_team": "1 支队伍",
+	"team_value1_teams": "{value1} 支队伍",
+	"team_moved_clubmates_plural": {
+		"other": "为规避同俱乐部，已调整 {value1} 支队伍"
+	},
+	"team_because_moved_by_hand": "，因为已手动调整队伍分组。",
+	"team_exempt_waiting_checkin_plural": {
+		"other": "有 {value1} 支免打队伍尚未检录，勾选前不会进入本轮：{value2}。"
+	},
+	"team_pools_how_many": "{value1} 支队伍{value2}。分成几个小组？",
+	"team_pool_shuffle_label": "随机排列小组记录表上的队伍顺序",
+	"team_move_to_pool": "将队伍移至其他小组",
+	"team_pool_count_lower": "第 {value1} 组（{value2} 支队伍）",
+	"team_pool_count_upper": "第 {value1} 组（{value2} 支队伍）",
+	"team_pool_size_hint": "每组保持 3 至 12 支队伍。原小组中已录入的比分将不再计入。",
+	"team_print_signatures": "队伍签字确认",
+	"team_barrage_bye_intro": "所有并列队伍均晋级。通过 5 剑加赛决定谁轮空首轮。直接晋级名额：{value1}。",
+	"team_barrage_intro_one": "{value1} 支队伍并列第 {value2} 名，争夺 1 个晋级名额。",
+	"team_barrage_intro": "{value1} 支队伍并列第 {value2} 名，争夺 {value3} 个晋级名额。",
+	"team_de_advancing_all": "全部 {value1} 支队伍直接晋级无需比赛（已为 {value2} 支或更少）。",
+	"team_de_advancing_done": "所有比赛已录入：{value1} 支队伍按入围种子顺位晋级。",
+	"team_go_into_tableau": "共 {value1} 支队伍晋级淘汰表，按小组赛后排名排定种子{value2}。",
+	"team_de_from_de": "共 {value1} 支队伍从上一阶段淘汰赛晋级{value2}。",
+	"team_all_go_into_tableau": "已检录的全部 {value1} 支队伍直接进入淘汰表，按排名排定种子。",
+	"team_de_tick_at_least": "请至少勾选两支队伍完成检录，再生成淘汰表。",
+	"team_tableau_swap_fenced_error": "无法交换已有淘汰赛记录的队伍。",
+	"team_tableau_swap_summary": "交换两支队伍",
+	"team_tableau_swap_first": "第一支队伍",
+	"team_tableau_swap_second": "第二支队伍",
+	"team_tableau_swap_apply": "交换队伍",
+	"team_cut_unit_label": "队伍数或比例",
+	"team_cut_barrage_note": "在晋级线并列的队伍将进行加赛。"
 }

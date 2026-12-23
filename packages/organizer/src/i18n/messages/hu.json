@@ -2184,5 +2184,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Jelölj legalább három csapatot jelenlévőnek, majd sorsold ki a csoportokat.",
+	"team_a_team": "Egy csapat",
+	"team_value1_teams": "{value1} csapat",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} csapat áthelyezve a klubtársak szétválasztásához",
+		"other": "{value1} csapat áthelyezve a klubtársak szétválasztásához"
+	},
+	"team_because_moved_by_hand": ", mert csapatokat kézzel helyeztek át.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} kiemelt csapat még nem jelentkezett be, és kipipálás nélkül nem indul: {value2}.",
+		"other": "{value1} kiemelt csapat még nem jelentkezett be, és kipipálás nélkül nem indulnak: {value2}."
+	},
+	"team_pools_how_many": "{value1} csapat {value2}. Hány csoport legyen?",
+	"team_pool_shuffle_label": "Csapatok sorrendjének véletlenszerű sorsolása a csoportlapokon",
+	"team_move_to_pool": "Csapat áthelyezése másik csoportba",
+	"team_pool_count_lower": "{value1}. csoport ({value2} csapat)",
+	"team_pool_count_upper": "{value1}. csoport ({value2} csapat)",
+	"team_pool_size_hint": "Egy csoportban 3 és 12 közötti csapat lehet. A régi csoportban már beírt eredmények nem számítanak tovább.",
+	"team_print_signatures": "Csapatok aláírása",
+	"team_barrage_bye_intro": "Minden holtversenyben lévő csapat továbbjut. 5 tusig vívnak arról, ki hagyja ki a selejtezőkört. Közvetlen helyek száma: {value1}.",
+	"team_barrage_intro_one": "{value1} csapat holtversenyben a(z) {value2}. helyen 1 továbbjutó helyért.",
+	"team_barrage_intro": "{value1} csapat holtversenyben a(z) {value2}. helyen {value3} továbbjutó helyért.",
+	"team_de_advancing_all": "Mind a(z) {value1} csapat vívás nélkül továbbjut (már {value2} vagy kevesebb).",
+	"team_de_advancing_done": "Minden mérkőzés kész: {value1} csapat jut tovább a kiemelési sorrendben.",
+	"team_go_into_tableau": "{value1} csapat kerül a táblára a csoportkörök utáni rangsor alapján{value2}.",
+	"team_de_from_de": "{value1} csapat jut tovább az előző egyenes kiesésből{value2}.",
+	"team_all_go_into_tableau": "Mind a(z) {value1} jelenlévő csapat a rangsor alapján kerül a táblára.",
+	"team_de_tick_at_least": "Jelölj legalább két csapatot jelenlévőnek, majd készítsd el a táblát.",
+	"team_tableau_swap_fenced_error": "Nem cserélhető olyan csapat, amelynek már rögzített táblamérkőzése van.",
+	"team_tableau_swap_summary": "Két csapat cseréje",
+	"team_tableau_swap_first": "Első csapat",
+	"team_tableau_swap_second": "Második csapat",
+	"team_tableau_swap_apply": "Csapatok cseréje",
+	"team_cut_unit_label": "Csapatok vagy arányuk",
+	"team_cut_barrage_note": "A kiesési határon holtversenyben lévő csapatok szétvívást vívnak."
 }

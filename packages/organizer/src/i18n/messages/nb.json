@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Kryss av minst tre lag som til stede, og trekk deretter puljene.",
+	"team_a_team": "Ett lag",
+	"team_value1_teams": "{value1} lag",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} lag ble flyttet for å skille lag fra samme klubb",
+		"other": "{value1} lag ble flyttet for å skille lag fra samme klubb"
+	},
+	"team_because_moved_by_hand": ", fordi lag ble flyttet manuelt.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} fritatt lag har ikke sjekket inn ennå og deltar ikke uten avkryssing: {value2}.",
+		"other": "{value1} fritatte lag har ikke sjekket inn ennå og deltar ikke uten avkryssing: {value2}."
+	},
+	"team_pools_how_many": "{value1} lag {value2}. Hvor mange puljer?",
+	"team_pool_shuffle_label": "Trekk tilfeldig lagrekkefølge på puljeskjemaene",
+	"team_move_to_pool": "Flytt et lag til en annen pulje",
+	"team_pool_count_lower": "pulje {value1} ({value2} lag)",
+	"team_pool_count_upper": "Pulje {value1} ({value2} lag)",
+	"team_pool_size_hint": "En pulje har mellom 3 og 12 lag. Resultater som allerede er ført inn i den gamle puljen teller ikke lenger.",
+	"team_print_signatures": "Lagenes bekreftelse",
+	"team_barrage_bye_intro": "Alle lag på delt plass går videre. Fekt til 5 støt for å avgjøre hvem som slipper innledende runde. Direkte plasser: {value1}.",
+	"team_barrage_intro_one": "{value1} lag ligger likt på {value2}. plass om 1 plass videre.",
+	"team_barrage_intro": "{value1} lag ligger likt på {value2}. plass om {value3} plasser videre.",
+	"team_de_advancing_all": "Alle {value1} lag går videre uten kamp (allerede {value2} eller færre).",
+	"team_de_advancing_done": "Alle kamper er inne: {value1} lag går videre i inngående seedingrekkefølge.",
+	"team_go_into_tableau": "{value1} lag går videre til tablået, seedet etter rankingen etter puljene{value2}.",
+	"team_de_from_de": "{value1} lag går videre fra forrige direkteutslagning{value2}.",
+	"team_all_go_into_tableau": "Alle {value1} lag her går rett til tablået, seedet etter ranking.",
+	"team_de_tick_at_least": "Kryss av minst to lag som til stede, og opprett deretter tablået.",
+	"team_tableau_swap_fenced_error": "Kan ikke bytte et lag som allerede har en registrert utslagningskamp.",
+	"team_tableau_swap_summary": "Bytt to lag",
+	"team_tableau_swap_first": "Første lag",
+	"team_tableau_swap_second": "Andre lag",
+	"team_tableau_swap_apply": "Bytt lag",
+	"team_cut_unit_label": "Lag eller en andel av dem",
+	"team_cut_barrage_note": "Lag som står likt på grensen fekter omkamp."
 }

@@ -2197,5 +2197,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Pointez au moins trois équipes présentes, puis tirez les poules.",
+	"team_a_team": "Une équipe",
+	"team_value1_teams": "{value1} équipes",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} équipe a été déplacée pour séparer les équipes du même club",
+		"other": "{value1} équipes ont été déplacées pour séparer les équipes du même club"
+	},
+	"team_because_moved_by_hand": ", parce que des équipes ont été déplacées à la main.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} équipe exemptée n’a pas encore pointé et n’entrera pas tant qu’elle ne sera pas cochée : {value2}.",
+		"other": "{value1} équipes exemptées n’ont pas encore pointé et n’entreront pas tant qu’elles ne seront pas cochées : {value2}."
+	},
+	"team_pools_how_many": "{value1} équipes {value2}. Combien de poules ?",
+	"team_pool_shuffle_label": "Tirer au sort l’ordre des équipes sur les feuilles de poule",
+	"team_move_to_pool": "Déplacer une équipe vers une autre poule",
+	"team_pool_count_lower": "poule {value1} ({value2} équipes)",
+	"team_pool_count_upper": "Poule {value1} ({value2} équipes)",
+	"team_pool_size_hint": "Une poule comporte entre 3 et 12 équipes. Les scores déjà saisis dans son ancienne poule ne comptent plus.",
+	"team_print_signatures": "Vérification des équipes",
+	"team_barrage_bye_intro": "Toutes les équipes à égalité sont qualifiées. Matches en 5 touches pour départager l’exemption du tour préliminaire. Places directes : {value1}.",
+	"team_barrage_intro_one": "{value1} équipes à égalité à la place {value2} pour 1 place qualificative.",
+	"team_barrage_intro": "{value1} équipes à égalité à la place {value2} pour {value3} places qualificatives.",
+	"team_de_advancing_all": "Les {value1} équipes sont qualifiées sans tirer (déjà {value2} ou moins).",
+	"team_de_advancing_done": "Tous les matches sont saisis : {value1} équipes avancent dans l’ordre de départ.",
+	"team_go_into_tableau": "{value1} équipes entrent dans le tableau, selon le classement après les poules{value2}.",
+	"team_de_from_de": "{value1} équipes avancent depuis le tableau précédent{value2}.",
+	"team_all_go_into_tableau": "Les {value1} équipes présentes entrent dans le tableau, selon leur classement.",
+	"team_de_tick_at_least": "Pointez au moins deux équipes présentes, puis créez le tableau.",
+	"team_tableau_swap_fenced_error": "Impossible d’échanger une équipe qui a déjà un match de tableau enregistré.",
+	"team_tableau_swap_summary": "Échanger deux équipes",
+	"team_tableau_swap_first": "Première équipe",
+	"team_tableau_swap_second": "Deuxième équipe",
+	"team_tableau_swap_apply": "Échanger les équipes",
+	"team_cut_unit_label": "Équipes ou part des équipes",
+	"team_cut_barrage_note": "Les équipes à égalité à la coupure se départagent par barrage."
 }

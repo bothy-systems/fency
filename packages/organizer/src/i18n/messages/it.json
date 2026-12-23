@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Conferma almeno tre squadre presenti, poi sorteggia i gironi.",
+	"team_a_team": "Una squadra",
+	"team_value1_teams": "{value1} squadre",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} squadra è stata spostata per separare le squadre dello stesso club",
+		"other": "{value1} squadre sono state spostate per separare le squadre dello stesso club"
+	},
+	"team_because_moved_by_hand": ", perché delle squadre sono state spostate manualmente.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} squadra esentata non ha ancora confermato la presenza e non entrerà se non spuntata: {value2}.",
+		"other": "{value1} squadre esentate non hanno ancora confermato la presenza e non entreranno se non spuntate: {value2}."
+	},
+	"team_pools_how_many": "{value1} squadre {value2}. Quanti gironi?",
+	"team_pool_shuffle_label": "Sorteggia l’ordine delle squadre sui fogli girone",
+	"team_move_to_pool": "Sposta una squadra in un altro girone",
+	"team_pool_count_lower": "girone {value1} ({value2} squadre)",
+	"team_pool_count_upper": "Girone {value1} ({value2} squadre)",
+	"team_pool_size_hint": "Un girone prevede tra 3 e 12 squadre. I punteggi già inseriti nel vecchio girone non contano più.",
+	"team_print_signatures": "Verifica delle squadre",
+	"team_barrage_bye_intro": "Tutte le squadre a pari merito avanzano. Incontri alle 5 stoccate per decidere chi salta il turno preliminare. Posti diretti disponibili: {value1}.",
+	"team_barrage_intro_one": "{value1} squadre a pari merito al posto {value2} per 1 posto qualificante.",
+	"team_barrage_intro": "{value1} squadre a pari merito al posto {value2} per {value3} posti qualificanti.",
+	"team_de_advancing_all": "Tutte le {value1} squadre avanzano senza tirare (già {value2} o meno).",
+	"team_de_advancing_done": "Tutti gli incontri inseriti: {value1} squadre avanzano nell’ordine di ingresso.",
+	"team_go_into_tableau": "{value1} squadre entrano nel tabellone, con seeding dalla classifica dopo i gironi{value2}.",
+	"team_de_from_de": "{value1} squadre avanzano dalla precedente eliminazione diretta{value2}.",
+	"team_all_go_into_tableau": "Tutte le {value1} squadre presenti entrano nel tabellone, con seeding dalla classifica.",
+	"team_de_tick_at_least": "Conferma almeno due squadre presenti, poi crea il tabellone.",
+	"team_tableau_swap_fenced_error": "Impossibile scambiare una squadra che ha già un incontro di diretta registrato.",
+	"team_tableau_swap_summary": "Scambia due squadre",
+	"team_tableau_swap_first": "Prima squadra",
+	"team_tableau_swap_second": "Seconda squadra",
+	"team_tableau_swap_apply": "Scambia squadre",
+	"team_cut_unit_label": "Squadre o una loro quota",
+	"team_cut_barrage_note": "Le squadre a pari merito al taglio disputano uno spareggio."
 }

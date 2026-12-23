@@ -15,7 +15,7 @@
 		type Where
 	} from '@fency/rules/competition';
 	import { unfinishedFeeders } from '@fency/rules/pods';
-	import type { CompetitionFormat } from '@fency/rules/events';
+	import { isTeamFormat, type CompetitionFormat } from '@fency/rules/events';
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { continueScoring } from './score-navigation.ts';
 	import { onMount } from 'svelte';
@@ -347,6 +347,7 @@
 						fencers={[bout.top.fencer, bout.bottom.fencer]}
 						cards={cards.filter((one) => one.at === at)}
 						{at}
+						team={Boolean(onopenmatch) || isTeamFormat(format)}
 						pCards={true}
 						{oncard}
 						{onback}

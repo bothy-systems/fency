@@ -2196,5 +2196,39 @@
 	"team_quickfill_need_five": "One team must reach 5 wins.",
 	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
 	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
-	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
+	"pools_tick_at_least_teams": "Σημειώστε τουλάχιστον τρεις παρούσες ομάδες και κληρώστε τους ομίλους.",
+	"team_a_team": "Μία ομάδα",
+	"team_value1_teams": "{value1} ομάδες",
+	"team_moved_clubmates_plural": {
+		"one": "{value1} ομάδα μετακινήθηκε για να χωριστούν ομάδες του ίδιου συλλόγου",
+		"other": "{value1} ομάδες μετακινήθηκαν για να χωριστούν ομάδες του ίδιου συλλόγου"
+	},
+	"team_because_moved_by_hand": ", επειδή ομάδες μετακινήθηκαν χειροκίνητα.",
+	"team_exempt_waiting_checkin_plural": {
+		"one": "{value1} εξαιρούμενη ομάδα δεν έχει δηλώσει ακόμα παρουσία και δεν θα συμμετάσχει χωρίς επιλογή: {value2}.",
+		"other": "{value1} εξαιρούμενες ομάδες δεν έχουν δηλώσει ακόμα παρουσία και δεν θα συμμετάσχουν χωρίς επιλογή: {value2}."
+	},
+	"team_pools_how_many": "{value1} ομάδες {value2}. Πόσοι όμιλοι;",
+	"team_pool_shuffle_label": "Τυχαία σειρά ομάδων στα φύλλα ομίλων",
+	"team_move_to_pool": "Μετακίνηση ομάδας σε άλλον όμιλο",
+	"team_pool_count_lower": "όμιλος {value1} ({value2} ομάδες)",
+	"team_pool_count_upper": "Όμιλος {value1} ({value2} ομάδες)",
+	"team_pool_size_hint": "Ένας όμιλος έχει από 3 έως 12 ομάδες. Τα σκορ που έχουν ήδη καταχωριστεί στον παλιό όμιλο δεν ισχύουν πλέον.",
+	"team_print_signatures": "Επιβεβαίωση ομάδων",
+	"team_barrage_bye_intro": "Όλες οι ισόβαθμες ομάδες προκρίνονται. Αγώνες στους 5 πόντους για να κριθεί ποιος παρακάμπτει τον προκριματικό γύρο. Άμεσες θέσεις: {value1}.",
+	"team_barrage_intro_one": "{value1} ομάδες ισοβαθμούν στη θέση {value2} για 1 θέση πρόκρισης.",
+	"team_barrage_intro": "{value1} ομάδες ισοβαθμούν στη θέση {value2} για {value3} θέσεις πρόκρισης.",
+	"team_de_advancing_all": "Και οι {value1} ομάδες προκρίνονται χωρίς αγώνα (ήδη {value2} ή λιγότερες).",
+	"team_de_advancing_done": "Όλοι οι αγώνες καταχωρίστηκαν: {value1} ομάδες προκρίνονται με τη σειρά κατάταξης εισόδου.",
+	"team_go_into_tableau": "{value1} ομάδες περνούν στο ταμπλό βάσει κατάταξης μετά τους ομίλους{value2}.",
+	"team_de_from_de": "{value1} ομάδες προκρίνονται από την προηγούμενη φάση νοκ άουτ{value2}.",
+	"team_all_go_into_tableau": "Και οι {value1} παρούσες ομάδες περνούν στο ταμπλό βάσει κατάταξης.",
+	"team_de_tick_at_least": "Σημειώστε τουλάχιστον δύο παρούσες ομάδες και δημιουργήστε το ταμπλό.",
+	"team_tableau_swap_fenced_error": "Δεν μπορείτε να ανταλλάξετε ομάδα που έχει ήδη καταχωρισμένο αγώνα νοκ άουτ.",
+	"team_tableau_swap_summary": "Ανταλλαγή δύο ομάδων",
+	"team_tableau_swap_first": "Πρώτη ομάδα",
+	"team_tableau_swap_second": "Δεύτερη ομάδα",
+	"team_tableau_swap_apply": "Ανταλλαγή ομάδων",
+	"team_cut_unit_label": "Ομάδες ή ποσοστό τους",
+	"team_cut_barrage_note": "Οι ισόβαθμες ομάδες στο όριο πρόκρισης αγωνίζονται σε μπαράζ."
 }

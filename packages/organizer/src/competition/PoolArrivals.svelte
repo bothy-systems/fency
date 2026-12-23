@@ -7,12 +7,14 @@
 		drawn,
 		unassigned,
 		laterDrawn,
+		team = false,
 		late,
 		markAbsent
 	}: {
 		drawn: DrawnPools;
 		unassigned: Fencer[];
 		laterDrawn: 'pools' | 'de' | null;
+		team?: boolean;
 		late: (draws: string, fencer: string, pool: number) => unknown;
 		markAbsent: (id: string) => void;
 	} = $props();
@@ -55,7 +57,7 @@
 						><select id="late-pool-{fencer.id}" name="pool" value={smallest}>
 							{#each drawn.pools as pool, number (number)}
 								<option value={number} disabled={pool.fencers.length >= 16}>
-									{t('pool_value1_value2_c088ff', {
+									{t(team ? 'team_pool_count_lower' : 'pool_value1_value2_c088ff', {
 										value1: number + 1,
 										value2: pool.fencers.length
 									})}
