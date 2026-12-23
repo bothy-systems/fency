@@ -362,6 +362,7 @@
 				{matches}
 				{table}
 				target={ctrl.target}
+				{format}
 				ordinal={stage.ordinal}
 				{totalDe}
 				videoFrom={stage.spec.videoFrom}
@@ -389,6 +390,7 @@
 		{heading}
 		tag={ctrl.tag}
 		isTeam={Boolean(onopenmatch)}
+		{format}
 	/>
 {:else if canStart(stage, ctrl.upcoming.order.length)}
 	{@const all = ctrl.upcoming.order.length}

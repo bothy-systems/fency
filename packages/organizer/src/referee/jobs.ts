@@ -145,11 +145,14 @@ export function refereeViewData(
 										matchId: bout.key,
 										boutId: bout.key,
 										at: text('value1_bout_value2_860ae7', { value1: name, value2: order + 1 }),
-										title: text('bout_value1_of_8bc2fc', {
-											value1: index + 1,
-											value2: entries.length,
-											value3: target
-										}),
+										title:
+											event.format === 'best_of_9'
+												? text('team_match_of', { value1: index + 1, value2: entries.length })
+												: text('bout_value1_of_8bc2fc', {
+														value1: index + 1,
+														value2: entries.length,
+														value3: target
+													}),
 										sides: [bout.left, bout.right] as [typeof bout.left, typeof bout.right],
 										teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
 										target,
@@ -211,7 +214,10 @@ export function refereeViewData(
 								sure(bout.bottom).fencer.id
 							]),
 							at,
-							title: text('value1_to_value2_65d3b6', { value1: at, value2: target }),
+							title:
+								event.format === 'best_of_9'
+									? at
+									: text('value1_to_value2_65d3b6', { value1: at, value2: target }),
 							sides: [sure(bout.bottom).fencer, sure(bout.top).fencer] as [Fencer, Fencer],
 							teamSides: [sure(bout.top).fencer, sure(bout.bottom).fencer] as [Fencer, Fencer],
 							target,

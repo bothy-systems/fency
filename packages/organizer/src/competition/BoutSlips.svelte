@@ -11,6 +11,7 @@
 		});
 	};
 	import type { DrawnTableau, Where } from '@fency/rules/competition';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import { get, type State } from '@fency/rules/kept';
 	import { formatPiste, getRoster, printedReferee } from './referee-roster.ts';
 
@@ -25,7 +26,8 @@
 		target,
 		heading,
 		tag,
-		isTeam = false
+		isTeam = false,
+		format
 	}: {
 		advantage: (bout: DrawnTableau['ready'][number]) => 0 | 1 | null;
 		entrySeeds?: ReadonlyMap<string, number>;
@@ -36,6 +38,7 @@
 		heading: string;
 		tag: string;
 		isTeam?: boolean;
+		format?: CompetitionFormat | null;
 	} = $props();
 
 	const crew = (where: Where, role: 'V' | 'A') =>
@@ -137,7 +140,11 @@
 			</div>
 			<footer>
 				{#if favoured !== null}<span>{t('p_black_mark')} {t('team_pblack_advantage')}</span>{/if}
-				<span>{t('to_value1_hits_e348a8', { value1: target })} <b></b></span>
+				<span
+					>{format === 'best_of_9'
+						? t('team_best_of_9_slip')
+						: t('to_value1_hits_e348a8', { value1: target })} <b></b></span
+				>
 				<span>{t('referees_signature_4b05f8')} <b></b></span>
 				<span>{t('slip_fencer_signature', { value1: bout.top!.fencer.name })} <b></b></span>
 				<span>{t('slip_fencer_signature', { value1: bout.bottom!.fencer.name })} <b></b></span>

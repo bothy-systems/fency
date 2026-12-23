@@ -13,6 +13,7 @@
 	import { isTeamCompetition } from '@fency/rules/events';
 	import { localDay } from '../competition/competition-helpers.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
+	import BestOfNineBout from './BestOfNineBout.svelte';
 	import Bout from './Bout.svelte';
 	import Desk from './Desk.svelte';
 	import TeamBout from './TeamBout.svelte';
@@ -281,7 +282,21 @@
 			/>{/if}
 	{:else if open}
 		{#key open.id}
-			{#if isTeamCompetition(open.event)}
+			{#if open.event.format === 'best_of_9'}
+				<BestOfNineBout
+					eventId={open.event.id}
+					matchId={open.matchId}
+					stageHits={open.target}
+					title={open.title}
+					sides={open.teamSides}
+					epee={open.event.weapon === 'epee'}
+					saved={open.kept ? [open.kept.hits[1], open.kept.hits[0]] : null}
+					{log}
+					onwrites={(writes) => session.write(writes)}
+					onresult={(victories, winner) => send(open, victories, winner)}
+					onclose={() => show(null)}
+				/>
+			{:else if isTeamCompetition(open.event)}
 				<TeamBout
 					eventId={open.event.id}
 					matchId={open.matchId}

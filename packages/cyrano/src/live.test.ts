@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { keys } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { fromLog, fromMessage, mergeLive, readLivePiste, selectPistes } from './live.ts';
+import { onPiste } from './piste.ts';
 import { parse, text } from './protocol.ts';
 
 test('fromMessage converts a Cyrano INFO packet with lights, cards, priority, and clock', () => {
@@ -243,4 +244,39 @@ test('fromLog, mergeLive, and readLivePiste carry team relay overlays for StripV
 	// Untrusted POST payload sanitization preserves valid team overlay.
 	const parsed = readLivePiste(merged[0], 4000);
 	assert.deepEqual(parsed?.team, merged[0]!.team);
+});
+
+test('a best of 9 shows teams and bouts won on venue screens, and is never sent to a machine as a relay', () => {
+	const desk = new Log('desk');
+	const ev = '33333333-3333-3333-3333-333333333333';
+	desk.write(`event/${ev}/rounds`, [{ kind: 'de', hits: 9, third: false }]);
+	for (const [id, name] of [
+		['tA', 'Alpha'],
+		['tB', 'Beta']
+	] as const) {
+		desk.write(`event/${ev}/team/${id}`, { name, club: name, nation: 'GBR', rank: null });
+		desk.write(keys.present(ev, id), true);
+	}
+	desk.write(`event/${ev}/tableau`, { id: 'table', pools: '', seeds: ['tA', 'tB'] });
+	desk.write(keys.where(ev, 'de/table/2/1'), { piste: '4', referee: '' });
+	for (const [bout, winner] of [
+		[9, 1],
+		[2, 0],
+		[6, 1]
+	] as const)
+		desk.write(`event/${ev}/boutLeg/table/2/1/${bout}`, {
+			hits: winner ? [3, 5] : [5, 3],
+			winner
+		});
+	const events = [
+		{ id: ev, weapon: 'foil', participants: 'team' as const, format: 'best_of_9' as const }
+	];
+	const [piste] = fromLog(desk.read(), events);
+	assert.equal(piste?.state, 'F');
+	assert.deepEqual(
+		[piste.right.name, piste.right.score, piste.left.name, piste.left.score],
+		['Alpha', '1', 'Beta', '2']
+	);
+	assert.equal(piste.team, undefined);
+	assert.deepEqual(onPiste(desk.read(), events, '4'), []);
 });

@@ -527,6 +527,7 @@
 					onback={ctrl.removeCard}
 					{give}
 					{paper}
+					format={data.event.format}
 					sourceOrder={ctrl.sourceOrder}
 					onderive={() => (ctrl.deriving = ctrl.deriving === tabId ? null : tabId)}
 					derive={derivePanel}
@@ -654,6 +655,7 @@
 			competitionId={data.competition.id}
 			competitionName={data.competition.name}
 			event={ctrl.eventId}
+			format={data.event.format}
 			eventTitle={title(data.event)}
 			{printMeta}
 			where={ctrl.openMatch.where}
