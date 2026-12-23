@@ -141,18 +141,9 @@
 				<a role="menuitem" class="menu-item muted" href={pagePath('/tournaments')}
 					>{t('your_competitions_f7d095')}</a
 				>
-				<a role="menuitem" class="menu-item accent" href={pagePath('/tournaments/new')}
-					>+ {t('set_up_a_acd45b')}</a
-				>
 			</div>
 		{/if}
 	</div>
-{:else if !ctrl.app || !(ctrl.here('/tournaments') || ctrl.path === '/' || ctrl.here('/tournaments/new'))}
-	<a
-		class="switcher-empty"
-		href={pagePath('/tournaments/new')}
-		aria-current={ctrl.here('/tournaments/new')}>+ {t('set_up_a_acd45b')}</a
-	>
 {/if}
 
 <style>
@@ -245,11 +236,6 @@
 	.menu-item.muted:hover {
 		color: var(--ink);
 	}
-	.menu-item.accent {
-		color: var(--good);
-		font-weight: 600;
-		font-size: var(--text-xs);
-	}
 	.menu-check {
 		display: inline-flex;
 		color: var(--accent);
@@ -266,21 +252,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.switcher-empty {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 0.5rem 0.65rem;
-		border: 0;
-		background: transparent;
-		color: var(--accent);
-		font-weight: 600;
-		text-decoration: none;
-		text-align: center;
-	}
-	.switcher-empty:hover {
-		background: var(--accent-soft);
 	}
 	@media (pointer: coarse) {
 		.menu-item {

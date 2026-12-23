@@ -2143,5 +2143,6 @@
 	"slip_pcard_yellow_short": "PY",
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
-	"certificates_date_label": "会場・日付"
+	"certificates_date_label": "会場・日付",
+	"sidebar_new_tournament": "新しい大会"
 }

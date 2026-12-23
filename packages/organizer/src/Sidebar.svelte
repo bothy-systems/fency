@@ -94,7 +94,17 @@
 				</div>
 			{/if}
 		</div>
-		<div class="switch"><CompetitionSwitcher {ctrl} /></div>
+		{#if ctrl.activeCompetition}
+			<div class="switch"><CompetitionSwitcher {ctrl} /></div>
+		{/if}
+		<a
+			class="nav-row new new-tournament"
+			href={pagePath('/tournaments/new')}
+			aria-current={ctrl.here('/tournaments/new')}
+			><span class="row-icon"><Icon name="plus" size={15} /></span><span class="truncate"
+				>{t('sidebar_new_tournament')}</span
+			></a
+		>
 	</div>
 
 	<div class="body" id="navigation">
@@ -503,6 +513,9 @@
 		color: var(--good);
 		font-weight: 600;
 	}
+	.nav-row.new .row-icon {
+		color: currentColor;
+	}
 	.row-icon {
 		display: inline-flex;
 		color: var(--ink-soft);
@@ -547,7 +560,7 @@
 		.collapsed.mac .top {
 			padding-top: 2rem;
 		}
-		.collapsed :is(.switch, .drag, .section),
+		.collapsed :is(.switch, .new-tournament, .drag, .section),
 		.collapsed :global(.sidebar-footer),
 		.collapsed .launcher {
 			display: none;

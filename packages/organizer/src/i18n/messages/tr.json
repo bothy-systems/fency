@@ -2167,5 +2167,6 @@
 	"slip_pcard_yellow_short": "PY",
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
-	"certificates_date_label": "Yer ve tarih"
+	"certificates_date_label": "Yer ve tarih",
+	"sidebar_new_tournament": "Yeni turnuva"
 }

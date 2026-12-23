@@ -2167,5 +2167,6 @@
 	"slip_pcard_yellow_short": "PG",
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PS",
-	"certificates_date_label": "Ort / Datum"
+	"certificates_date_label": "Ort / Datum",
+	"sidebar_new_tournament": "Neues Turnier"
 }
