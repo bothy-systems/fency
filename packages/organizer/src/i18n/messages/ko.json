@@ -2137,5 +2137,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "장소 및 날짜",
-	"sidebar_new_tournament": "새 대회"
+	"sidebar_new_tournament": "새 대회",
+	"sidebar_new_short": "새로 만들기"
 }

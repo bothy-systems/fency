@@ -2138,5 +2138,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "地点与日期",
-	"sidebar_new_tournament": "新建赛事"
+	"sidebar_new_tournament": "新建赛事",
+	"sidebar_new_short": "新建"
 }

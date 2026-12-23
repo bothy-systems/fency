@@ -2195,5 +2195,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "Loc și dată",
-	"sidebar_new_tournament": "Turneu nou"
+	"sidebar_new_tournament": "Turneu nou",
+	"sidebar_new_short": "Nou"
 }

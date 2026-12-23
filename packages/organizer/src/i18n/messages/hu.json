@@ -2156,5 +2156,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "Helyszín és dátum",
-	"sidebar_new_tournament": "Új verseny"
+	"sidebar_new_tournament": "Új verseny",
+	"sidebar_new_short": "Új"
 }

@@ -2226,5 +2226,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "Место и дата",
-	"sidebar_new_tournament": "Новый турнир"
+	"sidebar_new_tournament": "Новый турнир",
+	"sidebar_new_short": "Новый"
 }

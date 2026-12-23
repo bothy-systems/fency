@@ -2172,5 +2172,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "المكان والتاريخ",
-	"sidebar_new_tournament": "بطولة جديدة"
+	"sidebar_new_tournament": "بطولة جديدة",
+	"sidebar_new_short": "جديد"
 }

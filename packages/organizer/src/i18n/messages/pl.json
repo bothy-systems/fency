@@ -2226,5 +2226,6 @@
 	"slip_pcard_red_short": "PR",
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "Miejsce i data",
-	"sidebar_new_tournament": "Nowy turniej"
+	"sidebar_new_tournament": "Nowy turniej",
+	"sidebar_new_short": "Nowy"
 }

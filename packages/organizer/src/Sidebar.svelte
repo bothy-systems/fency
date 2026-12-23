@@ -1,23 +1,17 @@
 <script lang="ts">
 	import { useDeskStatus } from './controllers/status-bar.svelte.ts';
 	const status = useDeskStatus();
-	import { useEventProgress } from './navigation.ts';
-	const live = useEventProgress();
-	import type { CompetitionProgress } from './organizer.ts';
-
-	import { taskHash } from './competition/readiness.ts';
-	import { eventTasks } from './competition/competition-list.ts';
 	import QuickActions from './QuickActions.svelte';
 	// Active Competition Focus sidebar for both the desktop app and fency.events organizer pages.
-	// A top competition switcher keeps the main navigation completely flat: overview, active events,
-	// venue + live scoring machines, optional payouts, and a compact utility footer.
-	import { Icon, WeaponIcon } from '@fency/design/ui';
-	import CompetitionSwitcher from './TournamentSwitcher.svelte';
+	// A scoped tournament card groups the switcher, overview, and active competitions, clearly
+	// separated from shared workspace items (venues, payout profiles) and the utility footer.
+	import { Icon } from '@fency/design/ui';
 	import SidebarFooter from './SidebarFooter.svelte';
+	import SidebarTournamentCard from './SidebarTournamentCard.svelte';
 	import { useI18n } from './i18n/index.ts';
 	import type { ShellController } from './controllers/shell.svelte.ts';
 
-	const { locale, path: pagePath, title, t } = useI18n();
+	const { locale, path: pagePath, t } = useI18n();
 
 	let {
 		ctrl,
@@ -34,35 +28,6 @@
 	} = $props();
 
 	let commands: QuickActions;
-	const project = eventTasks(t);
-	const projected = $derived.by(() => {
-		const id = ctrl.activeCompetition?.id;
-		if (live.current && live.current.competition === id)
-			return project(live.current.log, ctrl.events, live.current);
-		if (live.overview && live.overview.id === id) return live.overview.tasks;
-	});
-	// Event pages release their live log before the next page has opened its copy.
-	// Keep the last labels through that handoff, scoped to this competition.
-	let last = $state.raw<{ id: string; tasks: NonNullable<typeof projected> }>();
-	$effect(() => {
-		const id = ctrl.activeCompetition?.id;
-		if (id && projected) last = { id, tasks: projected };
-		else if (!id || !ctrl.path.includes('/tournaments/' + id + '/competitions/')) last = undefined;
-	});
-	const tasks = $derived(
-		projected ?? (last?.id === ctrl.activeCompetition?.id ? last?.tasks : undefined)
-	);
-	const activeEvents = $derived(ctrl.events.filter((one) => !one.uploaded));
-	function poolProgress({ fenced, bouts }: { fenced: number; bouts: number }) {
-		return t('pools_d46fbd') + ' · ' + fenced + '/' + bouts;
-	}
-	function stageLabel(stats: CompetitionProgress) {
-		if (stats.over) return '✓';
-		if (stats.sparringBouts) return t('sparring_bouts_tab') + ' ' + stats.sparringBouts;
-		if (stats.ready !== null) return t('direct_elimination_0df0c0');
-		if (stats.pools) return poolProgress(stats.pools);
-		return t('shell_checkin') + ' ' + stats.here + '/' + stats.entered;
-	}
 </script>
 
 <nav
@@ -94,218 +59,127 @@
 				</div>
 			{/if}
 		</div>
-		{#if ctrl.activeCompetition}
-			<div class="switch"><CompetitionSwitcher {ctrl} /></div>
-		{/if}
-		<a
-			class="nav-row new new-tournament"
-			href={pagePath('/tournaments/new')}
-			aria-current={ctrl.here('/tournaments/new')}
-			><span class="row-icon"><Icon name="plus" size={15} /></span><span class="truncate"
-				>{t('sidebar_new_tournament')}</span
-			></a
-		>
-	</div>
-
-	<div class="body" id="navigation">
 		<button class="nav-row launcher no-print" onclick={() => commands.open()} aria-haspopup="dialog"
 			><Icon name="search" size={15} />{t('ux_commands')}
 			<kbd>{isMac ? '⌘K' : locale.startsWith('de') ? 'Strg + K' : 'Ctrl + K'}</kbd></button
 		>
+	</div>
 
-		{#if ctrl.activeCompetition}
-			{@const compBase = `/tournaments/${ctrl.activeCompetition.id}`}
-			<div class="section">
-				<a class="nav-row" href={pagePath(compBase) + '#events'} aria-current={ctrl.here(compBase)}>
-					<span class="row-icon"><Icon name="overview" size={15} /></span>
-					<span class="truncate">{t('sidebar_overview')}</span>
-				</a>
-			</div>
+	<div class="body" id="navigation">
+		<SidebarTournamentCard {ctrl} />
 
+		<div class="workspace-group">
 			<div class="section">
 				<div class="section-head">
-					<span class="work-kicker">{t('events_8d14f6')}</span>
-					{#if activeEvents.length}<a
-							class="section-plus"
-							href={pagePath(compBase) + '#add-event'}
-							aria-label={t('add_an_event_e72b77')}
-							title={t('add_an_event_e72b77')}
+					<span class="work-kicker">{t('comp_tab_venue')}</span>
+					{#if ctrl.venues.length > 0}
+						<a class="section-all" href={pagePath('/venues')} aria-current={ctrl.here('/venues')}
+							>{t('derive_preset_all', { value1: ctrl.venues.length })}</a
 						>
-							<Icon name="plus" size={14} />
-						</a>{/if}
+					{/if}
 				</div>
-				{#if activeEvents.length}
+
+				{#if ctrl.activeVenue}
+					{@const venueBase = `/venues/${ctrl.activeVenue.id}`}
 					<ul class="nav-list">
-						{#each activeEvents as event (event.id)}
-							{@const eventTitle = title(event)}
-							{@const task = tasks?.get(event.id)}
-							{@const detail =
-								task?.short ?? task?.say ?? (event.progress ? stageLabel(event.progress) : '')}
-
-							{@const multiple = activeEvents.length > 1}
-							{@const complete = task ? task.part === 'results' : event.progress?.over}
-							{@const explain = multiple && !complete && detail}
-							{@const eventHref = `${compBase}/competitions/${event.id}`}
-							<li>
-								<a
-									class="nav-row"
-									href={pagePath(eventHref) + (task ? taskHash(task) : '')}
-									onclick={(e) => {
-										if (
-											task &&
-											!e.metaKey &&
-											!e.ctrlKey &&
-											!e.shiftKey &&
-											!e.altKey &&
-											live.current?.id === event.id
-										)
-											live.current.open(task.part);
-									}}
-									data-stage={detail}
-									aria-label={eventTitle}
-									aria-describedby={detail ? 'stage-' + event.id : undefined}
-									class:multiple
-									class:urgent={task?.attention}
-									aria-current={ctrl.here(eventHref)}
-									title={detail ? eventTitle + ' · ' + detail : eventTitle}
-								>
-									<span class="row-icon"><WeaponIcon weapon={event.weapon} size={15} /></span>
-									<span class="event-copy">
-										<span class="truncate">{eventTitle}</span>
-										{#if detail}<span
-												hidden={!explain}
-												class="event-detail work-caption"
-												id="stage-{event.id}"
-												>{task?.progress ? poolProgress(task.progress) : detail}</span
-											>{/if}
-									</span>
-									{#if multiple && complete}
-										<span class="row-meta stage" aria-hidden="true">✓</span>
-									{/if}
-								</a>
-							</li>
-						{/each}
-					</ul>
-				{:else}
-					<a class="nav-row new" href={pagePath(compBase) + '#add-event'}
-						><span class="row-icon"><Icon name="plus" size={15} /></span>{t(
-							'add_an_event_e72b77'
-						)}</a
-					>
-				{/if}
-			</div>
-		{/if}
-
-		<div class="section">
-			<div class="section-head">
-				<span class="work-kicker">{t('comp_tab_venue')}</span>
-				{#if ctrl.venues.length > 0}
-					<a class="section-all" href={pagePath('/venues')} aria-current={ctrl.here('/venues')}
-						>{t('derive_preset_all', { value1: ctrl.venues.length })}</a
-					>
-				{/if}
-			</div>
-
-			{#if ctrl.activeVenue}
-				{@const venueBase = `/venues/${ctrl.activeVenue.id}`}
-				<ul class="nav-list">
-					<li>
-						<a
-							class="nav-row"
-							href={pagePath(venueBase)}
-							aria-current={ctrl.here(venueBase)}
-							title={ctrl.activeVenue.name}
-						>
-							<span class="row-icon"><Icon name="venue" size={15} /></span>
-							<span class="event-copy">
-								<span class="truncate">{ctrl.activeVenue.name}</span>
-								{#if ctrl.activeVenue.pistes.length > 0}
-									<span class="event-detail work-caption" aria-hidden="true"
-										>{t('venue_pistes_count_plural', {
-											count: ctrl.activeVenue.pistes.length
-										})}</span
-									>
-								{/if}
-							</span>
-						</a>
-					</li>
-					{#if ctrl.app}
 						<li>
 							<a
 								class="nav-row"
-								href={pagePath(`${venueBase}/machines`)}
-								aria-current={ctrl.here(`${venueBase}/machines`)}
-								title={t('scoring_machines')}
+								href={pagePath(venueBase)}
+								aria-current={ctrl.here(venueBase)}
+								title={ctrl.activeVenue.name}
 							>
-								<span class="row-icon"><Icon name="machines" size={15} /></span>
-								<span class="truncate">{t('scoring_machines')}</span>
-								{#if status.activePisteCount > 0}
-									<span class="row-meta live"
-										>{t('sidebar_machines_live', { value1: status.activePisteCount })}</span
-									>
-								{:else if status.machinesOk}
-									<span class="row-meta live">{t('readiness_cyrano_ok')}</span>
-								{:else}
-									<span class="row-meta">{t('de_threshold_off')}</span>
-								{/if}
+								<span class="row-icon"><Icon name="venue" size={15} /></span>
+								<span class="event-copy">
+									<span class="truncate">{ctrl.activeVenue.name}</span>
+									{#if ctrl.activeVenue.pistes.length > 0}
+										<span class="event-detail work-caption" aria-hidden="true"
+											>{t('venue_pistes_count_plural', {
+												count: ctrl.activeVenue.pistes.length
+											})}</span
+										>
+									{/if}
+								</span>
 							</a>
 						</li>
-					{/if}
-				</ul>
-			{:else}
-				<a
-					class="nav-row new"
-					href={pagePath('/venues/new')}
-					aria-current={ctrl.here('/venues/new')}
-					><span class="row-icon"><Icon name="plus" size={15} /></span>{t('venue_add')}</a
-				>
-			{/if}
-		</div>
-
-		{#if ctrl.showPayouts}
-			<div class="section">
-				<div class="section-head">
-					<a
-						class="section-title-link work-kicker"
-						href={pagePath('/payouts')}
-						aria-current={ctrl.here('/payouts')}>{t('your_payouts')}</a
-					>
-					{#if ctrl.payouts.length}<a
-							class="section-plus"
-							href={pagePath('/payouts/new')}
-							aria-label={t('payout_add')}
-							title={t('payout_add')}
-						>
-							<Icon name="plus" size={14} />
-						</a>{/if}
-				</div>
-				{#if ctrl.payouts.length}
-					<ul class="nav-list">
-						{#each ctrl.payouts as payout (payout.id)}
-							{@const base = `/payouts/${payout.id}`}
+						{#if ctrl.app}
 							<li>
 								<a
 									class="nav-row"
-									href={pagePath(base)}
-									aria-current={ctrl.here(base)}
-									title={payout.name}
+									href={pagePath(`${venueBase}/machines`)}
+									aria-current={ctrl.here(`${venueBase}/machines`)}
+									title={t('scoring_machines')}
 								>
-									<span class="row-icon"><Icon name="payout" size={15} /></span>
-									<span class="truncate">{payout.name}</span>
+									<span class="row-icon"><Icon name="machines" size={15} /></span>
+									<span class="truncate">{t('scoring_machines')}</span>
+									{#if status.activePisteCount > 0}
+										<span class="row-meta live"
+											>{t('sidebar_machines_live', { value1: status.activePisteCount })}</span
+										>
+									{:else if status.machinesOk}
+										<span class="row-meta live">{t('readiness_cyrano_ok')}</span>
+									{:else}
+										<span class="row-meta">{t('de_threshold_off')}</span>
+									{/if}
 								</a>
 							</li>
-						{/each}
+						{/if}
 					</ul>
 				{:else}
 					<a
 						class="nav-row new"
-						href={pagePath('/payouts/new')}
-						aria-current={ctrl.here('/payouts/new')}
-						><span class="row-icon"><Icon name="plus" size={15} /></span>{t('payout_add')}</a
+						href={pagePath('/venues/new')}
+						aria-current={ctrl.here('/venues/new')}
+						><span class="row-icon"><Icon name="plus" size={15} /></span>{t('venue_add')}</a
 					>
 				{/if}
 			</div>
-		{/if}
+
+			{#if ctrl.showPayouts}
+				<div class="section">
+					<div class="section-head">
+						<a
+							class="section-title-link work-kicker"
+							href={pagePath('/payouts')}
+							aria-current={ctrl.here('/payouts')}>{t('your_payouts')}</a
+						>
+						{#if ctrl.payouts.length}<a
+								class="section-plus"
+								href={pagePath('/payouts/new')}
+								aria-label={t('payout_add')}
+								title={t('payout_add')}
+							>
+								<Icon name="plus" size={14} />
+							</a>{/if}
+					</div>
+					{#if ctrl.payouts.length}
+						<ul class="nav-list">
+							{#each ctrl.payouts as payout (payout.id)}
+								{@const base = `/payouts/${payout.id}`}
+								<li>
+									<a
+										class="nav-row"
+										href={pagePath(base)}
+										aria-current={ctrl.here(base)}
+										title={payout.name}
+									>
+										<span class="row-icon"><Icon name="payout" size={15} /></span>
+										<span class="truncate">{payout.name}</span>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<a
+							class="nav-row new"
+							href={pagePath('/payouts/new')}
+							aria-current={ctrl.here('/payouts/new')}
+							><span class="row-icon"><Icon name="plus" size={15} /></span>{t('payout_add')}</a
+						>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 
 	<SidebarFooter {ctrl} {signOut} />
@@ -333,7 +207,7 @@
 		padding: var(--space-1);
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
+		gap: 0.15rem;
 		flex-shrink: 0;
 	}
 	.title-row {
@@ -389,8 +263,13 @@
 		gap: 0;
 		min-height: 0;
 	}
-	.section + .section {
+	.workspace-group {
 		margin-top: var(--space-2);
+		padding-top: var(--space-2);
+		border-top: 1px solid var(--rule);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
 	}
 	.section {
 		display: flex;
@@ -446,31 +325,15 @@
 		min-width: 0;
 		gap: var(--space-0);
 	}
-	/* Keep the pointer on the same event through navigation and live updates. */
-	.multiple .event-copy {
-		min-height: calc(1.5em + var(--space-0) + 1.35 * var(--text-xs));
-		align-content: center;
-	}
 	.event-detail {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-
 		font-weight: 400;
 		color: var(--ink-soft);
 	}
-	.urgent .event-detail {
-		color: var(--sun-ink);
-		font-weight: 600;
-	}
 	.event-detail::first-letter {
 		text-transform: uppercase;
-	}
-	.row-meta.stage {
-		max-width: 100%;
-		white-space: normal;
-		overflow-wrap: anywhere;
-		margin-inline-start: auto;
 	}
 	.nav-row {
 		min-height: var(--target);
@@ -560,7 +423,8 @@
 		.collapsed.mac .top {
 			padding-top: 2rem;
 		}
-		.collapsed :is(.switch, .new-tournament, .drag, .section),
+		.collapsed :is(.drag, .workspace-group),
+		.collapsed :global(.tournament-scope),
 		.collapsed :global(.sidebar-footer),
 		.collapsed .launcher {
 			display: none;
