@@ -9,7 +9,7 @@ import { readDetails } from '@fency/rules/details';
 import { randomId } from '@fency/rules/id';
 import { Log } from '@fency/rules/log';
 import { readPistes, readScreen } from '@fency/rules/pistes';
-import { DEFAULT_TEAM_ROUNDS } from '@fency/rules/team';
+import { defaultTeamRegulations, defaultTeamRounds } from '@fency/rules/team';
 import { useI18n } from './i18n/index.ts';
 import {
 	categoriesForCountry,
@@ -414,7 +414,11 @@ export async function local(path: string, init: RequestInit, i18n: I18n): Promis
 		if (added.participants === 'team') {
 			const store = await open(`competition-${competition.id}`);
 			const localLog = new Log(`${LOCAL}.init`, await store.all());
-			const [key, value] = formatWrite(added.id, DEFAULT_TEAM_ROUNDS);
+			const [key, value] = formatWrite(
+				added.id,
+				defaultTeamRounds(added.format),
+				defaultTeamRegulations(added.format)
+			);
 			await store.add([localLog.write(key, value)]);
 		} else if (added.format === 'standard' && isTenTouchCategory(added.category)) {
 			const store = await open(`competition-${competition.id}`);

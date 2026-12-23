@@ -236,7 +236,7 @@ export function createBackupsController(getInput: () => BackupsInput, organizer:
 			const changes = rollback.map((entry) => kindOf(entry.key));
 			const affected = new Set(changes.map((change) => change?.event).filter(Boolean));
 			const scores = changes.filter(
-				(change) => change && ['bout', 'de', 'sparring', 'leg'].includes(change.kind)
+				(change) => change && ['bout', 'de', 'sparring', 'leg', 'boutLeg'].includes(change.kind)
 			).length;
 			const saved = formatBackupTime(archive.createdAt);
 			const age = snapshotAge(archive.createdAt, organizer.i18n.locale);

@@ -14,7 +14,7 @@ import {
 	tableauBouts
 } from './competition.ts';
 import { canonicalJson } from './backup.ts';
-import { fencerKey, type Weapon } from './events.ts';
+import { fencerKey, type CompetitionFormat, type Weapon } from './events.ts';
 import {
 	get,
 	keyOf,
@@ -194,16 +194,12 @@ export function relaySpecForHits(hits: number): RelaySpec {
 	return FIE_RELAY_SPEC;
 }
 
-/**
- * Resolve the stage by its actual draw identity. A competition may run
- * shorter pools and longer knockout matches. Older loose matches use 45.
- */
-export function relaySpecForMatch(
+/** The drawn stage a team match belongs to, found by its actual draw identity. */
+function stageForMatch(
 	state: State,
 	event: string,
-	matchId: string,
-	fallbackHits = 45
-): RelaySpec {
+	matchId: string
+): { hits: number; policy: Regulations } | undefined {
 	const rounds = get(state, 'rounds', event) ?? [];
 	let pool = 0,
 		de = 0;
@@ -216,16 +212,38 @@ export function relaySpecForMatch(
 		if (!draw) continue;
 		const prefix = round.kind === 'pools' ? `event/${event}/bout/${draw.id ?? ''}/` : `${draw.id}/`;
 		if (!matchId.startsWith(prefix)) continue;
-		const policy = draw.basis?.regulations ?? competitionRegulations(state, event);
-		return { ...relaySpecForHits(round.hits), tacticalReturn: policy.tacticalReturn ?? false };
+		return {
+			hits: round.hits,
+			policy: draw.basis?.regulations ?? competitionRegulations(state, event)
+		};
 	}
-	return relaySpecForHits(fallbackHits);
+	return undefined;
+}
+
+/**
+ * Resolve the stage by its actual draw identity. A competition may run
+ * shorter pools and longer knockout matches. Older loose matches use 45.
+ */
+export function relaySpecForMatch(
+	state: State,
+	event: string,
+	matchId: string,
+	fallbackHits = 45
+): RelaySpec {
+	const stage = stageForMatch(state, event, matchId);
+	if (!stage) return relaySpecForHits(fallbackHits);
+	return {
+		...relaySpecForHits(stage.hits),
+		tacticalReturn: stage.policy.tacticalReturn ?? false
+	};
 }
 
 export type BestOfNineSpec = {
 	kind: 'best_of_9';
 	boutHits: number;
 	stopAtFiveWins: boolean;
+	/** Whether a starter replaced tactically may come back once (o.99.5). */
+	tacticalReturn?: boolean;
 };
 
 export const KNOCKOUT_BEST_OF_9_SPEC: BestOfNineSpec = {
@@ -239,6 +257,18 @@ export const WINTON_BEST_OF_9_SPEC: BestOfNineSpec = {
 	boutHits: 5,
 	stopAtFiveWins: false
 };
+
+/** `round.hits` for a best-of-9 stage: the most bouts one team can win there. */
+export const BEST_OF_9_ALL_BOUTS = 9;
+export const BEST_OF_9_FIRST_TO_FIVE = 5;
+
+/**
+ * Maps a best-of-9 stage's `round.hits` to its spec, as `relaySpecForHits` does for relays.
+ * 5 stops at five wins (5–0 to 5–4). Anything else fences all nine bouts (5–4 to 9–0).
+ */
+export function bestOfNineSpecForHits(hits: number): BestOfNineSpec {
+	return hits === BEST_OF_9_FIRST_TO_FIVE ? KNOCKOUT_BEST_OF_9_SPEC : WINTON_BEST_OF_9_SPEC;
+}
 
 export const BUCS_WEAPONS: readonly Weapon[] = ['foil', 'epee', 'sabre'] as const;
 
@@ -283,6 +313,21 @@ export const WINTON_LEAGUE_CONFIG: LeagueConfig = {
 
 /** Default tournament rounds for a new FIE 45-touch team event: straight DE to 45, places 1–8 fenced. */
 export const DEFAULT_TEAM_ROUNDS = [{ kind: 'de' as const, hits: 45, third: true, placement: 8 }];
+
+/** Default rounds for a new best-of-9 team event: the same bracket, every match fenced to nine bouts. */
+export const DEFAULT_BEST_OF_9_ROUNDS = [
+	{ kind: 'de' as const, hits: BEST_OF_9_ALL_BOUTS, third: true, placement: 8 }
+];
+
+/** Local rules, plus the one tactical return that o.99.5 allows. The Format tab can turn it off. */
+export const BEST_OF_9_RULES: Regulations = { ...LOCAL_RULES, tacticalReturn: true };
+
+export const defaultTeamRegulations = (format: CompetitionFormat | undefined): Regulations =>
+	format === 'best_of_9' ? BEST_OF_9_RULES : LOCAL_RULES;
+
+export function defaultTeamRounds(format: CompetitionFormat | undefined): Round[] {
+	return format === 'best_of_9' ? DEFAULT_BEST_OF_9_ROUNDS : DEFAULT_TEAM_ROUNDS;
+}
 
 // Organisation o.29, o.41.3, o.57, o.61.6. The delegation limit counts teams.
 function internationalTeam(competitionClass: string, fixed: number, band: number): Regulations {
@@ -340,11 +385,46 @@ export const TEAM_FORMAT_PRESETS = [
 	}
 ] as const;
 
-export function matchingTeamPreset(rounds: Round[], regulations: Regulations) {
+export const BEST_OF_9_FORMAT_PRESETS = [
+	{
+		regulations: BEST_OF_9_RULES,
+		id: 'best_of_9_de_8' as const,
+		label: 'DE · Places 1–8',
+		rounds: DEFAULT_BEST_OF_9_ROUNDS
+	},
+	{
+		regulations: BEST_OF_9_RULES,
+		id: 'best_of_9_pools_de_8' as const,
+		label: 'Pools → DE · Places 1–8',
+		rounds: [
+			{ kind: 'pools' as const, hits: BEST_OF_9_ALL_BOUTS },
+			{ kind: 'de' as const, hits: BEST_OF_9_ALL_BOUTS, third: true, placement: 8 }
+		]
+	},
+	{
+		regulations: BEST_OF_9_RULES,
+		id: 'best_of_9_pools_de_first_to_5' as const,
+		label: 'Pools → DE first to 5 wins',
+		rounds: [
+			{ kind: 'pools' as const, hits: BEST_OF_9_ALL_BOUTS },
+			{ kind: 'de' as const, hits: BEST_OF_9_FIRST_TO_FIVE, third: true, placement: 8 }
+		]
+	}
+] as const;
+
+/** The one-click presets for a team event's match format. */
+export const teamFormatPresets = (format: CompetitionFormat | undefined) =>
+	format === 'best_of_9' ? BEST_OF_9_FORMAT_PRESETS : TEAM_FORMAT_PRESETS;
+
+export function matchingTeamPreset(
+	rounds: Round[],
+	regulations: Regulations,
+	format?: CompetitionFormat
+) {
 	const current = canonicalJson([rounds, regulations]);
 	return (
-		TEAM_FORMAT_PRESETS.find((p) => canonicalJson([p.rounds, p.regulations]) === current)?.id ??
-		null
+		teamFormatPresets(format).find((p) => canonicalJson([p.rounds, p.regulations]) === current)
+			?.id ?? null
 	);
 }
 
@@ -809,6 +889,17 @@ export function legSlots(
 const LEG_NUMBERS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SLOT_INDEX: Record<RelaySlot, StarterIndex> = { 1: 0, 2: 1, 3: 2, 4: 0, 5: 1, 6: 2 };
 export const slotToStarterIndex = (slot: RelaySlot): StarterIndex => SLOT_INDEX[slot];
+
+/**
+ * Whether a team match has started, which closes its lineups and side draw. A relay is fenced in
+ * order, so its first leg says so. The bouts of a best of 9 are fenced in any order.
+ */
+export function teamMatchStarted(state: State, event: string, matchId: string): boolean {
+	return (
+		!!get(state, 'leg', event, matchId, 1) ||
+		LEG_NUMBERS.some((bout) => !!get(state, 'boutLeg', event, matchId, bout))
+	);
+}
 
 /**
  * Validates a substitution against a team's lineup and current match state (Invariants I8 & I10).
@@ -1445,46 +1536,139 @@ export function relayMatchFromState(
 /**
  * ---------------------------------------------------------------------------
  * Layer 2B: Best-of-9 / All-Fight-All Engine (Winton Cup & Club Matches)
+ *
+ * Each bout stands on its own, so nothing here may depend on the order in which
+ * they were fenced: clubs run several at once on different pistes.
  * ---------------------------------------------------------------------------
  */
+export type EvaluatedBestOfNineBout = BestOfNineLegRecord & {
+	leg: LegNumber;
+	slots: [RelaySlot, RelaySlot];
+	members: [string | null, string | null];
+	isReserve: [boolean, boolean];
+};
+
 export type EvaluatedBestOfNine = {
 	status: RelayMatchStatus;
-	bouts: (BestOfNineLegRecord & {
-		leg: LegNumber;
-		slots: [RelaySlot, RelaySlot];
-		members: [string | null, string | null];
-	})[];
+	bouts: EvaluatedBestOfNineBout[];
 	victories: [number, number];
 	hits: [number, number];
 	winner: TeamSide | null;
 	errors: string[];
 };
 
+/** The bouts `1..9` that one starter slot fences in a best of 9. */
+const slotBouts = (slots123: TeamSide, side: TeamSide, index: StarterIndex): LegNumber[] =>
+	LEG_NUMBERS.filter((bout) => slotToStarterIndex(legSlots(slots123, bout)[side]) === index);
+
+/**
+ * Whether the reserve may come in from `fromLeg`. A substitution is kept as "from this bout on",
+ * so one that starts before a bout the starter has already fenced would credit that bout to the
+ * reserve. A tactical replacement also needs an earlier bout by the starter, as in a relay (o.99.5).
+ */
+export function canSubInBestOfNine(
+	slots123: TeamSide,
+	side: TeamSide,
+	index: StarterIndex,
+	fromLeg: LegNumber,
+	recorded: ReadonlySet<LegNumber>,
+	medical = false
+): boolean {
+	const fenced = slotBouts(slots123, side, index).filter((bout) => recorded.has(bout));
+	return fenced.every((bout) => bout < fromLeg) && (medical || fenced.length > 0);
+}
+
+/**
+ * Whether the starter may come back for `leg`: once, in their own slot, for its last bout, after
+ * the reserve has fenced (o.99.5). A medical replacement is final (o.99.6).
+ */
+export function canReturnInBestOfNine(
+	sub: Substitution,
+	slots123: TeamSide,
+	leg: LegNumber,
+	recorded: ReadonlySet<LegNumber>,
+	spec: BestOfNineSpec
+): boolean {
+	return (
+		!recorded.has(leg) &&
+		returnFits(sub, slots123, leg, spec) &&
+		slotBouts(slots123, sub.side, sub.replacedIndex)
+			.filter((bout) => bout >= sub.fromLeg && bout < leg)
+			.every((bout) => recorded.has(bout))
+	);
+}
+
+/** The bouts are numbered as in a nine-leg relay, so a return fits the same one place in a slot. */
+const returnFits = (sub: Substitution, slots123: TeamSide, leg: LegNumber, spec: BestOfNineSpec) =>
+	canReturn(sub, slots123, leg, {
+		...FIE_RELAY_SPEC,
+		tacticalReturn: spec.tacticalReturn ?? false
+	});
+
+function checkBestOfNineSub(
+	sub: Substitution,
+	lineup: TeamLineup | null,
+	recorded: ReadonlySet<LegNumber>,
+	slots123: TeamSide,
+	spec: BestOfNineSpec
+): string[] {
+	if (!lineup) return ['Cannot substitute before the team lineup is set.'];
+	const errors: string[] = [];
+	if (!lineup.reserve) errors.push('Cannot substitute: team has no nominated reserve.');
+	if (sub.returnLeg !== undefined) {
+		if (!spec.tacticalReturn) errors.push('A return is not allowed in this match.');
+		else if (!returnFits({ ...sub, returnLeg: undefined }, slots123, sub.returnLeg, spec))
+			errors.push('The starter can only return for their last bout after the reserve fenced.');
+	}
+	if (
+		sub.reason === 'tactical' &&
+		!slotBouts(slots123, sub.side, sub.replacedIndex).some(
+			(bout) => bout < sub.fromLeg && recorded.has(bout)
+		)
+	)
+		errors.push('A tactical replacement requires an earlier bout by the starter.');
+	return errors;
+}
+
+/** Evaluates a complete or in-progress best-of-9 match, whatever order its bouts were fenced in. */
 export function evaluateBestOfNine(
 	meta: MatchMeta,
 	lineups: [TeamLineup | null, TeamLineup | null],
 	boutsMap: ReadonlyMap<LegNumber, BestOfNineLegRecord>,
-	spec: BestOfNineSpec = WINTON_BEST_OF_9_SPEC
+	spec: BestOfNineSpec = WINTON_BEST_OF_9_SPEC,
+	eligibleBySide?: [ReadonlySet<string> | undefined, ReadonlySet<string> | undefined]
 ): EvaluatedBestOfNine {
 	const errors: string[] = [];
 	const evaluated: EvaluatedBestOfNine['bouts'] = [];
 	const victories: [number, number] = [0, 0];
 	const hits: [number, number] = [0, 0];
+	const recorded = new Set(boutsMap.keys());
 
-	const keys = [...boutsMap.keys()].toSorted((a, b) => a - b);
+	for (const s of [0, 1] as const) {
+		const lineup = lineups[s];
+		if (lineup)
+			for (const err of checkLineup(lineup, eligibleBySide?.[s])) errors.push(`Side ${s}: ${err}`);
+		const sub = s === 0 ? meta.sub0 : meta.sub1;
+		if (!sub) continue;
+		if (sub.side !== s) errors.push(`Substitution slot sub${s} has mismatched side ${sub.side}.`);
+		else errors.push(...checkBestOfNineSub(sub, lineup, recorded, meta.slots123, spec));
+	}
+
+	const keys = [...recorded].toSorted((a, b) => a - b);
 	for (const leg of keys) {
 		const rec = sure(boutsMap.get(leg));
 		const problem = checkScore(rec.hits, rec.winner === 0 ? 'left' : 'right', spec.boutHits);
 		if (problem) errors.push(`Bout ${leg}: ${problem}`);
-		if (spec.stopAtFiveWins && (victories[0] >= 5 || victories[1] >= 5)) {
-			errors.push(`Bout ${leg}: recorded after match already reached 5 victories.`);
-		}
 		victories[rec.winner] += 1;
 		hits[0] += rec.hits[0];
 		hits[1] += rec.hits[1];
-		const resolved = legFencers(meta, lineups, leg, 9);
-		evaluated.push({ ...rec, leg, slots: resolved.slots, members: resolved.members });
+		evaluated.push({ ...rec, leg, ...legFencers(meta, lineups, leg) });
 	}
+	// The log keeps no fencing order, so only a sixth win proves a bout was fenced too many.
+	if (spec.stopAtFiveWins && Math.max(...victories) > 5)
+		errors.push(
+			`A team has ${Math.max(...victories)} wins, but this match stops at 5. Clear the extra bout.`
+		);
 
 	if (meta.terminated) {
 		const winner: TeamSide = meta.terminated.loser === 0 ? 1 : 0;
@@ -1535,6 +1719,59 @@ export function bestOfNineFromState(
 		if (rec) bouts.set(leg, rec);
 	}
 	return evaluateBestOfNine(meta, lineups, bouts, spec);
+}
+
+/** One team match in whichever format its event uses. `score` is hits in a relay, bout wins in a best of 9. */
+export type TeamMatch = {
+	status: RelayMatchStatus;
+	score: [number, number];
+	winner: TeamSide | null;
+	started: boolean;
+} & (
+	| { kind: 'relay'; spec: RelaySpec; relay: EvaluatedRelay }
+	| { kind: 'best_of_9'; spec: BestOfNineSpec; bestOfNine: EvaluatedBestOfNine }
+);
+
+/**
+ * Reads and evaluates a team match by its event's format, so callers need not branch to find its
+ * score. The drawn stage decides the target; `stageHits` covers a match that isn't in a draw.
+ */
+export function teamMatchFromState(
+	state: State,
+	event: string,
+	matchId: string,
+	format: CompetitionFormat | undefined,
+	stageHits?: number,
+	meta?: MatchMeta
+): TeamMatch {
+	if (format === 'best_of_9') {
+		const stage = stageForMatch(state, event, matchId);
+		const spec: BestOfNineSpec = {
+			...bestOfNineSpecForHits(stage?.hits ?? stageHits ?? BEST_OF_9_ALL_BOUTS),
+			tacticalReturn: stage?.policy.tacticalReturn ?? false
+		};
+		const bestOfNine = bestOfNineFromState(state, event, matchId, spec);
+		return {
+			kind: 'best_of_9',
+			spec,
+			bestOfNine,
+			status: bestOfNine.status,
+			score: bestOfNine.victories,
+			winner: bestOfNine.winner,
+			started: bestOfNine.bouts.length > 0
+		};
+	}
+	const spec = relaySpecForMatch(state, event, matchId, stageHits);
+	const relay = relayMatchFromState(state, event, matchId, spec, meta);
+	return {
+		kind: 'relay',
+		spec,
+		relay,
+		status: relay.status,
+		score: relay.score,
+		winner: relay.winner,
+		started: relay.legs.length > 0
+	};
 }
 
 /**

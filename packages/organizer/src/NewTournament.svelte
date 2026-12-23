@@ -5,6 +5,7 @@
 	import { formPayload, organizerScope, type CreateCompetitionAnswer } from './data/api.ts';
 	import { Resource } from './data/resource.svelte.ts';
 	import { isTeamFormat, TEAM_FORMATS } from '@fency/rules/events';
+	import { formatLabel } from './competition-setup.ts';
 	import { lastVisit } from './tournament-start.ts';
 	import { readRememberedCompetition } from './machines.ts';
 	import Details from './Details.svelte';
@@ -215,15 +216,12 @@
 								>{title(e)}</strong
 							>
 							<span class="hint"
-								>{e.format && isTeamFormat(e.format) && e.format !== 'relay'
+								>{e.format &&
+								isTeamFormat(e.format) &&
+								e.format !== 'relay' &&
+								e.format !== 'best_of_9'
 									? TEAM_FORMATS[e.format]
-									: t(
-											e.format === 'relay'
-												? 'event_format_team_relay'
-												: e.format === 'sparring'
-													? 'event_format_sparring'
-													: 'event_format_standard'
-										)}</span
+									: t(formatLabel(e.format ?? 'standard'))}</span
 							></label
 						>{/each}
 				</fieldset>{/if}

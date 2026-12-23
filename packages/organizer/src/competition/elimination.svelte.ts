@@ -8,6 +8,7 @@ import {
 	type SeedingConfig
 } from '@fency/rules/competition';
 import { get, type State } from '@fency/rules/kept';
+import { teamMatchStarted } from '@fency/rules/team';
 import { initialPair, pBlackSide } from '../p-black.ts';
 import { deTab } from './bouts.ts';
 
@@ -92,7 +93,7 @@ export function createEliminationController(options: EliminationControllerOption
 		for (const bout of table.ready) {
 			if (!bout.top || !bout.bottom) continue;
 			const matchId = `${table.id}/${bout.key}`;
-			if (get(log, 'leg', eventId, matchId, 1)) continue;
+			if (teamMatchStarted(log, eventId, matchId)) continue;
 			const existing = get(log, 'matchMeta', eventId, matchId);
 			const coin: 0 | 1 = random() < 0.5 ? 0 : 1;
 			const pBlackAdvantage =
