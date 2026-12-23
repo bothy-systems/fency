@@ -10,8 +10,7 @@ import { get, type MatchMeta, type State, type TeamLineup } from '@fency/rules/k
 import { initialPair, pBlackSide } from '@fency/rules/tableau';
 import {
 	legFencers,
-	relayMatchFromState,
-	relaySpecForMatch,
+	teamMatchFromState,
 	teamDefaultLineup,
 	teamMembers,
 	type LegNumber
@@ -82,6 +81,7 @@ function teamDisplayFromLog(
 	eventId: string,
 	matchId: string,
 	stageHits: number,
+	format: CompetitionFormat | undefined,
 	rightTeam: { id: string; name: string; nation: string },
 	leftTeam: { id: string; name: string; nation: string },
 	finalHits: [number, number] | null,
@@ -90,9 +90,30 @@ function teamDisplayFromLog(
 	state: 'E' | 'F' | 'W';
 	right: LiveSide;
 	left: LiveSide;
-	team: LiveTeam;
+	team?: LiveTeam;
 } {
-	const spec = relaySpecForMatch(state, eventId, matchId, stageHits);
+	const match = teamMatchFromState(state, eventId, matchId, format, stageHits);
+	const hits = finalHits ?? (match.started ? match.score : null);
+	const winner = finalWinner ?? (match.winner === 0 ? 'right' : match.winner === 1 ? 'left' : null);
+	const done = finalWinner !== null || match.status === 'complete';
+	const stateNow = done ? 'E' : match.started ? 'F' : 'W';
+	// Several bouts of a best of 9 can be on at once, so no pair of fencers speaks for the match.
+	// Show the teams and the bouts each has won.
+	if (match.kind === 'best_of_9') {
+		const side = (team: typeof rightTeam, index: 0 | 1, name: 'right' | 'left') =>
+			emptySide(
+				team.name,
+				team.nation,
+				hits ? String(hits[index]) : '',
+				winner ? (winner === name ? 'V' : 'D') : 'U'
+			);
+		return {
+			state: stateNow,
+			right: side(rightTeam, 0, 'right'),
+			left: side(leftTeam, 1, 'left')
+		};
+	}
+	const { spec, relay } = match;
 	const meta: MatchMeta = get(state, 'matchMeta', eventId, matchId) ?? {
 		slots123: 0,
 		pBlackAdvantage: null
@@ -101,8 +122,6 @@ function teamDisplayFromLog(
 		get(state, 'lineup', eventId, matchId, 0) ?? teamDefaultLineup(state, eventId, rightTeam.id),
 		get(state, 'lineup', eventId, matchId, 1) ?? teamDefaultLineup(state, eventId, leftTeam.id)
 	];
-	const relay = relayMatchFromState(state, eventId, matchId, spec);
-	const done = finalWinner !== null || relay.status === 'complete';
 	const LEG_NUMBERS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 	const activeIndex = done
 		? Math.max(1, relay.legs.length) - 1
@@ -113,11 +132,9 @@ function teamDisplayFromLog(
 	const leftRoster = new Map(teamMembers(state, eventId, leftTeam.id).map((m) => [m.id, m]));
 	const rightMember = resolved.members[0] ? rightRoster.get(resolved.members[0]) : undefined;
 	const leftMember = resolved.members[1] ? leftRoster.get(resolved.members[1]) : undefined;
-	const hits = finalHits ?? (relay.legs.length ? relay.score : null);
-	const winner = finalWinner ?? (relay.winner === 0 ? 'right' : relay.winner === 1 ? 'left' : null);
 
 	return {
-		state: done ? 'E' : relay.legs.length ? 'F' : 'W',
+		state: stateNow,
 		right: emptySide(
 			rightMember?.name || rightTeam.name,
 			rightMember?.nation || rightTeam.nation,
@@ -195,6 +212,7 @@ export function fromLog(
 								event.id,
 								shown.key,
 								stage.spec.hits,
+								event.format,
 								shown.right,
 								shown.left,
 								shown.result?.hits ?? null,
@@ -209,7 +227,7 @@ export function fromLog(
 								context,
 								right: disp.right,
 								left: disp.left,
-								team: disp.team,
+								...(disp.team ? { team: disp.team } : {}),
 								source: 'log',
 								updatedAt
 							});
@@ -263,6 +281,7 @@ export function fromLog(
 						event.id,
 						`${table.id}/${bout.key}`,
 						stage.spec.hits,
+						event.format,
 						bout.top.fencer,
 						bout.bottom.fencer,
 						bout.hits,
@@ -277,7 +296,7 @@ export function fromLog(
 						context,
 						right: fav === 0 ? { ...disp.right, pBlack: true } : disp.right,
 						left: fav === 1 ? { ...disp.left, pBlack: true } : disp.left,
-						team: disp.team,
+						...(disp.team ? { team: disp.team } : {}),
 						source: 'log',
 						updatedAt
 					});

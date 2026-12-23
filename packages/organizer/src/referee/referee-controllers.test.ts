@@ -1,8 +1,10 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { get, put, type Card } from '@fency/rules/competition';
+import { formatWrite, get, put, type Card } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
+import { BEST_OF_9_RULES, type LegNumber } from '@fency/rules/team';
 import { createSignal, createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
+import { createBestOfNineBoutController } from './best-of-nine-bout.svelte.ts';
 import { createBoutController } from './bout-scorer.svelte.ts';
 import { createCountdownClock, formatClock } from './clock.svelte.ts';
 import { createTeamBoutController } from './team-bout.svelte.ts';
@@ -895,5 +897,180 @@ describe('referee controllers', () => {
 				cleanup();
 			}
 		});
+	});
+});
+
+describe('best-of-9 scorer', () => {
+	const event = 'team';
+	const match = 'event/team/bout/draw/a:b';
+	const lineup = (side: 'a' | 'b', reserve: string | null = null) => ({
+		starters: [`${side}1`, `${side}2`, `${side}3`] as [string, string, string],
+		reserve,
+		locked: false
+	});
+
+	/** One desk log with a phone open on it. `hits` is the stage's: 9 for all bouts, 5 to stop at five wins. */
+	function phone(hits: 5 | 9, desk = new Log('nine')) {
+		desk.write(...formatWrite(event, [{ kind: 'pools', hits }], BEST_OF_9_RULES));
+		desk.write(...put('pools', event, 1, { id: 'draw', sizes: [2], order: ['a', 'b'] }));
+		const signal = createSignal(desk.read());
+		const onresult = vi.fn();
+		let at = 0;
+		const write = (...writes: [string, unknown][]) => {
+			for (const [key, value] of writes) desk.write(key, value);
+			signal.value = desk.read();
+		};
+		const open = () =>
+			inRoot(() =>
+				createBestOfNineBoutController({
+					eventId: () => event,
+					matchId: () => match,
+					stageHits: () => hits,
+					sides: () => [
+						{ id: 'a', name: 'Alpha' },
+						{ id: 'b', name: 'Beta' }
+					],
+					log: () => signal.value,
+					onwrites: (writes) => write(...writes),
+					onresult,
+					now: () => (at += 1_000),
+					random: () => 0.9
+				})
+			);
+		const { value: ctrl, cleanup } = open();
+		const fence = (bout: LegNumber, side: 0 | 1, count = 5) => {
+			ctrl.pick(bout);
+			for (let i = 0; i < count; i++) ctrl.recordTap({ side });
+			ctrl.commit();
+		};
+		return { ctrl, cleanup, desk, write, onresult, fence };
+	}
+	const kept = (desk: Log, bout: LegNumber) => get(desk.read(), 'boutLeg', event, match, bout);
+
+	it('fences nine bouts in any order and sends bouts won, not hits', () => {
+		const { ctrl, cleanup, desk, onresult, fence } = phone(9);
+		try {
+			expect(ctrl.current).toBe(1);
+			const order = [7, 3, 9, 1, 5, 2, 8, 4, 6] as const;
+			for (const [index, bout] of order.entries()) {
+				expect(onresult).not.toHaveBeenCalled();
+				fence(bout, index < 5 ? 1 : 0);
+				expect(kept(desk, bout)).toEqual(
+					index < 5 ? { hits: [0, 5], winner: 1 } : { hits: [5, 0], winner: 0 }
+				);
+			}
+			expect(onresult).toHaveBeenCalledExactlyOnceWith([4, 5], 1);
+			expect(ctrl.current).toBeNull();
+			// A leg record would be read as a relay.
+			expect([...desk.read().keys()].some((key) => key.includes('/leg/'))).toBe(false);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('stops at five wins and refuses a correction that would reopen the match', () => {
+		const { ctrl, cleanup, desk, onresult, fence } = phone(5);
+		try {
+			for (const bout of [9, 8, 7, 6] as const) fence(bout, 0);
+			fence(1, 1);
+			expect(onresult).not.toHaveBeenCalled();
+			fence(2, 0);
+			expect(onresult).toHaveBeenCalledExactlyOnceWith([5, 1], 0);
+			ctrl.pick(3);
+			expect(ctrl.current, 'no more bouts are fenced').toBeNull();
+
+			fence(2, 1);
+			expect(ctrl.reopens).toBe(true);
+			expect(kept(desk, 2)?.winner).toBe(0);
+			// Correcting only the hits is fine, and sends the result again.
+			for (let i = 0; i < 5; i++) ctrl.undoTap();
+			fence(2, 0, 3);
+			expect(kept(desk, 2)).toEqual({ hits: [3, 0], winner: 0 });
+			expect(onresult).toHaveBeenLastCalledWith([5, 1], 0);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('caps a bout at five hits and settles a level one on priority', () => {
+		const { ctrl, cleanup, desk } = phone(9);
+		try {
+			for (let i = 0; i < 4; i++) ctrl.recordTap({ both: true });
+			expect(ctrl.score).toEqual([4, 4]);
+			ctrl.recordTap({ both: true });
+			expect(ctrl.score, 'a double at 4–4 does not count').toEqual([4, 4]);
+			ctrl.commit();
+			expect(kept(desk, 1), 'a level bout is not over').toBeUndefined();
+			ctrl.startOvertime();
+			expect(ctrl.prioritySide).toBe(1);
+			ctrl.commit();
+			expect(kept(desk, 1)).toEqual({ hits: [4, 4], winner: 1 });
+
+			expect(ctrl.current).toBe(2);
+			expect(ctrl.score, 'every bout starts from nothing').toEqual([0, 0]);
+			for (let i = 0; i < 7; i++) ctrl.recordTap({ side: 0 });
+			expect(ctrl.score).toEqual([5, 0]);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('stays on its bout when another phone saves one, and asks before dropping hits', () => {
+		const { ctrl, cleanup, write } = phone(9);
+		try {
+			ctrl.recordTap({ side: 0 });
+			write(put('boutLeg', event, match, 1, { hits: [2, 5], winner: 1 }));
+			expect(ctrl.current).toBe(1);
+			expect(ctrl.score).toEqual([1, 0]);
+
+			ctrl.pick(4);
+			expect([ctrl.current, ctrl.pendingPick]).toEqual([1, 4]);
+			ctrl.pick(4);
+			expect([ctrl.current, ctrl.score]).toEqual([4, [0, 0]]);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('brings in the reserve after the starter has fenced, then lets that starter back once', () => {
+		const { ctrl, cleanup, desk, write, fence } = phone(9);
+		try {
+			write(
+				put('lineup', event, match, 0, lineup('a', 'aR')),
+				put('lineup', event, match, 1, lineup('b'))
+			);
+			// Alpha's third starter fences bouts 1, 5 and 9.
+			expect(ctrl.maySub(0)).toBe(false);
+			fence(1, 0);
+			ctrl.pick(5);
+			expect([ctrl.maySub(0), ctrl.maySub(1)]).toEqual([true, false]);
+			ctrl.doSub(0);
+			expect(get(desk.read(), 'matchMeta', event, match)?.sub0).toBeUndefined();
+			ctrl.doSub(0);
+			expect(get(desk.read(), 'matchMeta', event, match)?.sub0).toMatchObject({ fromLeg: 5 });
+			fence(5, 0);
+			expect(ctrl.kept.get(5)?.isReserve).toEqual([true, false]);
+			expect(ctrl.kept.get(1)?.isReserve).toEqual([false, false]);
+
+			// The starter comes back once, for the last bout in that slot and no other.
+			for (const bout of [6, 7, 8] as const) {
+				ctrl.pick(bout);
+				expect(ctrl.maySub(0)).toBe(false);
+			}
+			ctrl.pick(9);
+			expect([ctrl.maySub(0), ctrl.returning(0)]).toEqual([true, true]);
+			ctrl.doSub(0);
+			ctrl.doSub(0);
+			expect(get(desk.read(), 'matchMeta', event, match)?.sub0).toMatchObject({
+				fromLeg: 5,
+				returnLeg: 9
+			});
+			expect(ctrl.maySub(0)).toBe(false);
+			fence(9, 0);
+			expect(ctrl.kept.get(9)?.members[0]).toBe('a3');
+			expect(ctrl.evaluation.errors).toEqual([]);
+		} finally {
+			cleanup();
+		}
 	});
 });

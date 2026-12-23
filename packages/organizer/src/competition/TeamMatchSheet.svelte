@@ -24,17 +24,23 @@
 		});
 	};
 	import { get, put, type Where } from '@fency/rules/competition';
-	import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/kept';
+	import type { CompetitionFormat } from '@fency/rules/events';
+	import type {
+		BestOfNineLegRecord,
+		MatchMeta,
+		RelayLegRecord,
+		State,
+		TeamLineup
+	} from '@fency/rules/kept';
 	import { formatPiste, getRoster, printedReferee } from './referee-roster.ts';
 
 	const roster = getRoster();
 	import {
-		relaySpecForMatch,
 		relayMetaForMatch,
 		canReturn,
 		checkLineup,
 		checkSubstitution,
-		relayMatchFromState,
+		teamMatchFromState,
 		teamMembers,
 		teams as allTeams,
 		type LegNumber,
@@ -42,6 +48,7 @@
 		type Substitution
 	} from '@fency/rules/team';
 	import CaptainAccessModal from './CaptainAccessModal.svelte';
+	import TeamBestOfNineTable from './TeamBestOfNineTable.svelte';
 	import TeamLineups from './TeamLineups.svelte';
 	import TeamPrintCards from './TeamPrintCards.svelte';
 	import TeamRelayTable from './TeamRelayTable.svelte';
@@ -50,6 +57,7 @@
 		competitionId = '',
 		competitionName = '',
 		event,
+		format,
 		eventTitle = '',
 		printMeta = '',
 		where,
@@ -64,6 +72,7 @@
 		competitionId?: string;
 		competitionName?: string;
 		event: string;
+		format?: CompetitionFormat;
 		eventTitle?: string;
 		printMeta?: string;
 		where?: Where;
@@ -127,18 +136,21 @@
 		rawLineup1 ?? { starters: ['', '', ''], reserve: null, locked: false }
 	);
 
-	const spec = $derived(relaySpecForMatch(log, event, matchId));
-	const maxScore = $derived(spec.legs * spec.step);
-	const minStarters = $derived(spec.legs === 4 ? (2 as const) : (3 as const));
+	const match = $derived(teamMatchFromState(log, event, matchId, format, undefined, meta));
+	const relay = $derived(match.kind === 'relay' ? match : null);
+	/** The most either team can score: hits in a relay, bouts won in a best of 9. */
+	const maxScore = $derived(
+		match.kind === 'relay' ? match.spec.legs * match.spec.step : match.spec.stopAtFiveWins ? 5 : 9
+	);
+	const minStarters = $derived(relay?.spec.legs === 4 ? (2 as const) : (3 as const));
 	const firstSlots = $derived(minStarters === 2 ? '1–2' : '1–2–3');
 	const secondSlots = $derived(minStarters === 2 ? '4–5' : '4–5–6');
-	const evaluation = $derived(relayMatchFromState(log, event, matchId, spec, meta));
-	const hasLegs = $derived(
-		Array.from({ length: spec.legs }, (_, i) => get(log, 'leg', event, matchId, i + 1)).some(
-			Boolean
-		)
+	const hasLegs = $derived(match.started);
+	const errors = $derived(match.kind === 'relay' ? match.relay.errors : match.bestOfNine.errors);
+	const warnings = $derived(
+		match.kind === 'relay' && match.status !== 'complete' ? match.relay.warnings : []
 	);
-	const legMap = $derived(new Map(evaluation.legs.map((l) => [l.leg, l] as const)));
+	const legMap = $derived(new Map(relay?.relay.legs.map((l) => [l.leg, l] as const)));
 
 	const membersA = $derived(teamMembers(log, event, pair[0].id));
 	const membersB = $derived(teamMembers(log, event, pair[1].id));
@@ -161,8 +173,19 @@
 	let quickB = $state<number>();
 	let mode = $state<'legs' | 'final'>('legs');
 	const finalOnly = $derived(mode === 'final' && !hasLegs);
+	/** Whether the typed final score is one this match can end on. */
+	const canQuickFill = $derived.by(() => {
+		if (hasLegs || quickA === undefined || quickB === undefined || quickA === quickB) return false;
+		const [low, high] = [Math.min(quickA, quickB), Math.max(quickA, quickB)];
+		if (low < 0 || high > maxScore) return false;
+		if (match.kind === 'relay') return true;
+		return match.spec.stopAtFiveWins ? high === 5 : low + high === 9;
+	});
 	const modes = $derived([
-		{ value: 'legs', label: t('team_open_leg_sheet', { value1: spec.legs }) },
+		{
+			value: 'legs',
+			label: relay ? t('team_open_leg_sheet', { value1: relay.spec.legs }) : t('team_bout_sheet')
+		},
 		{ value: 'final', label: t('team_quickfill_button') }
 	] as const);
 	let subMessage = $state('');
@@ -216,6 +239,8 @@
 		const c0 = Number(score0);
 		const c1 = Number(score1);
 		if (!Number.isInteger(c0) || !Number.isInteger(c1) || c0 < 0 || c1 < 0) return;
+		if (!relay) return;
+		const { spec } = relay;
 		const existing = legMap.get(legNum);
 		const target = legNum * spec.step;
 		const defaultEnd: RelayLegRecord['endedBy'] = c0 >= target || c1 >= target ? 'target' : 'time';
@@ -239,7 +264,9 @@
 	function triggerSub(side: 0 | 1, legNum: LegNumber, replacedIndex: StarterIndex) {
 		subMessage = '';
 		const currentLineup = side === 0 ? rawLineup0 : rawLineup1;
-		const completedBefore = evaluation.legs.filter((l) => l.leg < legNum).length;
+		if (!relay) return;
+		const { spec } = relay;
+		const completedBefore = relay.relay.legs.filter((l) => l.leg < legNum).length;
 		const existing = side === 0 ? meta.sub0 : meta.sub1;
 		if (existing && !canReturn(existing, meta.slots123, legNum, spec)) return;
 		const sub: Substitution = existing
@@ -252,6 +279,19 @@
 		}
 		medical = false;
 		if (check.warnings.length) subMessage = check.warnings[0] ?? '';
+		saveMeta(side === 0 ? { ...meta, sub0: sub } : { ...meta, sub1: sub });
+	}
+
+	function saveBout(bout: LegNumber, record: BestOfNineLegRecord | null) {
+		void onwrites([put('boutLeg', event, matchId, bout, record)]);
+	}
+
+	function subBout(side: 0 | 1, bout: LegNumber, replacedIndex: StarterIndex) {
+		const existing = side === 0 ? meta.sub0 : meta.sub1;
+		const sub: Substitution = existing
+			? { ...existing, returnLeg: bout }
+			: { side, replacedIndex, fromLeg: bout, reason: medical ? 'medical' : 'tactical' };
+		medical = false;
 		saveMeta(side === 0 ? { ...meta, sub0: sub } : { ...meta, sub1: sub });
 	}
 
@@ -276,9 +316,8 @@
 		submitted.preventDefault();
 		const a = Number(quickA);
 		const b = Number(quickB);
-		if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a === b) return;
+		if (!canQuickFill || !Number.isInteger(a) || !Number.isInteger(b)) return;
 		const winner: 0 | 1 = a > b ? 0 : 1;
-		if (hasLegs || a > maxScore || b > maxScore) return;
 		onsyncscore([a, b], winner);
 
 		onclose();
@@ -320,7 +359,7 @@
 		{pair[0].name}
 		{#if !hasLegs}
 			·
-		{:else}<Badge tone="accent">{evaluation.score[0]} – {evaluation.score[1]}</Badge>{/if}
+		{:else}<Badge tone="accent">{match.score[0]} – {match.score[1]}</Badge>{/if}
 		{pair[1].name}
 	{/snippet}
 
@@ -345,9 +384,7 @@
 					<input type="number" min="0" max={maxScore} bind:value={quickB} required />
 				</label>
 				<div class="quick-actions">
-					<button
-						class="button field-action"
-						disabled={quickA === undefined || quickB === undefined || quickA === quickB}
+					<button class="button field-action" disabled={!canQuickFill}
 						>{t('team_save_match_result')}</button
 					>
 				</div>
@@ -358,7 +395,7 @@
 		<PrintHeader
 			eyebrow={[competitionName, eventTitle].filter(Boolean).join(' · ') || heading}
 			title={hasLegs
-				? `${pair[0].name} ${evaluation.score[0]} – ${evaluation.score[1]} ${pair[1].name}`
+				? `${pair[0].name} ${match.score[0]} – ${match.score[1]} ${pair[1].name}`
 				: `${pair[0].name} – ${pair[1].name}`}
 			meta={[
 				heading,
@@ -371,13 +408,13 @@
 		/>
 
 		<div class="no-print">
-			{#if evaluation.status === 'complete' && evaluation.winner !== null}
+			{#if match.status === 'complete' && match.winner !== null}
 				<Notice tone="good" class="sheet-notice">
 					<strong>
 						{t('team_match_complete_banner', {
-							value1: pair[evaluation.winner].name,
-							value2: evaluation.score[0],
-							value3: evaluation.score[1]
+							value1: pair[match.winner].name,
+							value2: match.score[0],
+							value3: match.score[1]
 						})}
 					</strong>
 					{#snippet actions()}
@@ -385,8 +422,8 @@
 							type="button"
 							class="button"
 							onclick={() => {
-								if (evaluation.winner !== null) {
-									onsyncscore(evaluation.score, evaluation.winner);
+								if (match.winner !== null) {
+									onsyncscore(match.score, match.winner);
 									onclose();
 								}
 							}}
@@ -397,22 +434,19 @@
 				</Notice>
 			{/if}
 
-			{#if evaluation.errors.length}
+			{#if errors.length}
 				<Notice tone="bad" class="sheet-notice">
 					<ul class="error-list">
-						{#each evaluation.errors as err (err)}
+						{#each errors as err (err)}
 							<li>{err}</li>
 						{/each}
 					</ul>
 				</Notice>
 			{/if}
 
-			{#if (evaluation.status !== 'complete' && evaluation.warnings.length) || subMessage}
+			{#if warnings.length || subMessage}
 				<Notice tone="warn" class="sheet-notice">
-					{[
-						...(evaluation.status !== 'complete' ? evaluation.warnings : []),
-						...(subMessage ? [subMessage] : [])
-					].join(' · ')}
+					{[...warnings, ...(subMessage ? [subMessage] : [])].join(' · ')}
 				</Notice>
 			{/if}
 		</div>
@@ -432,18 +466,20 @@
 					{t('team_swap_sides', { value1: firstSlots, value2: secondSlots })}
 				</button>
 			</div>
-			<label class="adv-pick">
-				<span>{t('team_pblack_advantage')}</span>
-				<select
-					value={String(meta.pBlackAdvantage)}
-					onchange={(e) =>
-						saveMeta({ ...meta, pBlackAdvantage: e.currentTarget.value === '1' ? 1 : 0 })}
-				>
-					{#if meta.pBlackAdvantage === null}<option value="null" disabled>–</option>{/if}
-					<option value="0">{pair[0].name}</option>
-					<option value="1">{pair[1].name}</option>
-				</select>
-			</label>
+			{#if relay}
+				<label class="adv-pick">
+					<span>{t('team_pblack_advantage')}</span>
+					<select
+						value={String(meta.pBlackAdvantage)}
+						onchange={(e) =>
+							saveMeta({ ...meta, pBlackAdvantage: e.currentTarget.value === '1' ? 1 : 0 })}
+					>
+						{#if meta.pBlackAdvantage === null}<option value="null" disabled>–</option>{/if}
+						<option value="0">{pair[0].name}</option>
+						<option value="1">{pair[1].name}</option>
+					</select>
+				</label>
+			{/if}
 		</section>
 		<p class="print-sides print-only">
 			<strong>{teamTag(meta.slots123)}</strong>: {firstSlots} ·
@@ -465,23 +501,38 @@
 			onshare={competitionId ? (teamId) => (shareTeamId = teamId) : undefined}
 		/>
 
-		{#if evaluation.status !== 'complete' && ((rawLineup0?.reserve && !meta.sub0) || (rawLineup1?.reserve && !meta.sub1))}
+		{#if match.status !== 'complete' && ((rawLineup0?.reserve && !meta.sub0) || (rawLineup1?.reserve && !meta.sub1))}
 			<label class="inline-check no-print"
 				><input type="checkbox" bind:checked={medical} />{t('team_medical')}</label
 			>
 		{/if}
-		<TeamRelayTable
-			{spec}
-			{medical}
-			{meta}
-			{pair}
-			rawLineups={[rawLineup0, rawLineup1]}
-			{legMap}
-			{memberName}
-			complete={evaluation.status === 'complete'}
-			onupdateleg={updateLeg}
-			onsub={triggerSub}
-		/>
+		{#if match.kind === 'best_of_9'}
+			<TeamBestOfNineTable
+				spec={match.spec}
+				{medical}
+				{meta}
+				{pair}
+				rawLineups={[rawLineup0, rawLineup1]}
+				bouts={match.bestOfNine.bouts}
+				{memberName}
+				complete={match.status === 'complete'}
+				onsave={saveBout}
+				onsub={subBout}
+			/>
+		{:else}
+			<TeamRelayTable
+				spec={match.spec}
+				{medical}
+				{meta}
+				{pair}
+				rawLineups={[rawLineup0, rawLineup1]}
+				{legMap}
+				{memberName}
+				complete={match.status === 'complete'}
+				onupdateleg={updateLeg}
+				onsub={triggerSub}
+			/>
+		{/if}
 		<TeamPrintCards teams={pair} />
 		<PrintSignatures
 			lines={[

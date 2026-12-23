@@ -18,6 +18,7 @@
 		type SeedingConfig,
 		type Where
 	} from '@fency/rules/competition';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import { poolTab } from './bouts.ts';
 	import type { Place } from './give.ts';
 	import Pool from './Pool.svelte';
@@ -74,9 +75,11 @@
 		derive,
 		schedule,
 		onopenmatch,
+		format,
 		children
 	}: {
 		stage: PoolStage;
+		format?: CompetitionFormat;
 		total: number;
 		sheetHeader?: PoolSheetHeader;
 		beforeKind: 'pools' | 'de' | null;
@@ -315,6 +318,7 @@
 				{round}
 				{total}
 				{target}
+				{format}
 				{cards}
 				{sheetHeader}
 				onscore={(bout, hits, winner) => score(drawn.draw, bout, hits, winner)}

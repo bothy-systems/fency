@@ -584,6 +584,7 @@ function machineCards(
 /**
  * Every bout on this piste, in the order it's fenced: each stage in order (pools and tableaux).
  * For team relay events, emits team relay leg bouts (`round: '1'..'9'`) one leg at a time.
+ * Best-of-9 team events have no machine support yet, so they emit none.
  */
 export function onPiste(
 	state: State,
@@ -598,6 +599,9 @@ export function onPiste(
 	referees?: PisteReferee[]
 ) {
 	return events.flatMap((event) => {
+		// Machines are only sent relay legs so far. A best of 9 sent as one would come back as
+		// cumulative legs, so keep it off them and score it on the sheet or the referee's phone.
+		if (event.format === 'best_of_9') return [];
 		const weapon = WEAPONS[event.weapon] ?? '';
 		const team = isTeamCompetition({
 			participants: event.participants,

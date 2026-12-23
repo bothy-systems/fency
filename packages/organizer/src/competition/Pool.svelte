@@ -10,6 +10,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import { type Card, type Out, type pools, type Where } from '@fency/rules/competition';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { poolBoutAt } from './bouts.ts';
 	import PoolBoutTools from './PoolBoutTools.svelte';
@@ -26,6 +27,7 @@
 		compact = false,
 		total = 1,
 		target = 5,
+		format,
 		cards = [],
 		sheetHeader,
 		onscore,
@@ -41,6 +43,7 @@
 		compact?: boolean;
 		total?: number;
 		target?: number;
+		format?: CompetitionFormat;
 		cards?: (Card & { id: string; name: string })[];
 		sheetHeader?: PoolSheetHeader;
 		onscore: (bout: Pool['bouts'][number], hits: [number, number] | null, winner?: Side) => void;
@@ -166,7 +169,9 @@
 					onclick={() =>
 						onopenmatch(bout, `${t('pool_value1_29a55d', { value1: number })} · ${at}`)}
 				>
-					{t('team_open_leg_sheet', { value1: relaySpecForHits(target).legs })}
+					{format === 'best_of_9'
+						? t('team_bout_sheet')
+						: t('team_open_leg_sheet', { value1: relaySpecForHits(target).legs })}
 				</button>
 				<label class="where piste-field">
 					{t('piste_15e643')}

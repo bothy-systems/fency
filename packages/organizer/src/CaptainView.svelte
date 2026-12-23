@@ -5,16 +5,17 @@
 	import { useI18n } from './i18n/index.ts';
 	const { label: say, title, t } = useI18n();
 	import { get, put, stages, tableauBouts } from '@fency/rules/competition';
-	import type { Gender, Weapon } from '@fency/rules/events';
+	import type { CompetitionFormat, Gender, Weapon } from '@fency/rules/events';
 	import type { MatchMeta, TeamLineup } from '@fency/rules/kept';
 	import {
 		checkLineup,
-		relaySpecForMatch,
 		legFencers,
-		relayMatchFromState,
+		teamMatchFromState,
 		teamDefaultLineup,
 		teamMembers,
 		teams,
+		type LegNumber,
+		type RelaySpec,
 		type StarterIndex
 	} from '@fency/rules/team';
 	import CaptainSquadCard from './CaptainSquadCard.svelte';
@@ -33,7 +34,13 @@
 		postLog
 	}: {
 		competition: { id: string; name: string };
-		event: { id: string; weapon: Weapon; gender: Gender; category: string };
+		event: {
+			id: string;
+			weapon: Weapon;
+			gender: Gender;
+			category: string;
+			format?: CompetitionFormat;
+		};
 		teamId: string;
 		teamCode?: string;
 		switchHref?: string;
@@ -87,6 +94,9 @@
 		lineup: TeamLineup;
 		fromDefault: boolean;
 		started: boolean;
+		/** Null for a best of 9, whose bouts have no set order to preview. */
+		relay: RelaySpec | null;
+		minStarters: 2 | 3;
 		score: [number, number];
 		complete: boolean;
 	};
@@ -106,6 +116,11 @@
 					fromDefault: false
 				};
 
+	const startersOf = (found: ReturnType<typeof teamMatchFromState>) => {
+		const relay = found.kind === 'relay' ? found.spec : null;
+		return { relay, minStarters: relay?.legs === 4 ? (2 as const) : (3 as const) };
+	};
+
 	const matches = $derived.by((): CaptainMatch[] => {
 		const out: CaptainMatch[] = [];
 
@@ -118,7 +133,7 @@
 							bout.right.id === teamId ? 0 : bout.left.id === teamId ? 1 : null;
 						if (side === null) continue;
 						const matchId = bout.key;
-						const evalRelay = relayMatchFromState(log, event.id, matchId);
+						const found = teamMatchFromState(log, event.id, matchId, event.format);
 						const meta = get(log, 'matchMeta', event.id, matchId) ?? {
 							slots123: 0,
 							pBlackAdvantage: null
@@ -136,9 +151,10 @@
 							meta,
 							lineup: resolved.lineup,
 							fromDefault: resolved.fromDefault,
-							started: evalRelay.legs.length > 0 || Boolean(bout.result),
-							score: bout.result ? bout.result.hits : evalRelay.score,
-							complete: evalRelay.status === 'complete' || Boolean(bout.result)
+							started: found.started || Boolean(bout.result),
+							...startersOf(found),
+							score: bout.result ? bout.result.hits : found.score,
+							complete: found.status === 'complete' || Boolean(bout.result)
 						});
 					}
 				}
@@ -150,7 +166,7 @@
 						bout.top.fencer.id === teamId ? 0 : bout.bottom.fencer.id === teamId ? 1 : null;
 					if (side === null) continue;
 					const matchId = `${table.id}/${bout.key}`;
-					const evalRelay = relayMatchFromState(log, event.id, matchId);
+					const found = teamMatchFromState(log, event.id, matchId, event.format);
 					const meta = get(log, 'matchMeta', event.id, matchId) ?? {
 						slots123: 0,
 						pBlackAdvantage: null
@@ -168,9 +184,10 @@
 						meta,
 						lineup: resolved.lineup,
 						fromDefault: resolved.fromDefault,
-						started: evalRelay.legs.length > 0 || Boolean(bout.winner),
-						score: bout.hits ?? evalRelay.score,
-						complete: evalRelay.status === 'complete' || Boolean(bout.winner)
+						started: found.started || Boolean(bout.winner),
+						...startersOf(found),
+						score: bout.hits ?? found.score,
+						complete: found.status === 'complete' || Boolean(bout.winner)
 					});
 				}
 			}
@@ -266,19 +283,18 @@
 			{#each matches as match (match.matchId)}
 				{@const slotLabels = match.meta.slots123 === match.side ? ['1', '2', '3'] : ['4', '5', '6']}
 				{@const locked = match.lineup.locked || match.started}
-				{@const spec = relaySpecForMatch(log, event.id, match.matchId)}
-				{@const minStarters = spec.legs === 4 ? 2 : 3}
+				{@const { relay, minStarters } = match}
 				{@const issues = checkLineup(match.lineup, memberIds, { minStarters })}
-				{@const openerName =
-					memberById.get(
-						legFencers(match.meta, [match.lineup, match.lineup], 1, spec).members[match.side] ?? ''
-					) ?? ''}
-				{@const anchorName =
-					memberById.get(
-						legFencers(match.meta, [match.lineup, match.lineup], spec.legs, spec).members[
-							match.side
-						] ?? ''
-					) ?? ''}
+				{@const nameAt = (leg: LegNumber) =>
+					relay
+						? (memberById.get(
+								legFencers(match.meta, [match.lineup, match.lineup], leg, relay).members[
+									match.side
+								] ?? ''
+							) ?? '')
+						: ''}
+				{@const openerName = nameAt(1)}
+				{@const anchorName = relay ? nameAt(relay.legs) : ''}
 				<section class="panel match-card">
 					<header class="match-head">
 						<div>
@@ -334,12 +350,12 @@
 						</label>
 					</div>
 
-					{#if openerName && anchorName}
+					{#if relay && openerName && anchorName}
 						<p class="order-preview">
 							{t('team_captain_order_preview', {
 								value1: openerName,
 								value2: anchorName,
-								value3: spec.legs
+								value3: relay.legs
 							})}
 						</p>
 					{/if}

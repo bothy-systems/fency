@@ -15,6 +15,7 @@
 		type Where
 	} from '@fency/rules/competition';
 	import { unfinishedFeeders } from '@fency/rules/pods';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	import { relaySpecForHits } from '@fency/rules/team';
 	import { continueScoring } from './score-navigation.ts';
 	import { onMount } from 'svelte';
@@ -33,6 +34,7 @@
 		matches,
 		queue,
 		target = 15,
+		format,
 		ordinal = 1,
 		totalDe = 1,
 		videoFrom,
@@ -50,6 +52,7 @@
 		resting: Set<string>;
 		matches: Set<string>;
 		target?: number;
+		format?: CompetitionFormat | null;
 		ordinal?: number;
 		totalDe?: number;
 		videoFrom?: number;
@@ -333,7 +336,9 @@
 				{#if onopenmatch && !bout.bye}
 					<p class="team-sheet-row">
 						<button type="button" class="button quiet" onclick={() => onopenmatch(bout, at)}>
-							{t('team_open_leg_sheet', { value1: relaySpecForHits(target).legs })}
+							{format === 'best_of_9'
+								? t('team_bout_sheet')
+								: t('team_open_leg_sheet', { value1: relaySpecForHits(target).legs })}
 						</button>
 					</p>
 				{/if}

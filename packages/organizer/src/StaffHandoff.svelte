@@ -208,6 +208,7 @@
 	<TeamMatchSheet
 		competitionId={data.competition.id}
 		event={opened.event.id}
+		format={opened.event.format}
 		eventTitle={title(opened.event)}
 		log={session.log}
 		matchId={opened.match.matchId}
