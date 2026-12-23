@@ -448,6 +448,11 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 	let opp3Queue: Promise<void> = Promise.resolve();
 	let opp3RetryTimer: ReturnType<typeof setTimeout> | undefined;
 
+	/** Runs Level 3 work in order. One failure is reported, and what's queued after it still runs. */
+	function queueOpp3(work: () => Promise<void>) {
+		opp3Queue = opp3Queue.then(work).catch((error: unknown) => globalThis.reportError?.(error));
+	}
+
 	function clearOpp3Timers() {
 		if (opp3Timer) {
 			clearTimeout(opp3Timer);
@@ -461,7 +466,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 
 	function flushOpp3() {
 		opp3Timer = undefined;
-		opp3Queue = opp3Queue.then(async () => {
+		queueOpp3(async () => {
 			if (stopped || !isOpp2Ready(opp2Status) || !laptop || !data) return;
 			const activeCompId = competitionId;
 			const now = Date.now();
@@ -754,7 +759,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 					// so publishing/renaming a tournament slug never wipes the remote cloud feed.
 					clearOpp3Timers();
 					const core = app?.core;
-					opp3Queue = opp3Queue.then(async () => {
+					queueOpp3(async () => {
 						if (core) {
 							await core
 								.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
@@ -805,7 +810,7 @@ export function createMachinesBridge(organizer: ProvidedOrganizer): MachinesBrid
 			opp3TopicCount = 0;
 			if (hadBridge || clears.length) {
 				const core = app?.core;
-				opp3Queue = opp3Queue.then(async () => {
+				queueOpp3(async () => {
 					if (hadBridge && core) {
 						await core
 							.invoke<Opp2BridgeStatus>('opp2_bridge_stop')
