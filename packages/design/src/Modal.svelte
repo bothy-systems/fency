@@ -201,13 +201,17 @@
 		padding-block: 0.15rem;
 	}
 	.modal-head {
+		position: sticky;
+		top: calc(var(--space-3) * -1);
+		z-index: 2;
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: flex-start;
 		gap: var(--space-2);
-		margin-bottom: var(--space-3);
-		padding-bottom: var(--space-2);
+		margin: calc(var(--space-3) * -1) calc(var(--space-3) * -1) var(--space-3);
+		padding: var(--space-3) var(--space-3) var(--space-2);
+		background: var(--paper);
 		border-bottom: 1px solid var(--rule);
 	}
 	.modal-title-col {
@@ -245,6 +249,11 @@
 		.modal-scrim,
 		.modal-controls {
 			display: none;
+		}
+		.modal-head {
+			position: static;
+			margin: 0 0 var(--space-3);
+			padding: 0 0 var(--space-2);
 		}
 		.modal-dialog {
 			max-width: none !important;

@@ -386,32 +386,6 @@
 		/>
 
 		<div class="no-print">
-			{#if match.status === 'complete' && match.winner !== null}
-				<Notice tone="good" class="sheet-notice">
-					<strong>
-						{t('team_match_complete_banner', {
-							value1: pair[match.winner].name,
-							value2: match.score[0],
-							value3: match.score[1]
-						})}
-					</strong>
-					{#snippet actions()}
-						<button
-							type="button"
-							class="button"
-							onclick={() => {
-								if (match.winner !== null) {
-									onsyncscore(match.score, match.winner);
-									onclose();
-								}
-							}}
-						>
-							{t('team_save_match_result')}
-						</button>
-					{/snippet}
-				</Notice>
-			{/if}
-
 			{#if errors.length}
 				<Notice tone="bad" class="sheet-notice">
 					<ul class="error-list">
@@ -511,6 +485,33 @@
 				onsub={triggerSub}
 			/>
 		{/if}
+		{#if match.status === 'complete' && match.winner !== null}
+			<div class="complete-bar no-print">
+				<Notice tone="good" class="complete-notice">
+					<strong>
+						{t('team_match_complete_banner', {
+							value1: pair[match.winner].name,
+							value2: match.score[0],
+							value3: match.score[1]
+						})}
+					</strong>
+					{#snippet actions()}
+						<button
+							type="button"
+							class="button"
+							onclick={() => {
+								if (match.winner !== null) {
+									onsyncscore(match.score, match.winner);
+									onclose();
+								}
+							}}
+						>
+							{t('team_save_match_result')}
+						</button>
+					{/snippet}
+				</Notice>
+			</div>
+		{/if}
 		<TeamPrintCards teams={pair} />
 		<PrintSignatures
 			lines={[
@@ -537,6 +538,18 @@
 <style>
 	:global(.sheet-notice) {
 		margin-bottom: var(--space-2);
+	}
+	.complete-bar {
+		position: sticky;
+		bottom: calc(var(--space-3) * -1);
+		z-index: 2;
+		margin: var(--space-2) calc(var(--space-3) * -1) calc(var(--space-3) * -1);
+		padding: var(--space-2) var(--space-3) var(--space-3);
+		background: var(--paper);
+		border-top: 1px solid var(--rule);
+	}
+	:global(.complete-notice) {
+		margin-bottom: 0;
 	}
 	.error-list {
 		margin: 0;

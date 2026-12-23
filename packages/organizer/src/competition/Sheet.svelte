@@ -6,6 +6,7 @@
 	import { useI18n } from '../i18n/index.ts';
 	import { checkBox, parseBox, resolveBoxes, type Half } from '@fency/rules';
 	import type { pools } from '@fency/rules/competition';
+	import type { CompetitionFormat } from '@fency/rules/events';
 	const { t, locale } = useI18n();
 	const formatRatio = (victories: number, bouts: number) =>
 		(victories / bouts).toLocaleString(locale, {
@@ -20,12 +21,16 @@
 		pool,
 		number,
 		target,
+		team = false,
+		format,
 		onscore,
 		onlevel
 	}: {
 		pool: Pool;
 		number?: number;
 		target: number;
+		team?: boolean;
+		format?: CompetitionFormat;
 		onscore: (bout: Pool['bouts'][number], hits: [number, number] | null, winner?: Side) => void;
 		/** A bout typed level, to ask who won it on priority; null clears the prompt. */
 		onlevel: (key: string, hits: [number, number] | null) => void;
@@ -291,7 +296,11 @@
 		</tbody>
 	</table>
 	{#if number === 1}
-		<p id={hintId} class="hint no-print">{t('pool_sheet_hint', { value1: target })}</p>
+		<p id={hintId} class="hint no-print">
+			{format === 'best_of_9'
+				? t('pool_sheet_hint_best_of_9')
+				: t(team ? 'pool_sheet_hint_team_relay' : 'pool_sheet_hint', { value1: target })}
+		</p>
 	{/if}
 </div>
 

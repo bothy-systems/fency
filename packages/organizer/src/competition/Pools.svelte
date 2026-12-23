@@ -411,7 +411,7 @@
 			: t('drawn_once_every_b64f66', { value1: round - 1, value2: before.remaining })}
 	</p>
 {:else if !canStart(stage, upcoming.order.length)}
-	<p>{t('tick_at_least_e33404')}</p>
+	<p>{t(onopenmatch ? 'pools_tick_at_least_teams' : 'tick_at_least_e33404')}</p>
 {:else}
 	{@const going = upcoming.order.length}
 	{@const joining = upcoming.joining.length}

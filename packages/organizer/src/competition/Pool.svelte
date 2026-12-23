@@ -163,12 +163,7 @@
 		/>
 		{#if onopenmatch && !bout.annulled}
 			<p class="team-sheet-row">
-				<button
-					type="button"
-					class="button quiet"
-					onclick={() =>
-						onopenmatch(bout, `${t('pool_value1_29a55d', { value1: number })} · ${at}`)}
-				>
+				<button type="button" class="button quiet" onclick={() => onopenmatch(bout, at)}>
 					{format === 'best_of_9'
 						? t('team_bout_sheet')
 						: t('team_open_leg_sheet', { value1: relaySpecForHits(target).legs })}
@@ -224,6 +219,8 @@
 				{pool}
 				{number}
 				{target}
+				team={Boolean(onopenmatch)}
+				{format}
 				onscore={(bout, hits, winner) => {
 					delete problems[bout.key];
 					delete level[bout.key];

@@ -20,21 +20,28 @@
 		onsave: (score: [number, number], winner: 0 | 1) => void;
 	} = $props();
 
-	/** Whether the typed final score is one this match can end on. */
-	const canSave = $derived.by(() => {
+	/** Why the typed final score can't be saved yet, once both boxes have a number. */
+	const problem = $derived.by(() => {
+		if (quickA === undefined || quickB === undefined) return '';
 		if (
-			quickA === undefined ||
-			quickB === undefined ||
 			!Number.isInteger(quickA) ||
 			!Number.isInteger(quickB) ||
-			quickA === quickB
-		)
-			return false;
-		const [low, high] = [Math.min(quickA, quickB), Math.max(quickA, quickB)];
-		if (low < 0 || high > maxScore) return false;
-		if (kind === 'relay') return true;
-		return stopAtFiveWins ? high === 5 : low + high === 9;
+			Math.min(quickA, quickB) < 0 ||
+			Math.max(quickA, quickB) > maxScore
+		) {
+			return t('team_quickfill_invalid_range', { value1: maxScore });
+		}
+		if (quickA === quickB) return t('team_quickfill_tied');
+		if (kind === 'best_of_9') {
+			const [low, high] = [Math.min(quickA, quickB), Math.max(quickA, quickB)];
+			if (stopAtFiveWins && high !== 5) return t('team_quickfill_need_five');
+			if (!stopAtFiveWins && low + high !== 9) return t('team_quickfill_total_nine');
+		}
+		return '';
 	});
+
+	/** Whether the typed final score is one this match can end on. */
+	const canSave = $derived(quickA !== undefined && quickB !== undefined && !problem);
 
 	function submit(submitted: SubmitEvent) {
 		submitted.preventDefault();
@@ -59,6 +66,13 @@
 			<button class="button field-action" disabled={!canSave}>{t('team_save_match_result')}</button>
 		</div>
 	</div>
+	{#if problem}
+		<p class="error quick-feedback" role="alert">{problem}</p>
+	{:else if kind === 'best_of_9'}
+		<p class="hint quick-feedback">
+			{t(stopAtFiveWins ? 'team_quickfill_hint_first_to_five' : 'team_quickfill_hint_all')}
+		</p>
+	{/if}
 </form>
 
 <style>
@@ -87,5 +101,8 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-height: var(--target);
+	}
+	.quick-feedback {
+		margin: var(--space-2) 0 0;
 	}
 </style>

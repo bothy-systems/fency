@@ -147,10 +147,16 @@
 		<thead>
 			<tr>
 				<th scope="col">{t('team_col_bout')}</th>
-				<th scope="col">{pair[0].name}<span class="sr-only"> ({t('fencer_464e1e')})</span></th>
-				<th scope="col" class="num">{pair[0].name}</th>
-				<th scope="col" class="num">{pair[1].name}</th>
-				<th scope="col">{pair[1].name}<span class="sr-only"> ({t('fencer_464e1e')})</span></th>
+				<th scope="col">{pair[0].name}</th>
+				<th scope="col" class="num">
+					<span aria-hidden="true">{t('sparring_hits')}</span>
+					<span class="sr-only">{pair[0].name} {t('sparring_hits')}</span>
+				</th>
+				<th scope="col" class="num">
+					<span aria-hidden="true">{t('sparring_hits')}</span>
+					<span class="sr-only">{pair[1].name} {t('sparring_hits')}</span>
+				</th>
+				<th scope="col">{pair[1].name}</th>
 				<th scope="col">{t('winner_105dc7')}</th>
 			</tr>
 		</thead>
@@ -166,11 +172,11 @@
 						<strong>{bout}</strong>
 						<small>{slots[0]}–{slots[1]}</small>
 					</th>
-					<td>{@render fencer(0, bout, !kept && !closed)}</td>
-					<td class="num">{@render hits(0, bout, closed)}</td>
-					<td class="num">{@render hits(1, bout, closed)}</td>
-					<td>{@render fencer(1, bout, !kept && !closed)}</td>
-					<td>
+					<td class="fencer-a">{@render fencer(0, bout, !kept && !closed)}</td>
+					<td class="num score-a">{@render hits(0, bout, closed)}</td>
+					<td class="num score-b">{@render hits(1, bout, closed)}</td>
+					<td class="fencer-b">{@render fencer(1, bout, !kept && !closed)}</td>
+					<td class="outcome">
 						{#if score?.problem}
 							<span class="problem" role="alert">{say(score.problem)}</span>
 						{:else if score?.level}
@@ -256,6 +262,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
+		min-width: 0;
 	}
 	.res-tag {
 		padding: 0.05rem 0.3rem;
@@ -297,6 +304,81 @@
 	}
 	tr.closed {
 		color: var(--ink-soft);
+	}
+	@media screen and (max-width: 44rem) {
+		.bouts-wrap {
+			overflow-x: visible;
+		}
+		.bouts-table thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		.bouts-table,
+		.bouts-table tbody {
+			display: block;
+		}
+		.bouts-table tbody tr {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			grid-template-areas:
+				'bout a sa'
+				'bout b sb'
+				'out out out';
+			align-items: center;
+			gap: 0.35rem 0.5rem;
+			padding: 0.6rem 0.25rem;
+			border-bottom: 1px solid var(--rule);
+		}
+		.bouts-table th,
+		.bouts-table td {
+			display: block;
+			padding: 0;
+			border-bottom: 0;
+		}
+		.bouts-table .bout-id {
+			grid-area: bout;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			min-width: 2.3rem;
+		}
+		.bouts-table .bout-id small {
+			margin-left: 0;
+		}
+		.bouts-table .fencer-a {
+			grid-area: a;
+			min-width: 0;
+		}
+		.bouts-table .score-a {
+			grid-area: sa;
+		}
+		.bouts-table .fencer-b {
+			grid-area: b;
+			min-width: 0;
+		}
+		.bouts-table .score-b {
+			grid-area: sb;
+		}
+		.bouts-table .outcome {
+			grid-area: out;
+			padding-left: 2.8rem;
+		}
+		.bouts-table .outcome:empty {
+			display: none;
+		}
+		.bouts-table .fencer-row {
+			flex-wrap: wrap;
+		}
+		.bouts-table .fencer-cell {
+			overflow-wrap: anywhere;
+		}
+		.bouts-table input[type='number'] {
+			width: 3.75rem;
+			margin-inline: 0;
+		}
 	}
 	@media print {
 		.sub-btn,

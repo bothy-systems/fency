@@ -2250,5 +2250,14 @@
 	"slip_pcard_black_short": "PB",
 	"certificates_date_label": "Місце та дата",
 	"sidebar_new_tournament": "Новий турнір",
-	"sidebar_new_short": "Новий"
+	"sidebar_new_short": "Новий",
+	"team_quickfill_hint_all": "Bouts won: all 9 bouts (5–4 to 9–0).",
+	"team_quickfill_hint_first_to_five": "Bouts won: first to 5 wins (5–0 to 5–4).",
+	"team_quickfill_invalid_range": "Enter whole numbers from 0 to {value1}.",
+	"team_quickfill_tied": "Matches can’t end tied.",
+	"team_quickfill_total_nine": "Bouts won must total 9.",
+	"team_quickfill_need_five": "One team must reach 5 wins.",
+	"pool_sheet_hint_team_relay": "Type V for a win at the target ({value1}) or D followed by the hits scored for a loss. Press Enter for the other team.",
+	"pool_sheet_hint_best_of_9": "Type V followed by bouts won (e.g. V5) or D followed by bouts won for a loss (e.g. D4). Press Enter for the other team.",
+	"pools_tick_at_least_teams": "Tick at least three teams as here, then draw the pools."
 }
