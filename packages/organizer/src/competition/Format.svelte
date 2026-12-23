@@ -17,6 +17,8 @@
 		type Regulations,
 		type Round
 	} from '@fency/rules/competition';
+	import type { CompetitionFormat } from '@fency/rules/events';
+	import { BEST_OF_9_ALL_BOUTS } from '@fency/rules/team';
 	import EntryPolicy from './EntryPolicy.svelte';
 	import FormatPresets from './FormatPresets.svelte';
 	import FormatStage from './FormatStage.svelte';
@@ -29,6 +31,7 @@
 		regulations,
 		eventStages,
 		team = false,
+		format,
 		country = '',
 		reshape
 	}: {
@@ -39,10 +42,12 @@
 		regulations: Regulations;
 		eventStages: CompetitionStage[];
 		team?: boolean;
+		format?: CompetitionFormat;
 		country?: string;
 		reshape: (next: Round[], policy?: Regulations) => unknown;
 	} = $props();
 
+	const bestOf9 = $derived(team && format === 'best_of_9');
 	const defaults = $derived(formatDefaults({ ...regulations, team, category, country, start }));
 	let editor = $state<ReturnType<typeof EntryPolicy>>();
 	let confirmation: ReturnType<typeof ConfirmChange>;
@@ -147,7 +152,15 @@
 	cancel={t('card_cancel')}
 	confirm={t('save_these_f15a6c')}
 />
-<FormatPresets {list} {regulations} {team} {country} disabled={anyDrawn} apply={applyPreset} />
+<FormatPresets
+	{list}
+	{regulations}
+	{team}
+	{format}
+	{country}
+	disabled={anyDrawn}
+	apply={applyPreset}
+/>
 
 {#key JSON.stringify(regulations.entryChecks)}<EntryPolicy
 		{event}
@@ -167,9 +180,10 @@
 					<button
 						type="button"
 						class="link-button"
-						onclick={() => reshape([{ kind: 'pools', hits: 45 }, ...list])}
+						onclick={() =>
+							reshape([{ kind: 'pools', hits: bestOf9 ? BEST_OF_9_ALL_BOUTS : 45 }, ...list])}
 					>
-						{t('team_add_seeding_pools')}
+						{t(bestOf9 ? 'team_best_of_9_add_seeding_pools' : 'team_add_seeding_pools')}
 					</button>
 				</div>
 			{/if}
@@ -192,6 +206,7 @@
 					{round}
 					{name}
 					{team}
+					{bestOf9}
 					step={stageAt(at)}
 					{locked}
 					followed={followed(at)}

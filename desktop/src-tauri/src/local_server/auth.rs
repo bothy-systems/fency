@@ -627,7 +627,7 @@ fn fixture_owns_weapon_match(
 /// - `event/<ev>/defaultLineup/<teamId>` (own active team only)
 /// - `event/<ev>/memberPresent/<teamId>/<memberId>` (own active team only)
 /// - `event/<ev>/lineup/<matchId>/<0|1>` (ONLY own side via fixture ownership or host-synced
-///   `captain_permissions`, and only while unlocked and before leg 1 / boutLeg 1 is recorded)
+///   `captain_permissions`, and only while unlocked and before leg 1 or any boutLeg is recorded)
 /// - `event/<ev>/approval/<fixtureId>/<0|1>` (ONLY own side of `fixture/<fixtureId>`)
 pub fn captain_key_allowed(
     state: &HashMap<String, Value>,
@@ -670,13 +670,17 @@ pub fn captain_key_allowed(
         if match_id.is_empty() || (side != "0" && side != "1") {
             return false;
         }
-        // Always refuse writes once leg 1 (relay or best-of-9) is recorded or lineup is locked.
+        // Always refuse writes once the match has started or the lineup is locked. A relay starts
+        // with leg 1. The bouts of a best of 9 are fenced in any order, so any of them will do.
         let leg1_key = format!("event/{event_id}/leg/{match_id}/1");
         if state.get(&leg1_key).is_some_and(|v| !v.is_null()) {
             return false;
         }
-        let bout_leg1_key = format!("event/{event_id}/boutLeg/{match_id}/1");
-        if state.get(&bout_leg1_key).is_some_and(|v| !v.is_null()) {
+        if (1..=9).any(|bout| {
+            state
+                .get(&format!("event/{event_id}/boutLeg/{match_id}/{bout}"))
+                .is_some_and(|v| !v.is_null())
+        }) {
             return false;
         }
         if state
@@ -922,7 +926,7 @@ mod tests {
             &format!("event/{ev}/approval/fx1/1")
         ));
 
-        // Host-synced DE allowlist works, and boutLeg/1 immediately locks it even before host refreshes.
+        // Host-synced DE allowlist works, and any boutLeg immediately locks it even before host refreshes.
         assert!(captain_key_allowed(
             &state,
             &cap_perms,
@@ -930,14 +934,26 @@ mod tests {
             "team-a",
             &format!("event/{ev}/lineup/de-1/0")
         ));
-        state.insert(format!("event/{ev}/boutLeg/de-1/1"), json!({ "hits": [5, 2] }));
-        assert!(!captain_key_allowed(
-            &state,
-            &cap_perms,
-            ev,
-            "team-a",
-            &format!("event/{ev}/lineup/de-1/0")
-        ));
+        for bout in 1..=9 {
+            // Any bout can be fenced first. Taking its score back reopens the lineup.
+            let bout_key = format!("event/{ev}/boutLeg/de-1/{bout}");
+            state.insert(bout_key.clone(), json!({ "hits": [5, 2], "winner": 0 }));
+            assert!(!captain_key_allowed(
+                &state,
+                &cap_perms,
+                ev,
+                "team-a",
+                &format!("event/{ev}/lineup/de-1/0")
+            ));
+            state.insert(bout_key, Value::Null);
+            assert!(captain_key_allowed(
+                &state,
+                &cap_perms,
+                ev,
+                "team-a",
+                &format!("event/{ev}/lineup/de-1/0")
+            ));
+        }
     }
 
     #[test]

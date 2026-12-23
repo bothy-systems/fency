@@ -2,7 +2,7 @@
 // server endpoint and the desktop app's embedded fency.local so both enforce the exact same ACLs.
 import { keys, stages, tableauBouts } from './competition.ts';
 import { get, type State } from './kept.ts';
-import { teamKeys, teamMembers, teams } from './team.ts';
+import { teamKeys, teamMatchStarted, teamMembers, teams } from './team.ts';
 
 export const SCORES_KEY = /^event\/[0-9a-f-]{36}\/(bout|de|card|matchMeta|lineup|leg|boutLeg)\//;
 export const ARRIVALS_KEY = /^event\/[0-9a-f-]{36}\/(present|memberPresent)\//;
@@ -96,7 +96,8 @@ export function refereeMayWrite(allow: RefereeAllowlist, key: string): boolean {
  * Exact lineup, pre-draw default lineup, own-squad attendance, and BUCS sheet approval keys a
  * team captain may write:
  * - `defaultLineup/<teamId>` and `memberPresent/<teamId>/<memberId>` for their own squad
- * - `lineup/<match>/<side>` ONLY for their own side, while unlocked and before leg 1 is recorded
+ * - `lineup/<match>/<side>` ONLY for their own side, while unlocked and before the match starts
+ *   (relay leg 1, or any bout of a best of 9)
  * - `approval/<fixture>/<side>` ONLY for their own side (`0` = home, `1` = away)
  * Enforced identically on fency.events and the desktop fency.local (`fency.local`).
  */
@@ -111,8 +112,7 @@ export function captainAllowedKeys(
 	const maybeAllowLineup = (eventId: string, matchId: string, side: 0 | 1) => {
 		const existing = get(state, 'lineup', eventId, matchId, side);
 		if (existing?.locked) return;
-		if (get(state, 'leg', eventId, matchId, 1) || get(state, 'boutLeg', eventId, matchId, 1))
-			return;
+		if (teamMatchStarted(state, eventId, matchId)) return;
 		exact.add(teamKeys.lineup(eventId, matchId, side));
 	};
 

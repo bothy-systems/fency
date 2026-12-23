@@ -449,6 +449,7 @@
 					list={ctrl.list}
 					eventStages={ctrl.eventStages}
 					team={ctrl.isTeam}
+					format={data.event.format}
 					country={data.competition.country ?? ''}
 					reshape={ctrl.reshape}
 				/>{/key}

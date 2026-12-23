@@ -62,3 +62,10 @@ it('locks each team independently until the first leg locks both sides', () => {
 	expect(lineupLocks(log.read(), 'e', 'm')).toEqual([true, true]);
 	expect(lineupLocks(log.read(), 'e', 'other')).toEqual([false, false]);
 });
+it('locks both lineups once any best-of-9 bout is recorded, whichever came first', () => {
+	const log = new Log('desk', []);
+	log.write(...put('boutLeg', 'e', 'm', 7, { hits: [5, 2], winner: 0 }));
+	expect(lineupLocks(log.read(), 'e', 'm')).toEqual([true, true]);
+	log.write(...put('boutLeg', 'e', 'm', 7, null));
+	expect(lineupLocks(log.read(), 'e', 'm')).toEqual([false, false]);
+});

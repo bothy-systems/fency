@@ -10,13 +10,15 @@
 		type FormatPresetId,
 		type Round
 	} from '@fency/rules/competition';
-	import { matchingTeamPreset, TEAM_FORMAT_PRESETS } from '@fency/rules/team';
+	import type { CompetitionFormat } from '@fency/rules/events';
+	import { bestOfNineSpecForHits, matchingTeamPreset, teamFormatPresets } from '@fency/rules/team';
 
 	let {
 		list,
 		regulations,
 		disabled,
 		team = false,
+		format,
 		country = '',
 		apply
 	}: {
@@ -24,12 +26,19 @@
 		regulations: Regulations;
 		disabled: boolean;
 		team?: boolean;
+		format?: CompetitionFormat;
 		country?: string;
 		apply: (next: Round[], policy: Regulations) => unknown;
 	} = $props();
 
 	const activePreset = $derived(matchingPreset(list, regulations));
-	const activeTeamPreset = $derived(team ? matchingTeamPreset(list, regulations) : null);
+	const activeTeamPreset = $derived(team ? matchingTeamPreset(list, regulations, format) : null);
+	const teamTarget = (hits: number) =>
+		format !== 'best_of_9'
+			? String(hits)
+			: bestOfNineSpecForHits(hits).stopAtFiveWins
+				? 'first to 5 wins'
+				: 'all 9 bouts';
 	const countryCode = $derived(country.trim().toUpperCase());
 	let expanded = $state(false);
 	let query = $state('');
@@ -108,7 +117,7 @@
 
 {#if disabled}
 	{@const presetName = team
-		? TEAM_FORMAT_PRESETS.find((preset) => preset.id === activeTeamPreset)?.label
+		? teamFormatPresets(format).find((preset) => preset.id === activeTeamPreset)?.label
 		: activePreset
 			? COPY[activePreset].name
 			: null}
@@ -153,7 +162,7 @@
 			/>{/if}
 		<div class="preset-grid">
 			{#if team}
-				{#each TEAM_FORMAT_PRESETS as preset (preset.id)}
+				{#each teamFormatPresets(format) as preset (preset.id)}
 					{@const active = activeTeamPreset === preset.id}
 					<button
 						type="button"
@@ -171,9 +180,9 @@
 							>{preset.rounds
 								.map((r) =>
 									r.kind === 'pools'
-										? `Pools (${r.hits})`
+										? `Pools (${teamTarget(r.hits)})`
 										: r.kind === 'de'
-											? `DE (${r.hits})`
+											? `DE (${teamTarget(r.hits)})`
 											: 'Cut'
 								)
 								.join(' → ')}</span

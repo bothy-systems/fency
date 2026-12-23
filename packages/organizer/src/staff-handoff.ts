@@ -2,6 +2,7 @@ import { stages, type Where } from '@fency/rules/competition';
 import { isTeamCompetition } from '@fency/rules/events';
 import { get, readAs, type State } from '@fency/rules/kept';
 import type { Entry } from '@fency/rules/log';
+import { teamMatchStarted } from '@fency/rules/team';
 import type { CompetitionEventSummary } from './data/api.ts';
 import { poolTeamMatch, deTeamMatch, type OpenTeamMatch } from './competition/team-export.ts';
 import { stageTab } from './competition/bouts.ts';
@@ -52,9 +53,9 @@ export function latestScore(log: State, events: Event[]) {
 	return latest;
 }
 
-/** The first leg closes captain access even where the desk supplied the starters. */
+/** The first leg or bout closes captain access even where the desk supplied the starters. */
 export function lineupLocks(log: State, event: string, match: string): [boolean, boolean] {
-	if (get(log, 'leg', event, match, 1) || get(log, 'boutLeg', event, match, 1)) return [true, true];
+	if (teamMatchStarted(log, event, match)) return [true, true];
 	return [
 		!!get(log, 'lineup', event, match, 0)?.locked,
 		!!get(log, 'lineup', event, match, 1)?.locked

@@ -11,17 +11,18 @@
 		GENDERS,
 		WEAPONS,
 		isSeatedCategory,
+		isTeamFormat,
 		type TournamentScope,
 		type CompetitionFormat,
 		type CompetitionMode,
 		type CompetitionParticipants
 	} from '@fency/rules/events';
-	import { eventOptions, readSetup } from './competition-setup.ts';
+	import { eventOptions, formatLabel, readSetup } from './competition-setup.ts';
 	import type { EventSummary } from './data/api.ts';
 	import { orderedCategories } from '@fency/rules/regions';
 
 	const INDIVIDUAL_ADD_FORMATS = ['standard', 'sparring'] as const;
-	const TEAM_ADD_FORMATS = ['relay'] as const;
+	const TEAM_ADD_FORMATS = ['relay', 'best_of_9'] as const;
 
 	let notice = $state<HTMLParagraphElement>();
 	let {
@@ -59,7 +60,10 @@
 		previous?.format ?? untrack(() => defaultIndividualFormat)
 	);
 	let individual = $state<CompetitionFormat>(
-		untrack(() => (format === 'relay' ? defaultIndividualFormat : format))
+		untrack(() => (isTeamFormat(format) ? defaultIndividualFormat : format))
+	);
+	let teamFormat = $state<CompetitionFormat>(
+		untrack(() => (isTeamFormat(format) ? format : 'relay'))
 	);
 
 	const availableFormats = $derived(
@@ -72,14 +76,14 @@
 		if (!pickedParticipants) {
 			const team = /\bteam\b/i.test(value);
 			participants = team ? 'team' : 'individual';
-			format = team ? 'relay' : individual;
+			format = team ? teamFormat : individual;
 		}
 	}
 
 	function onParticipantsChange(next: CompetitionParticipants) {
 		participants = next;
 		pickedParticipants = true;
-		format = next === 'team' ? 'relay' : individual;
+		format = next === 'team' ? teamFormat : individual;
 	}
 	let weapon = $state('foil');
 	let gender = $state('men');
@@ -221,21 +225,15 @@
 						name="format"
 						value={format}
 						onchange={(changed) => {
-							const val = changed.currentTarget.value;
-							format = val === 'relay' ? 'relay' : val === 'sparring' ? 'sparring' : 'standard';
-							if (format !== 'relay') individual = format;
+							const picked = availableFormats.find((one) => one === changed.currentTarget.value);
+							if (!picked) return;
+							format = picked;
+							if (isTeamFormat(picked)) teamFormat = picked;
+							else individual = picked;
 						}}
 					>
 						{#each availableFormats as value (value)}
-							<option {value}
-								>{t(
-									value === 'relay'
-										? 'event_format_team_relay'
-										: value === 'sparring'
-											? 'event_format_sparring'
-											: 'event_format_standard'
-								)}</option
-							>
+							<option {value}>{t(formatLabel(value))}</option>
 						{/each}
 					</select>
 				</div>
@@ -278,13 +276,9 @@
 							<div class="preview" aria-live="polite" aria-atomic="true">
 								<strong>{t('ux_preview')} · {batch.length}</strong>
 								<span class="hint"
-									>{t(
-										format === 'relay'
-											? 'event_format_team_relay'
-											: format === 'sparring'
-												? 'event_format_sparring'
-												: 'event_format_standard'
-									)} · {t(mode === 'seated' ? 'event_mode_seated' : 'event_mode_standing')}</span
+									>{t(formatLabel(format))} · {t(
+										mode === 'seated' ? 'event_mode_seated' : 'event_mode_standing'
+									)}</span
 								>
 							</div>
 						{/snippet}

@@ -9,11 +9,18 @@
 		type Round
 	} from '@fency/rules/competition';
 
+	import {
+		BEST_OF_9_ALL_BOUTS,
+		BEST_OF_9_FIRST_TO_FIVE,
+		bestOfNineSpecForHits
+	} from '@fency/rules/team';
+
 	let {
 		policy,
 		round,
 		name,
 		team = false,
+		bestOf9 = false,
 		step,
 		locked,
 		followed,
@@ -31,6 +38,8 @@
 		round: Round;
 		name: string;
 		team?: boolean;
+		/** A team event whose matches are nine 5-hit bouts, not a relay. */
+		bestOf9?: boolean;
 		step: number;
 		locked: boolean;
 		followed: boolean;
@@ -220,7 +229,25 @@
 		</header>
 
 		<div class="round-options aligned-fields">
-			{#if team}
+			{#if bestOf9}
+				<label>
+					{t('team_best_of_9_target_label')}
+					<select
+						disabled={locked}
+						value={String(
+							bestOfNineSpecForHits(round.hits).stopAtFiveWins
+								? BEST_OF_9_FIRST_TO_FIVE
+								: BEST_OF_9_ALL_BOUTS
+						)}
+						onchange={(picked) => onAlter({ hits: Number(picked.currentTarget.value) })}
+					>
+						<option value={String(BEST_OF_9_ALL_BOUTS)}>{t('team_best_of_9_all')}</option>
+						<option value={String(BEST_OF_9_FIRST_TO_FIVE)}
+							>{t('team_best_of_9_first_to_five')}</option
+						>
+					</select>
+				</label>
+			{:else if team}
 				<label>
 					{t('team_relay_target_label')}
 					<select
