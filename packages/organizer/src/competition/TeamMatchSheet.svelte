@@ -50,6 +50,7 @@
 	import CaptainAccessModal from './CaptainAccessModal.svelte';
 	import TeamBestOfNineTable from './TeamBestOfNineTable.svelte';
 	import TeamLineups from './TeamLineups.svelte';
+	import TeamMatchQuickFill from './TeamMatchQuickFill.svelte';
 	import TeamPrintCards from './TeamPrintCards.svelte';
 	import TeamRelayTable from './TeamRelayTable.svelte';
 
@@ -169,26 +170,8 @@
 			: []
 	);
 
-	let quickA = $state<number>();
-	let quickB = $state<number>();
 	let mode = $state<'legs' | 'final'>('legs');
 	const finalOnly = $derived(mode === 'final' && !hasLegs);
-	/** Whether the typed final score is one this match can end on. */
-	const canQuickFill = $derived.by(() => {
-		if (
-			hasLegs ||
-			quickA === undefined ||
-			quickB === undefined ||
-			!Number.isInteger(quickA) ||
-			!Number.isInteger(quickB) ||
-			quickA === quickB
-		)
-			return false;
-		const [low, high] = [Math.min(quickA, quickB), Math.max(quickA, quickB)];
-		if (low < 0 || high > maxScore) return false;
-		if (match.kind === 'relay') return true;
-		return match.spec.stopAtFiveWins ? high === 5 : low + high === 9;
-	});
 	const modes = $derived([
 		{
 			value: 'legs',
@@ -320,16 +303,6 @@
 		});
 	}
 
-	function applyQuickFill(submitted: SubmitEvent) {
-		submitted.preventDefault();
-		const a = Number(quickA);
-		const b = Number(quickB);
-		if (!canQuickFill || !Number.isInteger(a) || !Number.isInteger(b)) return;
-		const winner: 0 | 1 = a > b ? 0 : 1;
-		onsyncscore([a, b], winner);
-
-		onclose();
-	}
 	let sheetEl: HTMLElement | undefined;
 	let printedAt = $state('');
 
@@ -381,23 +354,16 @@
 	{/snippet}
 
 	{#if finalOnly}
-		<form class="no-print" onsubmit={applyQuickFill}>
-			<div class="quick-inputs aligned-fields dense">
-				<label>
-					{pair[0].name}
-					<input type="number" min="0" max={maxScore} bind:value={quickA} required />
-				</label>
-				<label>
-					{pair[1].name}
-					<input type="number" min="0" max={maxScore} bind:value={quickB} required />
-				</label>
-				<div class="quick-actions">
-					<button class="button field-action" disabled={!canQuickFill}
-						>{t('team_save_match_result')}</button
-					>
-				</div>
-			</div>
-		</form>
+		<TeamMatchQuickFill
+			{pair}
+			{maxScore}
+			kind={match.kind}
+			stopAtFiveWins={match.kind === 'best_of_9' && match.spec.stopAtFiveWins}
+			onsave={(score, winner) => {
+				onsyncscore(score, winner);
+				onclose();
+			}}
+		/>
 	{/if}
 	<div dir="ltr" class="sheet-print" class:final-only={finalOnly} bind:this={sheetEl}>
 		<PrintHeader
@@ -576,32 +542,6 @@
 		.final-only {
 			display: none;
 		}
-	}
-	.quick-inputs {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-2);
-		margin-top: var(--space-1);
-	}
-	.quick-inputs label {
-		display: grid;
-		overflow-wrap: anywhere;
-		min-width: 0;
-		max-width: 100%;
-		gap: 0.2rem;
-		font-size: var(--text-sm);
-	}
-	.quick-inputs input {
-		width: 5.5rem;
-		text-align: center;
-	}
-	.quick-actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: var(--target);
 	}
 	.setup-bar {
 		display: flex;

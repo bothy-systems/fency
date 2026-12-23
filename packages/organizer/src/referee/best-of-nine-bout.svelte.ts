@@ -269,8 +269,10 @@ export function createBestOfNineBoutController(options: BestOfNineBoutOptions) {
 			return [nameFor(0), nameFor(1)];
 		},
 		get reserveNames(): [string, string] {
-			const name = (side: 0 | 1) => memberName.get(lineups[side]?.reserve ?? '') ?? '';
-			return [name(0), name(1)];
+			return [
+				memberName.get(lineups[0]?.reserve ?? '') ?? '',
+				memberName.get(lineups[1]?.reserve ?? '') ?? ''
+			];
 		},
 		get score() {
 			return score;

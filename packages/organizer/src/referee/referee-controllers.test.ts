@@ -900,14 +900,15 @@ describe('referee controllers', () => {
 	});
 });
 
+const bestOfNineLineup = (side: 'a' | 'b', reserve: string | null = null) => ({
+	starters: [`${side}1`, `${side}2`, `${side}3`] as [string, string, string],
+	reserve,
+	locked: false
+});
+
 describe('best-of-9 scorer', () => {
 	const event = 'team';
 	const match = 'event/team/bout/draw/a:b';
-	const lineup = (side: 'a' | 'b', reserve: string | null = null) => ({
-		starters: [`${side}1`, `${side}2`, `${side}3`] as [string, string, string],
-		reserve,
-		locked: false
-	});
 
 	/** One desk log with a phone open on it. `hits` is the stage's: 9 for all bouts, 5 to stop at five wins. */
 	function phone(hits: 5 | 9, desk = new Log('nine')) {
@@ -1036,8 +1037,8 @@ describe('best-of-9 scorer', () => {
 		const { ctrl, cleanup, desk, write, fence } = phone(9);
 		try {
 			write(
-				put('lineup', event, match, 0, lineup('a', 'aR')),
-				put('lineup', event, match, 1, lineup('b'))
+				put('lineup', event, match, 0, bestOfNineLineup('a', 'aR')),
+				put('lineup', event, match, 1, bestOfNineLineup('b'))
 			);
 			// Alpha's third starter fences bouts 1, 5 and 9.
 			expect(ctrl.maySub(0)).toBe(false);
