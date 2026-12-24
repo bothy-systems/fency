@@ -10,7 +10,7 @@
 	import { CopyButton, PageHead, SegmentedTabs, Modal } from '@fency/design/ui';
 	import { createMachinesController } from './controllers/machines.svelte.ts';
 	import { useI18n } from './i18n/index.ts';
-	const { t } = useI18n();
+	const { path: pagePath, t } = useI18n();
 	import CyranoPanel from './CyranoPanel.svelte';
 	import GetTheApp from './GetTheApp.svelte';
 	import Opp2Panel from './Opp2Panel.svelte';
@@ -118,7 +118,15 @@
 	</Modal>
 {/if}
 <main class="wrap page-body machines-page">
-	<PageHead title={t('scoring_machines')} {back} intro={ctrl.app ? '' : t('machines_intro')}>
+	<PageHead
+		title={t('scoring_machines')}
+		back={back ??
+			(ctrl.data && {
+				href: pagePath('/tournaments/' + ctrl.data.competition.id),
+				label: ctrl.data.competition.name
+			})}
+		intro={ctrl.app ? '' : t('machines_intro')}
+	>
 		{#snippet status()}
 			{#if ctrl.app}
 				{#if ctrl.machineRows.length || ctrl.tvs}
@@ -298,11 +306,11 @@
 						aria-controls="setup-body"
 						onclick={ctrl.toggleSetup}
 					>
+						<span class="chevron" class:open={ctrl.setupOpen} aria-hidden="true">▶</span>
 						<span
 							>{t('machines_connection_heading')}{#if !ctrl.setupOpen && ctrl.needsReview}
 								· {t('ux_review')}{/if}</span
 						>
-						<span class="chevron" aria-hidden="true">{ctrl.setupOpen ? '▾' : '▸'}</span>
 					</button>
 				</h2>
 			</div>
@@ -403,7 +411,10 @@
 		color: var(--ink-soft);
 	}
 	.chevron {
-		color: var(--ink-soft);
+		font-size: 0.6em;
+	}
+	.chevron.open {
+		transform: rotate(90deg);
 	}
 	.setup-body {
 		display: grid;

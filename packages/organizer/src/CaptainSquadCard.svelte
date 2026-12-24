@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '@fency/design/ui';
 	// Squad attendance check-in and pre-draw default 1-2-3 + reserve lineup card for CaptainView.
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
@@ -41,9 +42,9 @@
 	<div class="squad-section">
 		<div class="sub-head">
 			<h3>{t('team_captain_squad_checkin')}</h3>
-			<span class="ready-chip">
+			<Badge tone="good">
 				{t('team_members_ready', { value1: presentCount, value2: members.length })}
-			</span>
+			</Badge>
 		</div>
 		<ul class="squad-list">
 			{#each members as member (member.id)}
@@ -151,17 +152,6 @@
 	.default-order > .hint {
 		margin: 0.2rem 0 var(--space-2);
 		max-width: none;
-	}
-	.ready-chip {
-		padding: 0.12rem 0.5rem;
-		border-radius: var(--radius-xs);
-		background: var(--mint-soft);
-		color: var(--good);
-		font-size: 0.8rem;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		flex-shrink: 0;
 	}
 	.squad-list {
 		display: grid;

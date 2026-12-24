@@ -122,7 +122,7 @@
 				</select>
 			</div>
 			<div class="filter-actions">
-				<button class="button">{t('payout_save_button')}</button>
+				<button class="button">{t('payout_add')}</button>
 			</div>
 		</form>
 	{/if}

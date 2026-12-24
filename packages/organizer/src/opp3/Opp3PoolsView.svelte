@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Pool matrices reconstructed purely from OpenPiste Level 3 topics (`pool/composition`,
 	// `pool/results`, `match/+`) with live Level 2 score overlays on running bouts (§19).
-	import { Flag } from '@fency/design/ui';
+	import { Badge, Flag } from '@fency/design/ui';
 	import type {
 		Level3CompetitionView,
 		Level3PhaseView,
@@ -181,9 +181,9 @@
 			<section class="phase-block">
 				<header class="phase-head">
 					<h3>{phase.meta?.title || phaseId}</h3>
-					<span class="status-pill" class:live={phase.meta?.status === 'R'}>
+					<Badge tone={phase.meta?.status === 'R' ? 'accent' : 'neutral'} size="xs">
 						{statusLabel(phase.meta?.status)}
-					</span>
+					</Badge>
 				</header>
 
 				<div class="pools-grid">
@@ -206,9 +206,9 @@
 											{t('piste_value1_53dc37', { value1: pool.composition.piste })}
 										</span>
 									{/if}
-									<span class="status-pill compact" class:live={poolStatus === 'R'}>
+									<Badge tone={poolStatus === 'R' ? 'accent' : 'neutral'} size="xs">
 										{statusLabel(poolStatus)}
-									</span>
+									</Badge>
 								</div>
 							</div>
 
@@ -362,21 +362,6 @@
 		background: var(--surface);
 		border: 1px solid var(--rule);
 		color: var(--ink);
-	}
-	.status-pill {
-		font-size: 0.75rem;
-		font-weight: 600;
-		padding: 0.12rem 0.5rem;
-		border: 1px solid var(--rule);
-		background: var(--surface);
-		color: var(--ink-soft);
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-	}
-	.status-pill.live {
-		background: var(--accent-soft);
-		border-color: var(--accent-border);
-		color: var(--accent);
 	}
 	.pool-live-strip {
 		display: flex;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '@fency/design/ui';
 	// Mobile-first Captain Phone view (/captain/[id]?t=<token>).
 	// Works before the draw (squad check-in + default 1-2-3 & reserve order) and during the event
 	// (pre-filled match lineups, piste/score status, and one-tap Confirm & lock).
@@ -306,9 +307,9 @@
 							<h2>{t('v_4c9448')} {match.opponent}</h2>
 						</div>
 						{#if match.started || match.complete}
-							<span class="score-pill">{match.score[0]} – {match.score[1]}</span>
+							<Badge tone="accent">{match.score[0]} – {match.score[1]}</Badge>
 						{:else if locked}
-							<span class="locked-pill">{t('team_captain_locked_short')}</span>
+							<Badge tone="good">{t('team_captain_locked_short')}</Badge>
 						{/if}
 					</header>
 
@@ -464,11 +465,17 @@
 	}
 	.status {
 		margin: 0 0 var(--space-3);
+		padding-block: var(--space-2);
+		border-bottom: 1px solid var(--rule);
 		max-width: none;
 		font-size: var(--text-sm);
 		color: var(--ink-soft);
 	}
 	.status.pending {
+		padding: var(--space-2);
+		border: 1px solid var(--sun-border);
+		border-radius: var(--radius);
+		background: var(--sun-soft);
 		color: var(--sun-ink);
 	}
 	.match-list {
@@ -492,7 +499,7 @@
 		align-items: center;
 		min-height: var(--target);
 		cursor: pointer;
-		font-weight: 700;
+		font-weight: 600;
 		padding-block: 0.2rem;
 	}
 	.setup-fold[open] > summary {
@@ -513,26 +520,6 @@
 		margin: 0.1rem 0 0;
 		font-size: 1.15rem;
 		overflow-wrap: anywhere;
-	}
-	.score-pill {
-		padding: 0.15rem 0.6rem;
-		border-radius: var(--radius-xs);
-		background: var(--accent-soft);
-		color: var(--accent);
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		flex-shrink: 0;
-	}
-	.locked-pill {
-		padding: 0.15rem 0.55rem;
-		border-radius: var(--radius-xs);
-		background: var(--mint-soft);
-		color: var(--good);
-		font-size: 0.78rem;
-		font-weight: 700;
-		white-space: nowrap;
-		flex-shrink: 0;
 	}
 	.prefill-note {
 		margin: 0 0 var(--space-2);

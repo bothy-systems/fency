@@ -295,12 +295,9 @@
 		display: grid;
 		gap: var(--space-2);
 	}
-	.import-fold > summary {
-		cursor: pointer;
-		font-weight: 700;
-	}
 	.import-fold > summary h3 {
 		display: inline;
+		font: inherit;
 	}
 	.preview-actions {
 		display: flex;

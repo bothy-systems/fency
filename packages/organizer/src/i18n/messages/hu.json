@@ -845,7 +845,6 @@
 	"venue_name_label": "Helyszín neve",
 	"venue_name_required": "Adj nevet a helyszínnek.",
 	"venue_name_taken": "Már van ilyen nevű helyszíned.",
-	"venue_save_button": "Helyszín mentése",
 	"venue_no_pistes": "Nincs mentett pást",
 	"venue_pistes_count_plural": {
 		"one": "{count} pást",
@@ -923,7 +922,6 @@
 	"payout_name_label": "Profilnév",
 	"payout_name_hint": "A klub vagy szervezet neve, amelyet a vívók a bizonylatokon látnak.",
 	"payout_currency_label": "Pénznem",
-	"payout_save_button": "Profil létrehozása",
 	"payout_fee_summary": "A befizetések közvetlenül a Stripe-fiókodba érkeznek. A Fency fizetős nevezésenként fix £1,50 / $2 platformdíjat számol fel (vagy ennek megfelelő összeget a verseny pénznemében, visszatérítéskor nem jár vissza), plusz a Stripe kártyadíja.",
 	"payout_status_ready": "Kész a fizetések fogadására",
 	"payout_status_pending": "A Stripe-beállítás befejezetlen",

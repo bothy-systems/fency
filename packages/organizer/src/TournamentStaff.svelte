@@ -5,7 +5,7 @@
 	// Staff tab on Competition.svelte: Organisers and Referees & check-in desk, stacked cleanly
 	// with metadata pills, inline editing, compact weapon toggles, smart club/nation autocomplete,
 	// and FIE XML dropzone import.
-	import { Autocomplete, InputAction } from '@fency/design/ui';
+	import { Badge, Autocomplete, InputAction } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { t, locale } = useI18n();
 	import { meant, type CompetitionFormat, type Gender, type Weapon } from '@fency/rules/events';
@@ -262,14 +262,14 @@
 									{#if referee.club}<span class="sub">{referee.club}</span>{/if}
 								</div>
 								<div class="pills">
-									{#if referee.division}<span class="pill">{referee.division}</span>{/if}
-									{#if referee.nation}<span class="pill">{referee.nation}</span>{/if}
-									{#if referee.category}<span class="pill accent"
-											>{categoryLabel(referee.category)}</span
+									{#if referee.division}<Badge size="xs">{referee.division}</Badge>{/if}
+									{#if referee.nation}<Badge size="xs">{referee.nation}</Badge>{/if}
+									{#if referee.category}<Badge tone="accent" size="xs"
+											>{categoryLabel(referee.category)}</Badge
 										>{/if}
-									{#if weaponSummary}<span class="pill">{weaponSummary}</span>{/if}
+									{#if weaponSummary}<Badge size="xs">{weaponSummary}</Badge>{/if}
 									{#if referee.licence}<span class="licence">{referee.licence}</span>{/if}
-									{#if referee.desk}<span class="pill desk">{t('desk_marker')}</span>{/if}
+									{#if referee.desk}<Badge size="xs">{t('desk_marker')}</Badge>{/if}
 								</div>
 								{#if !importedOnly}{@render slip(referee)}{/if}
 							</div>
@@ -440,26 +440,6 @@
 	}
 	.pills:empty {
 		display: none;
-	}
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.12rem 0.45rem;
-		border-radius: var(--radius-xs);
-		background: var(--surface);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		color: var(--ink);
-		white-space: nowrap;
-	}
-	.pill.accent {
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-	.pill.desk {
-		background: var(--surface);
-		color: var(--ink-soft);
 	}
 	.licence {
 		font-family: var(--font-mono);

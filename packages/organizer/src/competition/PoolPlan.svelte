@@ -130,10 +130,6 @@
 		color: var(--ink);
 	}
 	summary {
-		color: var(--link);
-		cursor: pointer;
-		font-weight: 600;
-		font-size: var(--text-sm);
 		padding-block: var(--space-2);
 	}
 	.timing {

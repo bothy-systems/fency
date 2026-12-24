@@ -3,7 +3,7 @@
 	import SavedReferees from '../SavedReferees.svelte';
 	import { profile } from '../referee-directory.ts';
 	import { tick } from 'svelte';
-	import { Autocomplete, Modal } from '@fency/design/ui';
+	import { Badge, Autocomplete, Modal } from '@fency/design/ui';
 	import { randomId } from '@fency/rules/id';
 	import { refereeName } from '@fency/rules/referee-identity';
 	import { useI18n } from '../i18n/index.ts';
@@ -239,8 +239,8 @@
 					{#if meta}<span class="sub">{meta}</span>{/if}
 				</div>
 				<div class="pills">
-					{#if category}<span class="pill accent">{category}</span>{/if}
-					{#if weapons}<span class="pill">{weapons}</span>{/if}
+					{#if category}<Badge tone="accent" size="xs">{category}</Badge>{/if}
+					{#if weapons}<Badge size="xs">{weapons}</Badge>{/if}
 					{#if person.licence}<span class="licence">{person.licence}</span>{/if}
 				</div>
 				{#if editable && !organizer.account()}
@@ -252,7 +252,7 @@
 							onclick={() => startEdit(person)}>{t('team_edit_button')}</button
 						>
 						<button
-							class="link-button"
+							class="link-button danger"
 							aria-label={removing === person.id
 								? t('yes_remove_it_1ca134') + ' · ' + identity
 								: t('remove_value1_0ab4d0', { value1: identity })}
@@ -342,22 +342,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.35rem;
-	}
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.12rem 0.45rem;
-		border-radius: var(--radius-xs);
-		background: var(--surface);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		color: var(--ink);
-		white-space: nowrap;
-	}
-	.pill.accent {
-		background: var(--accent-soft);
-		color: var(--accent);
 	}
 	.licence {
 		font-family: var(--font-mono);

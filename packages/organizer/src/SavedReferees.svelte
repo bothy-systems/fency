@@ -208,7 +208,7 @@
 										>{/if}
 									<button
 										type="button"
-										class="link-button"
+										class="link-button danger"
 										onclick={() => {
 											book.edit(competitionId, [], person.uid);
 											forgetting = '';
@@ -220,7 +220,7 @@
 								{:else}
 									<button
 										type="button"
-										class="link-button"
+										class="link-button danger"
 										aria-label={t('ref_forget') + ' · ' + identity}
 										onclick={() => (forgetting = person.uid)}>{t('ref_forget')}</button
 									>

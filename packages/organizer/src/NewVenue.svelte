@@ -107,7 +107,7 @@
 			<div class="filter-actions">
 				{#if failed}<p class="error" role="alert">{t('this_laptop_couldnt_3f25c8')}</p>{/if}
 				<button class="button" disabled={saving}
-					>{saving ? t('saving_23e392') : t('venue_save_button')}</button
+					>{saving ? t('saving_23e392') : t('venue_add')}</button
 				>
 			</div>
 		</form>

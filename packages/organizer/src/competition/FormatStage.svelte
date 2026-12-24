@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '@fency/design/ui';
 	// One stage (or cut gate) card in the Format pipeline, with reorder/remove actions in the header.
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
@@ -135,7 +136,7 @@
 {#if round.kind === 'cut'}
 	<div class="cut-card">
 		<div class="cut-main aligned-fields">
-			<span class="badge cut-badge">{t('format_badge_cut')}</span>
+			<Badge tone="warn" size="xs">{t('format_badge_cut')}</Badge>
 			<label>
 				{t('cut_the_top_741daf')}
 				<input
@@ -402,21 +403,6 @@
 	.stage-card h3 {
 		margin: 0;
 	}
-	.badge {
-		display: inline-block;
-		padding: 0.1rem 0.45rem;
-		border-radius: var(--radius-xs);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.03em;
-		text-transform: uppercase;
-		white-space: nowrap;
-	}
-	.cut-badge {
-		background: var(--sun-soft);
-		color: var(--sun-ink);
-		border: 1px solid var(--sun-border);
-	}
 	.card-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -493,8 +479,6 @@
 	.more summary {
 		width: fit-content;
 		padding-block: var(--space-1);
-		font-weight: 400;
-		color: var(--ink-soft);
 	}
 	.more[open] summary {
 		margin-bottom: var(--space-1);

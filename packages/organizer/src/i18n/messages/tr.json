@@ -856,7 +856,6 @@
 	"venue_name_label": "Mekân adı",
 	"venue_name_required": "Mekâna bir ad verin.",
 	"venue_name_taken": "Bu adda bir mekânınız zaten var.",
-	"venue_save_button": "Mekânı kaydet",
 	"venue_no_pistes": "Kayıtlı pist yok",
 	"venue_pistes_count_plural": {
 		"one": "{count} pist",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Profil adı",
 	"payout_name_hint": "Eskrimcilerin makbuzlarda tanıyacağı kulüp veya kuruluş adı.",
 	"payout_currency_label": "Para birimi",
-	"payout_save_button": "Profil oluştur",
 	"payout_fee_summary": "Ödemeler doğrudan Stripe hesabınıza gider. Fency, Stripe kart işlem ücretine ek olarak her ücretli kayıt için 1,50 £ / 2 $ veya yerel para birimindeki karşılığı kadar sabit platform ücreti alır. İade durumunda bu ücret geri verilmez.",
 	"payout_status_ready": "Ödeme almaya hazır",
 	"payout_status_pending": "Stripe kurulumu tamamlanmadı",

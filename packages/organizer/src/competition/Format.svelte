@@ -388,7 +388,7 @@
 	}
 
 	.pipeline {
-		max-width: 56rem;
+		max-width: var(--form);
 		margin-block: var(--space-3);
 	}
 	.subhead {

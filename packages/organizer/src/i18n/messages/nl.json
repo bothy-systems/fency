@@ -856,7 +856,6 @@
 	"venue_name_label": "Naam van de zaal",
 	"venue_name_required": "Geef de zaal een naam.",
 	"venue_name_taken": "Je hebt al een zaal met deze naam.",
-	"venue_save_button": "Zaal opslaan",
 	"venue_no_pistes": "Geen lopers opgeslagen",
 	"venue_pistes_count_plural": {
 		"one": "{count} loper",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Profielnaam",
 	"payout_name_hint": "De naam van de club of organisatie die deelnemers op de bon zien.",
 	"payout_currency_label": "Valuta",
-	"payout_save_button": "Profiel aanmaken",
 	"payout_fee_summary": "Betalingen gaan rechtstreeks naar je Stripe-account. Fency rekent een vast bedrag van £1,50 / $2 platformkosten per betaalde inschrijving (of valuta-equivalent, niet terugbetaald bij terugbetalingen) plus de kaartkosten van Stripe.",
 	"payout_status_ready": "Klaar voor betalingen",
 	"payout_status_pending": "Stripe-instelling onvolledig",

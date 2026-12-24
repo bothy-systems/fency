@@ -175,9 +175,7 @@
 			<input type="hidden" name="country" value={competition.country ?? ''} />
 			<input type="hidden" name="jurisdiction" value={competition.jurisdiction ?? ''} />
 			<PistesEditor initial={[]} idPrefix="inline-venue-pistes" />
-			<button class="button" disabled={saving}
-				>{t('venue_save_button')} · {t('venue_link_button')}</button
-			>
+			<button class="button" disabled={saving}>{t('venue_add')} · {t('venue_link_button')}</button>
 		</form>
 	{/if}
 	{#if competition.venue.trim()}

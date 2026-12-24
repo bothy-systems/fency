@@ -856,7 +856,6 @@
 	"venue_name_label": "Navn på stævnested",
 	"venue_name_required": "Giv stævnestedet et navn.",
 	"venue_name_taken": "Du har allerede et stævnested med det navn.",
-	"venue_save_button": "Gem stævnested",
 	"venue_no_pistes": "Ingen pister gemt",
 	"venue_pistes_count_plural": {
 		"one": "{count} piste",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Profilnavn",
 	"payout_name_hint": "Navnet på fægteklubben eller organisationen, som fægterne vil genkende på kvitteringer.",
 	"payout_currency_label": "Valuta",
-	"payout_save_button": "Opret profil",
 	"payout_fee_summary": "Betalinger går direkte til din Stripe-konto. Fency opkræver et fast platformsgebyr på £1.50 / $2 pr. betalt tilmelding (eller tilsvarende i din valuta, refunderes ikke ved tilbagebetaling) plus Stripes kortgebyr.",
 	"payout_status_ready": "Klar til at modtage betalinger",
 	"payout_status_pending": "Stripe-opsætning ikke færdig",

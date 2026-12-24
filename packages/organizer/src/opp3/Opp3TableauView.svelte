@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Direct elimination, repechage, and classification rounds reconstructed purely from
 	// OpenPiste Level 3 (`phase/tableau` + `match/+`) with live Level 2 telemetry overlays (§19).
-	import { Flag } from '@fency/design/ui';
+	import { Badge, Flag } from '@fency/design/ui';
 	import type {
 		Level3CompetitionView,
 		Level3PhaseView,
@@ -105,9 +105,12 @@
 			<section class="round-col">
 				<header class="round-head">
 					<h3>{tab?.title || phase.meta?.title || phaseId}</h3>
-					<span class="status-pill" class:live={(tab?.status ?? phase.meta?.status) === 'R'}>
+					<Badge
+						tone={(tab?.status ?? phase.meta?.status) === 'R' ? 'accent' : 'neutral'}
+						size="xs"
+					>
 						{statusLabel(tab?.status ?? phase.meta?.status)}
-					</span>
+					</Badge>
 				</header>
 
 				{#if !matches.length}
@@ -217,21 +220,6 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--ink-soft);
-	}
-	.status-pill {
-		font-size: 0.72rem;
-		font-weight: 600;
-		padding: 0.1rem 0.45rem;
-		border: 1px solid var(--rule);
-		background: var(--surface);
-		color: var(--ink-soft);
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-	}
-	.status-pill.live {
-		background: var(--accent-soft);
-		border-color: var(--accent-border);
-		color: var(--accent);
 	}
 	.match-list {
 		display: flex;

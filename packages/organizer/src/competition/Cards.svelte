@@ -315,9 +315,6 @@
 		min-width: 0;
 		gap: var(--space-1);
 	}
-	summary {
-		font-size: inherit;
-	}
 	.carding button {
 		justify-self: start;
 		grid-column: 1/-1;

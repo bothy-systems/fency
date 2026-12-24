@@ -236,7 +236,7 @@
 
 <style>
 	.presets {
-		max-width: 56rem;
+		max-width: var(--form);
 		margin-block: var(--space-2);
 	}
 	.presets-head {
@@ -263,9 +263,6 @@
 		margin-top: var(--space-2);
 	}
 	.more-presets summary {
-		cursor: pointer;
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
 		margin-bottom: var(--space-1);
 	}
 	.preset {

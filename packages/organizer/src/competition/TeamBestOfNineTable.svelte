@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '@fency/design/ui';
 	// Best-of-9 bout table inside TeamMatchSheet.svelte: nine separate bouts to 5 hits. Any of them
 	// can be entered at any time, as clubs fence them out of order and on several pistes at once.
 	import { useI18n } from '../i18n/index.ts';
@@ -106,7 +107,8 @@
 	<div class="fencer-row">
 		<span class="fencer-cell">
 			{nameOf(active.members[side], active.slots[side])}
-			{#if active.isReserve[side]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
+			{#if active.isReserve[side]}<Badge tone="accent" size="xs">{t('team_reserve_short')}</Badge
+				>{/if}
 		</span>
 		{#if open && rawLineups[side]?.reserve && canSub(side, bout, index)}
 			<button
@@ -263,15 +265,6 @@
 		align-items: center;
 		gap: 0.3rem;
 		min-width: 0;
-	}
-	.res-tag {
-		padding: 0.05rem 0.3rem;
-		border-radius: var(--radius-xs);
-		background: var(--accent-soft);
-		color: var(--accent);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		line-height: 1.2;
 	}
 	.sub-btn {
 		flex-shrink: 0;

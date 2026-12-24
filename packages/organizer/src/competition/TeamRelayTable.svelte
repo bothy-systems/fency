@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '@fency/design/ui';
 	// 9-leg FIE 45-touch relay score table inside TeamMatchSheet.svelte.
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
@@ -115,7 +116,9 @@
 						<div class="fencer-row">
 							<span class="fencer-cell">
 								{labelForMember(active.members[0], active.slots[0])}
-								{#if active.isReserve[0]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
+								{#if active.isReserve[0]}<Badge tone="accent" size="xs"
+										>{t('team_reserve_short')}</Badge
+									>{/if}
 							</span>
 							{#if !complete && !rec && rawLineups[0]?.reserve && canSub(0, legNum, slotToStarterIndex(active.slots[0]))}
 								<button
@@ -168,7 +171,9 @@
 						<div class="fencer-row">
 							<span class="fencer-cell">
 								{labelForMember(active.members[1], active.slots[1])}
-								{#if active.isReserve[1]}<span class="res-tag">{t('team_reserve_short')}</span>{/if}
+								{#if active.isReserve[1]}<Badge tone="accent" size="xs"
+										>{t('team_reserve_short')}</Badge
+									>{/if}
 							</span>
 							{#if !complete && !rec && rawLineups[1]?.reserve && canSub(1, legNum, slotToStarterIndex(active.slots[1]))}
 								<button
@@ -324,19 +329,6 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-	}
-	.res-tag {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.05rem 0.3rem;
-		border-radius: var(--radius-xs);
-		background: var(--accent-soft);
-		color: var(--accent);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		line-height: 1.2;
-		white-space: nowrap;
-		flex-shrink: 0;
 	}
 	.sub-btn {
 		flex-shrink: 0;

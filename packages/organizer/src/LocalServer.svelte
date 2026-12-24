@@ -254,7 +254,7 @@
 									</span>
 									<button
 										type="button"
-										class="link-button"
+										class="link-button danger"
 										onclick={() => ctrl.revoke(peer.peerId)}
 									>
 										{t('local_server_device_revoke')}

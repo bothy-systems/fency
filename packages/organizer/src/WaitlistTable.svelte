@@ -84,7 +84,7 @@
 								{/if}
 								<form onsubmit={onRemove}>
 									<input type="hidden" name="registrationId" value={item.id} />
-									<button class="link-button" disabled={busy}>
+									<button class="link-button danger" disabled={busy}>
 										{t('org_reg_remove_waitlist_button')}
 									</button>
 								</form>

@@ -138,8 +138,6 @@
 		font-size: var(--text);
 	}
 	summary {
-		color: var(--link);
-		font-size: var(--text-sm);
 		padding-top: var(--space-2);
 	}
 	details[open] summary {

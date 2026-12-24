@@ -229,12 +229,6 @@
 		align-items: center;
 		gap: 0.35rem;
 	}
-	.qr-details summary {
-		cursor: pointer;
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
-		font-weight: 600;
-	}
 	.qr-panel {
 		display: flex;
 		flex-wrap: wrap;

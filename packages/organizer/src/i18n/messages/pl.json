@@ -898,7 +898,6 @@
 	"venue_name_label": "Nazwa obiektu",
 	"venue_name_required": "Podaj nazwę obiektu.",
 	"venue_name_taken": "Masz już obiekt o tej nazwie.",
-	"venue_save_button": "Zapisz obiekt",
 	"venue_no_pistes": "Brak zapisanych plansz",
 	"venue_pistes_count_plural": {
 		"one": "{count} plansza",
@@ -980,7 +979,6 @@
 	"payout_name_label": "Nazwa profilu",
 	"payout_name_hint": "Nazwa klubu lub organizatora, którą uczestnicy zobaczą na potwierdzeniach.",
 	"payout_currency_label": "Waluta",
-	"payout_save_button": "Utwórz profil",
 	"payout_fee_summary": "Płatności trafiają bezpośrednio na Twoje konto Stripe. Fency pobiera stałą opłatę platformową £1,50 / $2 za każde płatne zgłoszenie (lub równowartość w walucie turnieju, niezwracaną przy zwrotach) oraz opłatę kartową Stripe.",
 	"payout_status_ready": "Gotowe do przyjmowania płatności",
 	"payout_status_pending": "Konfiguracja Stripe nieukończona",

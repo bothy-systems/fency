@@ -525,7 +525,7 @@
 	}
 
 	.through {
-		max-width: 48rem;
+		max-width: var(--form);
 	}
 	.late {
 		margin-top: var(--space-2);

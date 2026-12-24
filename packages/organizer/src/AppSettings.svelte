@@ -71,7 +71,7 @@
 					{#if ctrl.config.mirrorDir}
 						<button
 							type="button"
-							class="link-button"
+							class="link-button danger"
 							disabled={ctrl.busy}
 							onclick={ctrl.clearMirror}
 						>

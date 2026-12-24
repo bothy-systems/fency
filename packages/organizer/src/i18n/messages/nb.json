@@ -856,7 +856,6 @@
 	"venue_name_label": "Navn på stevnested",
 	"venue_name_required": "Gi stevnestedet et navn.",
 	"venue_name_taken": "Du har allerede et stevnested med det navnet.",
-	"venue_save_button": "Lagre stevnested",
 	"venue_no_pistes": "Ingen pister lagret",
 	"venue_pistes_count_plural": {
 		"one": "{count} piste",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Profilnavn",
 	"payout_name_hint": "Navnet på klubben eller arrangøren som fekterne vil kjenne igjen på kvitteringer.",
 	"payout_currency_label": "Valuta",
-	"payout_save_button": "Opprett profil",
 	"payout_fee_summary": "Betalinger går rett til Stripe-kontoen din. Fency tar et fast plattformgebyr på £1.50 / $2 per betalt påmelding (eller tilsvarende i din valuta, refunderes ikke ved tilbakebetaling) pluss Stripes kortgebyr.",
 	"payout_status_ready": "Klar til å motta betalinger",
 	"payout_status_pending": "Stripe-oppsettet er ufullstendig",

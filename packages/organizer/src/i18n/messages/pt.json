@@ -856,7 +856,6 @@
 	"venue_name_label": "Nome do recinto",
 	"venue_name_required": "Dê um nome ao recinto.",
 	"venue_name_taken": "Já tem um recinto com esse nome.",
-	"venue_save_button": "Guardar recinto",
 	"venue_no_pistes": "Sem pistas guardadas",
 	"venue_pistes_count_plural": {
 		"one": "{count} pista",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Nome do perfil",
 	"payout_name_hint": "O nome do clube ou entidade que os participantes verão nos recibos.",
 	"payout_currency_label": "Moeda",
-	"payout_save_button": "Criar perfil",
 	"payout_fee_summary": "Os pagamentos vão diretamente para a sua conta Stripe. A Fency cobra uma taxa fixa de plataforma de £1,50 / $2 por inscrição paga (ou equivalente na sua moeda, não reembolsada em reembolsos) além da taxa do Stripe.",
 	"payout_status_ready": "Pronta para receber pagamentos",
 	"payout_status_pending": "Configuração Stripe incompleta",

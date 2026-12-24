@@ -161,7 +161,7 @@
 	"published_2ef42e": "게시됨",
 	"not_published_c65200": "게시 안 됨",
 	"you_havent_set_accb50": "아직 만든 대회가 없습니다.",
-	"set_up_a_acd45b": "대회 설정",
+	"set_up_a_acd45b": "대회 만들기",
 	"where_youre_refereeing_200612": "심판 배정 장소",
 	"results_c09914": "결과",
 	"mens_21c6a0": "남자",
@@ -244,7 +244,7 @@
 	"they_can_now_bcc783": "해당 주소로 로그인하면 이 대회를 운영할 수 있습니다. 안내 이메일을 보냈습니다.",
 	"theyre_now_a_6d7993": "심판으로 등록했습니다. 접속 방법을 이메일로 보냈습니다.",
 	"taken_off_d0dfd6": "삭제했습니다.",
-	"set_up_a_697be3": "대회 설정 · fency.events",
+	"set_up_a_697be3": "대회 만들기 · fency.events",
 	"its_been_fenced_31ad57": "이미 끝난 대회의 결과를 추가합니다",
 	"set_it_up_a044b6": "대회 만들기",
 	"on_this_page_b5658f": "이 페이지의 내용",
@@ -834,7 +834,6 @@
 	"venue_name_label": "경기장 이름",
 	"venue_name_required": "경기장 이름을 입력하세요.",
 	"venue_name_taken": "같은 이름의 경기장이 이미 있습니다.",
-	"venue_save_button": "경기장 저장",
 	"venue_no_pistes": "저장한 피스트 없음",
 	"venue_pistes_count_plural": {
 		"other": "피스트 {count}개"
@@ -910,7 +909,6 @@
 	"payout_name_label": "프로필 이름",
 	"payout_name_hint": "선수가 영수증에서 알아볼 수 있는 클럽 또는 주최 단체의 이름입니다.",
 	"payout_currency_label": "통화",
-	"payout_save_button": "프로필 만들기",
 	"payout_fee_summary": "결제 금액은 Stripe 계정에 직접 입금됩니다. 유료 참가 신청 건당 Fency 플랫폼 정액 수수료 £1.50 또는 $2(다른 통화의 경우 이에 상응하는 금액, 환불 시 반환되지 않음)와 Stripe 카드 수수료가 부과됩니다.",
 	"payout_status_ready": "결제 수신 준비 완료",
 	"payout_status_pending": "Stripe 설정 미완료",

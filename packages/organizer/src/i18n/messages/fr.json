@@ -857,7 +857,6 @@
 	"venue_name_label": "Nom de la salle",
 	"venue_name_required": "Indiquez un nom de salle.",
 	"venue_name_taken": "Vous avez déjà une salle portant ce nom.",
-	"venue_save_button": "Enregistrer la salle",
 	"venue_no_pistes": "Aucune piste enregistrée",
 	"venue_pistes_count_plural": {
 		"one": "{count} piste",
@@ -935,7 +934,6 @@
 	"payout_name_label": "Nom du profil",
 	"payout_name_hint": "Le nom du club ou de la structure que les tireurs verront sur les reçus.",
 	"payout_currency_label": "Devise",
-	"payout_save_button": "Créer le profil",
 	"payout_fee_summary": "Les paiements vont directement sur votre compte Stripe. Fency prélève des frais de plateforme fixes de £1,50 / $2 par inscription payante (ou équivalent dans votre devise, non remboursés en cas de remboursement) en plus des frais Stripe.",
 	"payout_status_ready": "Prêt à encaisser",
 	"payout_status_pending": "Configuration Stripe incomplète",

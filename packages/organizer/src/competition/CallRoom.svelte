@@ -102,10 +102,6 @@
 	.call-room {
 		margin-bottom: var(--space-3);
 	}
-	.call-room summary {
-		font-weight: 700;
-		cursor: pointer;
-	}
 	.call-table {
 		margin-top: var(--space-2);
 	}

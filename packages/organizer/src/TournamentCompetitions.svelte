@@ -283,7 +283,7 @@
 							></label
 						>
 						<button
-							class="link-button"
+							class="link-button danger"
 							aria-label={t('remove_value1_0ab4d0', { value1: title(event) })}
 							>{t('yes_remove_it_1ca134')}</button
 						>

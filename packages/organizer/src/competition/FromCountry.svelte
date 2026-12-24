@@ -3,7 +3,7 @@
 	// fency.events keeps (the competition's country first, or any country), and for Great Britain
 	// by British Fencing membership number too.
 	import { untrack } from 'svelte';
-	import { InputAction, NationSelect } from '@fency/design/ui';
+	import { Badge, InputAction, NationSelect } from '@fency/design/ui';
 	import { useI18n } from '../i18n/index.ts';
 	import { names, put, type Fencer } from '@fency/rules/competition';
 	import { federationSnapshot, fencerKey, membershipMatch } from '@fency/rules/events';
@@ -257,9 +257,9 @@
 					<span class="who">
 						<span class="headline">
 							<strong>{one.name}</strong>
-							{#if one.ratingReport}<span class="rating-pill"
+							{#if one.ratingReport}<Badge tone="accent"
 									>{t('classification_report', { value1: one.ratingReport.reported })} · {one
-										.ratingReport.observed}</span
+										.ratingReport.observed}</Badge
 								>{/if}
 							{#if one.licence}<span class="licence">{one.licence}</span>{/if}
 						</span>
@@ -352,17 +352,6 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 0.4rem;
-	}
-	.rating-pill {
-		font-size: var(--text-sm);
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-		color: var(--accent);
-		padding: 0 0.35rem;
-		border: 1px solid var(--accent-border);
-		border-radius: var(--radius-xs);
-		background: var(--accent-soft);
-		white-space: nowrap;
 	}
 	.licence {
 		font-size: var(--text-sm);

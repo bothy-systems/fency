@@ -393,7 +393,7 @@
 		gap: var(--space-2);
 	}
 	.import-head h3 {
-		font-size: var(--text);
+		font: inherit;
 		margin: 0;
 	}
 	.import-fold {
@@ -401,14 +401,9 @@
 		gap: var(--space-2);
 		min-width: 0;
 	}
-	.import-fold > summary {
-		font-weight: 700;
-		color: var(--ink);
-		cursor: pointer;
-	}
 	.import-fold > summary h3 {
 		display: inline;
-		font-size: var(--text);
+		font: inherit;
 		margin: 0;
 	}
 	textarea {

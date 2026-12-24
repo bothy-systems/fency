@@ -834,7 +834,6 @@
 	"venue_name_label": "场馆名称",
 	"venue_name_required": "请输入场馆名称。",
 	"venue_name_taken": "您已创建过同名场馆。",
-	"venue_save_button": "保存场馆",
 	"venue_no_pistes": "未保存剑道",
 	"venue_pistes_count_plural": {
 		"other": "{count} 条剑道"
@@ -910,7 +909,6 @@
 	"payout_name_label": "配置名称",
 	"payout_name_hint": "选手将在收据上看到的俱乐部或主办机构名称。",
 	"payout_currency_label": "货币",
-	"payout_save_button": "创建配置",
 	"payout_fee_summary": "报名费将直接进入您的 Stripe 账户。Fency 对每笔付费报名收取固定 £1.50 / $2 平台服务费（或等值当地货币，退款时不退还），另加 Stripe 银行卡手续费。",
 	"payout_status_ready": "已可接收付款",
 	"payout_status_pending": "Stripe 设置尚未完成",

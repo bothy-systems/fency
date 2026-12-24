@@ -856,7 +856,6 @@
 	"venue_name_label": "Nombre de la sede",
 	"venue_name_required": "Escribe un nombre para la sede.",
 	"venue_name_taken": "Ya tienes una sede con ese nombre.",
-	"venue_save_button": "Guardar sede",
 	"venue_no_pistes": "Sin pistas guardadas",
 	"venue_pistes_count_plural": {
 		"one": "{count} pista",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Nombre del perfil",
 	"payout_name_hint": "El nombre del club o entidad que los participantes verán en los recibos.",
 	"payout_currency_label": "Moneda",
-	"payout_save_button": "Crear perfil",
 	"payout_fee_summary": "Los pagos van directamente a tu cuenta de Stripe. Fency aplica una comisión fija de plataforma de £1,50 / $2 por inscripción de pago (o equivalente en tu moneda, no reembolsable) además de la comisión de Stripe.",
 	"payout_status_ready": "Lista para cobrar",
 	"payout_status_pending": "Configuración de Stripe incompleta",

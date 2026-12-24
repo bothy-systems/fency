@@ -856,7 +856,6 @@
 	"venue_name_label": "Kilpailupaikan nimi",
 	"venue_name_required": "Anna kilpailupaikalle nimi.",
 	"venue_name_taken": "Sinulla on jo tämänniminen kilpailupaikka.",
-	"venue_save_button": "Tallenna kilpailupaikka",
 	"venue_no_pistes": "Ei tallennettuja alueita",
 	"venue_pistes_count_plural": {
 		"one": "{count} alue",
@@ -934,7 +933,6 @@
 	"payout_name_label": "Profiilin nimi",
 	"payout_name_hint": "Seuran tai järjestäjätahon nimi, jonka miekkailijat tunnistavat kuitista.",
 	"payout_currency_label": "Valuutta",
-	"payout_save_button": "Luo profiili",
 	"payout_fee_summary": "Maksut ohjataan suoraan Stripe-tilillesi. Jokaisesta maksullisesta ilmoittautumisesta veloitetaan Fencyn kiinteä palvelumaksu (1,50 £ / 2 $ tai vastaava summa muussa valuutassa) sekä Stripen korttimaksukulu. Palvelumaksua ei hyvitetä maksun palautuksen yhteydessä.",
 	"payout_status_ready": "Valmis vastaanottamaan maksuja",
 	"payout_status_pending": "Stripen käyttöönotto kesken",

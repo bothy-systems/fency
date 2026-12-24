@@ -857,7 +857,6 @@
 	"venue_name_label": "Tävlingsplatsens namn",
 	"venue_name_required": "Ange ett namn på tävlingsplatsen.",
 	"venue_name_taken": "Du har redan en tävlingsplats med det namnet.",
-	"venue_save_button": "Spara tävlingsplats",
 	"venue_no_pistes": "Inga sparade pister",
 	"venue_pistes_count_plural": {
 		"one": "{count} pist",
@@ -935,7 +934,6 @@
 	"payout_name_label": "Profilnamn",
 	"payout_name_hint": "Namnet på fäktklubben eller arrangören som fäktarna känner igen på kvitton.",
 	"payout_currency_label": "Valuta",
-	"payout_save_button": "Skapa profil",
 	"payout_fee_summary": "Betalningar går direkt till ditt Stripe-konto. Fency tar en fast plattformsavgift på £1,50 / $2 per betald anmälan (eller motsvarande i din valuta, återbetalas inte vid återbetalning) plus Stripes kortavgift.",
 	"payout_status_ready": "Redo att ta emot betalningar",
 	"payout_status_pending": "Stripe-konfiguration ofullständig",

@@ -836,7 +836,6 @@
 	"venue_name_label": "会場名",
 	"venue_name_required": "会場名を入力してください。",
 	"venue_name_taken": "同じ名前の会場がすでに登録されています。",
-	"venue_save_button": "会場を保存",
 	"venue_no_pistes": "ピスト未登録",
 	"venue_pistes_count_plural": {
 		"other": "{count}ピスト"
@@ -912,7 +911,6 @@
 	"payout_name_label": "プロファイル名",
 	"payout_name_hint": "領収書に表示されるクラブ名または主催団体名。",
 	"payout_currency_label": "通貨",
-	"payout_save_button": "プロファイルを作成",
 	"payout_fee_summary": "参加費は直接Stripeアカウントへ入金されます。有料エントリー1件につき一律£1.50 / $2（または通貨相当額、返金時も返金対象外）のプラットフォーム手数料とStripeのカード手数料がかかります。",
 	"payout_status_ready": "決済受付可能",
 	"payout_status_pending": "Stripeの設定が未完了",

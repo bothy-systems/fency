@@ -244,7 +244,7 @@
 <style>
 	.derive {
 		margin-top: var(--space-3);
-		max-width: 52rem;
+		max-width: var(--form);
 	}
 	header {
 		display: flex;

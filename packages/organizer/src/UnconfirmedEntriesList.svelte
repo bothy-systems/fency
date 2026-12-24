@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '@fency/design/ui';
 	// Organiser list of guest free entries awaiting email confirmation or expired before clicking,
 	// with one-click Confirm entry, Resend email, and Dismiss controls.
 	import type { UnconfirmedRegistration } from './data/api.ts';
@@ -37,9 +38,9 @@
 			<li class="row">
 				<div class="who">
 					<strong>{item.given} {item.family}</strong>
-					<span class="badge" class:expired={item.expired}>
+					<Badge tone={item.expired ? 'bad' : 'warn'} size="xs">
 						{item.expired ? t('org_reg_unconfirmed_expired') : t('org_reg_unconfirmed_awaiting')}
-					</span>
+					</Badge>
 					<small class="hint">
 						{[title(item), item.club, item.payerEmail, formatTime(item.created)]
 							.filter(Boolean)
@@ -113,21 +114,6 @@
 		display: block;
 		margin-top: 2px;
 		overflow-wrap: anywhere;
-	}
-	.badge {
-		display: inline-block;
-		margin-inline-start: var(--space-1);
-		padding: 1px 6px;
-		border-radius: var(--radius-xs);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		color: var(--warn-ink);
-		background: var(--warn-soft);
-	}
-	.badge.expired {
-		color: var(--bad);
-		background: var(--surface);
-		border: 1px solid var(--rule);
 	}
 	.actions {
 		display: flex;

@@ -898,7 +898,6 @@
 	"venue_name_label": "Название зала",
 	"venue_name_required": "Укажите название зала.",
 	"venue_name_taken": "У вас уже есть зал с таким названием.",
-	"venue_save_button": "Сохранить зал",
 	"venue_no_pistes": "Дорожки не сохранены",
 	"venue_pistes_count_plural": {
 		"one": "{count} дорожка",
@@ -980,7 +979,6 @@
 	"payout_name_label": "Название профиля",
 	"payout_name_hint": "Название клуба или организации, которое участники увидят в квитанциях.",
 	"payout_currency_label": "Валюта",
-	"payout_save_button": "Создать профиль",
 	"payout_fee_summary": "Платежи поступают напрямую на ваш аккаунт Stripe. Fency взимает фиксированную комиссию платформы £1,50 / $2 за каждую платную заявку (или эквивалент в вашей валюте, не возвращается при возвратах) плюс комиссию Stripe.",
 	"payout_status_ready": "Готов принимать платежи",
 	"payout_status_pending": "Настройка Stripe не завершена",

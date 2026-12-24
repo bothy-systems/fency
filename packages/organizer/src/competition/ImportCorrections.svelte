@@ -193,8 +193,6 @@
 	summary {
 		display: list-item;
 		cursor: pointer;
-		color: var(--accent);
-		font-weight: 600;
 	}
 	.row-actions {
 		display: flex;
