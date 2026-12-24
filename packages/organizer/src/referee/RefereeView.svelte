@@ -9,9 +9,9 @@
 	import type { Snippet } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, title, t } = useI18n();
-	import { competitionRegulations, get, keys, printed, put } from '@fency/rules/competition';
+	import { competitionRegulations, printed } from '@fency/rules/competition';
 	import { isTeamCompetition } from '@fency/rules/events';
-	import { localDay } from '../competition/competition-helpers.ts';
+	import { cardBack, cardWrite } from './bout-cards.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
 	import BestOfNineBout from './BestOfNineBout.svelte';
 	import Bout from './Bout.svelte';
@@ -331,29 +331,10 @@
 					cardGuide={rules?.cardGuide}
 					groupNeeded={rules?.authority === 'FIE'}
 					oncard={(id, fencer, colour, offence) =>
-						session.write([
-							put('card', open.event.id, id, {
-								fencer,
-								colour,
-								at: open.at,
-								boutId: open.boutId,
-								by: me.label,
-								...(offence && !colour.startsWith('p-') ? { offence } : {}),
-								...(colour === 'black' ? { issued: localDay() } : {})
-							})
-						])}
+						session.write([cardWrite(open, me.label, id, fencer, colour, offence)])}
 					onback={(id) => {
-						const event = open.event.id;
-						const card = get(session.log, 'card', event, id);
-						if (
-							!card ||
-							card.appeal ||
-							card.reported ||
-							session.log.get(keys.card(event, id))?.length !== 1
-						)
-							return;
-						if (card.boutId ? card.boutId !== open.boutId : card.at !== open.at) return;
-						return session.write([put('card', event, id, null)]);
+						const write = cardBack(session.log, open, id);
+						if (write) return session.write([write]);
 					}}
 					onclose={() => show(null)}
 				/>

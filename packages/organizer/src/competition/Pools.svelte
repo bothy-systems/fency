@@ -146,15 +146,13 @@
 	const tag = $derived(round > 1 ? `-${round}` : '');
 	const tabId = $derived(poolTab(round));
 	const upcoming = $derived(stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding));
-	let assignPistes = $state(false);
-	// FIE o.68.3 requires sheet lots for official events. Local events can retain seed order.
-	let shuffleSheet = $derived(official);
 	const namesFor = (ids: string[]) =>
 		entered
 			.filter((fencer) => ids.includes(fencer.id))
 			.toSorted((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
 			.map((fencer) => fencer.name)
 			.join(', ');
+	import PoolDraw from './PoolDraw.svelte';
 	import PoolIndex from './PoolIndex.svelte';
 	let incomplete = $state(false);
 	const panel = $props.id();
@@ -487,28 +485,15 @@
 			</select>
 		</div>
 	{/if}
-	<label class="shuffle-check">
-		<input type="checkbox" bind:checked={shuffleSheet} />
-		{t(team ? 'team_pool_shuffle_label' : 'pool_shuffle_label')}
-	</label>
-	{#if recoverable !== undefined}
-		<p class="hint">{t('redraw_pistes')}</p>
-		{#if capacity}<label class="shuffle-check"
-				><input type="checkbox" bind:checked={assignPistes} />{t('free_pistes')}</label
-			>{/if}
-	{/if}
-	<button
-		class="button"
-		data-draw
-		onclick={() => {
-			draw(stage, shuffleSheet, recoverable !== undefined && assignPistes);
-			assignPistes = false;
-		}}
-	>
-		{t('draw_value1_831f85', {
-			value1: total > 1 ? t('round_value1_c8a753', { value1: round }) : t('the_pools_ce5934')
-		})}
-	</button>
+	<PoolDraw
+		{total}
+		{round}
+		{team}
+		{official}
+		{capacity}
+		redraw={recoverable !== undefined}
+		draw={(shuffle, pistes) => draw(stage, shuffle, pistes)}
+	/>
 {/if}
 
 <style>
@@ -558,13 +543,6 @@
 		.quietTools ~ :global([data-part^='ranking']:not(:has(:target)) + .tools) {
 			display: none;
 		}
-	}
-	.shuffle-check {
-		display: flex;
-		align-items: center;
-		gap: var(--space-1);
-		margin-bottom: var(--space-2);
-		font-size: var(--text-sm);
 	}
 	.pool-pistes,
 	.pool-options-card,
