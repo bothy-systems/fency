@@ -157,7 +157,7 @@
 			</section>
 		{/if}
 		<section class="work-section" aria-label={t('entries_settings_heading')}>
-			<form oninput={ctrl.clearSaved} onsubmit={ctrl.submit('settings')}>
+			<form class="settings" oninput={ctrl.clearSaved} onsubmit={ctrl.submit('settings')}>
 				{#if !pricing}<input type="hidden" name="currency" value={data.settings.currency} />{/if}
 				{#if pricing}
 					<div class="payout-row">
@@ -283,6 +283,9 @@
 	.entry-settings {
 		display: grid;
 		gap: var(--space-3);
+	}
+	.settings {
+		max-width: var(--form);
 	}
 	.unpublished-banner {
 		display: flex;

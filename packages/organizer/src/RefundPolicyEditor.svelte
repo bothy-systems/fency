@@ -229,7 +229,7 @@
 							/>
 						</div>
 						{#if policy.tiers.length > 1}
-							<button type="button" class="link-button" onclick={() => removeTier(index)}>
+							<button type="button" class="link-button danger" onclick={() => removeTier(index)}>
 								{t('remove_c3812f')}
 							</button>
 						{/if}

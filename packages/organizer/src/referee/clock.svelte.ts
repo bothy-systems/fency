@@ -1,7 +1,7 @@
 /**
  * Shared fencing bout countdown clock for referee phone scorers (`Bout.svelte` and `TeamBout.svelte`).
  * Tracks remaining milliseconds from `since` (epoch ms while running, or 0 while halted),
- * formats tenths under 10 seconds, supports direct adjustment, auto-halts at zero with an
+ * formats tenths under 10 seconds (hundredths when stopped), supports direct adjustment, auto-halts at zero with an
  * optional `onZero` hook, and persists to `localStorage` under a mount-stable key.
  */
 
@@ -12,8 +12,14 @@ export const MAX_CLOCK_MS = 599_000;
 const clampClockMs = (ms: number) =>
 	Math.max(0, Math.min(MAX_CLOCK_MS, Math.round(Number.isFinite(ms) ? ms : 0)));
 
-export function formatClock(ms: number): string {
+/** FIE Material Rules (December 2026) m.42.10: tenths while running, hundredths once stopped. */
+export function formatClock(ms: number, stopped = false): string {
 	const clamped = Math.max(0, ms);
+	if (stopped && clamped > 0 && clamped < 10_000) {
+		const hundredths = Math.ceil(clamped / 10);
+		if (hundredths >= 1000) return '0:10';
+		return `0:${(hundredths / 100).toFixed(2).padStart(5, '0')}`;
+	}
 	if (clamped > 0 && clamped < 10_000) {
 		const tenths = Math.ceil(clamped / 100);
 		if (tenths >= 100) return '0:10';
@@ -146,7 +152,7 @@ export function createCountdownClock(options: {
 			return remainingMs;
 		},
 		get formatted() {
-			return formatClock(remainingMs);
+			return formatClock(remainingMs, !state.since);
 		},
 		halt,
 		stop,

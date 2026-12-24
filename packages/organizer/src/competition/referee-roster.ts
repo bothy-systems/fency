@@ -25,7 +25,7 @@ export function formatPiste(
 	return NAMED_PISTE.test(clean) ? clean : formatNumber(clean);
 }
 
-/** Formats a referee name for printed sheets, appending regional division and club when known so TD/WKM can audit conflicts. */
+/** Formats a referee name for printed sheets, with their nation (FIE t.50.7), regional division and club when known. */
 export function printedReferee(
 	name: string | undefined,
 	officialId: string | undefined,
@@ -37,7 +37,9 @@ export function printedReferee(
 	const match =
 		(officialId ? people.find((p) => p.id === officialId) : undefined) ??
 		people.find((p) => p.label.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
-	const aff = [match?.division?.trim(), match?.club?.trim()].filter(Boolean).join('\u00A0· ');
+	const aff = [match?.nation?.trim(), match?.division?.trim(), match?.club?.trim()]
+		.filter(Boolean)
+		.join('\u00A0· ');
 	return aff ? `${base} (${aff})` : base;
 }
 

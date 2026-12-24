@@ -40,10 +40,14 @@
 	let minutesInput = $state('3');
 	let secondsInput = $state('00');
 
+	// FIE t.44.3: a time can be put back to the nearest hundredth of a second.
 	function syncInputs() {
-		const totalSec = Math.ceil(clock.remainingMs / 1000);
-		minutesInput = String(Math.floor(totalSec / 60));
-		secondsInput = String(totalSec % 60).padStart(2, '0');
+		const hundredths = Math.ceil(clock.remainingMs / 10);
+		const seconds = (hundredths % 6000) / 100;
+		minutesInput = String(Math.floor(hundredths / 6000));
+		secondsInput = Number.isInteger(seconds)
+			? String(seconds).padStart(2, '0')
+			: seconds.toFixed(2).padStart(5, '0');
 	}
 
 	function toggleAdjust() {
@@ -73,8 +77,8 @@
 	function applyCustom(event: SubmitEvent) {
 		event.preventDefault();
 		const m = Math.max(0, Math.min(9, Math.floor(Number(minutesInput) || 0)));
-		const s = Math.max(0, Math.min(59, Math.floor(Number(secondsInput) || 0)));
-		clock.set((m * 60 + s) * 1000);
+		const s = Math.max(0, Math.min(59.99, Number(secondsInput) || 0));
+		clock.set(m * 60_000 + Math.round(s * 100) * 10);
 		adjustOpen = false;
 	}
 
@@ -167,8 +171,9 @@
 					<input
 						type="number"
 						min="0"
-						max="59"
-						inputmode="numeric"
+						max="59.99"
+						step="0.01"
+						inputmode="decimal"
 						aria-label={t('ref_clock_seconds')}
 						bind:value={secondsInput}
 					/>
@@ -363,6 +368,10 @@
 		font-size: var(--text-sm);
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.custom-form input:last-of-type {
+		width: 4.2rem;
 	}
 
 	.custom-form .button {

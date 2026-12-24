@@ -1,8 +1,15 @@
 <script lang="ts">
-	import { ConfirmChange, PrintHeader, printPart, printTimestamp } from '@fency/design/ui';
+	import {
+		ConfirmChange,
+		PageHead,
+		PrintHeader,
+		printPart,
+		printTimestamp
+	} from '@fency/design/ui';
 	import EventOutcome from './CompetitionOutcome.svelte';
 
 	import { keys, type DrawnPools } from '@fency/rules/competition';
+	import { teamMembers } from '@fency/rules/team';
 	import { freePistes } from '@fency/rules/pistes';
 	import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
 	import { tick } from 'svelte';
@@ -311,12 +318,19 @@
 	{#if printing !== 'certificates'}
 		<PrintHeader eyebrow={data.competition.name} title={title(data.event)} meta={printMeta} />
 	{/if}
-	<div class="event-heading">
-		<h1>{title(data.event)}</h1>
-		{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published && ctrl.showing !== 'results'}
-			<a class="no-print work-meta" href={visibilityUrl}>{t('event_not_published_notice')}</a>
-		{/if}
-	</div>
+	<PageHead
+		title={title(data.event)}
+		back={{
+			href: pagePath('/tournaments/' + data.competition.id),
+			label: data.competition.name
+		}}
+	>
+		{#snippet status()}
+			{#if session.ready && !ctrl.removed && organizer.account() && (ctrl.summary.anyDrawn || ctrl.sparringList.length > 0) && !data.competition.published && ctrl.showing !== 'results'}
+				<a class="no-print work-meta" href={visibilityUrl}>{t('event_not_published_notice')}</a>
+			{/if}
+		{/snippet}
+	</PageHead>
 	<EventBar
 		undo={next && !needsBar && (ctrl.undoing || ctrl.redoing) ? undo : undefined}
 		bind:height={barHeight}
@@ -515,6 +529,7 @@
 					savedPoolScores={ctrl.savedPoolScores}
 					discard={(r) => ctrl.discardPools(r)}
 					draw={ctrl.draw}
+					official={ctrl.regulations.authority === 'FIE'}
 					{pistesHref}
 					capacity={data.competition.pistes?.length ?? 0}
 					waveMinutes={(size) => defaultPoolWaveMinutes(size, data.event.weapon, data.event.format)}
@@ -625,6 +640,7 @@
 			{/key}
 			{#if ctrl.present.length}
 				<Cards
+					members={ctrl.isTeam ? teamMembers(session.log, ctrl.eventId) : undefined}
 					regulations={ctrl.regulations}
 					follow={ctrl.followCard}
 					given={ctrl.given}
@@ -692,6 +708,9 @@
 {/if}
 
 <style>
+	main :global(.screen-head) {
+		margin-bottom: 0;
+	}
 	main {
 		--wide: 104rem;
 		padding-block: var(--space-4) var(--space-6);
@@ -708,16 +727,6 @@
 	section {
 		min-width: 0;
 		margin-top: 0;
-	}
-	.event-heading {
-		display: flex;
-		align-items: baseline;
-		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-3);
-		margin-top: var(--space-2);
-	}
-	h1 {
-		margin: 0;
 	}
 	@media print {
 		main:not([data-print]) .away {

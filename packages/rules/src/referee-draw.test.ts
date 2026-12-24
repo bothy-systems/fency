@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { keys, pools, put, standings, tableau, tableScore, tableauRounds } from './competition.ts';
-import { fieXml, refereeUsageCsv } from './export.ts';
+import { dtAuditReport, fieXml, refereeUsageCsv } from './export.ts';
 import { Log } from './log.ts';
 import {
 	crewReview,
@@ -9,6 +9,8 @@ import {
 	drawTableReferees,
 	parseReferees,
 	parseWeapons,
+	refereeDraws,
+	refereeDrawWrite,
 	refereeUsage,
 	type FieReferee
 } from './referee-draw.ts';
@@ -663,4 +665,65 @@ test('FIE referee imports preserve mixed XML attribute delimiters and quoted nam
 			category: 'B'
 		}
 	]);
+});
+
+test('t.50.6: each draw of referees is kept, with who was submitted and what was redrawn', () => {
+	const ana: FieReferee = { id: 'r1', label: 'Ana', club: '', nation: 'ESP' };
+	const ben: FieReferee = { id: 'r2', label: 'Ben', club: '' };
+	const log = new Log('desk');
+	const draw = (id: string, role: 'P' | 'A', picks: [string, string][], at: string) =>
+		log.write(
+			...refereeDrawWrite(
+				'e',
+				id,
+				role,
+				[ana, ben],
+				picks.map(([place, referee]) => ({ place, referee })),
+				new Date(at)
+			)
+		);
+	draw('b', 'P', [['de/t/2/1', 'r2']], '2027-01-02T10:00:00Z');
+	draw('a', 'P', [['de/t/2/1', 'r1']], '2027-01-02T09:00:00Z');
+	// Two judges for one bout are one draw, not a redraw.
+	draw(
+		'c',
+		'A',
+		[
+			['de/t/2/1', 'r1'],
+			['de/t/2/1', 'r2']
+		],
+		'2027-01-02T11:00:00Z'
+	);
+	const kept = refereeDraws(log.read(), 'e');
+	assert.deepEqual(
+		kept.map((one) => [one.role, one.picks.map((pick) => [pick.name, pick.redone])]),
+		[
+			['P', [['Ana', false]]],
+			['P', [['Ben', true]]],
+			[
+				'A',
+				[
+					['Ana', false],
+					['Ben', false]
+				]
+			]
+		]
+	);
+	assert.deepEqual(kept[0]?.submitted, [
+		{ id: 'r1', name: 'Ana', nation: 'ESP' },
+		{ id: 'r2', name: 'Ben' }
+	]);
+	assert.deepEqual(refereeDraws(log.read(), 'other'), []);
+	const report = (locale: 'en' | 'de') =>
+		dtAuditReport({
+			competitionName: 'World Cup',
+			eventTitle: 'Foil',
+			stages: [],
+			results: { final: false, places: [], unplaced: [] },
+			refereeDraws: kept,
+			locale
+		});
+	assert.match(report('en'), /Submitted: Ana \(ESP\), Ben\n {4}de\/t\/2\/1: Ana\n/);
+	assert.match(report('en'), /: Ben \[redrawn\]/);
+	assert.match(report('de'), /: Ben \[neu ausgelost\]/);
 });

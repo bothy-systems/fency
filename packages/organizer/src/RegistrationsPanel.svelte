@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ConfirmChange } from '@fency/design/ui';
+	import { ConfirmChange, EmptyState } from '@fency/design/ui';
 	let confirmChange: ConfirmChange;
 	// Organiser dashboard panel for online registrations, waiting lists, refund requests,
 	// discretionary/event-cancellation refunds, dispute alerts, and CSV export.
@@ -314,39 +314,36 @@
 			{/if}
 		</section>
 	{:else}
-		<section class="work-section" id="registrations" aria-labelledby="registrations-heading">
-			<h2 id="registrations-heading">{t('org_reg_empty')}</h2>
-			{#if offer?.available}
-				{@render share()}
-			{:else if !published || !slug || entries.status !== 'loading'}
-				{#if offer?.enabled && offer.state === 'closed'}
-					<p class="hint">{t('offer_closed')}</p>
-				{:else if offer?.blocked}
-					<p class="hint">
-						{offer.state === 'open' ? t('offer_blocked_live') : t('offer_payout_draft')}
-					</p>
-				{:else if offer?.enabled && offer.state === 'upcoming' && config?.settings.entriesOpenAt}
-					<p class="hint">
-						{t('entries_open_at_label')} · {new Date(config.settings.entriesOpenAt).toLocaleString(
-							locale,
-							{ dateStyle: 'medium', timeStyle: 'short' }
-						)}
-					</p>
+		<section class="work-section" id="registrations" aria-label={t('org_reg_heading')}>
+			<EmptyState title={t('org_reg_empty')}>
+				{#if offer?.available}
+					{@render share()}
+				{:else if !published || !slug || entries.status !== 'loading'}
+					{#if offer?.enabled && offer.state === 'closed'}
+						<p class="hint">{t('offer_closed')}</p>
+					{:else if offer?.blocked}
+						<p class="hint">
+							{offer.state === 'open' ? t('offer_blocked_live') : t('offer_payout_draft')}
+						</p>
+					{:else if offer?.enabled && offer.state === 'upcoming' && config?.settings.entriesOpenAt}
+						<p class="hint">
+							{t('entries_open_at_label')} · {new Date(
+								config.settings.entriesOpenAt
+							).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
+						</p>
+					{/if}
+					{#if onOpenEntries}
+						<button type="button" class="button quiet" onclick={onOpenEntries}>
+							{t('org_reg_empty_setup')}
+						</button>
+					{/if}
 				{/if}
-				{#if onOpenEntries}
-					<button type="button" class="button quiet" onclick={onOpenEntries}>
-						{t('org_reg_empty_setup')}
-					</button>
-				{/if}
-			{/if}
+			</EmptyState>
 		</section>
 	{/if}
 {/if}
 
 <style>
-	#registrations-heading + .button {
-		margin-block-start: var(--space-2);
-	}
 	.share-toggle {
 		margin-top: var(--space-2);
 	}

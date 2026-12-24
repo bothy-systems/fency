@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Creating a Stripe Connect payout account: /payouts/new.
+	import { PageHead } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, label: say, t, locale } = useI18n();
 	import {
@@ -64,8 +65,11 @@
 <svelte:head><title>{t('payout_add_title')}</title></svelte:head>
 
 <main class="wrap column page-body">
-	<h1>{t('payout_add')}</h1>
-	<p class="intro">{t('payout_fee_summary')}</p>
+	<PageHead
+		title={t('payout_add')}
+		back={{ href: pagePath('/payouts'), label: t('your_payouts') }}
+		intro={t('payout_fee_summary')}
+	/>
 	{#if running}
 		<form class="work-section" onsubmit={create}>
 			{#if form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}
@@ -123,9 +127,3 @@
 		</form>
 	{/if}
 </main>
-
-<style>
-	.intro {
-		color: var(--ink-soft);
-	}
-</style>

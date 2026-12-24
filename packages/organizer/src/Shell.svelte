@@ -191,6 +191,10 @@
 		margin: 0;
 		padding: var(--space-4) var(--pane-edge, var(--space-5)) var(--space-6);
 	}
+	/* One width for every working form. Lists, tables and boards take the pane. */
+	.pane :global(main.column > *) {
+		max-width: var(--form);
+	}
 	.pane :global(main h1) {
 		margin-block: 0 var(--space-1);
 	}

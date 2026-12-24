@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Setting up a competition: /tournaments/new.
+	import { PageHead } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, label: say, title, t, dates } = useI18n();
 	import { formPayload, organizerScope, type CreateCompetitionAnswer } from './data/api.ts';
@@ -117,60 +118,64 @@
 
 <svelte:head><title>{t('set_up_a_697be3')}</title></svelte:head>
 
-<main class="wrap column page-body" class:desktop>
-	<div class="setup-title">
-		<h1>{completed ? t('start_past') : t('set_up_a_acd45b')}</h1>
-		{#if running}
-			{#if !created}
-				<div class="options">
-					{#if !choosing}
-						{#if recent}
+<main class="wrap column page-body">
+	<PageHead
+		title={completed ? t('start_past') : t('set_up_a_acd45b')}
+		back={{ href: pagePath('/tournaments'), label: t('your_competitions_f7d095') }}
+	>
+		{#snippet actions()}
+			{#if running}
+				{#if !created}
+					<div class="options">
+						{#if !choosing}
+							{#if recent}
+								<button
+									type="button"
+									class="link-button"
+									disabled={busy}
+									onclick={() => load(recent.id)}
+									>{t('ux_repeat')} · {recent.name} · {dates(recent)}</button
+								>
+							{/if}
+							{#if !sources || sources.competitions.length > (recent ? 1 : 0)}<button
+									type="button"
+									class="link-button"
+									disabled={busy}
+									onclick={() => (sources ? (choosing = true) : load())}>{t('ux_duplicate')}</button
+								>
+							{/if}
+						{:else if sources}<label
+								>{t('ux_duplicate')}<select
+									disabled={busy}
+									value={template?.competition.id ?? ''}
+									onchange={async (e) => {
+										const select = e.currentTarget;
+										await load(select.value);
+										select.value = template?.competition.id ?? '';
+									}}
+									><option value="">{t('set_up_a_acd45b')}</option>
+									{#each sources.competitions as c (c.id)}<option value={c.id}
+											>{c.name} · {c.starts}</option
+										>{/each}</select
+								></label
+							>{/if}
+						{#if desktop}
 							<button
 								type="button"
 								class="link-button"
+								aria-pressed={completed}
 								disabled={busy}
-								onclick={() => load(recent.id)}
-								>{t('ux_repeat')} · {recent.name} · {dates(recent)}</button
+								onclick={() => {
+									completed = !completed;
+									form = undefined;
+								}}>{completed ? t('set_up_a_acd45b') : t('start_past')}</button
 							>
 						{/if}
-						{#if !sources || sources.competitions.length > (recent ? 1 : 0)}<button
-								type="button"
-								class="link-button"
-								disabled={busy}
-								onclick={() => (sources ? (choosing = true) : load())}>{t('ux_duplicate')}</button
-							>
-						{/if}
-					{:else if sources}<label
-							>{t('ux_duplicate')}<select
-								disabled={busy}
-								value={template?.competition.id ?? ''}
-								onchange={async (e) => {
-									const select = e.currentTarget;
-									await load(select.value);
-									select.value = template?.competition.id ?? '';
-								}}
-								><option value="">{t('set_up_a_acd45b')}</option>
-								{#each sources.competitions as c (c.id)}<option value={c.id}
-										>{c.name} · {c.starts}</option
-									>{/each}</select
-							></label
-						>{/if}
-					{#if desktop}
-						<button
-							type="button"
-							class="link-button"
-							aria-pressed={completed}
-							disabled={busy}
-							onclick={() => {
-								completed = !completed;
-								form = undefined;
-							}}>{completed ? t('set_up_a_acd45b') : t('start_past')}</button
-						>
-					{/if}
-				</div>
-			{:else}<a href={pagePath('/tournaments/' + created)}>{t('sidebar_overview')}</a>{/if}
-		{/if}
-	</div>
+					</div>
+				{:else}<a href={pagePath('/tournaments/' + created)}>{t('sidebar_overview')}</a>{/if}
+			{/if}
+		{/snippet}
+	</PageHead>
 	{#if running}{#if failed}<p role="alert" class="error">{t('try_again_5b5ded')}</p>{/if}
 		<form class="work-section" onsubmit={setUp}>
 			{#if desktop && completed}<input type="hidden" name="over" value="on" />{/if}
@@ -238,37 +243,18 @@
 </main>
 
 <style>
-	.setup-title {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: var(--space-3);
-	}
-	.setup-title h1 {
-		margin: 0;
-	}
-	.setup-title .options {
+	.options {
 		min-width: 0;
 		max-width: 100%;
-		margin: 0;
-	}
-	.setup-title .options button {
-		overflow-wrap: anywhere;
-		white-space: normal;
-	}
-
-	main.desktop > :is(form, .setup-title) {
-		max-width: 48rem;
-	}
-
-	.options {
 		display: flex;
 		gap: var(--space-3);
 		align-items: center;
 		flex-wrap: wrap;
 		font-size: var(--text-sm);
+	}
+	.options button {
+		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 	.options label {
 		flex: 1;
@@ -305,7 +291,7 @@
 		.options label {
 			flex-basis: 100%;
 		}
-		.setup-title .options {
+		.options {
 			width: 100%;
 			gap: var(--space-2);
 		}

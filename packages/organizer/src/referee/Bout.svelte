@@ -3,7 +3,7 @@
 	// piste, a tap for each hit, adjustable clock, 1:00 priority overtime, DE periods & break,
 	// passivity timer, cards, wake lock & buzzer, and result sent only when the bout is ended.
 	import { untrack } from 'svelte';
-	import { COLOURS, type Card } from '@fency/rules/competition';
+	import { COLOURS, suggestedCard, type Card, type Regulations } from '@fency/rules/competition';
 	import type { Weapon } from '@fency/rules/events';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, t } = useI18n();
@@ -36,17 +36,25 @@
 		cards,
 		storage,
 		onresult,
+		boutId = '',
+		cardGuide,
+		groupNeeded = false,
 		oncard,
 		onback,
 		onclose
 	}: {
+		/** What this bout's cards are kept under, to tell what an offence comes after. */
+		boutId?: string;
+		cardGuide?: Regulations['cardGuide'];
+		/** Every card needs its offence group (FIE t.163). */
+		groupNeeded?: boolean;
 		title: string;
 		/** The fencer on the referee's left, then the one on their right. */
 		sides: [BoutFencer, BoutFencer];
 		target: number;
 		/** Both can be hit at once. */
 		epee: boolean;
-		/** Weapon for DE period & sabre 8-hit break rules. */
+		/** Weapon for DE period & sabre break rules. */
 		weapon?: Weapon;
 		/** True for direct-elimination bouts (multi-period when target > 5). */
 		isDe?: boolean;
@@ -65,7 +73,7 @@
 		 */
 		storage: string;
 		onresult: (hits: [number, number], winner: 0 | 1) => void;
-		oncard: (id: string, fencer: string, colour: BoutCardColour) => void;
+		oncard: (id: string, fencer: string, colour: BoutCardColour, offence?: Card['offence']) => void;
 		onback: (card: string) => void;
 		onclose: () => void;
 	} = $props();
@@ -91,7 +99,7 @@
 		storage: untrack(() => storage),
 		t,
 		onresult: (hits, winner) => onresult(hits, winner),
-		oncard: (id, fencer, colour) => oncard(id, fencer, colour),
+		oncard: (id, fencer, colour, offence) => oncard(id, fencer, colour, offence),
 		onback: (card) => onback(card),
 		onclose: () => onclose(),
 		onTimeUp: (phase) => {
@@ -116,7 +124,7 @@
 		ctrl.overtime
 			? t('ref_priority_minute')
 			: ctrl.onBreak
-				? resolvedWeapon === 'sabre'
+				? ctrl.onSabreBreak && target >= 15
 					? t('ref_sabre_break_banner')
 					: t('ref_break_banner')
 				: ctrl.totalPeriods > 1
@@ -171,6 +179,9 @@
 			priority={ctrl.priority}
 			held={ctrl.held}
 			cardDescription={ctrl.cardDescription}
+			{groupNeeded}
+			groups={cardGuide?.map((one) => one.offence)}
+			suggest={(side, offence) => suggestedCard(cards, sides[side].id, boutId, offence, cardGuide)}
 			{onclose}
 			onundo={ctrl.undo}
 			ongive={ctrl.give}

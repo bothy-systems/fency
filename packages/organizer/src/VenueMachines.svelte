@@ -59,6 +59,7 @@
 {#if data}
 	{@const venue = data.venue}
 	<Machines
+		back={{ href: pagePath(`/venues/${venue.id}`), label: venue.name }}
 		id={activeCompetitionId}
 		venuePistes={venue.pistes}
 		screens={venue.screens}
@@ -66,9 +67,6 @@
 	>
 		{#snippet top()}
 			<div class="venue-bar">
-				<p class="crumb">
-					<a href={pagePath(`/venues/${venue.id}`)}>← {venue.name}</a>
-				</p>
 				{#if data && data.competitions.length > 0}
 					<div class="comp-pick">
 						<label for="venue-machines-comp">{t('your_competitions_f7d095')}</label>
@@ -93,9 +91,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-	}
-	.crumb {
-		margin: 0;
 	}
 	.comp-pick {
 		display: inline-flex;

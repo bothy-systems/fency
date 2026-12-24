@@ -335,25 +335,38 @@ function internationalTeam(competitionClass: string, fixed: number, band: number
 		...LOCAL_RULES,
 		authority: 'FIE',
 		competitionClass,
-		edition: '2026-08',
+		edition: '2026-12',
 		reportDays: 10,
+		medicalMinutes: 5,
 		entryChecks: { ...internationalTeamEntry },
 		tacticalReturn: true,
 		teamDraw: { fixed, band }
 	};
 }
+// Organisation o.99.10 (a ten-minute rest) and o.105 (video from T16), Technical t.51, which
+// applies t.50.3–7's neutral referees to teams (December 2026).
+const internationalTeamDe: Round = {
+	kind: 'de',
+	hits: 45,
+	third: true,
+	placement: 16,
+	judgesFrom: 2,
+	videoFrom: 16,
+	minimumRest: 10,
+	quarterNeutral: true
+};
 export const TEAM_FORMAT_PRESETS = [
 	{
 		id: 'team_world_cup',
 		regulations: internationalTeam('team_world_cup', 4, 2),
 		label: 'FIE World Cup',
-		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
+		rounds: [internationalTeamDe]
 	},
 	{
 		id: 'team_worlds',
 		regulations: internationalTeam('team_worlds', 0, 1),
 		label: 'FIE World Championships',
-		rounds: [{ kind: 'de', hits: 45, third: true, placement: 16, judgesFrom: 2 }]
+		rounds: [internationalTeamDe]
 	},
 
 	{

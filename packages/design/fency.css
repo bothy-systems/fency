@@ -103,6 +103,8 @@
 	--space-6: 4.5rem;
 	--gutter: clamp(1rem, 4vw, 2.5rem);
 	--wide: 68rem;
+	/* A working form's one width: a tournament's, a venue's or a payout profile's. */
+	--form: 40rem;
 }
 
 /* fency.events: the same language, tighter for a bout committee's screen full of tables. */
@@ -348,6 +350,20 @@ svg {
 	background: var(--focus);
 	color: var(--ink);
 	border-color: var(--ink);
+	box-shadow: 0 2px 0 var(--ink);
+}
+
+.button.danger {
+	background: var(--bad);
+	box-shadow: 0 2px 0 #7a1810;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+	background: #912018;
+}
+
+.button.danger:focus-visible {
+	background: var(--focus);
 	box-shadow: 0 2px 0 var(--ink);
 }
 

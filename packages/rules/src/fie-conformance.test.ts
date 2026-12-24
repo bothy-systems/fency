@@ -604,7 +604,7 @@ test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut tie
 
 	// Trap 4: DE withdrawal (keeps round place) vs DE black-card exclusion (stripped of rank, Statut="E").
 	desk.write(keys.tableau(event, 1), { id: 'de1', pools: 'p1', seeds: ['a', 'b', 'c', 'd'] });
-	// Semifinal 1: a vs d -> d withdraws injured (keeps 3rd place with note 'Withdrew').
+	// Semifinal 1: a vs d -> d withdraws injured (keeps 3rd place with note 'Did not finish').
 	desk.write(...tableScore(event, 'de1', '4/1', ['a', 'd'], null, 'top', 'withdrew'));
 	// Semifinal 2: c vs b -> c is excluded with black card (unplaced, NO 3rd place!).
 	desk.write(...tableScore(event, 'de1', '4/2', ['c', 'b'], null, 'bottom', 'excluded'));
@@ -614,7 +614,7 @@ test('[FIE o.73.3 / o.70 / o.74 / t.124] Rules Commission trap gauntlet: cut tie
 	const deDone = tableau(desk.read(), event, 1)!;
 	assert.equal(deDone.finished, true);
 	assert.equal(deDone.places.find((r) => r.fencer.id === 'd')?.place, 3);
-	assert.equal(deDone.places.find((r) => r.fencer.id === 'd')?.note, 'Withdrew');
+	assert.equal(deDone.places.find((r) => r.fencer.id === 'd')?.note, 'Did not finish');
 	assert.equal(
 		deDone.places.find((r) => r.fencer.id === 'c'),
 		undefined

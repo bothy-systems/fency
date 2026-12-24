@@ -7,7 +7,7 @@
 	let testing = $state<VenueScreen | true>();
 	let chosenIp = $state({ cyrano: '', opp2: '' });
 	import type { Snippet } from 'svelte';
-	import { CopyButton, SegmentedTabs, Modal } from '@fency/design/ui';
+	import { CopyButton, PageHead, SegmentedTabs, Modal } from '@fency/design/ui';
 	import { createMachinesController } from './controllers/machines.svelte.ts';
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
@@ -23,12 +23,14 @@
 		venuePistes = [],
 		screens,
 		venueHallUrl = '',
+		back,
 		top
 	}: {
 		id?: string;
 		venuePistes?: string[];
 		screens?: VenueScreen[];
 		venueHallUrl?: string;
+		back?: { href: string; label: string };
 		top?: Snippet;
 	} = $props();
 
@@ -116,12 +118,8 @@
 	</Modal>
 {/if}
 <main class="wrap page-body machines-page">
-	{#if top}
-		{@render top()}
-	{/if}
-	<header class="page-head">
-		<div class="title-block">
-			<h1>{t('scoring_machines')}</h1>
+	<PageHead title={t('scoring_machines')} {back} intro={ctrl.app ? '' : t('machines_intro')}>
+		{#snippet status()}
 			{#if ctrl.app}
 				{#if ctrl.machineRows.length || ctrl.tvs}
 					<div class="overview">
@@ -140,40 +138,34 @@
 							>{/if}
 					</div>
 				{/if}
-			{:else}
-				<p class="intro">{t('machines_intro')}</p>
 			{/if}
-		</div>
-
-		{#if ctrl.app || ctrl.hallUrl}
-			<div class="tools">
-				{#if ctrl.app}<button
-						type="button"
-						class="button quiet compact"
-						onclick={() => (testing = true)}>{t('tv_test')}</button
-					>{/if}
-				{#if ctrl.app && ctrl.activeCompId}
-					<button type="button" class="button compact" onclick={ctrl.openDisplayWindow}>
-						{t('strip_view_new_window')}
-					</button>
-				{/if}
-				{#if ctrl.app}
-					<button
-						type="button"
-						class="button quiet compact"
-						onclick={() => (ctrl.stripView = true)}
-					>
-						{t('strip_view_open')}
-					</button>
-				{/if}
-				{#if ctrl.hallUrl}
-					<a class="link-button" href={ctrl.hallUrl} target="_blank" rel="noopener">
-						{t('strip_view_hall_link')} ↗
-					</a>
-				{/if}
-			</div>
-		{/if}
-	</header>
+		{/snippet}
+		{#snippet actions()}
+			{#if ctrl.app}<button
+					type="button"
+					class="button quiet compact"
+					onclick={() => (testing = true)}>{t('tv_test')}</button
+				>{/if}
+			{#if ctrl.app && ctrl.activeCompId}
+				<button type="button" class="button compact" onclick={ctrl.openDisplayWindow}>
+					{t('strip_view_new_window')}
+				</button>
+			{/if}
+			{#if ctrl.app}
+				<button type="button" class="button quiet compact" onclick={() => (ctrl.stripView = true)}>
+					{t('strip_view_open')}
+				</button>
+			{/if}
+			{#if ctrl.hallUrl}
+				<a class="link-button" href={ctrl.hallUrl} target="_blank" rel="noopener">
+					{t('strip_view_hall_link')} ↗
+				</a>
+			{/if}
+		{/snippet}
+	</PageHead>
+	{#if top}
+		{@render top()}
+	{/if}
 
 	<GetTheApp title={t('machines_app_missing')} text={t('machines_app_how')} />
 
@@ -360,44 +352,16 @@
 	.machines-page {
 		display: grid;
 		gap: var(--space-3);
-		max-width: 68rem;
 		align-content: start;
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.machines-page > .page-head,
 	.machines-page > .work-section {
 		margin-block: 0;
-	}
-	.page-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.title-block {
-		display: grid;
-		gap: 0.45rem;
-	}
-	.title-block h1 {
-		margin: 0;
-	}
-	.intro {
-		margin: 0;
-		color: var(--ink-soft);
-		max-width: 46rem;
 	}
 	.overview {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
-	}
-	.tools {
-		margin-block: 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
 	}
 	.empty-note {
 		margin: 0;

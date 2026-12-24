@@ -2,7 +2,7 @@
 	// The organiser's competitions, and those they referee at: /tournaments.
 	import { lastVisit, localDay, isToday } from './tournament-start.ts';
 	import { readRememberedCompetition } from './machines.ts';
-	import { EmptyState } from '@fency/design/ui';
+	import { Badge, EmptyState, PageHead, RecordList } from '@fency/design/ui';
 	import { createCompetitionsController } from './controllers/tournaments.svelte.ts';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, dates, title, t, locale } = useI18n();
@@ -47,31 +47,30 @@
 <svelte:head><title>{t('your_competitions_fencyevents_483f76')}</title></svelte:head>
 {#if ctrl.failed && !ctrl.data}<Unreachable onretry={ctrl.retry} />{/if}
 {#if ctrl.data}<main class="wrap page-body">
-		<div class="head-row">
-			<h1>{t('your_competitions_f7d095')}</h1>
-			<div class="import-actions">
+		<PageHead title={t('your_competitions_f7d095')}>
+			{#snippet actions()}
 				{#if listed.length}<a class="button" href={pagePath('/tournaments/new')}
 						>{t('set_up_a_acd45b')}</a
 					>{/if}
 				{#if !ctrl.app || listed.length}
 					<button
 						type="button"
-						class={ctrl.app ? 'link-button' : 'button quiet'}
+						class="button quiet"
 						disabled={ctrl.importBusy}
 						onclick={pickBackup}
 					>
 						{t('backups_import_button')}
 					</button>
 				{/if}
-			</div>
-			<input
-				bind:this={fileInput}
-				type="file"
-				accept=".fency,.json"
-				hidden
-				onchange={onFileSelected}
-			/>
-		</div>
+			{/snippet}
+		</PageHead>
+		<input
+			bind:this={fileInput}
+			type="file"
+			accept=".fency,.json"
+			hidden
+			onchange={onFileSelected}
+		/>
 		{#if ctrl.importProblem}
 			<p class="error" role="alert">{ctrl.importProblem}</p>
 		{/if}
@@ -99,48 +98,48 @@
 			</section>
 		{/if}
 		{#if ctrl.data.competitions.length}
-			<ul aria-label={t('your_competitions_f7d095')}>
-				{#each listed as competition (competition.id)}
-					<li>
-						<div class="identity">
-							<h2><a href={pagePath('/tournaments/' + competition.id)}>{competition.name}</a></h2>
-							{#if competition.venue}<span>{competition.venue}</span>{/if}
-							{#if competition.events?.length}
-								<span class="work-meta"
-									>{competition.events.map((event) => title(event)).join(' · ')}</span
-								>
-							{/if}
-						</div>
-						<div class="date work-meta">
-							<span>
-								{#if ctrl.app && isToday(competition, today)}<strong>{t('ux_today')}</strong> ·
-								{/if}{dates(competition)}
-							</span>
-							{#if visit?.id === competition.id}
-								<span>
-									{t('start_opened')} · {new Date(visit.at).toLocaleString(locale, {
-										dateStyle: 'medium',
-										timeStyle: 'short'
-									})}
-								</span>
-							{/if}
-						</div>
-						<div class="visibility">
-							<span>
-								{competition.published
-									? t('published_2ef42e')
-									: t('not_published_c65200')}{#if competition.test}
-									· {t('competition_test')}{/if}</span
-							>
-							{#if competition.id === lastId}
-								<a class="button compact" href={pagePath('/tournaments/' + competition.id)}
-									>{t('screen_resume')}</a
-								>
-							{/if}
-						</div>
-					</li>
-				{/each}
-			</ul>
+			<RecordList
+				label={t('your_competitions_f7d095')}
+				items={listed}
+				href={(competition) => pagePath('/tournaments/' + competition.id)}
+				name={(competition) => competition.name}
+			>
+				{#snippet detail(competition)}
+					{#if competition.venue}<span class="work-meta">{competition.venue}</span>{/if}
+					{#if competition.events?.length}
+						<span class="work-meta"
+							>{competition.events.map((event) => title(event)).join(' · ')}</span
+						>
+					{/if}
+				{/snippet}
+				{#snippet meta(competition)}
+					<span>
+						{#if ctrl.app && isToday(competition, today)}<strong>{t('ux_today')}</strong> ·
+						{/if}{dates(competition)}
+					</span>
+					{#if visit?.id === competition.id}
+						<span>
+							{t('start_opened')} · {new Date(visit.at).toLocaleString(locale, {
+								dateStyle: 'medium',
+								timeStyle: 'short'
+							})}
+						</span>
+					{/if}
+				{/snippet}
+				{#snippet status(competition)}
+					<Badge tone={competition.published && !competition.test ? 'good' : 'neutral'}
+						>{competition.published
+							? t('published_2ef42e')
+							: t('not_published_c65200')}{#if competition.test}
+							· {t('competition_test')}{/if}</Badge
+					>
+					{#if competition.id === lastId}
+						<a class="button compact" href={pagePath('/tournaments/' + competition.id)}
+							>{t('screen_resume')}</a
+						>
+					{/if}
+				{/snippet}
+			</RecordList>
 		{:else}
 			<EmptyState message={ctrl.app ? t('start_offline') : t('you_havent_set_accb50')}>
 				{#snippet action()}
@@ -161,7 +160,7 @@
 		{/if}
 		{#if ctrl.data.refereeing.length}
 			<h2>{t('where_youre_refereeing_200612')}</h2>
-			<ul>
+			<ul class="refereeing">
 				{#each ctrl.data.refereeing as competition (competition.id)}
 					<li>
 						<h3>
@@ -170,7 +169,7 @@
 								target={organizer.base && '_blank'}>{competition.name}</a
 							>
 						</h3>
-						<span class="date work-meta">{dates(competition)}</span>
+						<span class="work-meta">{dates(competition)}</span>
 					</li>
 				{/each}
 			</ul>
@@ -179,15 +178,8 @@
 	</main>{/if}
 
 <style>
-	.head-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
 	.import-preview {
-		margin-top: var(--space-3);
+		margin-bottom: var(--space-3);
 		display: grid;
 		gap: var(--space-2);
 	}
@@ -201,53 +193,23 @@
 		align-items: center;
 		gap: var(--space-2);
 	}
-	.head-row h1,
-	li h2,
-	li h3 {
-		margin: 0;
-	}
-	ul {
-		container-type: inline-size;
+	.refereeing {
 		margin: var(--space-3) 0;
 		padding: 0;
 		list-style: none;
 		border-block-start: 1px solid var(--rule);
 	}
-	li {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 32% 20%;
+	.refereeing li {
+		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
+		justify-content: space-between;
 		gap: var(--space-1) var(--space-2);
 		padding-block: var(--space-2);
 		border-block-end: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
-	.identity,
-	.date,
-	.visibility {
-		display: grid;
-		gap: var(--space-1);
-		min-width: 0;
-	}
-	.date {
-		font-variant-numeric: tabular-nums;
-	}
-	.visibility {
-		justify-items: end;
-		text-align: end;
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-	@container (max-width: 42rem) {
-		li {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.visibility {
-			display: flex;
-			flex-wrap: wrap;
-			justify-content: space-between;
-			align-items: center;
-			text-align: start;
-		}
+	.refereeing h3 {
+		margin: 0;
 	}
 </style>

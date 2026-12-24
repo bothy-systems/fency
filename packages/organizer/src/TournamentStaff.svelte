@@ -146,7 +146,7 @@
 					<form onsubmit={act('dismiss')}>
 						<input type="hidden" name="account" value={organiser.id} />
 						<button
-							class="link-button"
+							class="link-button danger"
 							aria-label={t('take_off_value1_4671f3', { value1: organiser.email })}
 							>{t('take_off_c2ed15')}</button
 						>
@@ -280,7 +280,7 @@
 								<form onsubmit={act('unreferee')}>
 									<input type="hidden" name="account" value={referee.id} />
 									<button
-										class="link-button"
+										class="link-button danger"
 										aria-label={t('take_off_referee_9fd999', {
 											value1: importedOnly ? referee.name : referee.email
 										})}
@@ -471,11 +471,6 @@
 		align-items: center;
 		gap: var(--space-2);
 		flex-shrink: 0;
-	}
-	.row-actions .link-button {
-		font-size: var(--text-sm);
-		font-weight: 400;
-		color: var(--ink-soft);
 	}
 	.compact-invite {
 		max-width: 30rem;

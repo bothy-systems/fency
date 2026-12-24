@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { COLOURS } from '@fency/rules/competition';
+	import { COLOURS, type Card } from '@fency/rules/competition';
 	import { useI18n } from '../i18n/index.ts';
 	import type { BoutCardColour, BoutFencer } from './bout-scorer.svelte.ts';
 
 	const { label: say, t } = useI18n();
 
+	type Offence = NonNullable<Card['offence']>;
 	type StalledInfo = {
 		says: string;
 		button?: string;
@@ -30,6 +31,9 @@
 		priority,
 		held,
 		cardDescription,
+		groups = ['1', '2', '3', '4', '119a', '119b'],
+		groupNeeded = false,
+		suggest,
 		onclose,
 		onundo,
 		ongive,
@@ -57,9 +61,13 @@
 		priority: 0 | 1 | null;
 		held: (side: 0 | 1, colour: BoutCardColour) => number;
 		cardDescription: (colour: 'yellow' | 'red' | 'black', side: 0 | 1) => string;
+		/** The offence groups to choose from; none hides the choice. */
+		groups?: Offence[];
+		groupNeeded?: boolean;
+		suggest: (side: 0 | 1, offence: Offence) => Card['colour'] | undefined;
 		onclose: () => void;
 		onundo: () => void;
-		ongive: (to: (0 | 1)[], colour: BoutCardColour) => void;
+		ongive: (to: (0 | 1)[], colour: BoutCardColour, offence?: Offence) => void;
 		oncancelstalling: () => void;
 		oncancelcarding: () => void;
 		onreview: () => void;
@@ -67,6 +75,23 @@
 		onbacktobout: () => void;
 		onundopblack: () => void;
 	} = $props();
+
+	// FIE t.163 and t.165–170 (December 2026): the group goes with the card, and says its colour.
+	let offence = $state<Offence>();
+	const advice = $derived(carding !== null && offence ? suggest(carding, offence) : undefined);
+	// t.162.2: only a red or a black follows a red. The first call of t.119 is always a yellow.
+	const noYellow = $derived(
+		carding !== null &&
+			offence !== '119a' &&
+			(held(carding, 'yellow') > 0 || held(carding, 'red') > 0)
+	);
+	const groupName = (group: Offence) =>
+		group.startsWith('119') ? 't.' + group : t('offence_group') + ' ' + group;
+	function give(side: 0 | 1, colour: BoutCardColour) {
+		const group = offence;
+		offence = undefined;
+		ongive([side], colour, group);
+	}
 </script>
 
 {#if excluded !== undefined}
@@ -96,21 +121,48 @@
 {:else if carding !== null}
 	<div class="card">
 		<h2>{t('card_for_value1_a077fe', { value1: sides[carding].name })}</h2>
-		<p>
-			{held(carding, 'yellow') ? t('they_already_have_931097') : t('no_cards_in_5a5cc9')}
-		</p>
+		{#if held(carding, 'yellow')}
+			<p>{t('they_already_have_931097')}</p>
+		{:else if !held(carding, 'red')}
+			<p>{t('no_cards_in_5a5cc9')}</p>
+		{/if}
+		{#if groups.length}
+			<p class="groups-label" id="offence-groups">{t('offence_group')}</p>
+			<div class="groups" role="group" aria-labelledby="offence-groups">
+				{#each groups as group (group)}
+					<button
+						type="button"
+						class="button quiet"
+						aria-label={groupName(group)}
+						aria-pressed={offence === group}
+						onclick={() => (offence = offence === group ? undefined : group)}
+					>
+						{group.startsWith('119') ? 't.' + group : group}
+					</button>
+				{/each}
+			</div>
+		{/if}
 		{#each ['yellow', 'red', 'black'] as const as colour (colour)}
 			<button
 				type="button"
 				class="choice"
-				disabled={colour === 'yellow' && held(carding, 'yellow') > 0}
-				onclick={() => ongive([carding], colour)}
+				class:advised={advice === colour}
+				disabled={(colour === 'yellow' && noYellow) ||
+					(groupNeeded && groups.length > 0 && !offence)}
+				onclick={() => give(carding, colour)}
 			>
 				<span class="penalty {colour}">{say(COLOURS[colour])}</span>
 				{cardDescription(colour, carding)}
 			</button>
 		{/each}
-		<button type="button" class="button quiet" onclick={oncancelcarding}>
+		<button
+			type="button"
+			class="button quiet"
+			onclick={() => {
+				offence = undefined;
+				oncancelcarding();
+			}}
+		>
 			{t('no_card_a9fac8')}
 		</button>
 	</div>
@@ -220,6 +272,36 @@
 		background: var(--card);
 		border: var(--border) solid var(--ink);
 		border-radius: var(--radius-sm);
+	}
+
+	.choice.advised {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+
+	.groups {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: var(--space-1);
+		margin-bottom: var(--space-2);
+	}
+
+	.groups .button {
+		min-height: 2.75rem;
+		padding: 0.35rem 0.1rem;
+		font-size: var(--text-sm);
+	}
+
+	.groups-label {
+		margin-bottom: var(--space-1);
+		font-size: var(--text-sm);
+	}
+
+	.groups .button[aria-pressed='true'],
+	.groups .button[aria-pressed='true']:hover {
+		border-color: var(--ink);
+		background: var(--ink);
+		color: var(--card);
 	}
 
 	.choice :global(.penalty) {

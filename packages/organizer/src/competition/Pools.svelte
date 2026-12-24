@@ -44,6 +44,7 @@
 		refused,
 		referees,
 		cards,
+		official = false,
 		unsigned,
 		split,
 		discardedPoolScores,
@@ -105,6 +106,8 @@
 		discard: (round: number) => Promise<boolean>;
 		draw: (stage: PoolStage, shuffle?: boolean, assign?: boolean) => unknown;
 		pistesPerPool?: 1 | 2;
+		/** An FIE competition, whose pool sheets are in an order drawn by lot. */
+		official?: boolean;
 		pistesHref: string;
 		capacity?: number;
 		start: string | undefined;
@@ -145,7 +148,7 @@
 	const upcoming = $derived(stageSeeds(stage, present, exemptNow, () => 0, sourceOrder, seeding));
 	let assignPistes = $state(false);
 	// FIE o.68.3 requires sheet lots for official events. Local events can retain seed order.
-	let shuffleSheet = $state(false);
+	let shuffleSheet = $derived(official);
 	const namesFor = (ids: string[]) =>
 		entered
 			.filter((fencer) => ids.includes(fencer.id))

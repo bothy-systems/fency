@@ -27,7 +27,7 @@ export function cardWrite(
 	colour: Card['colour'],
 	location: string,
 	by: string,
-	details: Pick<Card, 'offence' | 'boutId' | 'issued'> = {}
+	details: Pick<Card, 'offence' | 'boutId' | 'member' | 'issued'> = {}
 ): [string, unknown] {
 	return put('card', event, `${new Date().toISOString()}-${cardId}`, {
 		fencer,

@@ -365,7 +365,7 @@ test('o.79, t.150: a withdrawal keeps its place, an exclusion requires evidence 
 		desk.write(keys.tableau(event), { ...get(desk.read(), 'tableau', event, 1), basis });
 		const final = finish(desk, out);
 		assert.equal(final.review?.pending, out === 'excluded');
-		if (out === 'withdrew') assert.equal(final.places[1]?.note, 'Withdrew');
+		if (out === 'withdrew') assert.equal(final.places[1]?.note, 'Did not finish');
 		else {
 			assert.equal(standings(desk.read(), event)?.final, false);
 			desk.write(
@@ -516,7 +516,37 @@ test('t.165–169: escalate only the same fencer and bout, independently of P-ca
 		{ at: 'Final', by: 'DT', fencer: 'a', colour: 'red' }
 	];
 	assert.equal(ask(others, '3'), 'red');
+	// A card noted without its bout is no evidence for this one.
 	assert.equal(ask(others.slice(1), '1'), 'yellow');
+	// t.162.2 and t.170 (December 2026): after a red for whatever reason, another red.
+	assert.equal(
+		ask([{ at: 'Final', by: 'DT', fencer: 'a', boutId: 'x', colour: 'red' }], '1'),
+		'red'
+	);
+	assert.equal(ask([{ ...card, offence: '119b' }], '1'), 'red');
+});
+const askTeam = (prior: Card[], member?: string, bout = 'x', offence: Card['offence'] = '1') =>
+	suggestedCard(prior, 'team', bout, offence, undefined, member);
+test('t.132.2, t.170: a warning to the whole team counts against each member for that match', () => {
+	const team: Card = {
+		at: 'Final',
+		by: 'DT',
+		fencer: 'team',
+		boutId: 'x',
+		offence: '1',
+		colour: 'yellow'
+	};
+	const own: Card = { ...team, member: 'm1' };
+	assert.equal(askTeam([team], 'm1'), 'red');
+	assert.equal(askTeam([team], 'm2'), 'red');
+	assert.equal(askTeam([team]), 'red');
+	assert.equal(askTeam([team], 'm1', 'y'), 'yellow');
+	// One member's own card is theirs alone.
+	assert.equal(askTeam([own], 'm1'), 'red');
+	assert.equal(askTeam([own], 'm2'), 'yellow');
+	assert.equal(askTeam([own]), 'yellow');
+	assert.equal(askTeam([{ ...own, offence: '3', colour: 'red' }], 'm2', 'x', '3'), 'red');
+	assert.equal(askTeam([{ ...own, offence: '3', colour: 'red' }], 'm1', 'x', '3'), 'black');
 });
 test('t.169.2: retain decisions in the log and calculate a deadline from an explicit issue date only', () => {
 	const desk = draw();

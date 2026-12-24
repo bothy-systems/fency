@@ -1271,8 +1271,11 @@ export const separateByNation = (state: State, event: string) =>
 
 export type Card = Kept<'card'>;
 
-/** Technical t.119 and t.165–169. Suggest a colour only for an explicitly
- * identified offence. A red alone is not evidence of a prior Group 3 offence.
+/** Technical t.119 and t.162–170 (December 2026). Suggest a colour only for an explicitly
+ * identified offence. A red alone is not evidence of a prior Group 3 offence, but whatever it
+ * was for, the next Group 1 offence is another red (t.162.2, t.170). In a team match the fencer
+ * is the team and `member` the one at fault: nobody named is the whole team, whose Group 1
+ * warning counts against each of its members for the match (t.132.2).
  * Call numbers are supplied by the official, never inferred from a timer.
  */
 export function suggestedCard(
@@ -1280,22 +1283,22 @@ export function suggestedCard(
 	fencer: string,
 	boutId: string,
 	offence: Card['offence'],
-	guide: Regulations['cardGuide'] = standardGuide()
+	guide: Regulations['cardGuide'] = standardGuide(),
+	member?: string
 ): 'yellow' | 'red' | 'black' | undefined {
 	if (!offence || !fencer || !boutId) return;
 	const prior = history.filter(
 		(c) =>
 			c.fencer === fencer &&
 			c.boutId === boutId &&
+			((c.member || undefined) === (member || undefined) || (!c.member && c.offence === '1')) &&
 			!c.colour.startsWith('p-') &&
 			c.appeal !== 'overturned'
 	);
 	const rule = guide.find((item) => item.offence === offence);
 	if (!rule) return;
 	const repeat = prior.some(
-		(c) =>
-			c.offence === offence ||
-			(c.colour === 'red' && c.offence && rule.afterRed?.includes(c.offence))
+		(c) => c.offence === offence || (c.colour === 'red' && !!rule.afterRed?.length)
 	);
 	return repeat && rule.repeat ? rule.repeat : rule.first;
 }
@@ -1421,7 +1424,10 @@ export function cards(state: State, event: string) {
 		.flatMap((key) => {
 			const id = key.slice(prefix.length);
 			const card = get(state, 'card', event, id);
-			return card ? [{ id, name: named.get(card.fencer) ?? '', ...card }] : [];
+			if (!card) return [];
+			const member = card.member && get(state, 'member', event, card.fencer, card.member);
+			const name = [member && written(member), named.get(card.fencer)].filter(Boolean).join(' · ');
+			return [{ id, name, ...card }];
 		});
 }
 
@@ -2265,7 +2271,10 @@ export function fileResults(text: string) {
 			{ name: written(fencer), ref: set.ID ?? '' },
 			status === 'E'
 				? { place: null, note: 'Excluded' }
-				: { place, note: status === 'A' || status === 'F' ? 'Withdrew' : place ? '' : 'No place' }
+				: {
+						place,
+						note: status === 'A' || status === 'F' ? 'Did not finish' : place ? '' : 'No place'
+					}
 		);
 	});
 	return rows.some((row) => row.place) ? rows : null;
@@ -2641,7 +2650,8 @@ function drawnDeStage(
 		.map((id) => ({
 			place: sure(placed.get(id)),
 			fencer: sure(byId.get(id)),
-			note: gone.get(id) === 'withdrew' ? 'Withdrew' : ''
+			// o.79.1: a withdrawal keeps its place and is recorded as "Did Not Finish".
+			note: gone.get(id) === 'withdrew' ? 'Did not finish' : ''
 		}))
 		.toSorted(
 			(a, b) => a.place - b.place || sure(seedOf.get(a.fencer.id)) - sure(seedOf.get(b.fencer.id))

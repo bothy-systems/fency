@@ -138,7 +138,8 @@
 			<div class="score-bar">
 				{@render overlaySide(first.side, first.role, 'red')}
 				<div class="clock-box" class:live={item.state === 'F'} class:paused={item.state === 'P'}>
-					<span class="clock">{item.stopwatch || '3:00'}</span>
+					<!-- FIE m.42.7.5 (December 2026): only ever the apparatus's own time, never a guess. -->
+					<span class="clock">{item.stopwatch || '--:--'}</span>
 				</div>
 				{@render overlaySide(second.side, second.role, 'green')}
 			</div>

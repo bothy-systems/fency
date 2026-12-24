@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Creating a saved venue: /venues/new.
-	import { JurisdictionSelect, NationSelect } from '@fency/design/ui';
+	import { JurisdictionSelect, NationSelect, PageHead } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, label: say, t, locale } = useI18n();
 	import { filterJurisdictionOptions } from '@fency/rules/geography';
@@ -48,7 +48,7 @@
 <svelte:head><title>{t('venue_add_title')}</title></svelte:head>
 
 <main class="wrap column page-body">
-	<h1>{t('venue_add')}</h1>
+	<PageHead title={t('venue_add')} back={{ href: pagePath('/venues'), label: t('your_venues') }} />
 	{#if running}
 		<form class="work-section" onsubmit={create}>
 			{#if !failed && form?.problem}<p class="error" role="alert">{say(form.problem)}</p>{/if}

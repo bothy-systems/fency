@@ -9,7 +9,7 @@
 	import type { Snippet } from 'svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, title, t } = useI18n();
-	import { get, keys, printed, put } from '@fency/rules/competition';
+	import { competitionRegulations, get, keys, printed, put } from '@fency/rules/competition';
 	import { isTeamCompetition } from '@fency/rules/events';
 	import { localDay } from '../competition/competition-helpers.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
@@ -118,6 +118,8 @@
 		)
 	);
 	const open = $derived(jobs.flatMap((job) => job.bouts).find((bout) => bout.id === opened));
+
+	const rules = $derived(open && competitionRegulations(log, open.event.id));
 
 	const gone = $derived.by(() => {
 		if (!ready || !opened || open) return null;
@@ -325,7 +327,10 @@
 					)}
 					storage="fency-bout-{open.id}"
 					onresult={(hits, winner) => send(open, hits, winner)}
-					oncard={(id, fencer, colour) =>
+					boutId={open.boutId}
+					cardGuide={rules?.cardGuide}
+					groupNeeded={rules?.authority === 'FIE'}
+					oncard={(id, fencer, colour, offence) =>
 						session.write([
 							put('card', open.event.id, id, {
 								fencer,
@@ -333,6 +338,7 @@
 								at: open.at,
 								boutId: open.boutId,
 								by: me.label,
+								...(offence && !colour.startsWith('p-') ? { offence } : {}),
 								...(colour === 'black' ? { issued: localDay() } : {})
 							})
 						])}

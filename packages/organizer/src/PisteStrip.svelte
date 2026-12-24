@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Spectator view. FIE Material Rules m.60.2 (August 2026, p. 50) also require
+	// Spectator view. FIE Material Rules m.53 (December 2026, p. 64) also require
 	// the individual period at specified events. LivePiste only models a team leg.
 	import { Flag } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
@@ -158,7 +158,7 @@
 	<div dir="ltr" class="arena">
 		{@render fencerSide(first.side, first.role, 'red')}
 		<div class="centre" class:empty={!single && !item.stopwatch}>
-			<!-- m.51.8 and Annex B (pp. 45, 77). Preserve the feed's fractional seconds.
+			<!-- m.42.7–8 (December 2026, p. 52). Preserve the feed's fractional seconds.
 				A snapshot without timing data must never be rendered as elapsed time. -->
 			<div class="clock">{item.stopwatch || (single ? '--:--' : '')}</div>
 			{#if item.team}

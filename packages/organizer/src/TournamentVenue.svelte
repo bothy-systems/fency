@@ -188,7 +188,7 @@
 						idPrefix="competition-pistes"
 					/>{/key}
 				<div class="pistes-footer">
-					<button class="button quiet compact">{t('pistes_save')}</button>
+					<button class="button">{t('pistes_save')}</button>
 				</div>
 			</form>
 		</div>
@@ -251,6 +251,7 @@
 		border-top: 1px solid var(--rule);
 	}
 	.pistes-form {
+		max-width: var(--form);
 		display: grid;
 		gap: var(--space-2);
 	}

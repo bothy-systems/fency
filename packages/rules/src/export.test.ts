@@ -77,7 +77,7 @@ test('an event’s results leave as a CSV, Sport:80 CSV, and as the FIE’s XML'
 			'Place,Family name,Given name,Club,Nation,Licence,Note',
 			'1,Berg,"Bo ""Bolt""",,,,',
 			'2,Okafor,Ada,"Salle Paul, Cambridge",GBR,12345,',
-			'3,Harris,Cy,,,,Withdrew',
+			'3,Harris,Cy,,,,Did not finish',
 			'3,Moreau,Di <Dee>,,,,',
 			',Evans,Ed,,,,Did not start',
 			''

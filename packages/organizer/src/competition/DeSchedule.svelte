@@ -16,7 +16,8 @@
 	import type { DrawnTableau, Where } from '@fency/rules/competition';
 	import type { CompetitionFormat } from '@fency/rules/events';
 	import { put } from '@fency/rules/kept';
-	import { drawTableReferees, parseWeapons } from '@fency/rules/referee-draw';
+	import { drawTableReferees, parseWeapons, refereeDrawWrite } from '@fency/rules/referee-draw';
+	import { randomId } from '@fency/rules/id';
 	import { defaultBoutMinutes, scheduleTableau } from '@fency/rules/schedule';
 
 	let {
@@ -115,6 +116,7 @@
 			if (judgesFrom) roles.push('A');
 		}
 		const messages: string[] = [];
+		const drawings: [string, unknown][] = [];
 		for (const role of roles) {
 			const result = drawTableReferees(table, pool, {
 				candidateIds,
@@ -128,6 +130,16 @@
 				boutMinutes: scheduleBoutMinutes
 			});
 			for (const w of result.writes) assigned.set(w.place, w.where);
+			if (result.audit.length)
+				drawings.push(
+					refereeDrawWrite(
+						event,
+						randomId(),
+						role,
+						result.submitted,
+						result.audit.map((one) => ({ place: one.place, referee: one.refereeId }))
+					)
+				);
 			const value1 = result.writes.length;
 			const label =
 				role === 'P'
@@ -146,6 +158,8 @@
 						result.unfilled.map((place) => labels.get(place)).join(', ')
 				);
 		}
+		// t.50.6: each draw stays on record, whatever then becomes of the appointments.
+		if (drawings.length) void onwrites(drawings, true);
 		if (assigned.size)
 			void onwrites(
 				[...assigned].map(([place, where]) => put('where', event, place, where)),

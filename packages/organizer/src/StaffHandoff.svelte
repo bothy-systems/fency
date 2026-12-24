@@ -224,6 +224,8 @@
 	#staff-handoff {
 		container-type: inline-size;
 		overflow-wrap: anywhere;
+		margin-bottom: var(--space-3);
+		border-bottom: 1px solid var(--rule);
 	}
 	.summary {
 		display: flex;

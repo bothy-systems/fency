@@ -211,7 +211,7 @@
 							<td class="right">
 								<button
 									type="button"
-									class="link-button"
+									class="link-button danger"
 									aria-label="{t('remove_c3812f')}: {member.name}"
 									onclick={() => removeMember(member.id)}
 								>

@@ -41,6 +41,7 @@ import {
 } from '@fency/rules/export';
 import type { State } from '@fency/rules/kept';
 import { relayMatchFromState, teamMembers, teams } from '@fency/rules/team';
+import type { RefereeDraw } from '@fency/rules/referee-draw';
 
 export type OpenTeamMatch = {
 	matchId: string;
@@ -475,9 +476,11 @@ export function buildEventAudit(
 	cards: readonly Card[],
 	results: NonNullable<ReturnType<typeof standings>>,
 	fencers: readonly Fencer[],
-	locale?: string
+	locale?: string,
+	refereeDraws?: readonly RefereeDraw[]
 ): string {
 	return dtAuditReport({
+		refereeDraws,
 		competitionName: data.competition.name,
 		venue: data.competition.venue,
 		date: data.competition.starts,

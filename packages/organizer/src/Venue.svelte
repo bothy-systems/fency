@@ -5,7 +5,7 @@
 	import type { VenueScreen } from '@fency/rules/pistes';
 	let testing = $state<VenueScreen>();
 	import { tick } from 'svelte';
-	import { CopyButton, JurisdictionSelect, NationSelect } from '@fency/design/ui';
+	import { CopyButton, JurisdictionSelect, NationSelect, PageHead } from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 	const { path: pagePath, dates, t, locale } = useI18n();
 	import { filterJurisdictionOptions } from '@fency/rules/geography';
@@ -13,6 +13,7 @@
 	import { screenQuery, writePistes } from '@fency/rules/pistes';
 	import { formPayload, organizerScope } from './data/api.ts';
 	import { Resource } from './data/resource.svelte.ts';
+	import DeleteFold from './DeleteFold.svelte';
 	import PistesEditor from './PistesEditor.svelte';
 	import Unreachable from './Unreachable.svelte';
 	import { useOrganizer } from './organizer.ts';
@@ -109,26 +110,22 @@
 {/if}
 {#if data}
 	{@const venue = data.venue}
-	<main class="wrap page-body venue-page">
-		<header class="page-head">
-			<div>
-				<h1>{venue.name}</h1>
-				<p class="intro">
-					{#if venue.pistes.length}
-						{t('venue_pistes_count_plural', { count: venue.pistes.length })} · {writePistes(
-							venue.pistes
-						)}
-					{:else}
-						{t('venue_no_pistes')}
-					{/if}
-				</p>
-			</div>
-			{#if app}
-				<a class="button quiet compact" href={pagePath(`/venues/${venue.id}/machines`)}>
-					{t('scoring_machines')}
-				</a>
-			{/if}
-		</header>
+	<main class="wrap page-body">
+		<PageHead
+			title={venue.name}
+			back={{ href: pagePath('/venues'), label: t('your_venues') }}
+			intro={venue.pistes.length
+				? `${t('venue_pistes_count_plural', { count: venue.pistes.length })} · ${writePistes(venue.pistes)}`
+				: t('venue_no_pistes')}
+		>
+			{#snippet actions()}
+				{#if app}
+					<a class="button quiet" href={pagePath(`/venues/${venue.id}/machines`)}>
+						{t('scoring_machines')}
+					</a>
+				{/if}
+			{/snippet}
+		</PageHead>
 		{#if done && DONE[done]}
 			<p class="note" role="status">{DONE[done]}</p>
 		{/if}
@@ -268,7 +265,7 @@
 								{/if}
 								<form onsubmit={act('remove_screen')}>
 									<input type="hidden" name="id" value={screen.id} />
-									<button class="link-button">{t('remove_c3812f')}</button>
+									<button class="link-button danger">{t('remove_c3812f')}</button>
 								</form>
 							</div>
 						</li>
@@ -336,38 +333,16 @@
 			</section>
 		{/if}
 
-		<details class="work-fold work-section section danger">
-			<summary>{t('venue_delete_summary')}</summary>
-			<form onsubmit={act('delete')}>
-				<p>{t('venue_delete_help')}</p>
-				<label class="check sure">
-					<input type="checkbox" name="sure" value="yes" required />
-					{t('venue_delete_confirm', { value1: venue.name })}
-				</label>
-				<button class="button quiet">{t('delete_it_for_5bea5c')}</button>
-			</form>
-		</details>
+		<DeleteFold
+			summary={t('venue_delete_summary')}
+			help={t('venue_delete_help')}
+			confirm={t('im_sure_delete_724819', { value1: venue.name })}
+			onsubmit={act('delete')}
+		/>
 	</main>
 {/if}
 
 <style>
-	.venue-page {
-		max-width: 52rem;
-	}
-	.page-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.page-head h1 {
-		margin-bottom: 0.25rem;
-	}
-	.intro {
-		margin: 0;
-		color: var(--ink-soft);
-	}
 	.section {
 		margin-block: var(--space-3);
 	}
@@ -390,6 +365,7 @@
 	.details-form {
 		display: grid;
 		gap: var(--space-3);
+		max-width: var(--form);
 	}
 	.meta-grid {
 		display: grid;
@@ -481,8 +457,5 @@
 		align-items: center;
 		gap: 0.5rem;
 		font-size: var(--text-sm);
-	}
-	.sure {
-		margin-block: var(--space-2);
 	}
 </style>

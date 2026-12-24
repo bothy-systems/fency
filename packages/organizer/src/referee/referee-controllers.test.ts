@@ -56,6 +56,47 @@ const runFor = (ms: number) => {
 	flushSync();
 };
 
+const deBout = (weapon: 'foil' | 'epee' | 'sabre', target: number) => {
+	const { organizer } = createStubOrganizer();
+	let at = 0;
+	const cards = createSignal<(Card & { id: string })[]>([]);
+	const { value: ctrl, cleanup } = inRoot(() =>
+		createBoutController({
+			sides: () => [
+				{ id: 'a', name: 'A' },
+				{ id: 'b', name: 'B' }
+			],
+			target: () => target,
+			weapon: () => weapon,
+			isDe: () => true,
+			seeds: () => [1, 2],
+			kept: () => null,
+			cards: () => cards.value,
+			storage: `periods-${weapon}-${target}`,
+			t: organizer.i18n.t,
+			onresult: vi.fn(),
+			oncard: (id, fencer, colour, offence) => {
+				cards.value = [...cards.value, { id, fencer, colour, offence, at: '', by: '' }];
+			},
+			onback: (id) => {
+				cards.value = cards.value.filter((card) => card.id !== id);
+			},
+			onclose: vi.fn(),
+			now: () => (at += 1_000)
+		})
+	);
+	const expire = () => {
+		ctrl.clock.set(500);
+		ctrl.clock.allez();
+		runFor(700);
+	};
+	const hits = (side: 0 | 1, count: number) => {
+		for (let i = 0; i < count; i++) ctrl.tap({ hit: side });
+		flushSync();
+	};
+	return { ctrl, cleanup, expire, hits, cards };
+};
+
 describe('referee controllers', () => {
 	beforeEach(() => {
 		vi.stubGlobal('localStorage', memoryStorage());
@@ -75,6 +116,12 @@ describe('referee controllers', () => {
 		expect(formatClock(1_000)).toBe('0:01.0');
 		expect(formatClock(850)).toBe('0:00.9');
 		expect(formatClock(0)).toBe('0:00');
+		// Material m.42.10 (December 2026): hundredths once stopped, in the last ten seconds only.
+		expect(formatClock(9_870, true)).toBe('0:09.87');
+		expect(formatClock(1_234, true)).toBe('0:01.24');
+		expect(formatClock(9_999, true)).toBe('0:10');
+		expect(formatClock(61_001, true)).toBe('1:02');
+		expect(formatClock(0, true)).toBe('0:00');
 
 		vi.useFakeTimers();
 		vi.setSystemTime(10_000);
@@ -87,7 +134,7 @@ describe('referee controllers', () => {
 			flushSync();
 			expect(localStorage.getItem('bout-clock')).toBe(JSON.stringify({ left: 1_000, since: 0 }));
 			expect(clock.running).toBe(false);
-			expect(clock.formatted).toBe('0:01.0');
+			expect(clock.formatted).toBe('0:01.00');
 
 			// Halting before the 100ms interval fires preserves exact remaining ms.
 			clock.allez();
@@ -805,8 +852,9 @@ describe('referee controllers', () => {
 			expect(foil.value.period).toBe(2);
 			expect(foil.value.clock.remainingMs).toBe(180_000);
 
-			// Sabre DE auto-loads 1:00 break at 8 hits, and undo exits the break.
-			expect(sabre.value.totalPeriods).toBe(2);
+			// Sabre DE auto-loads 1:00 break at 8 hits, and undo exits the break. It has the same
+			// three periods as the others (Technical t.39.1, December 2026).
+			expect(sabre.value.totalPeriods).toBe(3);
 			for (let i = 0; i < 8; i++) {
 				tNow += 500;
 				sabre.value.tap({ hit: 0 });
@@ -821,6 +869,90 @@ describe('referee controllers', () => {
 			foil.cleanup();
 			sabre.cleanup();
 		}
+	});
+
+	describe('direct elimination periods (Technical t.39–42, December 2026)', () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.setSystemTime(300_000);
+		});
+		it.each([
+			['foil', 15, 3],
+			['epee', 15, 3],
+			['sabre', 15, 3],
+			['foil', 10, 2],
+			['epee', 10, 2],
+			['sabre', 10, 2]
+		] as const)('%s to %i: priority only after period %i', (weapon, target, periods) => {
+			const { ctrl, cleanup, expire, hits } = deBout(weapon, target);
+			try {
+				hits(0, 1);
+				hits(1, 1);
+				for (let period = 1; period < periods; period++) {
+					expect([ctrl.period, ctrl.totalPeriods]).toEqual([period, periods]);
+					expire();
+					expect(ctrl.priorityOpen).toBe(false);
+					ctrl.startBreak();
+					expire();
+				}
+				expect([ctrl.period, ctrl.phase]).toEqual([periods, 'regulation']);
+				expire();
+				expect(ctrl.priorityOpen).toBe(true);
+			} finally {
+				cleanup();
+			}
+		});
+
+		it.each([
+			[15, 8],
+			[10, 5]
+		])('sabre to %i breaks at %i hits, in the first period only', (target, at) => {
+			const early = deBout('sabre', target);
+			try {
+				early.ctrl.clock.set(100_000);
+				early.hits(0, at - 1);
+				expect(early.ctrl.onBreak).toBe(false);
+				early.hits(0, 1);
+				expect(early.ctrl.onSabreBreak).toBe(true);
+				// The hit undone, the period goes on from the time it had left.
+				early.ctrl.undo();
+				flushSync();
+				expect([early.ctrl.period, early.ctrl.phase]).toEqual([1, 'regulation']);
+				expect(early.ctrl.clock.remainingMs).toBe(100_000);
+			} finally {
+				early.cleanup();
+			}
+			localStorage.clear();
+			const late = deBout('sabre', target);
+			try {
+				late.hits(0, 1);
+				late.expire();
+				late.ctrl.startBreak();
+				late.expire();
+				late.hits(0, at - 1);
+				expect([late.ctrl.period, late.ctrl.phase]).toEqual([2, 'regulation']);
+			} finally {
+				late.cleanup();
+			}
+		});
+
+		it('breaks when a penalty hit is the eighth, and undoes it with the card (t.162.2)', () => {
+			const { ctrl, cleanup, hits, cards } = deBout('sabre', 15);
+			try {
+				hits(0, 7);
+				ctrl.give([1], 'red', '2');
+				flushSync();
+				expect(ctrl.score).toEqual([8, 0]);
+				expect(ctrl.onBreak).toBe(true);
+				expect(cards.value[0]?.offence).toBe('2');
+				ctrl.undo();
+				flushSync();
+				expect(ctrl.score).toEqual([7, 0]);
+				expect(ctrl.onBreak).toBe(false);
+			} finally {
+				cleanup();
+			}
+		});
 	});
 
 	describe('when the passivity minute runs out', () => {

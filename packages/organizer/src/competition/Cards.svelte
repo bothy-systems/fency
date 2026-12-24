@@ -22,12 +22,18 @@
 		excluded,
 		present,
 		bouts = [],
+		members,
 		exclude,
 		note,
 		back
 	}: {
+		/** In a team event, everyone in the teams: a card is one's own, or the whole team's. */
+		members?: { id: string; teamId: string; name: string }[];
 		regulations: Regulations;
-		follow: (id: string, details: Pick<Card, 'appeal' | 'issued' | 'reported'>) => Promise<void>;
+		follow: (
+			id: string,
+			details: Pick<Card, 'offence' | 'appeal' | 'issued' | 'reported'>
+		) => Promise<void>;
 		given: (Card & { id: string; name: string })[];
 		/** Those already out of the event for a black card. */
 		excluded: Set<string>;
@@ -38,13 +44,15 @@
 			fencer: string,
 			colour: Card['colour'],
 			at: string,
-			offence?: Card['offence']
+			offence?: Card['offence'],
+			member?: string
 		) => unknown;
 		/** Takes a card back. */
 		back: (card: string) => unknown;
 	} = $props();
 
 	let chosenFencer = $state('');
+	let chosenMember = $state('');
 	let chosenAt = $state('');
 	const relevantBouts = $derived(
 		chosenFencer ? bouts.filter((bout) => bout.fencers.includes(chosenFencer)) : bouts
@@ -63,7 +71,8 @@
 			chosenFencer,
 			selected?.boutId ?? '',
 			offence || undefined,
-			regulations.cardGuide
+			regulations.cardGuide,
+			chosenMember
 		)
 	);
 	const appeals = ['pending', 'upheld', 'overturned'] as const;
@@ -74,7 +83,9 @@
 		const appeal = appeals.find((a) => a === values.get('appeal'));
 		const issued = String(values.get('issued') ?? '');
 		const reported = String(values.get('reported') ?? '');
+		const group = allGroups.find((one) => one === values.get('offence'));
 		await follow(card.id, {
+			...(group ? { offence: group } : {}),
 			...(appeal ? { appeal } : {}),
 			...(issued ? { issued } : {}),
 			...(reported ? { reported } : {})
@@ -87,8 +98,15 @@
 		const form = submitted.currentTarget as HTMLFormElement;
 		const colour = colours.find(([one]) => one === form.colour.value)?.[0];
 		if (colour)
-			void note(form.carded.value, colour, chosenAt, advice ? offence || undefined : undefined);
+			void note(
+				form.carded.value,
+				colour,
+				chosenAt,
+				advice ? offence || undefined : undefined,
+				chosenMember || undefined
+			);
 		offence = '';
+		chosenMember = '';
 		chosenFencer = '';
 		chosenAt = '';
 		form.reset();
@@ -146,6 +164,14 @@
 										· {t('report_by')} {due}{/if}</summary
 								>
 								<form class="follow" onsubmit={(e) => update(e, one)}>
+									<!-- t.163: the group goes with every card, so a card noted without one can be given it. -->
+									<label
+										>{t('offence_group')}<select name="offence" value={one.offence ?? ''}
+											><option value="">–</option>{#each allGroups as group (group)}<option
+													value={group}>{title(group)}</option
+												>{/each}</select
+										></label
+									>
 									<label
 										>{t('appeal')}<select name="appeal" value={one.appeal ?? ''}
 											><option value="">–</option>
@@ -190,7 +216,7 @@
 	{/if}
 	<form class="carding" onsubmit={noted}>
 		<div class="field">
-			<label for="carded">{t('fencer_464e1e')}</label>
+			<label for="carded">{t(members ? 'fencer_team_column' : 'fencer_464e1e')}</label>
 			<select
 				id="carded"
 				name="carded"
@@ -198,6 +224,7 @@
 				bind:value={chosenFencer}
 				onchange={() => {
 					chosenAt = '';
+					chosenMember = '';
 					offence = '';
 				}}
 			>
@@ -207,6 +234,18 @@
 				{/each}
 			</select>
 		</div>
+		{#if members && chosenFencer}
+			<!-- t.132.2: a warning can be to the whole team, for the whole match. -->
+			<div class="field bout-field">
+				<label for="carded-member">{t('fencer_464e1e')}</label>
+				<select id="carded-member" bind:value={chosenMember} onchange={() => (offence = '')}>
+					<option value="">{t('card_whole_team')}</option>
+					{#each members.filter((one) => one.teamId === chosenFencer) as one (one.id)}
+						<option value={one.id}>{one.name}</option>
+					{/each}
+				</select>
+			</div>
+		{/if}
 		<div class="field">
 			<label for="colour">{t('card_be3702')}</label>
 			{#key [advice, allowP].join(':')}<select
@@ -253,7 +292,7 @@
 		margin-top: var(--space-4);
 	}
 	.discipline {
-		max-width: 48rem;
+		max-width: var(--form);
 		container-type: inline-size;
 		padding-block: var(--space-2);
 	}

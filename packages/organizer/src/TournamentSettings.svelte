@@ -4,6 +4,7 @@
 	import { useI18n } from './i18n/index.ts';
 	const { t } = useI18n();
 	import CompetitionBackups from './TournamentBackups.svelte';
+	import DeleteFold from './DeleteFold.svelte';
 	import Details from './Details.svelte';
 	import type { Competition, CompetitionPerson, Venue } from './organizer.ts';
 
@@ -37,7 +38,7 @@
 		<h2 id="details-title">{t('change_its_name_23f86c')}</h2>
 		<form onsubmit={act('change')}>
 			<Details details={changing ?? competition} {venues} />
-			<button class="button quiet">{t('save_these_f15a6c')}</button>
+			<button class="button">{t('save_these_f15a6c')}</button>
 		</form>
 	</section>
 
@@ -49,17 +50,12 @@
 		{screens}
 	/>
 
-	<details class="work-fold work-section settings-form danger">
-		<summary>{t('delete_this_competition_70ab96')}</summary>
-		<form onsubmit={act('delete')}>
-			<p>{t('its_events_fencers_c0c9fe')}</p>
-			<label class="check sure">
-				<input type="checkbox" name="sure" value="yes" required />
-				{t('im_sure_delete_724819', { value1: competition.name })}
-			</label>
-			<button class="button quiet">{t('delete_it_for_5bea5c')}</button>
-		</form>
-	</details>
+	<DeleteFold
+		summary={t('delete_this_competition_70ab96')}
+		help={t('its_events_fencers_c0c9fe')}
+		confirm={t('im_sure_delete_724819', { value1: competition.name })}
+		onsubmit={act('delete')}
+	/>
 </div>
 
 <style>
@@ -69,16 +65,12 @@
 		align-items: start;
 	}
 	.narrow-form {
-		max-width: 48rem;
+		max-width: var(--form);
 	}
 	h2 {
 		margin: 0 0 var(--space-2);
 	}
 	.settings-form form {
 		margin-top: var(--space-3);
-		max-width: 40rem;
-	}
-	.sure {
-		margin-bottom: var(--space-3);
 	}
 </style>

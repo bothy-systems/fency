@@ -2,7 +2,7 @@
 // for each, `where` it is with them. Pistes are given the same way by @fency/rules/pistes.
 import { clubKey, nationKey, type PoolStage, type Where } from '@fency/rules/competition';
 import type { CompetitionFormat, Weapon } from '@fency/rules/events';
-import { drawPoolReferees, parseWeapons } from '@fency/rules/referee-draw';
+import { drawPoolReferees, parseWeapons, type FieReferee } from '@fency/rules/referee-draw';
 import { defaultPoolWaveMinutes } from '@fency/rules/schedule';
 import { at, sure } from '@fency/rules/sure';
 
@@ -59,7 +59,8 @@ export function referees(places: Placed[], working: Referee[], wanting: Place[])
 
 /**
  * Unified referee assignment for EventPage: uses the multi-trial wave-aware `drawPoolReferees`
- * engine for pool rounds, and `referees()` for ad-hoc DE ready bouts.
+ * engine for pool rounds, and `referees()` for ad-hoc DE ready bouts. `submitted` is there when
+ * it was by lot, for the record of the draw.
  */
 export function giveReferees(
 	places: Placed[],
@@ -68,12 +69,12 @@ export function giveReferees(
 	wanting: Place[],
 	weapon?: Weapon,
 	format?: CompetitionFormat | null
-) {
+): { writes: { place: string; where: Where }[]; submitted?: FieReferee[] } {
 	const poolDrawId = wanting[0]?.place.startsWith('pool/') ? wanting[0].place.split('/')[1] : '';
 	const poolStage = poolDrawId
 		? poolStages.find((stage) => stage.drawn?.draw === poolDrawId)
 		: undefined;
-	if (!poolStage?.drawn) return referees(places, working, wanting);
+	if (!poolStage?.drawn) return { writes: referees(places, working, wanting) };
 	return drawPoolReferees(
 		poolStage.drawn,
 		working.map((ref) => ({ ...ref, weapons: parseWeapons(ref.weapons) })),
@@ -85,5 +86,11 @@ export function giveReferees(
 				format
 			)
 		}
-	).writes;
+	);
 }
+
+/** What a draw for pools picked, as `refereeDrawWrite` records it. */
+export const poolPicks = (writes: { place: string; where: Where }[]) =>
+	writes.flatMap(({ place, where }) =>
+		where.official ? [{ place, referee: where.official }] : []
+	);

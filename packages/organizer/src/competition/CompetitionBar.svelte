@@ -169,16 +169,20 @@
 		padding: var(--space-1) var(--pane-edge, var(--space-5)) 0;
 		background: var(--paper);
 	}
+	/* The rule runs the pane's width, as it does under a tournament's tabs. */
+	.tabs {
+		margin-inline: calc(-1 * var(--pane-edge, var(--space-5)));
+		padding-inline: var(--pane-edge, var(--space-5));
+		border-bottom: 1px solid var(--rule);
+	}
 	.withUndo {
 		display: flex;
 		align-items: center;
 		gap: var(--space-1);
-		border-bottom: 1px solid var(--rule);
 	}
 	.withUndo nav {
 		min-width: 0;
 		flex: auto;
-		border-bottom: 0;
 	}
 	.tab-undo {
 		width: clamp(6rem, 32%, 27rem);
@@ -191,7 +195,8 @@
 		}
 	}
 	.bar nav {
-		margin: 0;
+		margin: 0 0 -1px;
+		border-bottom: 0;
 	}
 	.retry::first-letter {
 		text-transform: uppercase;

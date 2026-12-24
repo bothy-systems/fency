@@ -20,7 +20,7 @@ import {
 	usfaEventCode
 } from './usfa.ts';
 import { refereeIndex } from './referee-identity.ts';
-import type { RefereeUsageRow } from './referee-draw.ts';
+import type { RefereeDraw, RefereeUsageRow } from './referee-draw.ts';
 
 type Pools = NonNullable<ReturnType<typeof pools>>;
 type Tableau = NonNullable<ReturnType<typeof tableau>>;
@@ -2124,7 +2124,10 @@ export type DtAuditOptions = {
 	date?: string;
 	eventTitle: string;
 	stages: CompetitionStage[];
-	cards?: readonly Card[];
+	/** `name` names a team's member as well as the team, where the card is to one of them. */
+	cards?: readonly (Card & { name?: string })[];
+	/** Every drawing of lots for referees (FIE t.50.6). */
+	refereeDraws?: readonly RefereeDraw[];
 	results: Standings;
 	fencers?: readonly Fencer[];
 	manualChanges?: readonly { time?: string; area: string; summary: string; reason?: string }[];
@@ -2359,6 +2362,41 @@ export function dtAuditReport(options: DtAuditOptions): string {
 		}
 	}
 
+	const refereeDraws = options.refereeDraws ?? [];
+	if (refereeDraws.length) {
+		const places = new Map<string, string>();
+		for (const stage of stages) {
+			if (stage.kind === 'pools')
+				for (const [index, pool] of (stage.drawn?.pools ?? []).entries()) {
+					places.set(pool.place, `Pool ${index + 1}`);
+					if (pool.second) places.set(pool.second.place, `Pool ${index + 1} (2)`);
+				}
+			else if (stage.table)
+				for (const bout of tableauBouts(stage.table))
+					places.set(bout.place, `${bout.name} ${bout.number}`);
+		}
+		const roles = de
+			? { P: 'Kampfrichter', V: 'Video-Kampfrichter', A: 'Seitenrichter' }
+			: { P: 'Referee', V: 'Video referee', A: 'Judge' };
+		lines.push(
+			'',
+			de ? '3c. Auslosung der Kampfrichter (t.50.6)' : '3c. Referee Draws by Lot (t.50.6)'
+		);
+		for (const draw of refereeDraws) {
+			const submitted = draw.submitted.map(
+				(one) => printed(one.name) + (one.nation ? ` (${one.nation})` : '')
+			);
+			lines.push(
+				`  - ${draw.at} | ${roles[draw.role]}`,
+				`    ${de ? 'Zur Auswahl' : 'Submitted'}: ${submitted.join(', ')}`,
+				...draw.picks.map(
+					(pick) =>
+						`    ${places.get(pick.place) ?? pick.place}: ${printed(pick.name)}${pick.redone ? (de ? ' [neu ausgelost]' : ' [redrawn]') : ''}`
+				)
+			);
+		}
+	}
+
 	// This is a summary. Technical t.163 also requires the offence group on the
 	// scoresheet. A register alone does not discharge black-card reporting (t.169.2).
 	lines.push(
@@ -2375,9 +2413,10 @@ export function dtAuditReport(options: DtAuditOptions): string {
 			const who = fencer
 				? `${fencer.name}${fencer.nation ? ` (${[fencer.nation, fencer.division].filter(Boolean).join(' / ')})` : ''}`
 				: card.fencer;
+			const whose = card.member && card.name ? printed(card.name) : who;
 			const by = printed(card.by) || (de ? 'Kampfrichter' : 'Referee');
 			lines.push(
-				`  - [${cardColourLabel(card.colour, de)}] ${who} | ${card.at} | ${de ? 'Kampfrichter' : 'Referee'}: ${by}`
+				`  - [${cardColourLabel(card.colour, de)}] ${whose} | ${card.at} | ${de ? 'Kampfrichter' : 'Referee'}: ${by}`
 			);
 			if (card.offence)
 				lines.push(

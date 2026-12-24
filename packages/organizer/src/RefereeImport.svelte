@@ -93,15 +93,6 @@
 		margin-top: var(--space-3);
 		border-top: 1px solid var(--rule);
 	}
-	.import-fold > summary {
-		cursor: pointer;
-		font-weight: 600;
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
-	}
-	.import-fold > summary:hover {
-		color: var(--ink);
-	}
 	.import-form {
 		display: grid;
 		gap: var(--space-2);

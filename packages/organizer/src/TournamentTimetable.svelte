@@ -2,7 +2,13 @@
 	// Competition-wide printable timetable derived purely from scheduled pool and DE `where` entries.
 	import { tick } from 'svelte';
 	import { findSlots, timetableIndex } from './timetable-search.ts';
-	import { ListViewport, PrintHeader, printScoped, printTimestamp } from '@fency/design/ui';
+	import {
+		EmptyState,
+		ListViewport,
+		PrintHeader,
+		printScoped,
+		printTimestamp
+	} from '@fency/design/ui';
 	import { useI18n } from './i18n/index.ts';
 
 	import { poolTab, deTab } from './competition/bouts.ts';
@@ -120,7 +126,7 @@
 	<PrintHeader eyebrow={competition.name} title={t('timetable_title')} meta={printMeta} />
 	<h2 class="tab-heading no-print" id="timetable-title">{t('timetable_title')}</h2>
 	{#if !rows.length}
-		<p class="hint">{t('timetable_empty')}</p>
+		<EmptyState message={t('timetable_empty')} />
 	{:else}
 		<ListViewport offset="calc(var(--pane-top, 0px) + var(--competition-bar-height, 0px))">
 			{#snippet controls()}

@@ -483,12 +483,8 @@ main:is(.narrow, .column) {
 		font-size: var(--text-sm);
 		line-height: 1.4;
 		font-weight: 600;
-		color: var(--ink-soft);
-		overflow-wrap: anywhere;
-	}
-	.work-fold > summary:hover,
-	.work-fold[open] > summary {
 		color: var(--ink);
+		overflow-wrap: anywhere;
 	}
 	/* The active tab supplies the visual title. Keep the heading for print and AT. */
 	.tab-heading {
@@ -813,6 +809,11 @@ main:is(.narrow, .column) {
 /* Working typography for the organizer. Keep paper, public pages and large displays
    independent. Only standalone field labels shrink: nested controls inherit their font. */
 @media screen {
+	/* Every fold on a working screen reads alike, whichever component drew it. */
+	:where(.organizer) main summary {
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
 	.organizer main h1 {
 		font-size: var(--text-xl);
 	}

@@ -185,6 +185,14 @@ test('delegation references stay small and a change of membership reopens review
 	assert.equal(reviews(log)[0]?.review, undefined);
 });
 
+test('international team presets: video from T16, rest and neutral referees (o.99.10, o.105, t.51)', () => {
+	for (const id of ['team_world_cup', 'team_worlds']) {
+		const de = TEAM_FORMAT_PRESETS.find((p) => p.id === id)?.rounds[0];
+		assert.ok(de?.kind === 'de' && 'videoFrom' in de);
+		assert.deepEqual([de.videoFrom, de.minimumRest, de.quarterNeutral], [16, 10, true]);
+	}
+});
+
 test('team presets round trip all regulations and recognise custom checks', () => {
 	for (const p of TEAM_FORMAT_PRESETS) {
 		const log = desk();

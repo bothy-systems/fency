@@ -373,7 +373,7 @@ export function createOpp3BoardController(getOptions: () => Opp3BoardOptions) {
 		return counts;
 	});
 
-	// Dynamic tick interval: 0ms when disconnected/offline/at 0:00, 50ms under 10s (m.51.8 hundredths), else 200ms.
+	// Dynamic tick interval: 0ms when disconnected/offline/at 0:00, 50ms under 10s (m.42.8 and m.42.10), else 200ms.
 	const clockTickMs = $derived.by((): number => {
 		const f = activeFeed();
 		if (!f || connState !== 'connected') return 0;

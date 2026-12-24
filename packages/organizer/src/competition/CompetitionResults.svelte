@@ -27,6 +27,7 @@
 		buildEventUsfaResults,
 		buildEventXml
 	} from './team-export.ts';
+	import { refereeDraws } from '@fency/rules/referee-draw';
 	import UsfaResultsNotice from './UsfaResultsNotice.svelte';
 
 	let {
@@ -185,7 +186,8 @@
 						given,
 						results,
 						entered,
-						i18n.locale
+						i18n.locale,
+						refereeDraws(log, data.event.id)
 					)
 				)}
 >

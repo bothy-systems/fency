@@ -3,6 +3,7 @@
 	// (Events, Online entries, Registrations, Staff, Venue, Settings) so each concern stays focused
 	// and balanced.
 	import { eventTasks, phase } from './competition/competition-list.ts';
+	import { Badge, PageHead } from '@fency/design/ui';
 	import { revealTab, useEventProgress } from './navigation.ts';
 
 	import VenueStatus from './VenueStatus.svelte';
@@ -147,38 +148,41 @@
 	{@const competition = ctrl.data.competition}
 	<main class="wrap page-body" style:--competition-bar-height={toolbarHeight + 'px'}>
 		<header class="toolbar" bind:offsetHeight={toolbarHeight}>
-			<h1>{competition.name}</h1>
-			<div class="meta-bar">
-				<p class="intro">
-					{dates(competition)}{#if competition.venue}, {competition.venue}{/if}
-				</p>
-				{#if ctrl.signedIn}
-					<div class="status-meta">
+			<PageHead
+				title={competition.name}
+				back={{ href: pagePath('/tournaments'), label: t('your_competitions_f7d095') }}
+				intro={[dates(competition), competition.venue].filter(Boolean).join(', ')}
+			>
+				{#snippet status()}
+					{#if ctrl.signedIn}
 						{#if competition.published}
 							<a
-								class="pill"
-								class:live={!competition.test}
+								class="public"
 								href={`${organizer.base}${pagePath('/live/' + competition.slug)}`}
 								target={organizer.base && '_blank'}
 							>
-								<span>{t('published_2ef42e')}</span>{#if competition.test}
-									· {t('comp_status_test')}{/if} <span aria-hidden="true">↗</span>
+								<Badge tone={competition.test ? 'neutral' : 'good'}
+									><span>{t('published_2ef42e')}</span>{#if competition.test}
+										· {t('comp_status_test')}{/if} <span aria-hidden="true">↗</span></Badge
+								>
 							</a>
 						{:else}
-							<span class="pill">{t('not_published_c65200')}</span>
+							<Badge>{t('not_published_c65200')}</Badge>
 						{/if}
-					</div>
-				{/if}
-				{#if ctrl.ready}
-					<ScanCheckIn
-						log={ctrl.log}
-						events={ctrl.data.events}
-						aliases={ctrl.data.aliases}
-						set={(changes) => ctrl.session.write(changes)}
-						unsaved={ctrl.session.unsaved}
-					/>
-				{/if}
-			</div>
+					{/if}
+				{/snippet}
+				{#snippet actions()}
+					{#if ctrl.ready && ctrl.data}
+						<ScanCheckIn
+							log={ctrl.log}
+							events={ctrl.data.events}
+							aliases={ctrl.data.aliases}
+							set={(changes) => ctrl.session.write(changes)}
+							unsaved={ctrl.session.unsaved}
+						/>
+					{/if}
+				{/snippet}
+			</PageHead>
 
 			<nav class="browse-tabs" aria-label={t('on_this_page_b5658f')}>
 				{#each ctrl.tabs as item (item.id)}
@@ -254,7 +258,7 @@
 				</aside>
 			</div>
 		{:else if ctrl.tab === 'entries' && ctrl.showEntries}
-			<div class="wide-form">
+			<div>
 				<EntrySettings
 					{id}
 					slug={competition.slug}
@@ -269,7 +273,7 @@
 				/>
 			</div>
 		{:else if ctrl.tab === 'entries' && ctrl.showEntriesPreview}
-			<div class="wide-form">
+			<div>
 				<EntrySettingsPreview competitionId={id} />
 			</div>
 		{:else if ctrl.tab === 'registrations' && ctrl.showEntries}
@@ -325,7 +329,7 @@
 
 		<!-- Kept mounted on desktop so LocalServer's LAN metadata sync stays live across tabs. -->
 		{#if ctrl.hasLocalServer || ctrl.tab === 'venue'}
-			<div class="tab-stack venue-stack" hidden={ctrl.tab !== 'venue'}>
+			<div class="tab-stack" hidden={ctrl.tab !== 'venue'}>
 				{#if ctrl.tab === 'venue'}
 					{#if !ctrl.signedIn && ctrl.hasLocalServer}<StaffHandoff
 							data={ctrl.data}
@@ -389,48 +393,6 @@
 	.toolbar + :global(.work-section) {
 		margin-block-start: 0;
 	}
-	.meta-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-1) var(--space-3);
-	}
-	.intro {
-		margin: 0;
-		color: var(--ink-soft);
-	}
-	.meta-bar :global([data-scan-cards]) {
-		margin-inline-start: auto;
-	}
-	.status-meta {
-		display: inline-flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-	}
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.15rem 0.55rem;
-		border: 0;
-		border-radius: var(--radius-xs);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		color: var(--ink-soft);
-		background: var(--surface);
-		text-decoration: none;
-		white-space: nowrap;
-		flex-shrink: 0;
-	}
-	.pill.live {
-		color: var(--good);
-		background: var(--mint-soft);
-	}
-	a.pill:hover {
-		background: var(--hover);
-	}
 	.columns,
 	.management,
 	.tab-stack {
@@ -446,14 +408,17 @@
 			grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
 		}
 	}
-	.wide-form {
-		max-width: 58rem;
-	}
-	.venue-stack {
-		max-width: 56rem;
-	}
 	h2 {
 		margin: 0 0 var(--space-2);
+	}
+	.public {
+		text-decoration: none;
+	}
+	.public:hover {
+		text-decoration: underline;
+	}
+	.toolbar :global(.screen-head) {
+		margin-bottom: 0;
 	}
 	.events {
 		container-type: inline-size;

@@ -67,7 +67,8 @@ import {
 	thrownValue
 } from './competition-helpers.ts';
 import type { EventData } from './Competition.svelte';
-import { giveReferees, type Place } from './give.ts';
+import { giveReferees, poolPicks, type Place } from './give.ts';
+import { refereeDrawWrite } from '@fency/rules/referee-draw';
 import { namedTab, upToTab } from './tab.ts';
 import { deTeamMatch, poolTeamMatch, type OpenTeamMatch } from './team-export.ts';
 
@@ -252,19 +253,23 @@ export function createEventController(
 			stage.kind === 'pools' ? stage.ordinal : undefined
 		);
 	const share = (wanting: Place[], what: 'referees' | 'pistes' = 'referees'): void => {
-		const writes = (
-			what === 'pistes'
-				? onFreePistes(session.log, data.competition.pistes ?? [], wanting)
-				: giveReferees(
-						summary.places,
-						poolStages,
-						working,
-						wanting,
-						data.event.weapon,
-						data.event.format
-					)
-		).map(({ place, where }) => put('where', eventId, place, where));
-		void write(writes);
+		if (what === 'pistes') {
+			const placed = onFreePistes(session.log, data.competition.pistes ?? [], wanting);
+			void write(placed.map(({ place, where }) => put('where', eventId, place, where)));
+			return;
+		}
+		const { writes, submitted } = giveReferees(
+			summary.places,
+			poolStages,
+			working,
+			wanting,
+			data.event.weapon,
+			data.event.format
+		);
+		// t.50.6: the draw stays on record, whatever then becomes of the appointments.
+		if (submitted && writes.length)
+			void write([refereeDrawWrite(eventId, newId(), 'P', submitted, poolPicks(writes))], true);
+		void write(writes.map(({ place, where }) => put('where', eventId, place, where)));
 	};
 	let correction = $state('');
 	const finalTable = $derived.by(() => {
@@ -303,7 +308,8 @@ export function createEventController(
 		fencer: string,
 		colour: Card['colour'],
 		location = '',
-		offence?: Card['offence']
+		offence?: Card['offence'],
+		member?: string
 	): Promise<void> => {
 		const bout = activeBouts.find((b) => b.at === location && b.fencers.includes(fencer));
 		if (colour.startsWith('p-') && !(bout?.poolPCards ?? regulations.poolPCards ?? true))
@@ -314,14 +320,19 @@ export function createEventController(
 				...(bout?.boutId
 					? { boutId: bout.boutId, ...(offence && !colour.startsWith('p-') ? { offence } : {}) }
 					: {}),
+				...(member ? { member } : {}),
 				...(colour === 'black' ? { issued } : {})
 			})
 		]);
 	};
-	const followCard = async (id: string, details: Pick<Card, 'appeal' | 'issued' | 'reported'>) => {
+	const followCard = async (
+		id: string,
+		details: Pick<Card, 'offence' | 'appeal' | 'issued' | 'reported'>
+	) => {
 		const card = get(session.log, 'card', eventId, id);
 		if (!card) return;
 		const next = { ...card };
+		delete next.offence;
 		delete next.appeal;
 		delete next.issued;
 		delete next.reported;

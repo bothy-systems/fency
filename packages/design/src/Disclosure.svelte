@@ -36,8 +36,8 @@
 		display: none;
 	}
 	summary::before {
-		content: '▸';
-		color: var(--ink-soft);
+		content: '▶' / '';
+		font-size: 0.7em;
 	}
 	details[open] summary::before {
 		transform: rotate(90deg);
@@ -51,8 +51,12 @@
 		justify-content: space-between;
 		overflow-wrap: anywhere;
 	}
+	strong {
+		font-weight: 600;
+	}
 	small {
 		font: inherit;
+		font-weight: 400;
 		color: var(--ink-soft);
 		font-variant-numeric: tabular-nums;
 	}

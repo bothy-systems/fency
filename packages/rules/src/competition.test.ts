@@ -846,7 +846,7 @@ test('a tableau with a bout for third place, a withdrawal and an exclusion', () 
 		[
 			[1, 'A', ''],
 			[3, 'C', ''],
-			[4, 'D', 'Withdrew']
+			[4, 'D', 'Did not finish']
 		]
 	);
 	assert.deepEqual(
@@ -1132,7 +1132,7 @@ test('a finished event’s file from other software gives its places, and an ent
 		]),
 		[
 			['Ada OKAFOR', 1, '', '104233'],
-			['Bo BERG', 2, 'Withdrew', ''],
+			['Bo BERG', 2, 'Did not finish', ''],
 			['Cy HARRIS', null, 'Excluded', '']
 		]
 	);

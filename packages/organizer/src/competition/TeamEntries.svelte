@@ -311,7 +311,7 @@
 							{t('team_edit_button')}
 						</button>
 						{#if !locked}
-							<button type="button" class="link-button" onclick={() => ctrl.removeTeam(team.id)}>
+							<button class="link-button danger" onclick={() => ctrl.removeTeam(team.id)}>
 								{t('remove_c3812f')}
 							</button>
 						{/if}

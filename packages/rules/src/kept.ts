@@ -782,6 +782,8 @@ const KINDS = {
 			},
 			{
 				boutId: text,
+				/** In a team match, whose `fencer` is the team: the member at fault, or the whole team. */
+				member: text,
 				offence,
 				issued: text,
 				reported: text,
@@ -809,6 +811,23 @@ const KINDS = {
 				assistants: list(shape({ role: either('V', 'A'), referee: text }, { official: text })),
 				reported: pair(flag)
 			}
+		)
+	},
+	/**
+	 * A drawing of lots for referees, kept however the appointments later change (FIE t.50.6): who
+	 * was submitted for it, and who it picked for each place (`where`'s keys). Named as they were
+	 * then, since a referee can leave the roster.
+	 */
+	refereeDraw: {
+		key: (draw: string) => `refereeDraw/${draw}`,
+		read: shape(
+			{
+				at: text,
+				role: either('P', 'V', 'A'),
+				submitted: list(shape({ id: text, name: text }, { nation: text })),
+				picks: list(shape({ place: text, referee: text }, {}))
+			},
+			{}
 		)
 	},
 	/**

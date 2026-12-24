@@ -15,7 +15,7 @@ import {
 	type CompetitionFormat,
 	type CompetitionParticipants
 } from './events.ts';
-import type { State } from './kept.ts';
+import { get, keyOf, put, type Kept, type State } from './kept.ts';
 import { crewRounds, principalFields } from './pods.ts';
 import type { ConflictNotice, DrawnBout, WhereWrite, WorkingReferee } from './pods.ts';
 import { defaultBoutMinutes, defaultPoolWaveMinutes, slotMinutes, parseClock } from './schedule.ts';
@@ -252,6 +252,7 @@ export type DrawTableRefereesOptions = {
 };
 
 export type RefereeDrawEntry = {
+	place: string;
 	boutKey: string;
 	roundSize: number;
 	role: RefereeRole;
@@ -266,8 +267,8 @@ export type RefereeDrawEntry = {
  * tables (including repêchage, medal and placement rounds), supporting Principal (`P`),
  * Video (`V`), and Assistant (`A`, up to 2 per bout) slots for full 4-referee crews.
  *
- * FIE Technical Rules (August 2026), t.50.3–7 and t.51. This per-bout proposal
- * cannot replace delegate shortlists, quarter-wide review or the recorded draw.
+ * FIE Technical Rules (December 2026), t.50.3–7 and t.51. This per-bout proposal cannot
+ * replace delegate shortlists or quarter-wide review. `refereeDrawWrite` records it.
  * Recheck eligibility when either fencer or a previously unknown nationality resolves.
  *
  * Selection policy:
@@ -287,6 +288,8 @@ export function drawTableReferees(
 	conflicts: ConflictNotice[];
 	audit: RefereeDrawEntry[];
 	unfilled: string[];
+	/** Everyone who could have been drawn. */
+	submitted: FieReferee[];
 } {
 	const fields = principalFields(table);
 	const through = options.through ?? 2;
@@ -449,6 +452,7 @@ export function drawTableReferees(
 				};
 				writes.push({ place: bout.place, where: next });
 				audit.push({
+					place: bout.place,
 					boutKey: bout.key,
 					roundSize: round.size,
 					role: 'P',
@@ -492,6 +496,7 @@ export function drawTableReferees(
 				}
 				added.push({ role, referee: chosen.label, official: chosen.id });
 				audit.push({
+					place: bout.place,
 					boutKey: bout.key,
 					roundSize: round.size,
 					role,
@@ -527,7 +532,7 @@ export function drawTableReferees(
 		)
 			return drawTableReferees(table, referees, { ...options, onlyUnassigned: true });
 	}
-	return { writes, conflicts, audit, unfilled };
+	return { writes, conflicts, audit, unfilled, submitted: pool };
 }
 
 export type DrawPoolRefereesOptions = {
@@ -587,6 +592,8 @@ export function drawPoolReferees(
 ): {
 	writes: WhereWrite[];
 	conflicts: ConflictNotice[];
+	/** Everyone who could have been drawn. */
+	submitted: FieReferee[];
 } {
 	const onlyUnassigned = options.onlyUnassigned ?? true;
 	const respectSchedule = options.respectSchedule ?? true;
@@ -596,7 +603,7 @@ export function drawPoolReferees(
 
 	const { idOf } = refereeIndex(referees);
 	const eligible = referees.filter((ref) => qualifiedForWeapon(ref, options.weapon));
-	if (!eligible.length) return { writes: [], conflicts: [] };
+	if (!eligible.length) return { writes: [], conflicts: [], submitted: [] };
 
 	const allSlots: PoolSlot[] = drawn.pools.flatMap((pool, idx) => {
 		const base = { poolNumber: idx + 1, fencers: pool.fencers };
@@ -611,7 +618,7 @@ export function drawPoolReferees(
 	const targets = onlyUnassigned
 		? allSlots.filter((slot) => !slot.where.referee.trim() && !slot.where.official)
 		: allSlots;
-	if (!targets.length) return { writes: [], conflicts: [] };
+	if (!targets.length) return { writes: [], conflicts: [], submitted: eligible };
 
 	const runTrial = () => {
 		const load = new Map<string, number>(
@@ -717,7 +724,67 @@ export function drawPoolReferees(
 		)
 			return drawPoolReferees(drawn, referees, { ...options, onlyUnassigned: true });
 	}
-	return { writes: best.writes, conflicts: best.conflicts };
+	return { writes: best.writes, conflicts: best.conflicts, submitted: eligible };
+}
+
+/**
+ * Records one drawing of lots (FIE t.50.6, December 2026): who was submitted, and who it picked
+ * for each place. Written apart from the appointments, so that undoing those keeps the record.
+ */
+export function refereeDrawWrite(
+	event: string,
+	id: string,
+	role: RefereeRole,
+	submitted: readonly FieReferee[],
+	picks: readonly { place: string; referee: string }[],
+	now = new Date()
+): [string, unknown] {
+	const drawnAt = now.toISOString();
+	return put('refereeDraw', event, `${drawnAt}-${id}`, {
+		at: drawnAt,
+		role,
+		submitted: submitted.map(({ id: referee, label, nation }) => ({
+			id: referee,
+			name: label,
+			...(nation?.trim() && { nation: nation.trim() })
+		})),
+		picks: picks.map(({ place, referee }) => ({ place, referee }))
+	});
+}
+
+export type RefereeDraw = Omit<Kept<'refereeDraw'>, 'picks'> & {
+	id: string;
+	/** `redone`: an earlier draw had already picked somebody for this place and role. */
+	picks: { place: string; referee: string; name: string; redone: boolean }[];
+};
+
+/** Every drawing of lots for referees in an event, in the order they were made. */
+export function refereeDraws(state: State, event: string): RefereeDraw[] {
+	const prefix = keyOf('refereeDraw', event, '');
+	const draws = [...state.keys()].flatMap((key) => {
+		if (!key.startsWith(prefix)) return [];
+		const id = key.slice(prefix.length);
+		const kept = get(state, 'refereeDraw', event, id);
+		return kept ? [{ id, ...kept }] : [];
+	});
+	const drawn = new Map<string, number>();
+	return draws
+		.toSorted((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+		.map((draw, index) => {
+			const named = new Map(draw.submitted.map((one) => [one.id, one.name]));
+			const picks = draw.picks.map((pick) => {
+				// A draw of two judges picks twice for one place, which is no redraw.
+				const slot = `${draw.role}|${pick.place}`;
+				const before = drawn.get(slot);
+				if (before === undefined) drawn.set(slot, index);
+				return {
+					...pick,
+					name: named.get(pick.referee) ?? pick.referee,
+					redone: before !== undefined && before !== index
+				};
+			});
+			return { ...draw, picks };
+		});
 }
 
 export type RefereeUsageCompetition = {

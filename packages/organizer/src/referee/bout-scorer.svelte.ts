@@ -12,7 +12,7 @@ export type BoutCardColour = Card['colour'];
 export type BoutTap = { hit: 0 | 1 } | { both: true } | { cards: string[] };
 export type BoutPhase = 'regulation' | 'break' | 'overtime';
 
-/** FIE Technical Rules (August 2026), t.38.2, t.39.1, t.40 and t.42. */
+/** FIE Technical Rules (December 2026), t.38.2, t.39.1, t.40 and t.42. */
 export const BOUT_PERIOD_MS = 180_000;
 export const BOUT_OVERTIME_MS = 60_000;
 export const BOUT_BREAK_MS = 60_000;
@@ -32,7 +32,8 @@ export type BoutControllerOptions = {
 	storage: string;
 	t: BoutTranslate;
 	onresult: (hits: [number, number], winner: 0 | 1) => void;
-	oncard: (id: string, fencer: string, colour: BoutCardColour) => void;
+	/** `offence` is the group the referee gave for it, which goes on the score sheet (t.163). */
+	oncard: (id: string, fencer: string, colour: BoutCardColour, offence?: Card['offence']) => void;
 	onback: (card: string) => void;
 	onclose: () => void;
 	onTimeUp?: (phase: BoutPhase) => void;
@@ -49,6 +50,8 @@ type BoutMeta = {
 	period: number;
 	priority: 0 | 1 | null;
 	sabreBreakDone: boolean;
+	/** What the clock read when the sabre break began, to go back to if that hit is undone. */
+	sabreBreakLeft?: number;
 };
 
 const defaultMeta = (): BoutMeta => ({
@@ -112,7 +115,10 @@ export function createBoutController(options: BoutControllerOptions) {
 					: 1;
 			const priority: 0 | 1 | null = rawPriority === 0 || rawPriority === 1 ? rawPriority : null;
 			const sabreBreakDone = rawSabre === true;
-			return { phase, period, priority, sabreBreakDone };
+			const rawLeft = 'sabreBreakLeft' in parsed ? parsed.sabreBreakLeft : undefined;
+			const sabreBreakLeft =
+				typeof rawLeft === 'number' && Number.isFinite(rawLeft) ? rawLeft : undefined;
+			return { phase, period, priority, sabreBreakDone, sabreBreakLeft };
 		} catch {
 			return defaultMeta();
 		}
@@ -144,8 +150,20 @@ export function createBoutController(options: BoutControllerOptions) {
 
 	const weapon = $derived<Weapon>(options.weapon?.() ?? 'foil');
 	const isDe = $derived(options.isDe?.() ?? false);
-	const totalPeriods = $derived(isDe && options.target() > 5 ? (weapon === 'sabre' ? 2 : 3) : 1);
-	const sabreBreakAt = $derived(weapon === 'sabre' && isDe && options.target() >= 15 ? 8 : null);
+	// t.39.1 and t.40.1: three periods for 15 hits, at every weapon. t.42: two for 10.
+	const totalPeriods = $derived(
+		!isDe || options.target() <= 5 ? 1 : options.target() <= 10 ? 2 : 3
+	);
+	// At sabre only the first period can end on hits: 8 of 15 (t.39.1) or 5 of 10 (t.42).
+	const sabreBreakAt = $derived(
+		weapon !== 'sabre' || !isDe
+			? null
+			: options.target() >= 15
+				? 8
+				: options.target() === 10
+					? 5
+					: null
+	);
 
 	const passivityClock = createCountdownClock({
 		periodMs: BOUT_PASSIVITY_MS,
@@ -385,13 +403,25 @@ export function createBoutController(options: BoutControllerOptions) {
 			if (meta.priority !== null) end();
 			return;
 		}
-		// Regulation period ended.
-		if (totalPeriods > 1 && meta.period < totalPeriods && weapon !== 'sabre') {
-			return;
-		}
+		// t.40.3: priority is only for a tie at the end of the last period.
+		if (meta.period < totalPeriods) return;
 		if (score[0] === score[1]) {
 			priorityOpen = true;
 		}
+	}
+
+	/** A hit or a penalty hit can end the first period at sabre (t.39.1, t.42, t.162.2). */
+	function breakForSabre() {
+		if (
+			sabreBreakAt === null ||
+			meta.sabreBreakDone ||
+			meta.phase !== 'regulation' ||
+			meta.period !== 1 ||
+			Math.max(...score) < sabreBreakAt
+		)
+			return;
+		meta = { ...meta, sabreBreakDone: true, sabreBreakLeft: boutClock.remainingMs };
+		startBreak();
 	}
 
 	let tapped = { what: '', at: 0 };
@@ -414,10 +444,7 @@ export function createBoutController(options: BoutControllerOptions) {
 			end();
 			return;
 		}
-		if (sabreBreakAt !== null && !meta.sabreBreakDone && Math.max(...score) >= sabreBreakAt) {
-			meta = { ...meta, sabreBreakDone: true };
-			startBreak();
-		}
+		breakForSabre();
 	}
 
 	function undo() {
@@ -432,26 +459,28 @@ export function createBoutController(options: BoutControllerOptions) {
 			}
 		}
 		if (sabreBreakAt !== null && meta.sabreBreakDone && Math.max(...score) < sabreBreakAt) {
-			meta = { ...meta, sabreBreakDone: false, phase: 'regulation', period: 1 };
-			boutClock.reset(BOUT_PERIOD_MS);
+			const left = meta.sabreBreakLeft ?? BOUT_PERIOD_MS;
+			meta = { ...defaultMeta() };
+			boutClock.reset(left);
 		}
 	}
 
 	/** Gives a card to one fencer, or the same to both: one tap to undo. */
-	function give(to: (0 | 1)[], colour: BoutCardColour) {
+	function give(to: (0 | 1)[], colour: BoutCardColour, offence?: Card['offence']) {
 		cleared = false;
 		clock.halt();
 		if (colour === 'red' || colour === 'p-red') passivityClock.reset(BOUT_PASSIVITY_MS);
 		const sides = options.sides();
 		const given = to.map((side) => {
 			const id = `${new Date(now()).toISOString()}-${randomId().slice(0, 8)}`;
-			options.oncard(id, sides[side].id, colour);
+			options.oncard(id, sides[side].id, colour, offence);
 			return id;
 		});
 		taps.push({ cards: given });
 		carding = null;
 		stalling = false;
 		if (colour === 'p-black' || Math.max(...score) >= options.target()) end();
+		else breakForSabre();
 	}
 
 	const final = $derived<[number, number]>([Number(typed[0]), Number(typed[1])]);
@@ -526,6 +555,10 @@ export function createBoutController(options: BoutControllerOptions) {
 		},
 		get onBreak() {
 			return onBreak;
+		},
+		/** The break that ended the first period on hits, not on time. */
+		get onSabreBreak() {
+			return onBreak && meta.period === 1 && meta.sabreBreakDone;
 		},
 		get priorityOpen() {
 			return priorityOpen;

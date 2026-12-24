@@ -6,7 +6,9 @@
 	import { slug, title as canonicalTitle } from '@fency/rules/events';
 	import { poolLayoutReport } from '@fency/rules/export';
 	import { put } from '@fency/rules/kept';
-	import { drawPoolReferees, parseWeapons } from '@fency/rules/referee-draw';
+	import { drawPoolReferees, parseWeapons, refereeDrawWrite } from '@fency/rules/referee-draw';
+	import { randomId } from '@fency/rules/id';
+	import { poolPicks } from './give.ts';
 	import { defaultPoolWaveMinutes, schedulePools } from '@fency/rules/schedule';
 	import { save } from '../save.ts';
 	import type { EventData } from './Competition.svelte';
@@ -120,11 +122,17 @@
 			.filter(
 				(slot) => !filled.has(slot.place) && !slot.where.referee.trim() && !slot.where.official
 			);
-		if (result.writes.length)
+		if (result.writes.length) {
+			// t.50.6: the draw stays on record, whatever then becomes of the appointments.
+			void onwrites(
+				[refereeDrawWrite(event, randomId(), 'P', result.submitted, poolPicks(result.writes))],
+				true
+			);
 			void onwrites(
 				result.writes.map((w) => put('where', event, w.place, w.where)),
 				false
 			);
+		}
 		statusMessage = result.conflicts.length
 			? t('pool_ref_draw_done_conflicts', {
 					value1: result.writes.length,
