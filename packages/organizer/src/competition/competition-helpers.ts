@@ -7,14 +7,21 @@ import type { State } from '@fency/rules/kept';
 import { at } from '@fency/rules/sure';
 import { onward } from './score-navigation.ts';
 
-export function splitPoolSizes(count: number, round: number, chosen: Record<number, string>) {
+export function splitPoolSizes(
+	count: number,
+	round: number,
+	chosen: Record<number, string>,
+	/** o.118.4: with fewer entrants than this, one pool. */
+	onePoolBelow = 0
+) {
 	const options = splits(count);
-	const sizes =
-		options.find((option) => String(option) === chosen[round]) ??
+	const suggested =
+		(count < onePoolBelow ? options.find((option) => option.length === 1) : undefined) ??
 		fieSizes(count) ??
 		options.find((option) => at(option, 0) <= 7) ??
 		options[0];
-	return { options, sizes };
+	const sizes = options.find((option) => String(option) === chosen[round]) ?? suggested;
+	return { options, sizes, recommended: String(suggested) };
 }
 
 export function localDay(now = new Date()) {
@@ -27,7 +34,7 @@ export function cardWrite(
 	colour: Card['colour'],
 	location: string,
 	by: string,
-	details: Pick<Card, 'offence' | 'boutId' | 'member' | 'issued'> = {}
+	details: Pick<Card, 'offence' | 'boutId' | 'member' | 'issued' | 'offPiste' | 'person'> = {}
 ): [string, unknown] {
 	return put('card', event, `${new Date().toISOString()}-${cardId}`, {
 		fencer,

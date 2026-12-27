@@ -7,7 +7,9 @@
 	import {
 		checkLineup,
 		memberTakenSlot,
-		type StarterIndex,
+		reserveSlots,
+		type LineupPatch,
+		type OlderRule,
 		type TeamMember
 	} from '@fency/rules/team';
 
@@ -16,24 +18,25 @@
 	let {
 		members,
 		defaultLineup,
+		reserves = 1,
+		older,
 		onpresent,
 		onupdate
 	}: {
 		members: TeamMember[];
 		defaultLineup: TeamLineup;
+		/** The reserves the team may name. */
+		reserves?: number;
+		older?: OlderRule;
 		onpresent: (memberId: string, present: boolean) => void;
-		onupdate: (patch: {
-			starterIndex?: StarterIndex;
-			value?: string;
-			reserve?: string | null;
-		}) => void;
+		onupdate: (patch: LineupPatch) => void;
 	} = $props();
 
 	const presentCount = $derived(members.filter((m) => m.present).length);
 	const memberIds = $derived(new Set(members.map((m) => m.id)));
 	const memberById = $derived(new Map(members.map((m) => [m.id, m.name] as const)));
 	const issues = $derived(
-		defaultLineup.starters.some(Boolean) ? checkLineup(defaultLineup, memberIds) : []
+		defaultLineup.starters.some(Boolean) ? checkLineup(defaultLineup, memberIds, { older }) : []
 	);
 	const savedReady = $derived(defaultLineup.starters.every(Boolean) && issues.length === 0);
 </script>
@@ -92,30 +95,30 @@
 					</select>
 				</label>
 			{/each}
-			<label class="slot-row">
-				<span class="slot-num">{t('team_reserve_short')}</span>
-				<select
-					value={defaultLineup.reserve ?? ''}
-					onchange={(e) => onupdate({ reserve: e.currentTarget.value || null })}
-				>
-					<option value="">–</option>
-					{#each members as m (m.id)}
-						{@const taken =
-							m.id !== (defaultLineup.reserve ?? '')
-								? memberTakenSlot(
-										defaultLineup,
-										m.id,
-										'reserve',
-										DEFAULT_SLOTS,
-										t('team_reserve_short')
-									)
-								: null}
-						<option value={m.id} disabled={taken !== null}>
-							{taken ? `${m.name} (${taken})` : m.name}
-						</option>
-					{/each}
-				</select>
-			</label>
+			{#each reserveSlots(reserves) as slot (slot)}<label class="slot-row">
+					<span class="slot-num">{t('team_reserve_short')}{slot === 'reserve2' ? 2 : ''}</span>
+					<select
+						value={defaultLineup[slot] ?? ''}
+						onchange={(e) => onupdate({ [slot]: e.currentTarget.value || null })}
+					>
+						<option value="">–</option>
+						{#each members as m (m.id)}
+							{@const taken =
+								m.id !== (defaultLineup[slot] ?? '')
+									? memberTakenSlot(
+											defaultLineup,
+											m.id,
+											slot,
+											DEFAULT_SLOTS,
+											t('team_reserve_short')
+										)
+									: null}
+							<option value={m.id} disabled={taken !== null}>
+								{taken ? `${m.name} (${taken})` : m.name}
+							</option>
+						{/each}
+					</select>
+				</label>{/each}
 		</div>
 		{#if issues.length}
 			<p class="hint warn">{issues.join(' · ')}</p>

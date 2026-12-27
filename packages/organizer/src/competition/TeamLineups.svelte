@@ -4,13 +4,19 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { MatchMeta, TeamLineup } from '@fency/rules/kept';
-	import { memberTakenSlot, type StarterIndex, type TeamMember } from '@fency/rules/team';
+	import {
+		memberTakenSlot,
+		reserveSlots,
+		type LineupPatch,
+		type TeamMember
+	} from '@fency/rules/team';
 
 	const SLOTS_123 = ['1', '2', '3'] as const;
 	const SLOTS_456 = ['4', '5', '6'] as const;
 
 	let {
 		minStarters,
+		reserves = 1,
 		meta,
 		pair,
 		members,
@@ -22,21 +28,15 @@
 		onshare
 	}: {
 		minStarters: number;
+		/** The reserves each team may name. */
+		reserves?: number;
 		meta: MatchMeta;
 		pair: [{ id: string; name: string }, { id: string; name: string }];
 		members: [TeamMember[], TeamMember[]];
 		lineups: [TeamLineup, TeamLineup];
 		issues: [string[], string[]];
 		codes?: [string, string];
-		onupdate: (
-			side: 0 | 1,
-			patch: {
-				starterIndex?: StarterIndex;
-				value?: string;
-				reserve?: string | null;
-				locked?: boolean;
-			}
-		) => void;
+		onupdate: (side: 0 | 1, patch: LineupPatch) => void;
 		onclearsub: (side: 0 | 1) => void;
 		onshare?: (teamId: string) => void;
 	} = $props();
@@ -126,36 +126,36 @@
 							>
 						</label>
 					{/each}
-					<label>
-						<span class="slot-num">{t('team_reserve_short')}</span>
-						{#if lineup.locked}
-							<span class="slot-locked no-print">{memberLabel(squad, lineup.reserve) || '–'}</span>
-						{:else}
-							<select
-								value={lineup.reserve ?? ''}
-								onchange={(e) => onupdate(side, { reserve: e.currentTarget.value || null })}
-							>
-								<option value="">–</option>
-								{#each squad as m (m.id)}
-									{@const taken =
-										m.id !== (lineup.reserve ?? '')
-											? memberTakenSlot(
-													lineup,
-													m.id,
-													'reserve',
-													labels,
-													t('team_reserve_short'),
-													minStarters
-												)
-											: null}
-									<option value={m.id} disabled={taken !== null}>
-										{taken ? `${m.name} (${taken})` : m.name}
-									</option>
-								{/each}
-							</select>
-						{/if}
-						<span class="slot-written print-only">{memberLabel(squad, lineup.reserve)}</span>
-					</label>
+					{#each reserveSlots(reserves) as slot (slot)}<label>
+							<span class="slot-num">{t('team_reserve_short')}{slot === 'reserve2' ? 2 : ''}</span>
+							{#if lineup.locked}
+								<span class="slot-locked no-print">{memberLabel(squad, lineup[slot]) || '–'}</span>
+							{:else}
+								<select
+									value={lineup[slot] ?? ''}
+									onchange={(e) => onupdate(side, { [slot]: e.currentTarget.value || null })}
+								>
+									<option value="">–</option>
+									{#each squad as m (m.id)}
+										{@const taken =
+											m.id !== (lineup[slot] ?? '')
+												? memberTakenSlot(
+														lineup,
+														m.id,
+														slot,
+														labels,
+														t('team_reserve_short'),
+														minStarters
+													)
+												: null}
+										<option value={m.id} disabled={taken !== null}>
+											{taken ? `${m.name} (${taken})` : m.name}
+										</option>
+									{/each}
+								</select>
+							{/if}
+							<span class="slot-written print-only">{memberLabel(squad, lineup[slot])}</span>
+						</label>{/each}
 				</div>
 				{#if issues[side].length}
 					<p class="hint warn-text no-print">{issues[side].join(' · ')}</p>

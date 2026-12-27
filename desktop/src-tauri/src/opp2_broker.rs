@@ -36,6 +36,11 @@ const BRIDGE_TAP_CAPACITY: usize = 2_048;
 const CONNECT_TIMEOUT_SECS: u64 = 5;
 const WRITE_TIMEOUT_SECS: u64 = 5;
 const SHUTDOWN_FLUSH_MS: u64 = 200;
+/// Hard ceiling on how long a silent connection may hold one of the scarce
+/// client slots. Bounds both a declared keep-alive of zero (client sends no
+/// pings) and an absurdly large declared keep-alive, so neither can pin a slot
+/// for hours. Real clients ping at 30s, far under this.
+const MAX_IDLE_SECS: u64 = 300;
 
 /// Optional IPv4-only mDNS advertisement for `_mqtt._tcp.local.` at `openpiste.local:<port>`.
 pub struct Opp2MdnsHandle {
@@ -1243,6 +1248,19 @@ pub fn match_topic_filter(filter: &str, topic: &str) -> bool {
     ti == topic_levels.len()
 }
 
+/// Effective idle timeout for a connection given its declared keep-alive. A
+/// positive keep-alive maps to the usual 1.5x grace plus a few seconds; a zero
+/// keep-alive (no client-side pings) and any oversized value are bounded by
+/// `MAX_IDLE_SECS` so a silent socket cannot hold a client slot indefinitely.
+fn effective_idle_timeout(keep_alive: u16) -> Duration {
+    let secs = if keep_alive > 0 {
+        ((u64::from(keep_alive) * 3) / 2).saturating_add(5)
+    } else {
+        MAX_IDLE_SECS
+    };
+    Duration::from_secs(secs.min(MAX_IDLE_SECS))
+}
+
 async fn write_bounded<W: AsyncWriteExt + Unpin>(writer: &mut W, bytes: &[u8]) -> Result<(), ()> {
     tokio::time::timeout(
         Duration::from_secs(WRITE_TIMEOUT_SECS),
@@ -1294,13 +1312,7 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
         return;
     }
 
-    let keep_alive_timeout = if connect.keep_alive > 0 {
-        Some(Duration::from_secs(
-            ((u64::from(connect.keep_alive) * 3) / 2).saturating_add(5),
-        ))
-    } else {
-        None
-    };
+    let keep_alive_timeout = effective_idle_timeout(connect.keep_alive);
 
     let (mut reader, mut writer) = tokio::io::split(stream);
     let mut read_buf: Vec<u8> = Vec::with_capacity(4096);
@@ -1310,8 +1322,7 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
     let mut graceful = false;
     let mut flush_on_exit = false;
 
-    let idle_deadline =
-        tokio::time::sleep(keep_alive_timeout.unwrap_or_else(|| Duration::from_secs(3600)));
+    let idle_deadline = tokio::time::sleep(keep_alive_timeout);
     tokio::pin!(idle_deadline);
 
     loop {
@@ -1333,7 +1344,7 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
                     break;
                 }
             }
-            _ = &mut idle_deadline, if keep_alive_timeout.is_some() => {
+            _ = &mut idle_deadline => {
                 break;
             }
             write_res = async {
@@ -1347,21 +1358,22 @@ async fn handle_client<S: AsyncRead + AsyncWrite + Unpin>(
                     break;
                 }
                 pending_outbound.pop_front();
+                // Live traffic (in either direction) keeps a connection off the idle reaper.
+                idle_deadline.as_mut().reset(tokio::time::Instant::now() + keep_alive_timeout);
             }
             maybe_pkt = outbound_rx.recv(), if pending_outbound.is_empty() => {
                 let Some(pkt) = maybe_pkt else { break; };
                 if write_bounded(&mut writer, &pkt).await.is_err() {
                     break;
                 }
+                idle_deadline.as_mut().reset(tokio::time::Instant::now() + keep_alive_timeout);
             }
             read_res = reader.read(&mut chunk) => {
                 let Ok(n) = read_res else { break; };
                 if n == 0 {
                     break;
                 }
-                if let Some(timeout) = keep_alive_timeout {
-                    idle_deadline.as_mut().reset(tokio::time::Instant::now() + timeout);
-                }
+                idle_deadline.as_mut().reset(tokio::time::Instant::now() + keep_alive_timeout);
                 read_buf.extend_from_slice(&chunk[..n]);
                 let mut fatal = false;
                 loop {
@@ -1530,6 +1542,21 @@ mod tests {
     use super::*;
     use crate::opp2::{decode_publish, encode_connect, encode_subscribe};
     use tokio::net::TcpStream;
+
+    #[test]
+    fn idle_timeout_is_bounded_even_without_a_client_keepalive() {
+        // A declared keep-alive keeps the usual 1.5x grace plus a few seconds.
+        assert_eq!(effective_idle_timeout(30), Duration::from_secs(50));
+        assert_eq!(effective_idle_timeout(120), Duration::from_secs(185));
+        // Zero keep-alive (client promises no pings) must still be reaped, not
+        // held forever, or a handful of silent sockets exhaust every client slot.
+        assert_eq!(effective_idle_timeout(0), Duration::from_secs(MAX_IDLE_SECS));
+        // An oversized declared keep-alive cannot pin a slot for hours either.
+        assert_eq!(
+            effective_idle_timeout(u16::MAX),
+            Duration::from_secs(MAX_IDLE_SECS)
+        );
+    }
 
     #[test]
     fn topic_filter_matching_follows_mqtt_311_rules() {

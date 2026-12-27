@@ -3,15 +3,15 @@ import type { MatchMeta, RelayLegRecord, State, TeamLineup } from '@fency/rules/
 import {
 	relaySpecForMatch,
 	relayMetaForMatch,
-	starterHasFenced,
-	canReturn,
 	checkSubstitution,
 	legFencers,
+	olderRule,
+	substitutionChoices,
+	withSubstitutions,
 	relayMatchFromState,
 	teamMembers,
 	type LegNumber,
-	slotToStarterIndex,
-	type Substitution
+	type SubstitutionChoice
 } from '@fency/rules/team';
 import { createCountdownClock } from './clock.svelte.ts';
 
@@ -31,6 +31,8 @@ export type TeamBoutControllerOptions = {
 	onresult: (hits: [number, number], winner: 0 | 1) => void;
 	reserveShortLabel: () => string;
 	subInvalidLabel: () => string;
+	/** Says a team needs someone of this age (o.119.2). */
+	olderLabel?: (age: number) => string;
 	onTimeUp?: () => void;
 	now?: () => number;
 	random?: () => number;
@@ -81,12 +83,8 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 			? (memberName.get(active.members[1]) ?? `#${active.slots[1]}`)
 			: `#${active.slots[1]}`
 	]);
-	const reserveNames = $derived<[string, string]>([
-		lineup0?.reserve ? (memberName.get(lineup0.reserve) ?? options.reserveShortLabel()) : '',
-		lineup1?.reserve ? (memberName.get(lineup1.reserve) ?? options.reserveShortLabel()) : ''
-	]);
-
 	let pendingSub = $state<0 | 1 | null>(null);
+	let pendingMember = $state('');
 	let taps = $state<TeamTap[]>([]);
 	let prioritySide = $state<0 | 1>(0);
 	let overtime = $state(false);
@@ -225,43 +223,55 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		clock.reset(TEAM_OT_MS);
 	}
 
-	const activeIndex = (side: 0 | 1) => slotToStarterIndex(active.slots[side]);
-	function maySub(side: 0 | 1) {
-		const existing = side === 0 ? meta.sub0 : meta.sub1;
-		const lineup = side === 0 ? lineup0 : lineup1;
-		return (
-			!!lineup?.reserve &&
-			!taps.length &&
-			!overtime &&
-			!clock.running &&
-			clock.remainingMs === TEAM_LEG_MS &&
-			evaluation.status !== 'complete' &&
-			evaluation.status !== 'invalid' &&
-			(existing
-				? canReturn(existing, meta.slots123, currentLeg, spec)
-				: starterHasFenced(meta.slots123, side, activeIndex(side), completedLegs, spec))
+	// The phone scores bouts on the day, so its year is the competition's (o.114).
+	const year = new Date(now()).getFullYear();
+	/** Who can come on now: the reserves still to be used, or the starter returning (o.99.5). */
+	function choices(side: 0 | 1): SubstitutionChoice[] {
+		if (
+			taps.length ||
+			overtime ||
+			clock.running ||
+			clock.remainingMs !== TEAM_LEG_MS ||
+			evaluation.status === 'complete' ||
+			evaluation.status === 'invalid'
+		)
+			return [];
+		return substitutionChoices(
+			meta,
+			side === 0 ? lineup0 : lineup1,
+			side,
+			currentLeg,
+			completedLegs,
+			spec,
+			{ older: olderRule(spec, year, side === 0 ? members0 : members1) }
 		);
 	}
-	function doSub(side: 0 | 1) {
-		if (!maySub(side)) return;
-		if (pendingSub !== side) {
+	const maySub = (side: 0 | 1) => choices(side).length > 0;
+	const nameOf = (member: string) => memberName.get(member) ?? options.reserveShortLabel();
+	const confirming = (side: 0 | 1, { member }: SubstitutionChoice) =>
+		pendingSub === side && pendingMember === member;
+	function doSub(side: 0 | 1, choice = choices(side)[0]) {
+		const sub = choice?.subs.at(-1);
+		if (!choice || !sub) return;
+		if (!confirming(side, choice)) {
 			pendingSub = side;
+			pendingMember = choice.member;
 			return;
 		}
 		pendingSub = null;
 		subAlert = '';
-		const currentLineup = side === 0 ? lineup0 : lineup1;
-		const replacedIndex = activeIndex(side);
-		const existing = side === 0 ? meta.sub0 : meta.sub1;
-		const sub: Substitution = existing
-			? { ...existing, returnLeg: currentLeg }
-			: {
-					side,
-					replacedIndex,
-					fromLeg: currentLeg,
-					reason: 'tactical'
-				};
-		const check = checkSubstitution(sub, currentLineup, completedLegs, spec, meta.slots123);
+		if (choice.lacksOlder) {
+			subAlert = options.olderLabel?.(spec.teamOlder ?? 0) ?? options.subInvalidLabel();
+			return;
+		}
+		const check = checkSubstitution(
+			sub,
+			side === 0 ? lineup0 : lineup1,
+			completedLegs,
+			spec,
+			meta.slots123,
+			choice.subs.length > 1 ? choice.subs[0] : undefined
+		);
 		if (check.errors.length) {
 			subAlert = check.errors[0] ?? options.subInvalidLabel();
 			return;
@@ -271,13 +281,16 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 				'matchMeta',
 				options.eventId(),
 				options.matchId(),
-				side === 0 ? { ...meta, sub0: sub } : { ...meta, sub1: sub }
+				withSubstitutions(meta, side, choice.subs)
 			)
 		]);
 	}
 
 	return {
 		clock,
+		choices,
+		confirming,
+		nameOf,
 		maySub,
 		get legs() {
 			return spec.legs;
@@ -311,9 +324,6 @@ export function createTeamBoutController(options: TeamBoutControllerOptions) {
 		},
 		get activeNames() {
 			return activeNames;
-		},
-		get reserveNames() {
-			return reserveNames;
 		},
 		get pendingSub() {
 			return pendingSub;

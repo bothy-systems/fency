@@ -18,6 +18,7 @@
 		start,
 		team,
 		policy,
+		teamOlder = 0,
 		write
 	}: {
 		inspect: (entry: string, id: string) => unknown;
@@ -26,6 +27,8 @@
 		start: string;
 		team: boolean;
 		policy: EntryChecks;
+		/** The age one of a veteran team must reach. */
+		teamOlder?: number;
 		write: (sets: [string, unknown][]) => Promise<void>;
 	} = $props();
 	const rows = $derived(entryReviews(log, event, start, team));
@@ -75,24 +78,27 @@
 	let saving = $state(false);
 	const date = (iso: string) =>
 		new Date(iso + 'T00:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC' });
+	/** When an age limit is measured: o.114 counts the whole year of the competition. */
+	const measured = (cutoff?: string) =>
+		date(policy.ageInYear ? start.slice(0, 4) + '-12-31' : cutoff || start);
 	function labels(row: EntryReview) {
 		if (row.conflict) return t('incident_review');
 		return row.issues
 			.map((issue) => {
 				switch (issue) {
 					case 'minAge':
-						return t('checks_below') + ' ' + policy.minAge + ' · ' + date(start);
+						return t('checks_below') + ' ' + policy.minAge + ' · ' + measured();
 					case 'under':
 						return t('checks_older', {
 							age: policy.under ?? 0,
-							date: date(policy.cutoff || start)
+							date: measured(policy.cutoff)
 						});
 					case 'dob':
 						return [
 							t('checks_birth'),
 							policy.minAge && t('entry_min') + ' ' + policy.minAge,
 							policy.under &&
-								t('under_age', { age: policy.under }) + ' (' + date(policy.cutoff || start) + ')',
+								t('under_age', { age: policy.under }) + ' (' + measured(policy.cutoff) + ')',
 							policy.guardianUnder && t('entry_guardian') + ' ' + policy.guardianUnder
 						]
 							.filter(Boolean)
@@ -109,6 +115,8 @@
 						return t('ref_review') + ' · ' + t('nation_114113');
 					case 'perNation':
 						return t('entry_limit') + ' · ' + row.nation + ' · ' + row.total + ' / ' + row.quota;
+					case 'teamOlder':
+						return t('team_older_needed', { age: teamOlder });
 					case 'roster':
 						return t('team_add_member_button');
 				}

@@ -394,6 +394,7 @@
 					start={data.competition.starts}
 					team={ctrl.isTeam}
 					policy={ctrl.regulations.entryChecks}
+					teamOlder={ctrl.regulations.teamOlder}
 					write={ctrl.write}
 				/>{/key}
 		{/if}
@@ -677,6 +678,7 @@
 			format={data.event.format}
 			eventTitle={title(data.event)}
 			{printMeta}
+			year={Number(data.competition.starts.slice(0, 4))}
 			where={ctrl.openMatch.where}
 			log={session.log}
 			matchId={ctrl.openMatch.matchId}

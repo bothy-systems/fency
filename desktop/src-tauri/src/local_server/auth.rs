@@ -15,6 +15,10 @@ use crate::vault::store::{CaptainAllowlist, Entry, RefereeAllowlist};
 const CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const CODE_LEN: usize = 6;
 const MAX_JOIN_FAILURES_PER_MIN: usize = 10;
+/// Upper bound on distinct source IPs the limiter tracks at once. A venue LAN has
+/// a few dozen real clients, so this is generous while capping memory even if an
+/// attacker cycles source addresses (trivial over IPv6) to spam failed attempts.
+const MAX_TRACKED_IPS: usize = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -365,16 +369,39 @@ impl RateLimiter {
 
     pub fn is_limited(&mut self, ip: IpAddr) -> bool {
         let cutoff = Instant::now() - Duration::from_secs(60);
-        let queue = self.attempts.entry(ip).or_default();
+        // Never insert on a read: an untracked IP (every first attempt, and every
+        // successful join) must not leave an entry behind to accumulate.
+        let Some(queue) = self.attempts.get_mut(&ip) else {
+            return false;
+        };
         while queue.front().is_some_and(|t| *t < cutoff) {
             queue.pop_front();
+        }
+        if queue.is_empty() {
+            self.attempts.remove(&ip);
+            return false;
         }
         queue.len() >= MAX_JOIN_FAILURES_PER_MIN
     }
 
     pub fn record_failure(&mut self, ip: IpAddr) {
+        let now = Instant::now();
+        let cutoff = now - Duration::from_secs(60);
+        if !self.attempts.contains_key(&ip) && self.attempts.len() >= MAX_TRACKED_IPS {
+            // Table full: first drop every IP whose latest failure has aged out.
+            self.attempts
+                .retain(|_, queue| queue.back().is_some_and(|t| *t >= cutoff));
+            // Still full of live attackers: do not grow. Tracked IPs stay limited;
+            // an untracked IP simply is not throttled this minute. Memory stays bounded.
+            if self.attempts.len() >= MAX_TRACKED_IPS {
+                return;
+            }
+        }
         let queue = self.attempts.entry(ip).or_default();
-        queue.push_back(Instant::now());
+        while queue.front().is_some_and(|t| *t < cutoff) {
+            queue.pop_front();
+        }
+        queue.push_back(now);
     }
 }
 
@@ -724,7 +751,7 @@ pub fn staff_entry(entry: Entry) -> Option<Entry> {
 }
 
 /// Redacts sensitive fields (`dob` from `fencer/*` and `member/*`, and `captainCode` from
-/// `team/*`) before returning log entries to non-organizer roles.
+/// `team/*`, and `person`, who isn't entered, from `card/*`) before returning log entries to non-organizer roles.
 fn redact_dob(mut entry: Entry) -> Entry {
     if is_event_kind(&entry.key, &["fencer", "member"])
         && let Value::Object(ref mut map) = entry.value
@@ -734,6 +761,10 @@ fn redact_dob(mut entry: Entry) -> Entry {
         && let Value::Object(ref mut map) = entry.value
     {
         map.remove("captainCode");
+    } else if is_event_kind(&entry.key, &["card"])
+        && let Value::Object(ref mut map) = entry.value
+    {
+        map.remove("person");
     }
     entry
 }
@@ -858,6 +889,16 @@ mod tests {
         let redacted_team = redact_dob(team_entry);
         assert!(redacted_team.value.get("captainCode").is_none());
         assert_eq!(redacted_team.value.get("name"), Some(&json!("Cambridge 1")));
+
+        let card = redact_dob(Entry {
+            id: "x/4".into(),
+            key: format!("event/{ev}/card/c1"),
+            value: json!({ "fencer": "off-piste", "person": "Pat Coach", "colour": "yellow" }),
+            replaces: vec![],
+            at: now_iso(),
+        });
+        assert!(card.value.get("person").is_none());
+        assert_eq!(card.value.get("colour"), Some(&json!("yellow")));
     }
 
     #[test]
@@ -965,5 +1006,25 @@ mod tests {
             rl.record_failure(ip);
         }
         assert!(rl.is_limited(ip));
+    }
+
+    #[test]
+    fn rate_limiter_does_not_grow_on_reads_or_beyond_the_cap() {
+        let mut rl = RateLimiter::new();
+        // Checking (and succeeding, i.e. never failing) from many IPs must leave
+        // nothing behind: the table only tracks IPs that actually failed.
+        for i in 0..10_000u32 {
+            let ip: IpAddr = std::net::Ipv4Addr::from(i).into();
+            assert!(!rl.is_limited(ip));
+        }
+        assert!(rl.attempts.is_empty());
+
+        // An attacker cycling source IPs with failed attempts cannot grow memory
+        // past the cap.
+        for i in 0..(MAX_TRACKED_IPS as u32 + 500) {
+            let ip: IpAddr = std::net::Ipv4Addr::from(i).into();
+            rl.record_failure(ip);
+        }
+        assert!(rl.attempts.len() <= MAX_TRACKED_IPS);
     }
 }

@@ -427,7 +427,8 @@ const substitutionReader = shape(
 		fromLeg: legIndex,
 		reason: either('tactical', 'medical', 'unspecified')
 	},
-	{ returnLeg: legIndex }
+	// `second` brings on the lineup's `reserve2`.
+	{ returnLeg: legIndex, second: flag }
 );
 
 const terminationReader = shape(
@@ -443,6 +444,9 @@ const matchMetaReader = shape(
 	{
 		sub0: substitutionReader,
 		sub1: substitutionReader,
+		// A side's second substitution, where the regulations allow two reserves (o.119.2.c).
+		again0: substitutionReader,
+		again1: substitutionReader,
 		terminated: terminationReader
 	}
 );
@@ -453,7 +457,8 @@ const lineupReader = shape(
 		reserve: orNull(text),
 		locked: flag
 	},
-	{}
+	// The second of the two reserves a veteran team may name (o.119.2).
+	{ reserve2: text }
 );
 
 const relayLegReader = shape(
@@ -564,6 +569,16 @@ const regulationReader = shape(
 			{ source: text, fallback: list(shape({ id: text, place: count }, {})) }
 		),
 		tacticalReturn: flag,
+		/** The reserves a team may name, each good for one substitution a match. One if absent. */
+		reserves: count,
+		/** At least one of a team's three reaches this age in the year of the competition (o.119.2). */
+		teamOlder: count,
+		/** How many individual places make a team's seeding: three if absent (o.42.4), two in o.119.2.b. */
+		teamSeedPlaces: count,
+		/** With fewer entrants than this the first round is one pool (o.118.4). */
+		onePoolBelow: count,
+		/** The youngest age of each group ranked separately when groups fence together (o.118.5). */
+		ageGroups: list(count),
 		poolPCards: flag,
 		cardGuide,
 		reportDays: count,
@@ -574,6 +589,8 @@ const regulationReader = shape(
 				minAge: count,
 				under: count,
 				cutoff: text,
+				/** Ages are those reached in the year of the competition (o.114), whatever the birthday. */
+				ageInYear: flag,
 				guardianUnder: count,
 				issuer: text,
 				authorization: flag,
@@ -656,7 +673,14 @@ const KINDS = {
 		read: shape(
 			{},
 			{
-				order: either('rank-first', 'rating-first', 'rating-only', 'rank-age', 'rating-age'),
+				order: either(
+					'rank-first',
+					'rating-first',
+					'rating-only',
+					'rank-age',
+					'rating-age',
+					'rank-youngest'
+				),
 				protect: count
 			}
 		)
@@ -785,6 +809,10 @@ const KINDS = {
 				/** In a team match, whose `fencer` is the team: the member at fault, or the whole team. */
 				member: text,
 				offence,
+				/** t.168: disturbance off the piste. The warning lasts the whole competition. */
+				offPiste: flag,
+				/** Who it was, when they aren't entered: `fencer` is then `OFF_PISTE`. Organisers only. */
+				person: text,
 				issued: text,
 				reported: text,
 				appeal: either('pending', 'upheld', 'overturned')

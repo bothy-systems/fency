@@ -2,7 +2,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatWrite, get, put, type Card } from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
-import { BEST_OF_9_RULES, type LegNumber } from '@fency/rules/team';
+import { BEST_OF_9_RULES, TEAM_FORMAT_PRESETS, type LegNumber } from '@fency/rules/team';
 import { createSignal, createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
 import { createBestOfNineBoutController } from './best-of-nine-bout.svelte.ts';
 import { createBoutController } from './bout-scorer.svelte.ts';
@@ -1201,6 +1201,93 @@ describe('best-of-9 scorer', () => {
 			expect(ctrl.maySub(0)).toBe(false);
 			fence(9, 0);
 			expect(ctrl.kept.get(9)?.members[0]).toBe('a3');
+			expect(ctrl.evaluation.errors).toEqual([]);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('offers a veteran team both reserves, one use each, and keeps the older age group (o.119)', () => {
+		const desk = new Log('veterans');
+		const rules = TEAM_FORMAT_PRESETS.find((one) => one.id === 'team_veterans')?.regulations;
+		desk.write(...formatWrite(event, [{ kind: 'pools', hits: 45 }], rules));
+		desk.write(...put('pools', event, 1, { id: 'draw', sizes: [2], order: ['a', 'b'] }));
+		const born = { a1: 1970, a2: 1985, a3: 1985, aR: 1984, aS: 1975 };
+		for (const [id, year] of Object.entries(born))
+			desk.write(
+				...put('member', event, 'a', id, {
+					given: id,
+					family: '',
+					club: '',
+					nation: '',
+					licence: '',
+					rank: null,
+					dob: String(year)
+				})
+			);
+		desk.write(
+			...put('lineup', event, match, 0, {
+				starters: ['a1', 'a2', 'a3'],
+				reserve: 'aR',
+				reserve2: 'aS',
+				locked: true
+			})
+		);
+		desk.write(...put('matchMeta', event, match, { slots123: 0, pBlackAdvantage: 0 }));
+		const signal = createSignal(desk.read());
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createTeamBoutController({
+				eventId: () => event,
+				matchId: () => match,
+				sides: () => [
+					{ id: 'a', name: 'Alpha' },
+					{ id: 'b', name: 'Beta' }
+				],
+				log: () => signal.value,
+				onwrites: (writes) => {
+					for (const [key, value] of writes) desk.write(key, value);
+					signal.value = desk.read();
+				},
+				onresult: vi.fn(),
+				now: () => Date.parse('2027-10-05T12:00:00Z'),
+				reserveShortLabel: () => 'R',
+				subInvalidLabel: () => 'Invalid',
+				olderLabel: (age) => `needs ${age}`
+			})
+		);
+		const twice = (member: string) => {
+			for (let tap = 0; tap < 2; tap++) {
+				const choice = ctrl.choices(0).find((one) => one.member === member);
+				if (choice) ctrl.doSub(0, choice);
+			}
+		};
+		const until = (member: string) => {
+			while (ctrl.active.members[0] !== member) ctrl.commitLeg('time');
+		};
+		try {
+			ctrl.commitLeg('time');
+			until('a1');
+			ctrl.commitLeg('time');
+			until('a1');
+			// a1 is the only one in the 50–59 group, so aR can't take that place but aS can.
+			expect(ctrl.choices(0).map((one) => one.member)).toEqual(['aR', 'aS']);
+			twice('aR');
+			expect(ctrl.subAlert).toBe('needs 50');
+			expect(ctrl.active.members[0]).toBe('a1');
+			// Changing the choice asks again rather than confirming the other one.
+			const [first, second] = ctrl.choices(0);
+			ctrl.doSub(0, first);
+			ctrl.doSub(0, second);
+			expect(ctrl.active.members[0]).toBe('a1');
+			ctrl.doSub(0, second);
+			expect(ctrl.active.members[0]).toBe('aS');
+			ctrl.commitLeg('time');
+			until('a2');
+			expect(ctrl.choices(0).map((one) => [one.member, one.returning])).toEqual([['aR', false]]);
+			twice('aR');
+			expect(ctrl.active.members[0]).toBe('aR');
+			expect(ctrl.meta.again0).toMatchObject({ fromLeg: ctrl.currentLeg });
+			expect(ctrl.maySub(0)).toBe(false);
 			expect(ctrl.evaluation.errors).toEqual([]);
 		} finally {
 			cleanup();

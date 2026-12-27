@@ -5,6 +5,8 @@ import { boutsFor } from './bouts-for.ts';
 import {
 	FORMAT_PRESETS,
 	suggestedCard,
+	OFF_PISTE,
+	offPisteCard,
 	reportDue,
 	type Card,
 	cards,
@@ -524,6 +526,50 @@ test('t.165–169: escalate only the same fencer and bout, independently of P-ca
 		'red'
 	);
 	assert.equal(ask([{ ...card, offence: '119b' }], '1'), 'red');
+});
+test('t.168: a warning off the piste lasts the whole competition, then a black', () => {
+	const coach: Card = {
+		at: 'Pool 1, bout 3',
+		by: 'DT',
+		fencer: OFF_PISTE,
+		person: 'Pat  Coach',
+		colour: 'yellow',
+		offence: '3',
+		offPiste: true
+	};
+	const again = { fencer: OFF_PISTE, person: ' pat coach' };
+	assert.equal(offPisteCard([], again), 'yellow');
+	assert.equal(offPisteCard([coach], again), 'black');
+	assert.equal(offPisteCard([coach], { ...again, person: 'Jo Coach' }), 'yellow');
+	assert.equal(offPisteCard([{ ...coach, appeal: 'overturned' }], again), 'yellow');
+	assert.equal(offPisteCard([{ ...coach, appeal: 'pending' }], again), 'black');
+	// A fencer's cards on the piste and off it are counted apart.
+	const off: Card = {
+		at: '',
+		by: 'DT',
+		fencer: 'a',
+		colour: 'yellow',
+		offence: '3',
+		offPiste: true
+	};
+	assert.equal(offPisteCard([off], { fencer: 'a' }), 'black');
+	assert.equal(offPisteCard([{ ...off, offPiste: false }], { fencer: 'a' }), 'yellow');
+	assert.equal(suggestedCard([{ ...off, boutId: 'x' }], 'a', 'x', '3'), 'red');
+	assert.equal(offPisteCard([{ ...off, member: 'm1' }], { fencer: 'a', member: 'm2' }), 'yellow');
+
+	const desk = draw();
+	desk.write(...put('card', event, 'c1', coach));
+	const [kept] = cards(desk.read(), event);
+	assert.equal(kept?.name, 'Pat  Coach');
+	const report = dtAuditReport({
+		competitionName: 'Open',
+		eventTitle: 'Senior',
+		stages: stages(desk.read(), event),
+		results: standings(desk.read(), event)!,
+		cards: cards(desk.read(), event)
+	});
+	assert.match(report, /Pat\s+Coach \| Pool 1, bout 3/);
+	assert.match(report, /Offence group: 3 · off the piste \(t\.168\)/);
 });
 const askTeam = (prior: Card[], member?: string, bout = 'x', offence: Card['offence'] = '1') =>
 	suggestedCard(prior, 'team', bout, offence, undefined, member);

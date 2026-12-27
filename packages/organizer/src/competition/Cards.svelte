@@ -6,6 +6,8 @@
 	import { useI18n } from '../i18n/index.ts';
 	const { label: say, t } = useI18n();
 	import {
+		OFF_PISTE,
+		offPisteCard,
 		reportDue,
 		suggestedCard,
 		type Regulations,
@@ -32,7 +34,7 @@
 		regulations: Regulations;
 		follow: (
 			id: string,
-			details: Pick<Card, 'offence' | 'appeal' | 'issued' | 'reported'>
+			details: Pick<Card, 'offence' | 'offPiste' | 'appeal' | 'issued' | 'reported'>
 		) => Promise<void>;
 		given: (Card & { id: string; name: string })[];
 		/** Those already out of the event for a black card. */
@@ -45,7 +47,9 @@
 			colour: Card['colour'],
 			at: string,
 			offence?: Card['offence'],
-			member?: string
+			member?: string,
+			/** An offence off the piste (t.168), and who by if they aren't entered. */
+			off?: { person?: string }
 		) => unknown;
 		/** Takes a card back. */
 		back: (card: string) => unknown;
@@ -54,26 +58,40 @@
 	let chosenFencer = $state('');
 	let chosenMember = $state('');
 	let chosenAt = $state('');
-	const relevantBouts = $derived(
+	let person = $state('');
+	const theirBouts = $derived(
 		chosenFencer ? bouts.filter((bout) => bout.fencers.includes(chosenFencer)) : bouts
 	);
 
-	let offence = $state<NonNullable<Card['offence']> | ''>('');
+	/** Stands for an offence off the piste among the groups: group 3 in the table at t.170. */
+	const OFF = '168';
+	let offence = $state<NonNullable<Card['offence']> | typeof OFF | ''>('');
+	const stranger = $derived(chosenFencer === OFF_PISTE);
+	const offPiste = $derived(stranger || offence === OFF);
+	/** Someone off the piste can disturb any bout, not only their own. */
+	const relevantBouts = $derived(offPiste ? bouts : theirBouts);
+	const people = $derived([...new Set(given.flatMap((one) => one.person || []))]);
 	const allGroups = ['1', '2', '3', '4', '119a', '119b'] as const;
 	const offences = $derived(regulations.cardGuide?.map((item) => item.offence) ?? allGroups);
-	const title = (group: NonNullable<Card['offence']>) =>
-		group === '119a' || group === '119b' ? 't.' + group : t('offence_group') + ' ' + group;
+	const title = (group: NonNullable<Card['offence']> | typeof OFF) =>
+		group === OFF
+			? t('offence_off_piste')
+			: group === '119a' || group === '119b'
+				? 't.' + group
+				: t('offence_group') + ' ' + group;
 	const selected = $derived(relevantBouts.find((b) => b.at === chosenAt));
 	const allowP = $derived(selected?.poolPCards ?? regulations.poolPCards ?? true);
 	const advice = $derived(
-		suggestedCard(
-			given,
-			chosenFencer,
-			selected?.boutId ?? '',
-			offence || undefined,
-			regulations.cardGuide,
-			chosenMember
-		)
+		offPiste
+			? offPisteCard(given, { fencer: chosenFencer, member: chosenMember, person })
+			: suggestedCard(
+					given,
+					chosenFencer,
+					selected?.boutId ?? '',
+					offence === OFF ? undefined : offence || undefined,
+					regulations.cardGuide,
+					chosenMember
+				)
 	);
 	const appeals = ['pending', 'upheld', 'overturned'] as const;
 	async function update(e: SubmitEvent, card: Card & { id: string }) {
@@ -83,9 +101,11 @@
 		const appeal = appeals.find((a) => a === values.get('appeal'));
 		const issued = String(values.get('issued') ?? '');
 		const reported = String(values.get('reported') ?? '');
-		const group = allGroups.find((one) => one === values.get('offence'));
+		const chosen = values.get('offence');
+		const group = chosen === OFF ? '3' : allGroups.find((one) => one === chosen);
 		await follow(card.id, {
-			...(group ? { offence: group } : {}),
+			...(group ? { offence: group } : card.person ? { offence: card.offence } : {}),
+			...(chosen === OFF ? { offPiste: true } : {}),
 			...(appeal ? { appeal } : {}),
 			...(issued ? { issued } : {}),
 			...(reported ? { reported } : {})
@@ -102,19 +122,21 @@
 				form.carded.value,
 				colour,
 				chosenAt,
-				advice ? offence || undefined : undefined,
-				chosenMember || undefined
+				advice && offence !== OFF ? offence || undefined : undefined,
+				chosenMember || undefined,
+				offPiste ? { ...(stranger && { person: person.trim() }) } : undefined
 			);
 		offence = '';
 		chosenMember = '';
 		chosenFencer = '';
+		person = '';
 		chosenAt = '';
 		form.reset();
 	}
 </script>
 
 <div class="work-section discipline">
-	{#each given.filter((one) => one.colour === 'black' && one.appeal !== 'overturned' && !excluded.has(one.fencer)) as one (one.id)}
+	{#each given.filter((one) => one.colour === 'black' && one.appeal !== 'overturned' && !one.person && !excluded.has(one.fencer)) as one (one.id)}
 		<div class="error">
 			<span role="alert">
 				{t('value1_has_a_f17fe9', {
@@ -140,7 +162,7 @@
 						<small
 							>{[
 								one.at,
-								one.offence ? title(one.offence) : '',
+								one.offPiste ? title(OFF) : one.offence ? title(one.offence) : '',
 								one.by,
 								one.appeal
 									? t(
@@ -165,13 +187,15 @@
 								>
 								<form class="follow" onsubmit={(e) => update(e, one)}>
 									<!-- t.163: the group goes with every card, so a card noted without one can be given it. -->
-									<label
-										>{t('offence_group')}<select name="offence" value={one.offence ?? ''}
-											><option value="">–</option>{#each allGroups as group (group)}<option
-													value={group}>{title(group)}</option
-												>{/each}</select
-										></label
-									>
+									{#if !one.person}<label
+											>{t('offence_group')}<select
+												name="offence"
+												value={one.offPiste ? OFF : (one.offence ?? '')}
+												><option value="">–</option>{#each allGroups as group (group)}<option
+														value={group}>{title(group)}</option
+													>{/each}<option value={OFF}>{title(OFF)}</option></select
+											></label
+										>{/if}
 									<label
 										>{t('appeal')}<select name="appeal" value={one.appeal ?? ''}
 											><option value="">–</option>
@@ -232,13 +256,38 @@
 				{#each present as fencer (fencer.id)}
 					<option value={fencer.id}>{fencer.name}</option>
 				{/each}
+				<option value={OFF_PISTE}>{t('card_not_entered')}</option>
 			</select>
 		</div>
-		{#if members && chosenFencer}
+		{#if stranger}
+			<!-- Written the same way each time, or picked from those already carded: t.168 counts by person. -->
+			<div class="field">
+				<label for="carded-person">{t('name_dcd1d5')}</label>
+				<input
+					id="carded-person"
+					required
+					pattern=".*\S.*"
+					maxlength="100"
+					autocomplete="off"
+					list="carded-people"
+					bind:value={person}
+				/>
+				<datalist id="carded-people"
+					>{#each people as name (name)}<option value={name}></option>{/each}</datalist
+				>
+			</div>
+		{:else if members && chosenFencer}
 			<!-- t.132.2: a warning can be to the whole team, for the whole match. -->
 			<div class="field bout-field">
 				<label for="carded-member">{t('fencer_464e1e')}</label>
-				<select id="carded-member" bind:value={chosenMember} onchange={() => (offence = '')}>
+				<select
+					id="carded-member"
+					required={offPiste}
+					bind:value={chosenMember}
+					onchange={() => {
+						if (!offPiste) offence = '';
+					}}
+				>
 					<option value="">{t('card_whole_team')}</option>
 					{#each members.filter((one) => one.teamId === chosenFencer) as one (one.id)}
 						<option value={one.id}>{one.name}</option>
@@ -248,7 +297,7 @@
 		{/if}
 		<div class="field">
 			<label for="colour">{t('card_be3702')}</label>
-			{#key [advice, allowP].join(':')}<select
+			{#key [advice, allowP, offPiste].join(':')}<select
 					id="colour"
 					name="colour"
 					required
@@ -256,7 +305,7 @@
 				>
 					<!-- No P-yellow for a new card: it went in 2026 (FIE t.124). Old ones keep the name. -->
 					{#each colours as [colour, label] (colour)}
-						{#if colour !== 'p-yellow' && (!colour.startsWith('p-') || (allowP && !advice))}<option
+						{#if offPiste ? colour === 'yellow' || colour === 'black' : colour !== 'p-yellow' && (!colour.startsWith('p-') || (allowP && !advice))}<option
 								value={colour}>{say(label)}</option
 							>{/if}
 					{/each}
@@ -265,7 +314,14 @@
 		{#if bouts.length}
 			<div class="field bout-field">
 				<label for="card-bout">{t('card_bout_optional')}</label>
-				<select id="card-bout" name="at" bind:value={chosenAt} onchange={() => (offence = '')}>
+				<select
+					id="card-bout"
+					name="at"
+					bind:value={chosenAt}
+					onchange={() => {
+						if (!offPiste) offence = '';
+					}}
+				>
 					<option value="">{t('card_bout_none')}</option>
 					{#each relevantBouts as bout (bout.at)}
 						<option value={bout.at}>{bout.label}</option>
@@ -273,13 +329,20 @@
 				</select>
 			</div>
 		{/if}
-		{#if selected?.boutId && chosenFencer && offences.length}
+		{#if chosenFencer && !stranger && offences.length}
 			<div class="field bout-field">
 				<label for="group">{t('offence_group')}</label>
-				<select id="group" bind:value={offence}
-					><option value="">–</option>{#each offences as group (group)}<option value={group}
-							>{title(group)}</option
-						>{/each}</select
+				<!-- The other groups count within one of the fencer's own bouts. -->
+				<select
+					id="group"
+					bind:value={offence}
+					onchange={() => {
+						if (!theirBouts.some((bout) => bout.at === chosenAt)) chosenAt = '';
+					}}
+					><option value="">–</option
+					>{#each theirBouts.some((bout) => bout.boutId && bout.at === chosenAt) ? offences : [] as group (group)}<option
+							value={group}>{title(group)}</option
+						>{/each}<option value={OFF}>{title(OFF)}</option></select
 				>
 			</div>
 		{/if}

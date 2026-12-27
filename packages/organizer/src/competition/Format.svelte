@@ -15,9 +15,11 @@
 		moveRound,
 		type CompetitionStage,
 		type Regulations,
-		type Round
+		type Round,
+		type SeedingConfig
 	} from '@fency/rules/competition';
 	import type { CompetitionFormat } from '@fency/rules/events';
+	import { presetChecks } from '@fency/rules/entry-defaults';
 	import { BEST_OF_9_ALL_BOUTS } from '@fency/rules/team';
 	import EntryPolicy from './EntryPolicy.svelte';
 	import FormatPresets from './FormatPresets.svelte';
@@ -44,7 +46,7 @@
 		team?: boolean;
 		format?: CompetitionFormat;
 		country?: string;
-		reshape: (next: Round[], policy?: Regulations) => unknown;
+		reshape: (next: Round[], policy?: Regulations, preset?: { seeding?: SeedingConfig }) => unknown;
 	} = $props();
 
 	const bestOf9 = $derived(team && format === 'best_of_9');
@@ -54,7 +56,9 @@
 	export function editingChecks() {
 		return editor?.hasDraft() ?? false;
 	}
-	async function applyPreset(rounds: Round[], next: Regulations) {
+	async function applyPreset(rounds: Round[], preset: Regulations, seeding?: SeedingConfig) {
+		const next = { ...preset, entryChecks: presetChecks(preset, { category, start }) };
+		if (!next.entryChecks) delete next.entryChecks;
 		const replaces =
 			regulations.entryChecks &&
 			canonicalJson(regulations.entryChecks) !== canonicalJson(next.entryChecks);
@@ -62,7 +66,7 @@
 			if (!(await confirmation.ask(t('checks_replace'), []))) return;
 			editor?.discard();
 		}
-		await reshape(rounds, next);
+		await reshape(rounds, next, { seeding });
 	}
 	const alter = (at: number, to: Partial<Round>) =>
 		reshape(list.map((round, index) => (index === at ? ({ ...round, ...to } as Round) : round)));

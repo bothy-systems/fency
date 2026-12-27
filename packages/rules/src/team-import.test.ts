@@ -65,6 +65,16 @@ describe('team-import', () => {
 		assert.equal(res.teams[1]?.members.length, 1);
 	});
 
+	it('keeps dates of birth, which veteran teams are checked by (o.119.2)', () => {
+		const res = parseTeamImport(
+			'Team,Name,Date of birth\nNorth,Sam Bell,1970-01-02\nNorth,Jo Day,'
+		);
+		assert.deepEqual(
+			res.teams[0]?.members.map((one) => one.dob),
+			['1970-01-02', undefined]
+		);
+	});
+
 	it('parses quick roster lines and one-team-per-line lists', () => {
 		const raw = [
 			'Cambridge 1 (CUFC, GBR): Oliver Harrington, Dev Patel, Theo Whitaker, Lucas Beaumont',

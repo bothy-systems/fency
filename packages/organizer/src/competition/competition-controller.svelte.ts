@@ -15,6 +15,7 @@ import {
 	competitionProgress,
 	stageSeeds,
 	formatWrite,
+	FORMAT_PRESETS,
 	drawBasis,
 	type Regulations,
 	score,
@@ -30,10 +31,12 @@ import {
 	type PoolStage,
 	type Round,
 	type SourceSlice,
-	type Where
+	type Where,
+	type SeedingConfig
 } from '@fency/rules/competition';
 import { isSeatedCategory, isSparringFormat, isTeamCompetition } from '@fency/rules/events';
 import { readAs } from '@fency/rules/kept';
+import { canonicalJson } from '@fency/rules/backup';
 import { randomId } from '@fency/rules/id';
 import { freePistes, onFreePistes } from '@fency/rules/pistes';
 import { isRankingSource } from '@fency/rules/rankings';
@@ -237,10 +240,27 @@ export function createEventController(
 	const official = (where: Where): Where => ({ ...where, official: directory.idOf(where) ?? '' });
 	const poolPistes = (stage: PoolStage): 1 | 2 =>
 		pistesPerPool[stage.ordinal] ?? (stage.spec.wheelchair || seated ? 2 : 1);
-	const split = (count: number, round: number) => splitPoolSizes(count, round, chosen);
+	const split = (count: number, round: number) =>
+		splitPoolSizes(count, round, chosen, round === 1 ? regulations.onePoolBelow : 0);
 	const regulations = $derived(competitionRegulations(session.log, eventId));
-	const reshape = (next: Round[], policy: Regulations = regulations): Promise<void> =>
-		write([formatWrite(eventId, next, policy)]);
+	/** A preset may need its own seeding order, which goes again with the next preset. */
+	const reshape = (
+		next: Round[],
+		policy: Regulations = regulations,
+		preset?: { seeding?: SeedingConfig }
+	): Promise<void> => {
+		const saved = get(session.log, 'seeding', eventId);
+		const was = FORMAT_PRESETS.find(
+			(one) => one.regulations?.competitionClass === regulations.competitionClass
+		)?.seeding;
+		const order =
+			preset?.seeding ??
+			(preset && was && canonicalJson(was) === canonicalJson(saved) ? null : undefined);
+		return write([
+			formatWrite(eventId, next, policy),
+			...(order === undefined ? [] : [put('seeding', eventId, order)])
+		]);
+	};
 	const basis = (stage: CompetitionStage) =>
 		drawBasis(
 			session.log,
@@ -309,7 +329,8 @@ export function createEventController(
 		colour: Card['colour'],
 		location = '',
 		offence?: Card['offence'],
-		member?: string
+		member?: string,
+		off?: { person?: string }
 	): Promise<void> => {
 		const bout = activeBouts.find((b) => b.at === location && b.fencers.includes(fencer));
 		if (colour.startsWith('p-') && !(bout?.poolPCards ?? regulations.poolPCards ?? true))
@@ -317,9 +338,11 @@ export function createEventController(
 		const issued = localDay();
 		return write([
 			cardWrite(eventId, newId(), fencer, colour, location, organizer.account()?.name ?? '', {
-				...(bout?.boutId
-					? { boutId: bout.boutId, ...(offence && !colour.startsWith('p-') ? { offence } : {}) }
-					: {}),
+				...(off
+					? { offence: '3' as const, offPiste: true, ...(off.person && { person: off.person }) }
+					: bout?.boutId
+						? { boutId: bout.boutId, ...(offence && !colour.startsWith('p-') ? { offence } : {}) }
+						: {}),
 				...(member ? { member } : {}),
 				...(colour === 'black' ? { issued } : {})
 			})
@@ -327,12 +350,13 @@ export function createEventController(
 	};
 	const followCard = async (
 		id: string,
-		details: Pick<Card, 'offence' | 'appeal' | 'issued' | 'reported'>
+		details: Pick<Card, 'offence' | 'offPiste' | 'appeal' | 'issued' | 'reported'>
 	) => {
 		const card = get(session.log, 'card', eventId, id);
 		if (!card) return;
 		const next = { ...card };
 		delete next.offence;
+		if (!card.person) delete next.offPiste;
 		delete next.appeal;
 		delete next.issued;
 		delete next.reported;

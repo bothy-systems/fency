@@ -1,5 +1,5 @@
 # Linux x86_64 AppImage builder for the fency.events desktop app (release.sh linux):
-# runs as linux/amd64 in Docker on the self-hosted ARM64 runners (tools/runner) so
+# runs as linux/amd64 in Docker, on GitHub's x64 runner or any other machine, so
 # webkit2gtk, Rust, and linuxdeploy build a native x86_64 AppImage.
 FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
 

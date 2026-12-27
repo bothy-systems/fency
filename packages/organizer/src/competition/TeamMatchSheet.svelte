@@ -37,15 +37,21 @@
 	const roster = getRoster();
 	import {
 		relayMetaForMatch,
-		canReturn,
 		checkLineup,
 		checkSubstitution,
 		teamMatchFromState,
 		teamMembers,
 		teams as allTeams,
+		olderRule,
+		patchLineup,
+		substitutions,
+		undoSubstitution,
+		withSubstitutions,
 		type LegNumber,
+		type LineupPatch,
 		type StarterIndex,
-		type Substitution
+		type Substitution,
+		type SubstitutionChoice
 	} from '@fency/rules/team';
 	import CaptainAccessModal from './CaptainAccessModal.svelte';
 	import TeamBestOfNineTable from './TeamBestOfNineTable.svelte';
@@ -61,6 +67,7 @@
 		format,
 		eventTitle = '',
 		printMeta = '',
+		year = 0,
 		where,
 		log,
 		matchId,
@@ -76,6 +83,8 @@
 		format?: CompetitionFormat;
 		eventTitle?: string;
 		printMeta?: string;
+		/** The year of the competition, which veteran age groups count from. */
+		year?: number;
 		where?: Where;
 		log: State;
 		matchId: string;
@@ -159,16 +168,15 @@
 		new Map([...membersA, ...membersB].map((m) => [m.id, m.name] as const))
 	);
 
-	const lineupIssues0 = $derived(
-		membersA.length && rawLineup0
-			? checkLineup(rawLineup0, new Set(membersA.map((m) => m.id)), { minStarters })
-			: []
+	const older = $derived(
+		([membersA, membersB] as const).map((squad) => olderRule(relay?.spec, year, squad))
 	);
-	const lineupIssues1 = $derived(
-		membersB.length && rawLineup1
-			? checkLineup(rawLineup1, new Set(membersB.map((m) => m.id)), { minStarters })
-			: []
-	);
+	const lineupIssues = (squad: typeof membersA, lineup: TeamLineup | null, side: 0 | 1) =>
+		squad.length && lineup
+			? checkLineup(lineup, new Set(squad.map((m) => m.id)), { minStarters, older: older[side] })
+			: [];
+	const lineupIssues0 = $derived(lineupIssues(membersA, rawLineup0, 0));
+	const lineupIssues1 = $derived(lineupIssues(membersB, rawLineup1, 1));
 
 	let quickA = $state<number>();
 	let quickB = $state<number>();
@@ -192,29 +200,8 @@
 		saveMeta({ ...meta, slots123: meta.slots123 === 0 ? 1 : 0 });
 	}
 
-	function updateLineup(
-		side: 0 | 1,
-		patch: {
-			starterIndex?: StarterIndex;
-			value?: string;
-			reserve?: string | null;
-			locked?: boolean;
-		}
-	) {
-		const current = side === 0 ? lineup0 : lineup1;
-		const starters: [string, string, string] = [
-			current.starters[0],
-			current.starters[1],
-			current.starters[2]
-		];
-		if (patch.starterIndex !== undefined && patch.value !== undefined) {
-			starters[patch.starterIndex] = patch.value;
-		}
-		const next: TeamLineup = {
-			starters,
-			reserve: (patch.reserve !== undefined ? patch.reserve : current.reserve) || null,
-			locked: patch.locked !== undefined ? patch.locked : current.locked
-		};
+	function updateLineup(side: 0 | 1, patch: LineupPatch) {
+		const next = patchLineup(side === 0 ? lineup0 : lineup1, patch);
 		void onwrites([put('lineup', event, matchId, side, next)]);
 	}
 
@@ -254,26 +241,31 @@
 		void onwrites([put('leg', event, matchId, legNum, record)]);
 	}
 
-	function triggerSub(side: 0 | 1, legNum: LegNumber, replacedIndex: StarterIndex) {
-		subMessage = '';
-		const currentLineup = side === 0 ? rawLineup0 : rawLineup1;
-		if (!relay) return;
-		const { spec } = relay;
-		const completedBefore = relay.relay.legs.filter((l) => l.leg < legNum).length;
-		const existing = side === 0 ? meta.sub0 : meta.sub1;
-		if (existing && !canReturn(existing, meta.slots123, legNum, spec)) return;
-		const sub: Substitution = existing
-			? { ...existing, returnLeg: legNum }
-			: { side, replacedIndex, fromLeg: legNum, reason: medical ? 'medical' : 'tactical' };
-		const check = checkSubstitution(sub, currentLineup, completedBefore, spec, meta.slots123);
+	function triggerSub(side: 0 | 1, { subs, lacksOlder }: SubstitutionChoice) {
+		const sub = subs.at(-1);
+		if (!relay || !sub) return;
+		subMessage = lacksOlder ? t('team_older_needed', { age: relay.spec.teamOlder ?? 0 }) : '';
+		if (lacksOlder) return;
+		const check = checkSubstitution(
+			sub,
+			side === 0 ? rawLineup0 : rawLineup1,
+			relay.relay.legs.filter((l) => l.leg < (sub.returnLeg ?? sub.fromLeg)).length,
+			relay.spec,
+			meta.slots123,
+			subs.length > 1 ? subs[0] : undefined
+		);
 		if (check.errors.length) {
 			subMessage = check.errors[0] ?? t('team_sub_invalid');
 			return;
 		}
 		medical = false;
 		if (check.warnings.length) subMessage = check.warnings[0] ?? '';
-		saveMeta(side === 0 ? { ...meta, sub0: sub } : { ...meta, sub1: sub });
+		saveMeta(withSubstitutions(meta, side, subs));
 	}
+
+	const maySub = (lineup: TeamLineup | null, side: 0 | 1) =>
+		!!(lineup?.reserve || lineup?.reserve2) &&
+		substitutions(meta, side).length < (relay?.spec.reserves ?? 1);
 
 	function saveBout(bout: LegNumber, record: BestOfNineLegRecord | null) {
 		void onwrites([put('boutLeg', event, matchId, bout, record)]);
@@ -289,20 +281,7 @@
 	}
 
 	function clearSub(side: 0 | 1) {
-		const existing = side === 0 ? meta.sub0 : meta.sub1;
-		if (existing?.returnLeg) {
-			const restored = { ...existing };
-			delete restored.returnLeg;
-			saveMeta(side === 0 ? { ...meta, sub0: restored } : { ...meta, sub1: restored });
-			return;
-		}
-		saveMeta({
-			slots123: meta.slots123,
-			pBlackAdvantage: meta.pBlackAdvantage,
-			...(side === 1 && meta.sub0 ? { sub0: meta.sub0 } : {}),
-			...(side === 0 && meta.sub1 ? { sub1: meta.sub1 } : {}),
-			...(meta.terminated ? { terminated: meta.terminated } : {})
-		});
+		saveMeta(undoSubstitution(meta, side));
 	}
 
 	let sheetEl: HTMLElement | undefined;
@@ -442,6 +421,7 @@
 
 		<TeamLineups
 			{minStarters}
+			reserves={relay?.spec.reserves}
 			{meta}
 			{pair}
 			members={[membersA, membersB]}
@@ -453,7 +433,7 @@
 			onshare={competitionId ? (teamId) => (shareTeamId = teamId) : undefined}
 		/>
 
-		{#if match.status !== 'complete' && ((rawLineup0?.reserve && !meta.sub0) || (rawLineup1?.reserve && !meta.sub1))}
+		{#if match.status !== 'complete' && (maySub(rawLineup0, 0) || maySub(rawLineup1, 1))}
 			<label class="inline-check no-print"
 				><input type="checkbox" bind:checked={medical} />{t('team_medical')}</label
 			>
@@ -475,6 +455,7 @@
 			<TeamRelayTable
 				spec={match.spec}
 				{medical}
+				{older}
 				{meta}
 				{pair}
 				rawLineups={[rawLineup0, rawLineup1]}

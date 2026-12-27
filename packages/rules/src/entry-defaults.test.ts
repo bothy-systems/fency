@@ -65,13 +65,21 @@ test('class and edition restore the configured checks even after clearing, witho
 	] as const) {
 		for (const { regulations } of formats) {
 			if (!regulations?.entryChecks) continue;
-			const context = { ...local, ...regulations, entryChecks: undefined, team, country: 'USA' };
+			// The categories that add to a class's checks are covered in veterans.test.ts.
+			const context = {
+				...local,
+				...regulations,
+				entryChecks: undefined,
+				category: 'Open',
+				team,
+				country: 'USA'
+			};
 			const options = entryDefaults(context, formats);
 			assert.deepEqual(
 				options.map((o) => o.checks),
 				[regulations.entryChecks]
 			);
-			assert.equal(options[0]?.checks.perNation, team ? 1 : 12);
+			if (team) assert.equal(options[0]?.checks.perNation, 1);
 			assert.deepEqual(entryDefaults({ ...context, edition: 'unknown' }, formats), []);
 			assert.equal(context.entryChecks, undefined);
 		}

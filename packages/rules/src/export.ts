@@ -35,8 +35,13 @@ type Details = {
 	};
 };
 
-const cell = (text: string | number) =>
-	/[",\n]/.test(String(text)) ? `"${String(text).replaceAll('"', '""')}"` : String(text);
+const cell = (text: string | number) => {
+	const raw = String(text);
+	// Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) before quoting, matching the
+	// server's csvCell: a crafted name must not run as a formula when the CSV is opened.
+	const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+	return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+};
 
 /** Place, names, club, nation, licence and any note, a fencer a line, as a spreadsheet opens it. */
 export function resultsCsv(results: Standings) {
@@ -2412,7 +2417,9 @@ export function dtAuditReport(options: DtAuditOptions): string {
 			const fencer = byId.get(card.fencer);
 			const who = fencer
 				? `${fencer.name}${fencer.nation ? ` (${[fencer.nation, fencer.division].filter(Boolean).join(' / ')})` : ''}`
-				: card.fencer;
+				: card.person
+					? printed(card.person)
+					: card.fencer;
 			const whose = card.member && card.name ? printed(card.name) : who;
 			const by = printed(card.by) || (de ? 'Kampfrichter' : 'Referee');
 			lines.push(
@@ -2422,7 +2429,7 @@ export function dtAuditReport(options: DtAuditOptions): string {
 				lines.push(
 					card.offence.startsWith('119')
 						? `    ${de ? 'Regelbezug' : 'Call'}: t.${card.offence}`
-						: `    ${de ? 'Strafgruppe' : 'Offence group'}: ${card.offence}`
+						: `    ${de ? 'Strafgruppe' : 'Offence group'}: ${card.offence}${card.offPiste ? (de ? ' · abseits der Bahn (t.168)' : ' · off the piste (t.168)') : ''}`
 				);
 			if (card.issued) lines.push(`    ${de ? 'Ausgestellt' : 'Issued'}: ` + printed(card.issued));
 			if (card.reported)

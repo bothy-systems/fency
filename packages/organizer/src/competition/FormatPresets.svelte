@@ -8,7 +8,8 @@
 		type Regulations,
 		matchingPreset,
 		type FormatPresetId,
-		type Round
+		type Round,
+		type SeedingConfig
 	} from '@fency/rules/competition';
 	import type { CompetitionFormat } from '@fency/rules/events';
 	import { bestOfNineSpecForHits, matchingTeamPreset, teamFormatPresets } from '@fency/rules/team';
@@ -28,7 +29,7 @@
 		team?: boolean;
 		format?: CompetitionFormat;
 		country?: string;
-		apply: (next: Round[], policy: Regulations) => unknown;
+		apply: (next: Round[], policy: Regulations, seeding?: SeedingConfig) => unknown;
 	} = $props();
 
 	const activePreset = $derived(matchingPreset(list, regulations));
@@ -75,6 +76,26 @@
 		fie_grand_prix: {
 			name: t('format_preset_fie_grand_prix'),
 			flow: t('format_preset_fie_grand_prix_flow')
+		},
+		fie_junior_world_cup: {
+			name: t('format_preset_fie_junior_world_cup'),
+			flow: t('format_preset_fie_cut_flow')
+		},
+		fie_junior_worlds: {
+			name: t('format_preset_fie_junior_worlds'),
+			flow: t('format_preset_fie_cut_flow')
+		},
+		fie_zonal: {
+			name: t('format_preset_fie_zonal'),
+			flow: t('format_preset_fie_cut_flow')
+		},
+		fie_junior_zonal: {
+			name: t('format_preset_fie_junior_zonal'),
+			flow: t('format_preset_fie_cut_flow')
+		},
+		fie_veteran_worlds: {
+			name: t('format_preset_fie_veteran_worlds'),
+			flow: t('format_preset_youth_10_flow')
 		},
 		two_pools: {
 			name: t('format_preset_two_pools'),
@@ -198,7 +219,7 @@
 						class="preset"
 						class:active
 						aria-pressed={active}
-						onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
+						onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES, preset.seeding)}
 					>
 						<strong>{copy.name}</strong>
 						<span>{copy.flow}</span>
@@ -222,7 +243,8 @@
 							class="preset"
 							class:active
 							aria-pressed={active}
-							onclick={() => apply(preset.rounds, preset.regulations ?? LOCAL_RULES)}
+							onclick={() =>
+								apply(preset.rounds, preset.regulations ?? LOCAL_RULES, preset.seeding)}
 						>
 							<strong>{copy.name}</strong>
 							<span>{copy.flow}</span>

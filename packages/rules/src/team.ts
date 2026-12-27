@@ -1,4 +1,4 @@
-import { internationalTeamEntry } from './entry-defaults.ts';
+import { internationalTeamEntry, veteranTeamEntry } from './entry-defaults.ts';
 // Team fencing rules engine: FIE 45-touch relays (o.97–o.102, t.41, t.124), Best-of-9 / Winton
 // Cup matches, BUCS 3-weapon 135-touch fixtures (FEN 9–21), and season leagues.
 // Pure functions over domain records and the competition CRDT log (./kept.ts): zero UI or I/O.
@@ -13,6 +13,7 @@ import {
 	stages,
 	tableauBouts
 } from './competition.ts';
+import { birthYear } from './age-groups.ts';
 import { canonicalJson } from './backup.ts';
 import { fencerKey, type CompetitionFormat, type Weapon } from './events.ts';
 import {
@@ -118,6 +119,10 @@ export type RelayLegsCount = 4 | 6 | 8 | 9;
 export type RelaySpec = {
 	kind: 'relay';
 	tacticalReturn?: boolean;
+	/** Reserves, and so substitutions, a team may use in a match (o.99.5, o.119.2.c). One if absent. */
+	reserves?: number;
+	/** At least one of the three reaches this age in the year (o.119.2). */
+	teamOlder?: number;
 	legs: RelayLegsCount;
 	step: number;
 	legSeconds: number;
@@ -234,7 +239,9 @@ export function relaySpecForMatch(
 	if (!stage) return relaySpecForHits(fallbackHits);
 	return {
 		...relaySpecForHits(stage.hits),
-		tacticalReturn: stage.policy.tacticalReturn ?? false
+		tacticalReturn: stage.policy.tacticalReturn ?? false,
+		...(stage.policy.reserves && { reserves: stage.policy.reserves }),
+		...(stage.policy.teamOlder && { teamOlder: stage.policy.teamOlder })
 	};
 }
 
@@ -355,6 +362,22 @@ const internationalTeamDe: Round = {
 	minimumRest: 10,
 	quarterNeutral: true
 };
+// o.119 (December 2026). The table follows the two best individual places. Two reserves may each
+// come on once and nobody replaced returns, so there is no tactical return. Video isn't mandatory.
+const { videoFrom: _, ...veteranTeamDe } = internationalTeamDe;
+const { tacticalReturn: __, ...veteranTeam } = internationalTeam('', 0, 1);
+const veteranTeamRules = (
+	competitionClass: string,
+	older: number,
+	entryChecks: Regulations['entryChecks']
+): Regulations => ({
+	...veteranTeam,
+	competitionClass,
+	entryChecks,
+	reserves: 2,
+	teamOlder: older,
+	teamSeedPlaces: 2
+});
 export const TEAM_FORMAT_PRESETS = [
 	{
 		id: 'team_world_cup',
@@ -368,7 +391,18 @@ export const TEAM_FORMAT_PRESETS = [
 		label: 'FIE World Championships',
 		rounds: [internationalTeamDe]
 	},
-
+	{
+		id: 'team_veterans',
+		regulations: veteranTeamRules('team_veterans', 50, veteranTeamEntry(40, 60)),
+		label: 'FIE Veterans (40–59)',
+		rounds: [veteranTeamDe]
+	},
+	{
+		id: 'team_grand_veterans',
+		regulations: veteranTeamRules('team_grand_veterans', 70, veteranTeamEntry(60)),
+		label: 'FIE Grand Veterans (60+)',
+		rounds: [veteranTeamDe]
+	},
 	{
 		regulations: LOCAL_RULES,
 		id: 'team_de_8' as const,
@@ -451,10 +485,21 @@ export function normalizeCaptainCode(raw: string): string {
 		.slice(0, 8);
 }
 
+/**
+ * A cryptographically secure uniform value in [0, 1). The code alphabet has 32 symbols, which
+ * divides 2^32 evenly, so flooring this into it is unbiased. Captain codes gate team control, so
+ * they must not come from the predictable Math.random sequence.
+ */
+const secureUnit = (): number => {
+	const buf = new Uint32Array(1);
+	crypto.getRandomValues(buf);
+	return (buf[0] ?? 0) / 0x1_0000_0000;
+};
+
 /** Generates a 4-character human-friendly captain access code avoiding 0/O/1/I ambiguity. */
 export function generateCaptainCode(
 	existing?: ReadonlySet<string>,
-	random: () => number = Math.random
+	random: () => number = secureUnit
 ): string {
 	for (let attempt = 0; attempt < 32; attempt++) {
 		let code = '';
@@ -632,6 +677,8 @@ const normName = (value: string) =>
  * applies only to teams without an official ranking. The tie-break below is local policy.
  * Match members by ID, licence, or normalized name. Sum the best three places
  * (placing missing members after the last result), and break ties by best single place.
+ * o.119.2.b takes the best two (`count`), whose places may come from two age groups' events:
+ * pass both lists joined. o.119.2.a puts a fencer without a place after the last one.
  */
 export function seedTeamsFromIndividualPlaces(
 	teamList: readonly Team[],
@@ -640,7 +687,8 @@ export function seedTeamsFromIndividualPlaces(
 		place: number;
 		fencer: { id: string; name: string; licence?: string; nation?: string };
 	}[],
-	tieBreak: 'best' | 'sum' = 'best'
+	tieBreak: 'best' | 'sum' = 'best',
+	count = 3
 ): Map<string, number> {
 	type Result = (typeof individualPlaces)[number];
 	let penalty = tieBreak === 'sum' ? 1 : individualPlaces.length + 1;
@@ -673,13 +721,13 @@ export function seedTeamsFromIndividualPlaces(
 			if (result) matched.add(result);
 		}
 		const places = [...matched].map((row) => row.place).toSorted((a, b) => a - b);
-		const top3 = places.slice(0, 3);
-		const sum = top3.reduce((acc, p) => acc + p, 0) + Math.max(0, 3 - top3.length) * penalty;
+		const best = places.slice(0, count);
+		const sum = best.reduce((acc, p) => acc + p, 0) + Math.max(0, count - best.length) * penalty;
 		return {
 			id: team.id,
-			matched: top3.length,
+			matched: best.length,
 			sum,
-			best: tieBreak === 'sum' ? 0 : (top3[0] ?? Infinity)
+			best: tieBreak === 'sum' ? 0 : (best[0] ?? Infinity)
 		};
 	});
 
@@ -783,6 +831,48 @@ export function drawFieTeamSeeds(
 	return { seeds, rankById, lots };
 }
 
+/** The one a veteran team needs from its older age group, judged over these members' ages. */
+export type OlderRule = { age: number; year: number; members: readonly TeamMember[] };
+
+/** The older-age-group rule for a side, where a match or an event's regulations have one. */
+export const olderRule = (
+	rules: { teamOlder?: number } | null | undefined,
+	year: number,
+	members: readonly TeamMember[]
+): OlderRule | undefined =>
+	rules?.teamOlder ? { age: rules.teamOlder, year, members } : undefined;
+
+const missesOlder = (ids: readonly string[], older: OlderRule | undefined) =>
+	!!older &&
+	lacksOlder(
+		ids.map((id) => older.members.find((one) => one.id === id) ?? {}),
+		older.age,
+		older.year
+	);
+
+export type LineupPatch = {
+	starterIndex?: StarterIndex;
+	value?: string;
+	reserve?: string | null;
+	reserve2?: string | null;
+	locked?: boolean;
+};
+
+/** A lineup with one place, a reserve or its lock changed. */
+export function patchLineup(lineup: TeamLineup, patch: LineupPatch): TeamLineup {
+	const [a, b, c] = lineup.starters;
+	const starters: [string, string, string] = [a, b, c];
+	if (patch.starterIndex !== undefined && patch.value !== undefined)
+		starters[patch.starterIndex] = patch.value;
+	const reserve2 = patch.reserve2 === undefined ? lineup.reserve2 : patch.reserve2;
+	return {
+		starters,
+		reserve: (patch.reserve === undefined ? lineup.reserve : patch.reserve) || null,
+		...(reserve2 && { reserve2 }),
+		locked: patch.locked ?? lineup.locked
+	};
+}
+
 /**
  * Validates one team's lineup for a weapon match (Invariant I7):
  * pairwise-distinct starters (2 for 4-leg relays, 3 otherwise), optional distinct reserve,
@@ -793,6 +883,7 @@ export function checkLineup(
 	eligibleMemberIds?: ReadonlySet<string>,
 	options?: {
 		minStarters?: 2 | 3;
+		older?: OlderRule;
 		slotGenders?: readonly ('men' | 'women')[];
 		memberGenders?: ReadonlyMap<string, 'men' | 'women' | undefined>;
 	}
@@ -808,9 +899,20 @@ export function checkLineup(
 		);
 	}
 	const activeStarters = minStarters === 2 ? [s0, s1] : [s0, s1, s2];
-	const ids = [...activeStarters, ...(lineup.reserve ? [lineup.reserve] : [])].filter(Boolean);
+	const ids = [...activeStarters, lineup.reserve, lineup.reserve2].filter(
+		(id): id is string => !!id
+	);
 	if (new Set(ids).size !== ids.length) {
 		errors.push('Starters and reserve must be distinct fencers.');
+	}
+	if (
+		options?.older &&
+		activeStarters.every(Boolean) &&
+		missesOlder(activeStarters, options.older)
+	) {
+		errors.push(
+			`At least one of the three must be ${options.older.age} or over this year (FIE o.119.2).`
+		);
 	}
 	if (eligibleMemberIds) {
 		for (const id of ids) {
@@ -846,6 +948,7 @@ export function checkTournamentRoster(
 	for (const lineup of lineups) {
 		for (const id of lineup.starters) if (id) used.add(id);
 		if (lineup.reserve) used.add(lineup.reserve);
+		if (lineup.reserve2) used.add(lineup.reserve2);
 	}
 	if (policy.kind === 'fie_locked') {
 		// FIE o.97 applies to each match, even when the tournament roster has four names.
@@ -923,7 +1026,9 @@ export function checkSubstitution(
 	lineup: TeamLineup | null,
 	completedLegsBeforeSub: number,
 	legsOrSpec: RelayLegsCount | RelaySpec = 9,
-	slots123: TeamSide = 0
+	slots123: TeamSide = 0,
+	/** The side's first substitution, when `sub` is its second. */
+	first?: Substitution
 ): { errors: string[]; warnings: string[] } {
 	const errors: string[] = [];
 	const warnings: string[] = [];
@@ -931,8 +1036,18 @@ export function checkSubstitution(
 		errors.push('Cannot substitute before the team lineup is set.');
 		return { errors, warnings };
 	}
-	if (!lineup.reserve) {
+	if (!reserveOf(lineup, sub)) {
 		errors.push('Cannot substitute: team has no nominated reserve (FIE o.99.5).');
+	}
+	if (sub.second && reservesOf(legsOrSpec) < 2)
+		errors.push('Only one reserve may take part in this match (FIE o.99.5).');
+	if (first) {
+		if (reservesOf(legsOrSpec) < 2)
+			errors.push('Only one substitution is allowed in this match (FIE o.99.5).');
+		if (!!first.second === !!sub.second)
+			errors.push('That reserve has already come on (FIE o.119.2.c).');
+		if (sub.fromLeg < first.fromLeg)
+			errors.push('The second substitution cannot come before the first.');
 	}
 	const maxLegs = typeof legsOrSpec === 'number' ? legsOrSpec : legsOrSpec.legs;
 	if (
@@ -942,7 +1057,8 @@ export function checkSubstitution(
 			sub.side,
 			sub.replacedIndex,
 			Math.min(completedLegsBeforeSub, sub.fromLeg - 1, maxLegs),
-			legsOrSpec
+			legsOrSpec,
+			first?.replacedIndex === sub.replacedIndex ? first.fromLeg : 1
 		)
 	)
 		errors.push('A tactical replacement requires an earlier bout by the starter (o.99.5).');
@@ -963,16 +1079,146 @@ export function checkSubstitution(
 	return { errors, warnings };
 }
 
+const reservesOf = (spec: RelayLegsCount | RelaySpec) =>
+	typeof spec === 'number' ? 1 : (spec.reserves ?? 1);
+
+/** The lineup's places for the reserves a team may name. */
+export const reserveSlots = (reserves = 1): ('reserve' | 'reserve2')[] =>
+	reserves > 1 ? ['reserve', 'reserve2'] : ['reserve'];
+
+/** Who a substitution brings on. */
+export const reserveOf = (lineup: TeamLineup, sub: Pick<Substitution, 'second'>) =>
+	(sub.second ? lineup.reserve2 : lineup.reserve) || null;
+
+/** A side's substitutions in the order they were made. */
+export const substitutions = (
+	meta: Pick<MatchMeta, 'sub0' | 'sub1' | 'again0' | 'again1'>,
+	side: TeamSide
+): Substitution[] =>
+	(side === 0 ? [meta.sub0, meta.again0] : [meta.sub1, meta.again1]).filter((sub) => !!sub);
+
+/** The match details with a side's substitutions replaced. */
+export function withSubstitutions(
+	meta: MatchMeta,
+	side: TeamSide,
+	[first, second]: readonly Substitution[]
+): MatchMeta {
+	const next = { ...meta };
+	const [sub, again] = side === 0 ? (['sub0', 'again0'] as const) : (['sub1', 'again1'] as const);
+	delete next[sub];
+	delete next[again];
+	return { ...next, ...(first && { [sub]: first }), ...(second && { [again]: second }) };
+}
+
+/** Takes back a side's latest step: a return, then its second substitution, then its first. */
+export function undoSubstitution(meta: MatchMeta, side: TeamSide): MatchMeta {
+	const subs = substitutions(meta, side);
+	const last = subs.pop();
+	if (last?.returnLeg !== undefined) {
+		const { returnLeg: _leg, ...restored } = last;
+		subs.push(restored);
+	}
+	return withSubstitutions(meta, side, subs);
+}
+
+export type SubstitutionChoice = {
+	subs: Substitution[];
+	member: string;
+	returning: boolean;
+	/** It would leave the three without anyone from the older age group (o.119.2.c). */
+	lacksOlder: boolean;
+};
+
+/**
+ * The substitutions a side can make as `leg` starts, each a full list to pass to
+ * `withSubstitutions`: the starter's return (o.99.5), or one for each reserve still to come on.
+ */
+export function substitutionChoices(
+	meta: MatchMeta,
+	lineup: TeamLineup | null,
+	side: TeamSide,
+	leg: LegNumber,
+	completed: number,
+	spec: RelaySpec,
+	{ medical = false, older }: { medical?: boolean; older?: OlderRule } = {}
+): SubstitutionChoice[] {
+	if (!lineup) return [];
+	const made = substitutions(meta, side);
+	const replacedIndex = slotToStarterIndex(legSlots(meta.slots123, leg, spec)[side]);
+	const [first] = made;
+	if (first && leg === completed + 1 && canReturn(first, meta.slots123, leg, spec))
+		return [
+			{
+				subs: [{ ...first, returnLeg: leg }],
+				member: lineup.starters[first.replacedIndex],
+				returning: true,
+				lacksOlder: false
+			}
+		];
+	if (made.length >= Math.min(2, reservesOf(spec))) return [];
+	return [false, true].flatMap((second) => {
+		if (second && reservesOf(spec) < 2) return [];
+		const sub: Substitution = {
+			side,
+			replacedIndex,
+			fromLeg: leg,
+			reason: medical ? 'medical' : 'tactical',
+			...(second && { second })
+		};
+		const member = reserveOf(lineup, sub);
+		if (
+			!member ||
+			checkSubstitution(sub, lineup, completed, spec, meta.slots123, first).errors.length
+		)
+			return [];
+		const subs = [...made, sub];
+		const three = teamOnLeg(withSubstitutions(meta, side, subs), lineup, side, leg);
+		return [{ subs, member, returning: false, lacksOlder: missesOlder(three, older) }];
+	});
+}
+
+/** A team's three as a leg starts, after its substitutions. */
+export function teamOnLeg(
+	meta: MatchMeta,
+	lineup: TeamLineup,
+	side: TeamSide,
+	leg: LegNumber
+): string[] {
+	const three = [...lineup.starters];
+	for (const sub of substitutions(meta, side)) {
+		if (leg < sub.fromLeg || (sub.returnLeg !== undefined && leg >= sub.returnLeg)) continue;
+		three[sub.replacedIndex] = reserveOf(lineup, sub) ?? '';
+	}
+	return three.filter(Boolean);
+}
+
+/**
+ * Whether none of these fencers reaches `age` in `year` (o.114, o.119.2). A date of birth that's
+ * missing leaves it open, for the entry checks to raise.
+ */
+export const lacksOlder = (
+	members: readonly Pick<TeamMember, 'dob'>[],
+	age: number,
+	year: number
+): boolean =>
+	members.length > 0 &&
+	year > 0 &&
+	members.every(({ dob }) => {
+		const born = birthYear(dob);
+		return !!born && year - born < age;
+	});
+
 /** Only completed turns in the same slot count for a tactical replacement. */
 export function starterHasFenced(
 	slots123: TeamSide,
 	side: TeamSide,
 	index: StarterIndex,
 	completed: number,
-	spec: RelayLegsCount | RelaySpec
+	spec: RelayLegsCount | RelaySpec,
+	since = 1
 ) {
 	return LEG_NUMBERS.slice(0, Math.max(0, completed)).some(
-		(n) => slotToStarterIndex(legSlots(slots123, n, spec)[side]) === index
+		(n) => n >= since && slotToStarterIndex(legSlots(slots123, n, spec)[side]) === index
 	);
 }
 
@@ -1002,7 +1248,7 @@ export function canReturn(sub: Substitution, slots123: TeamSide, leg: LegNumber,
  * starter under o.99.5. Medical retirement (o.99.6) is permanent.
  */
 export function legFencers(
-	meta: Pick<MatchMeta, 'slots123' | 'sub0' | 'sub1'>,
+	meta: Pick<MatchMeta, 'slots123' | 'sub0' | 'sub1' | 'again0' | 'again1'>,
 	lineups: [TeamLineup | null, TeamLineup | null],
 	leg: LegNumber,
 	legsOrSpec: RelayLegsCount | RelaySpec = 9
@@ -1012,7 +1258,6 @@ export function legFencers(
 	isReserve: [boolean, boolean];
 } {
 	const slots = legSlots(meta.slots123, leg, legsOrSpec);
-	const subs: [Substitution | undefined, Substitution | undefined] = [meta.sub0, meta.sub1];
 	const members: [string | null, string | null] = [null, null];
 	const isReserve: [boolean, boolean] = [false, false];
 
@@ -1020,16 +1265,17 @@ export function legFencers(
 		const lineup = lineups[s];
 		if (!lineup) continue;
 		const idx = slotToStarterIndex(slots[s]);
-		const sub = subs[s];
+		// A second reserve can replace the first in the same slot, so the latest counts.
+		const sub = substitutions(meta, s).findLast(
+			(one) => one.side === s && one.replacedIndex === idx && leg >= one.fromLeg
+		);
+		const reserve = sub && reserveOf(lineup, sub);
 		if (
 			sub &&
-			sub.side === s &&
-			sub.replacedIndex === idx &&
-			leg >= sub.fromLeg &&
 			(sub.returnLeg === undefined || sub.reason !== 'tactical' || leg < sub.returnLeg) &&
-			lineup.reserve
+			reserve
 		) {
-			members[s] = lineup.reserve;
+			members[s] = reserve;
 			isReserve[s] = true;
 		} else {
 			members[s] = lineup.starters[idx];
@@ -1273,10 +1519,14 @@ export function evaluateRelay(
 	}
 
 	// Validate substitutions (I8, I10).
-	const subs: [Substitution | undefined, Substitution | undefined] = [meta.sub0, meta.sub1];
-	for (const s of [0, 1] as const) {
-		const sub = subs[s];
-		if (!sub) continue;
+	const made = ([0, 1] as const).flatMap((side) =>
+		substitutions(meta, side).map((one, i, all) => ({
+			s: side,
+			sub: one,
+			first: i ? all[0] : undefined
+		}))
+	);
+	for (const { s, sub, first } of made) {
 		if (sub.side !== s) {
 			errors.push(`Substitution slot sub${s} has mismatched side ${sub.side}.`);
 			continue;
@@ -1287,7 +1537,7 @@ export function evaluateRelay(
 				errors.push('The starter can only return for their final turn after the reserve fenced.');
 		}
 		const completedBefore = [...legsMap.keys()].filter((k) => k < sub.fromLeg).length;
-		const res = checkSubstitution(sub, lineups[s], completedBefore, spec, meta.slots123);
+		const res = checkSubstitution(sub, lineups[s], completedBefore, spec, meta.slots123, first);
 		errors.push(...res.errors);
 		warnings.push(...res.warnings);
 	}
@@ -1454,9 +1704,9 @@ export function evaluateRelay(
  * assigned to a different slot in `lineup`, or `null` when available for `currentSlot`.
  */
 export function memberTakenSlot(
-	lineup: Pick<TeamLineup, 'starters' | 'reserve'>,
+	lineup: Pick<TeamLineup, 'starters' | 'reserve' | 'reserve2'>,
 	memberId: string,
-	currentSlot: StarterIndex | 'reserve',
+	currentSlot: StarterIndex | 'reserve' | 'reserve2',
 	slotLabels: readonly string[],
 	reserveLabel: string,
 	minStarters = 3
@@ -1468,6 +1718,7 @@ export function memberTakenSlot(
 		}
 	}
 	if (currentSlot !== 'reserve' && lineup.reserve === memberId) return reserveLabel;
+	if (currentSlot !== 'reserve2' && lineup.reserve2 === memberId) return reserveLabel + '2';
 	return null;
 }
 

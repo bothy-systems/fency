@@ -23,6 +23,8 @@
 	let resent = $state(false);
 	let busy = $state(false);
 	let token = $state<string>();
+	// The proof's id from the last code we asked for; sent back so the code binds to that one proof.
+	let ticket = $state<string>();
 	let problem = $state<string>();
 	let passwordProblem = $state(false);
 	let codeInput = $state<HTMLInputElement | null>(null);
@@ -104,7 +106,9 @@
 		}
 		passwordProblem = false;
 		resent = false;
-		if (await runAuth(() => organizer.api.auth.sendCode(email))) {
+		const answer = await runAuth(() => organizer.api.auth.sendCode(email));
+		if (answer) {
+			ticket = answer.ticket;
 			sent = true;
 			await tick();
 			codeInput?.focus();
@@ -112,7 +116,9 @@
 	}
 	async function resend() {
 		resent = false;
-		if (await runAuth(() => organizer.api.auth.sendCode(email))) {
+		const answer = await runAuth(() => organizer.api.auth.sendCode(email));
+		if (answer) {
+			ticket = answer.ticket;
 			resent = true;
 			await tick();
 			codeInput?.focus();
@@ -123,7 +129,9 @@
 		const code = String(new FormData(event.currentTarget as HTMLFormElement).get('code') ?? '');
 		const proof = verifier;
 		const answer = await runAuth(() =>
-			proof ? google.exchange(code.trim(), proof) : organizer.api.auth.verifyCode(email, code)
+			proof
+				? google.exchange(code.trim(), proof)
+				: organizer.api.auth.verifyCode(email, code, ticket)
 		);
 		if (proof && (!answer?.token || !answer.account)) problem = t('google_error');
 		if (!answer?.token || !answer.account) return;

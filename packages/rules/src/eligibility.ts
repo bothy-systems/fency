@@ -4,7 +4,7 @@ import { competitionRegulations, fencers } from './competition.ts';
 import { sha256Hex } from './backup.ts';
 import { fullDate as day, federationSnapshot, fencerKey } from './events.ts';
 import { get, keyOf, put, type State, type Regulations } from './kept.ts';
-import { teamMembers } from './team.ts';
+import { lacksOlder, teamMembers } from './team.ts';
 
 export type EntryChecks = NonNullable<Regulations['entryChecks']>;
 type Issue =
@@ -17,7 +17,8 @@ type Issue =
 	| 'authorization'
 	| 'nation'
 	| 'perNation'
-	| 'roster';
+	| 'roster'
+	| 'teamOlder';
 
 // o.29.1–4: a birthday on competition day and a season cutoff are distinct.
 // A year alone is sufficient only if every possible birthday gives the same answer.
@@ -33,7 +34,7 @@ function below(dob: string, when: string, limit: number) {
 }
 
 export function ageIssues(raw: string | undefined, start: string, policy: EntryChecks): Issue[] {
-	const { minAge, under, cutoff, guardianUnder } = policy;
+	const { minAge, under, cutoff, guardianUnder, ageInYear } = policy;
 	if (!minAge && !under && !guardianUnder) return [];
 	const value = raw?.trim() ?? '';
 	const dob = /^[1-9]\d{3}$/.test(value) ? value : day(value);
@@ -43,7 +44,14 @@ export function ageIssues(raw: string | undefined, start: string, policy: EntryC
 	for (const field of ['minAge', 'under', 'guardianUnder'] as const) {
 		const limit = policy[field];
 		if (!limit) continue;
-		const result = below(dob, field === 'under' && cutoff ? cutoff : event, limit);
+		// o.114 counts the age reached in the year of the competition, so 31 December decides.
+		const when =
+			ageInYear && field !== 'guardianUnder'
+				? event.slice(0, 4) + '-12-31'
+				: field === 'under' && cutoff
+					? cutoff
+					: event;
+		const result = below(dob, when, limit);
 		if (result === undefined) issues.add('dob');
 		else if (result !== (field === 'under')) issues.add(field);
 	}
@@ -52,7 +60,7 @@ export function ageIssues(raw: string | undefined, start: string, policy: EntryC
 
 const code = (s: string) => s.trim().toUpperCase();
 export function entryReviews(state: State, event: string, start: string, team: boolean) {
-	const policy = competitionRegulations(state, event).entryChecks;
+	const { entryChecks: policy, teamOlder } = competitionRegulations(state, event);
 	if (!policy) return [];
 	const entries = fencers(state, event);
 	const groups = new Map<string, string[]>();
@@ -96,6 +104,9 @@ export function entryReviews(state: State, event: string, start: string, team: b
 		const members = people.get(entry.id) ?? [];
 		const roster = team && members.length ? members : [entry];
 		const empty = team && !members.length;
+		// o.119.2: a veteran team needs someone from its older age group.
+		const older =
+			team && !empty && !!teamOlder && lacksOlder(members, teamOlder, Number(start.slice(0, 4)));
 		const owner = version(team ? keyOf('team', event, entry.id) : keyOf('fencer', event, entry.id));
 		return roster.flatMap((person) => {
 			const id = team && !empty ? person.id : 'self';
@@ -110,6 +121,7 @@ export function entryReviews(state: State, event: string, start: string, team: b
 					issues.push('roster');
 			} else {
 				issues.push(...ageIssues(person.dob, start, policy));
+				if (older) issues.push('teamOlder');
 				// o.61.6: even one exact membership match proves neither current
 				// entitlement nor that the national federation requested this entry.
 				if (issuer) {

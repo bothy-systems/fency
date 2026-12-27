@@ -311,9 +311,11 @@ export function undoLabel(
 		else if (kind === 'card') {
 			const name =
 				cards.find((card) => card.id === key.split('/').at(-1))?.name ??
-				(prior && 'fencer' in prior && typeof prior.fencer === 'string'
-					? person(prior.fencer)
-					: '');
+				(prior && 'person' in prior && typeof prior.person === 'string'
+					? prior.person
+					: prior && 'fencer' in prior && typeof prior.fencer === 'string'
+						? person(prior.fencer)
+						: '');
 			subject = [t('card_be3702'), name].filter(Boolean).join(' · ');
 		} else if (kind === 'where') {
 			for (const stage of stages) {

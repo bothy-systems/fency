@@ -19,6 +19,7 @@ import {
 	initialSeeds,
 	insertRoundAt,
 	inspectEntries,
+	LOCAL_RULES,
 	matchingPreset,
 	moveRound,
 	plan,
@@ -2194,7 +2195,8 @@ test('format presets stay runnable, match uniquely, and support exact-position i
 	// Every preset is already runnable and matches itself uniquely.
 	for (const preset of FORMAT_PRESETS) {
 		assert.deepEqual(runnable(preset.rounds), preset.rounds, `${preset.id} should be runnable`);
-		assert.equal(matchingPreset(preset.rounds), preset.id);
+		// The junior zonal and World Cup formats differ only in their regulations.
+		assert.equal(matchingPreset(preset.rounds, preset.regulations ?? LOCAL_RULES), preset.id);
 	}
 	assert.equal(
 		matchingPreset([

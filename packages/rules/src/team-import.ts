@@ -108,6 +108,7 @@ type TeamCol =
 	| 'club'
 	| 'nation'
 	| 'licence'
+	| 'dob'
 	| 'rank'
 	| 'teamRank';
 
@@ -120,6 +121,7 @@ const HEADER_RULES: [RegExp, TeamCol][] = [
 	[/^(club|school|university|uni|institution|verein|society)$/i, 'club'],
 	[/^(nation|country|nat|fed|federation|noc|ioc|pays|land)$/i, 'nation'],
 	[/^(licence|license|bf|bfa|usfa|fie|id|membership|member\s*id|number)$/i, 'licence'],
+	[/\bdob\b|birth|naissance|geburt|nascita|nacimiento/i, 'dob'],
 	[/^(rank|ranking|classement|rang|pos)$/i, 'rank']
 ];
 
@@ -180,6 +182,7 @@ function parseTabular(lines: string[], sep: ',' | '\t' | ';'): ImportedTeam[] | 
 					club: club || team.club,
 					nation: nation || team.nation,
 					licence: col('licence'),
+					...(col('dob') && { dob: col('dob') }),
 					rank: intOrNull(col('rank'))
 				});
 			}

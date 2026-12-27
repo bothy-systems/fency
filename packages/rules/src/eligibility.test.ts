@@ -55,7 +55,7 @@ test('saved properties control reviews, never a preset name, including on old fi
 		log.write(...formatWrite(event, preset.rounds, preset.regulations));
 		const policy = competitionRegulations(log.read(), event);
 		assert.equal(matchingPreset(preset.rounds, policy), preset.id);
-		assert.equal(policy.entryChecks?.perNation, 12);
+		assert.deepEqual(policy.entryChecks, preset.regulations?.entryChecks);
 		log.write(...formatWrite(event, preset.rounds, { ...policy, entryChecks: undefined }));
 		log.write(...put('fencer', event, 'p', entrant));
 		assert.equal(reviews(log).length, 0);

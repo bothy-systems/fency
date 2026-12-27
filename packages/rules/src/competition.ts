@@ -19,7 +19,8 @@
 //   event/<event>/de/<tableau>/<bout>  { fencers, hits, winner, out } for a bout of that tableau
 //   event/<event>/where/<bouts>        { piste, referee } for a pool or an elimination bout
 //   event/<event>/card/<card>          { fencer, colour, at, by }: a yellow, red or black card,
-//                                      where it was given and who gave it; null once taken back
+//                                      where it was given and who gave it; null once taken back.
+//                                      `offPiste` for t.168, with `person` if they aren't entered
 //
 // Each kind's shape, and the reader every value goes through, is in ./kept.ts: nothing here trusts
 // what the log holds, and `put` there is how a value is written.
@@ -27,7 +28,8 @@
 // One key per fencer and per bout, so two laptops entering different fencers, or scoring
 // different bouts, never clash. A bout's score belongs to its draw: draw again and it starts clean.
 import { advanceCorrections, initialCorrections, drawStatus } from './corrections.ts';
-import { internationalIndividual } from './entry-defaults.ts';
+import { canonicalJson } from './backup.ts';
+import { international, internationalIndividual } from './entry-defaults.ts';
 import { federationSnapshot, licenceOf, membershipMatch } from './events.ts';
 import {
 	barrageNeeded,
@@ -482,6 +484,12 @@ const dobKey = (dob?: string): number => {
 
 const compareAge = (a: Seedable, b: Seedable) => dobKey(a.dob) - dobKey(b.dob);
 
+/** o.118.2: the youngest first. A missing date of birth goes last. */
+const compareYouth = (a: Seedable, b: Seedable) => {
+	const [x, y] = [dobKey(a.dob), dobKey(b.dob)];
+	return x === y ? 0 : x === Infinity ? 1 : y === Infinity ? -1 : y - x;
+};
+
 const hasPlace = (fencer: Seedable) => PLACES.some((place) => Boolean(fencer[place]));
 
 /**
@@ -500,6 +508,8 @@ export function compareRank(a: Seedable, b: Seedable, config?: SeedingConfig): n
 			return comparePlaces(a, b) || compareClassification(a.rating, b.rating) || compareAge(a, b);
 		case 'rating-age':
 			return compareClassification(a.rating, b.rating) || compareAge(a, b) || comparePlaces(a, b);
+		case 'rank-youngest':
+			return comparePlaces(a, b) || compareYouth(a, b);
 		case 'rank-first':
 		default:
 			return comparePlaces(a, b) || compareClassification(a.rating, b.rating);
@@ -514,6 +524,7 @@ export const isRanked = (fencer: Seedable, config?: SeedingConfig) => {
 			parseClassification(fencer.rating) !== null || (Boolean(config?.protect) && hasPlace(fencer))
 		);
 	}
+	if (order === 'rank-youngest') return hasPlace(fencer) || dobKey(fencer.dob) !== Infinity;
 	if (order === 'rank-age' || order === 'rating-age') {
 		return (
 			hasPlace(fencer) ||
@@ -738,6 +749,11 @@ export type FormatPresetId =
 	| 'fie_cut'
 	| 'fie_world_cup'
 	| 'fie_grand_prix'
+	| 'fie_junior_world_cup'
+	| 'fie_junior_worlds'
+	| 'fie_zonal'
+	| 'fie_junior_zonal'
+	| 'fie_veteran_worlds'
 	| 'two_pools'
 	| 'repechage_32'
 	| 'bf_format_5'
@@ -787,6 +803,29 @@ const seniorRules = (competitionClass: string): Regulations => ({
 	// o.29, o.61.6 and o.62. Hosts and pool completion are reviewed exceptions.
 	entryChecks: { ...internationalIndividual },
 	exclusionPolicy: 'points'
+});
+
+// Formula B, o.89–94 (December 2026): everyone fences the pools, a quarter go out on their
+// indices (o.92), then one direct elimination to the end with equal thirds (o.94). There are no
+// exempt seeds. t.48.2 asks for judges from the semi-finals and t.50.3 for neutral referees.
+const formulaB = (videoFrom?: number): Round[] => [
+	{ kind: 'pools', hits: 5 },
+	{ kind: 'cut', keep: 75, percent: true },
+	{
+		kind: 'de',
+		hits: 15,
+		third: false,
+		minimumRest: 10,
+		quarterNeutral: true,
+		judgesFrom: 4,
+		...(videoFrom && { videoFrom })
+	}
+];
+// The entry quota follows the category at championships (o.59–60), so entryDefaults supplies it.
+const championship = (competitionClass: string): Regulations => ({
+	...seniorRules(competitionClass),
+	bypassTie: 'lot',
+	entryChecks: { ...international }
 });
 
 /** Persist format and policy atomically. A caller can supply its own combination. */
@@ -889,6 +928,10 @@ export type FormatPreset = {
 	rounds: Round[];
 	/** Optional IOC country code when a preset is national-specific (e.g. GBR). */
 	country?: string;
+	/** Its category fills in ages and quotas (entry-defaults.ts, `presetChecks`). */
+	byCategory?: true;
+	/** The seeding order the format needs, when it isn't the usual one. */
+	seeding?: SeedingConfig;
 };
 
 /** Ready-made fencing competition formats an organiser can apply in one click and then customise. */
@@ -969,6 +1012,55 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
 				quarterNeutral: true,
 				judgesFrom: 4,
 				videoFrom: 64
+			}
+		]
+	},
+	{
+		id: 'fie_junior_world_cup',
+		byCategory: true,
+		regulations: { ...seniorRules('junior_world_cup'), bypassTie: 'lot' },
+		// o.105.4's table: video isn't mandatory at cadet and junior World Cups.
+		rounds: formulaB()
+	},
+	{
+		id: 'fie_junior_worlds',
+		byCategory: true,
+		regulations: championship('junior_worlds'),
+		rounds: formulaB(32)
+	},
+	{
+		id: 'fie_zonal',
+		byCategory: true,
+		regulations: championship('zonal'),
+		rounds: formulaB(64)
+	},
+	{
+		id: 'fie_junior_zonal',
+		byCategory: true,
+		regulations: championship('junior_zonal'),
+		rounds: formulaB()
+	},
+	{
+		// o.114 and o.118: nobody goes out after the pools, and t.42 sets ten hits. Video isn't
+		// mandatory (o.105). Age limits follow the category, from entryDefaults.
+		id: 'fie_veteran_worlds',
+		byCategory: true,
+		regulations: {
+			...championship('veteran_worlds'),
+			entryChecks: { issuer: 'FIE', authorization: true, ageInYear: true },
+			onePoolBelow: 10,
+			ageGroups: [40, 50, 60, 70]
+		},
+		seeding: { order: 'rank-youngest' },
+		rounds: [
+			{ kind: 'pools', hits: 5 },
+			{
+				kind: 'de',
+				hits: 10,
+				third: false,
+				minimumRest: 10,
+				quarterNeutral: true,
+				judgesFrom: 4
 			}
 		]
 	},
@@ -1060,6 +1152,19 @@ const sameRound = (a: Round, b: Round): boolean => {
 	return false;
 };
 
+/** Entry checks as a preset set them, less those its category fills in. */
+const sameChecks = (
+	current: Regulations['entryChecks'],
+	{ regulations, byCategory }: FormatPreset
+) => {
+	const preset = regulations?.entryChecks;
+	if (!current || !preset) return current === preset;
+	const rest = { ...current };
+	for (const key of ['minAge', 'under', 'cutoff', 'perNation'] as const)
+		if (byCategory && preset[key] === undefined) delete rest[key];
+	return canonicalJson(rest) === canonicalJson(preset);
+};
+
 /** Which built-in preset matches `list` exactly, or `null` if it's a custom format. */
 export function matchingPreset(list: Round[], regulations?: Regulations): FormatPresetId | null {
 	const current = runnable(list);
@@ -1077,7 +1182,9 @@ export function matchingPreset(list: Round[], regulations?: Regulations): Format
 				(regulations.poolPCards ?? true) !== (policy.poolPCards ?? true) ||
 				JSON.stringify(regulations.cardGuide ?? standardGuide()) !==
 					JSON.stringify(policy.cardGuide ?? standardGuide()) ||
-				JSON.stringify(regulations.entryChecks) !== JSON.stringify(policy.entryChecks) ||
+				!sameChecks(regulations.entryChecks, preset) ||
+				regulations.onePoolBelow !== policy.onePoolBelow ||
+				JSON.stringify(regulations.ageGroups) !== JSON.stringify(policy.ageGroups) ||
 				(regulations.medicalMinutes ?? 5) !== (policy.medicalMinutes ?? 5) ||
 				(regulations.reportDays ?? 0) !== (policy.reportDays ?? 0) ||
 				(regulations.eliminationOrder ?? 'draw') !== (policy.eliminationOrder ?? 'draw') ||
@@ -1292,6 +1399,7 @@ export function suggestedCard(
 			c.fencer === fencer &&
 			c.boutId === boutId &&
 			((c.member || undefined) === (member || undefined) || (!c.member && c.offence === '1')) &&
+			!c.offPiste &&
 			!c.colour.startsWith('p-') &&
 			c.appeal !== 'overturned'
 	);
@@ -1301,6 +1409,28 @@ export function suggestedCard(
 		(c) => c.offence === offence || (c.colour === 'red' && !!rule.afterRed?.length)
 	);
 	return repeat && rule.repeat ? rule.repeat : rule.first;
+}
+
+/** The `fencer` of a card to someone who isn't entered: a coach, a spectator (t.168). */
+export const OFF_PISTE = 'off-piste';
+const personKey = (name = '') => name.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
+
+/** Technical t.168 (December 2026): anyone not on the piste who disturbs good order has a yellow,
+ * valid for the whole competition, then a black. The bout doesn't matter, and nor do cards given
+ * on the piste. Someone who isn't entered is known by the name written down. */
+export function offPisteCard(
+	history: readonly Card[],
+	who: Pick<Card, 'fencer' | 'member' | 'person'>
+): 'yellow' | 'black' {
+	const warned = history.some(
+		(c) =>
+			c.offPiste === true &&
+			c.appeal !== 'overturned' &&
+			c.fencer === who.fencer &&
+			(c.member || undefined) === (who.member || undefined) &&
+			personKey(c.person) === personKey(who.person)
+	);
+	return warned ? 'black' : 'yellow';
 }
 
 /** t.169.2. Calendar dates are local to the event. Don't substitute a sync
@@ -1426,7 +1556,9 @@ export function cards(state: State, event: string) {
 			const card = get(state, 'card', event, id);
 			if (!card) return [];
 			const member = card.member && get(state, 'member', event, card.fencer, card.member);
-			const name = [member && written(member), named.get(card.fencer)].filter(Boolean).join(' · ');
+			const name =
+				card.person ||
+				[member && written(member), named.get(card.fencer)].filter(Boolean).join(' · ');
 			return [{ id, name, ...card }];
 		});
 }

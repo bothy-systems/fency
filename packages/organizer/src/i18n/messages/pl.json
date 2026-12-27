@@ -1565,6 +1565,8 @@
 	"pool_p_cards": "Zezwalaj na kartki P w grupach",
 	"card_whole_team": "Cała drużyna",
 	"offence_group": "Grupa przewinień",
+	"offence_off_piste": "Poza planszą (t.168)",
+	"card_not_entered": "Trener, widz lub inna osoba",
 	"decision_details": "Szczegóły decyzji",
 	"appeal": "Odwołanie",
 	"appeal_pending": "W trakcie rozpatrywania",
@@ -2290,5 +2292,14 @@
 	"team_tableau_swap_second": "Druga drużyna",
 	"team_tableau_swap_apply": "Zamień drużyny",
 	"team_cut_unit_label": "Drużyny lub ich część",
-	"team_cut_barrage_note": "Drużyny z remisem na linii awansu walczą w barażu."
+	"team_cut_barrage_note": "Drużyny z remisem na linii awansu walczą w barażu.",
+	"format_preset_fie_junior_world_cup": "Puchar Świata FIE juniorów lub kadetów",
+	"format_preset_fie_junior_worlds": "Mistrzostwa Świata FIE juniorów lub kadetów",
+	"format_preset_fie_zonal": "Mistrzostwa strefowe FIE",
+	"format_preset_fie_junior_zonal": "Mistrzostwa strefowe FIE juniorów lub kadetów",
+	"format_preset_fie_veteran_worlds": "Mistrzostwa Świata FIE weteranów",
+	"seeding_order_rank_youngest": "Ranking, potem od najmłodszych",
+	"entry_age_in_year": "Licz wiek osiągany w roku zawodów",
+	"team_older_needed": "Drużyna musi mieć zawodnika, który w tym roku ma co najmniej {age} lat",
+	"team_seed_other_event": "Oraz z konkurencji drugiej kategorii wiekowej…"
 }

@@ -5,18 +5,22 @@
 	// (pre-filled match lineups, piste/score status, and one-tap Confirm & lock).
 	import { useI18n } from './i18n/index.ts';
 	const { label: say, title, t } = useI18n();
-	import { get, put, stages, tableauBouts } from '@fency/rules/competition';
+	import { competitionRegulations, get, put, stages, tableauBouts } from '@fency/rules/competition';
 	import type { CompetitionFormat, Gender, Weapon } from '@fency/rules/events';
 	import type { MatchMeta, TeamLineup } from '@fency/rules/kept';
 	import {
 		checkLineup,
 		legFencers,
 		memberTakenSlot,
+		reserveSlots,
+		olderRule,
+		patchLineup,
 		teamMatchFromState,
 		teamDefaultLineup,
 		teamMembers,
 		teams,
 		type LegNumber,
+		type LineupPatch,
 		type RelaySpec,
 		type StarterIndex
 	} from '@fency/rules/team';
@@ -109,6 +113,7 @@
 					lineup: {
 						starters: [def.starters[0], def.starters[1], def.starters[2]],
 						reserve: def.reserve,
+						...(def.reserve2 && { reserve2: def.reserve2 }),
 						locked: false
 					},
 					fromDefault: true
@@ -197,51 +202,23 @@
 		return out;
 	});
 
-	function updateDefault(patch: {
-		starterIndex?: StarterIndex;
-		value?: string;
-		reserve?: string | null;
-	}) {
-		const starters: [string, string, string] = [
-			defaultLineup.starters[0],
-			defaultLineup.starters[1],
-			defaultLineup.starters[2]
-		];
-		if (patch.starterIndex !== undefined && patch.value !== undefined) {
-			starters[patch.starterIndex] = patch.value;
-		}
-		const next: TeamLineup = {
-			starters,
-			reserve: patch.reserve !== undefined ? patch.reserve : defaultLineup.reserve,
-			locked: false
-		};
-		void set([put('defaultLineup', event.id, teamId, next)]);
-	}
+	const updateDefault = (patch: LineupPatch) =>
+		void set([
+			put('defaultLineup', event.id, teamId, {
+				...patchLineup(defaultLineup, patch),
+				locked: false
+			})
+		]);
 
-	function updateLineup(
-		match: CaptainMatch,
-		patch: {
-			starterIndex?: StarterIndex;
-			value?: string;
-			reserve?: string | null;
-			locked?: boolean;
-		}
-	) {
-		const starters: [string, string, string] = [
-			match.lineup.starters[0],
-			match.lineup.starters[1],
-			match.lineup.starters[2]
-		];
-		if (patch.starterIndex !== undefined && patch.value !== undefined) {
-			starters[patch.starterIndex] = patch.value;
-		}
-		const next: TeamLineup = {
-			starters,
-			reserve: patch.reserve !== undefined ? patch.reserve : match.lineup.reserve,
-			locked: patch.locked !== undefined ? patch.locked : match.lineup.locked
-		};
-		void set([put('lineup', event.id, match.matchId, match.side, next)]);
-	}
+	const updateLineup = (match: CaptainMatch, patch: LineupPatch) =>
+		void set([
+			put('lineup', event.id, match.matchId, match.side, patchLineup(match.lineup, patch))
+		]);
+
+	const rules = $derived(competitionRegulations(log, event.id));
+	// This page is used at the tournament, so its year is the competition's (o.114).
+	const year = new Date().getFullYear();
+	const older = $derived(olderRule(rules, year, members));
 </script>
 
 <svelte:head>
@@ -286,7 +263,10 @@
 				{@const slotLabels = match.meta.slots123 === match.side ? ['1', '2', '3'] : ['4', '5', '6']}
 				{@const locked = match.lineup.locked || match.started}
 				{@const { relay, minStarters } = match}
-				{@const issues = checkLineup(match.lineup, memberIds, { minStarters })}
+				{@const issues = checkLineup(match.lineup, memberIds, {
+					minStarters,
+					older: relay?.teamOlder ? older : undefined
+				})}
 				{@const nameAt = (leg: LegNumber) =>
 					relay
 						? (memberById.get(
@@ -317,7 +297,10 @@
 						<p class="hint prefill-note">{t('team_captain_prefilled_default')}</p>
 					{/if}
 
-					{#snippet memberOptions(currentValue: string, slot: StarterIndex | 'reserve')}
+					{#snippet memberOptions(
+						currentValue: string,
+						slot: StarterIndex | 'reserve' | 'reserve2'
+					)}
 						<option value="">–</option>
 						{#each members as m (m.id)}
 							{@const taken =
@@ -350,16 +333,17 @@
 								</select>
 							</label>
 						{/each}
-						<label class="slot-row">
-							<span class="slot-num">{t('team_reserve_short')}</span>
-							<select
-								disabled={locked}
-								value={match.lineup.reserve ?? ''}
-								onchange={(e) => updateLineup(match, { reserve: e.currentTarget.value || null })}
-							>
-								{@render memberOptions(match.lineup.reserve ?? '', 'reserve')}
-							</select>
-						</label>
+						{#each reserveSlots(relay?.reserves) as slot (slot)}<label class="slot-row">
+								<span class="slot-num">{t('team_reserve_short')}{slot === 'reserve2' ? 2 : ''}</span
+								>
+								<select
+									disabled={locked}
+									value={match.lineup[slot] ?? ''}
+									onchange={(e) => updateLineup(match, { [slot]: e.currentTarget.value || null })}
+								>
+									{@render memberOptions(match.lineup[slot] ?? '', slot)}
+								</select>
+							</label>{/each}
 					</div>
 
 					{#if relay && openerName && anchorName}
@@ -402,6 +386,8 @@
 				<CaptainSquadCard
 					{members}
 					{defaultLineup}
+					reserves={rules.reserves}
+					{older}
 					onpresent={(memberId, present) =>
 						void set([put('memberPresent', event.id, teamId, memberId, present)])}
 					onupdate={updateDefault}
@@ -414,6 +400,8 @@
 			<CaptainSquadCard
 				{members}
 				{defaultLineup}
+				reserves={rules.reserves}
+				{older}
 				onpresent={(memberId, present) =>
 					void set([put('memberPresent', event.id, teamId, memberId, present)])}
 				onupdate={updateDefault}

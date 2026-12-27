@@ -1517,6 +1517,8 @@
 	"pool_p_cards": "Να επιτρέπονται κάρτες P στους ομίλους",
 	"card_whole_team": "Όλη η ομάδα",
 	"offence_group": "Ομάδα παραβάσεων",
+	"offence_off_piste": "Εκτός πίστας (t.168)",
+	"card_not_entered": "Προπονητής, θεατής ή άλλος",
 	"decision_details": "Λεπτομέρειες απόφασης",
 	"appeal": "Ένσταση",
 	"appeal_pending": "Υπό εξέταση",
@@ -2228,5 +2230,14 @@
 	"team_tableau_swap_second": "Δεύτερη ομάδα",
 	"team_tableau_swap_apply": "Ανταλλαγή ομάδων",
 	"team_cut_unit_label": "Ομάδες ή ποσοστό τους",
-	"team_cut_barrage_note": "Οι ισόβαθμες ομάδες στο όριο πρόκρισης αγωνίζονται σε μπαράζ."
+	"team_cut_barrage_note": "Οι ισόβαθμες ομάδες στο όριο πρόκρισης αγωνίζονται σε μπαράζ.",
+	"format_preset_fie_junior_world_cup": "Παγκόσμιο Κύπελλο FIE νέων ή εφήβων",
+	"format_preset_fie_junior_worlds": "Παγκόσμιο Πρωτάθλημα FIE νέων ή εφήβων",
+	"format_preset_fie_zonal": "Πρωτάθλημα Ζώνης FIE",
+	"format_preset_fie_junior_zonal": "Πρωτάθλημα Ζώνης FIE νέων ή εφήβων",
+	"format_preset_fie_veteran_worlds": "Παγκόσμιο Πρωτάθλημα FIE βετεράνων",
+	"seeding_order_rank_youngest": "Κατάταξη και μετά από τον νεότερο",
+	"entry_age_in_year": "Να μετρά η ηλικία που συμπληρώνεται το έτος του αγώνα",
+	"team_older_needed": "Η ομάδα χρειάζεται έναν ξιφομάχο που είναι {age} ετών ή άνω φέτος",
+	"team_seed_other_event": "Και από το αγώνισμα της άλλης ηλικιακής κατηγορίας…"
 }

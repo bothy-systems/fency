@@ -97,7 +97,14 @@
 		referees: number;
 		cards: (Card & { id: string; name: string })[];
 		unsigned: Snippet;
-		split: (count: number, round: number) => { options: number[][]; sizes: number[] | undefined };
+		split: (
+			count: number,
+			round: number
+		) => {
+			options: number[][];
+			sizes: number[] | undefined;
+			recommended: string;
+		};
 		discardedPoolScores: (round: number) => number | undefined;
 		choose: (round: number, sizes: string) => unknown;
 		restoreFencers: () => unknown;
@@ -421,7 +428,7 @@
 {:else}
 	{@const going = upcoming.order.length}
 	{@const joining = upcoming.joining.length}
-	{@const { options, sizes } = split(going, round)}
+	{@const { options, sizes, recommended } = split(going, round)}
 	{#if stage.stage === 1 && exemptNow.length}
 		<p>
 			{t('exempt_from_value1_ed3513', {
@@ -460,10 +467,10 @@
 			</legend>
 			{#if sizes}<PoolPlan
 					{pistesHref}
-					count={going}
 					{round}
 					{options}
 					{sizes}
+					{recommended}
 					{capacity}
 					{pistesPerPool}
 					{waveMinutes}

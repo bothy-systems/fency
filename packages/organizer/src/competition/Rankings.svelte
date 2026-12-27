@@ -285,6 +285,7 @@
 				<option value="rating-first">{t('seeding_order_rating_first')}</option>
 				<option value="rating-only">{t('seeding_order_rating_only')}</option>
 				<option value="rank-age">{t('seeding_order_rank_age')}</option>
+				<option value="rank-youngest">{t('seeding_order_rank_youngest')}</option>
 				<option value="rating-age">{t('seeding_order_rating_age')}</option>
 			</select>
 		</label>

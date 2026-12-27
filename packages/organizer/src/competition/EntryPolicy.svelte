@@ -39,7 +39,8 @@
 			else delete checks[key];
 		}
 		if (!checks.authorization) delete checks.authorization;
-		if (!checks.cutoff) delete checks.cutoff;
+		if (!checks.ageInYear) delete checks.ageInYear;
+		if (!checks.cutoff || checks.ageInYear) delete checks.cutoff;
 		return checks;
 	}
 	const next = $derived(normalized(draft));
@@ -64,6 +65,7 @@
 		return [
 			checks.minAge && t('entry_min') + ' ' + checks.minAge,
 			checks.cutoff && date(checks.cutoff),
+			checks.ageInYear && t('entry_age_in_year'),
 			checks.issuer && name !== checks.issuer && checks.issuer,
 			checks.guardianUnder && t('entry_guardian') + ' ' + checks.guardianUnder,
 			checks.hostLimit && t('entry_host_limit') + ' ' + checks.host + ' ' + checks.hostLimit,
@@ -147,7 +149,7 @@
 				<label
 					>{t('entry_under')}<input
 						name="under"
-						required={!!draft.cutoff}
+						required={!!draft.cutoff && !draft.ageInYear}
 						type="number"
 						min="1"
 						max="121"
@@ -155,7 +157,12 @@
 					/></label
 				>
 				<label
-					>{t('entry_cutoff')}<input name="cutoff" type="date" bind:value={draft.cutoff} /></label
+					>{t('entry_cutoff')}<input
+						name="cutoff"
+						type="date"
+						disabled={!!draft.ageInYear}
+						bind:value={draft.cutoff}
+					/></label
 				>
 				<label
 					>{t('entry_guardian')}<input
@@ -201,6 +208,11 @@
 						placeholder={t('fie_df3cb9')}
 						bind:value={draft.issuer}
 					/></label
+				>
+				<label class="authorization"
+					><input type="checkbox" name="ageInYear" bind:checked={draft.ageInYear} />{t(
+						'entry_age_in_year'
+					)}</label
 				>
 				<label class="authorization"
 					><input type="checkbox" name="authorization" bind:checked={draft.authorization} />{t(

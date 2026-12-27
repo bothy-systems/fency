@@ -4,6 +4,7 @@
 	// Where everyone finished, or stands so far, and the ways to take it away: on paper, as a
 	// spreadsheet, and as the FIE's XML (which needs the whole event, so the page makes that).
 	import { ActionMenu, Medal } from '@fency/design/ui';
+	import AgeGroups from './AgeGroups.svelte';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	import type { standings } from '@fency/rules/competition';
@@ -20,6 +21,7 @@
 		country = '',
 		starts = '',
 		category = '',
+		ageGroups = [],
 		print,
 		certificates,
 		csv,
@@ -39,6 +41,8 @@
 		country?: string;
 		starts?: string;
 		category?: string;
+		/** The youngest age of each group to rank apart (FIE o.118.5). */
+		ageGroups?: number[];
 		print: () => unknown;
 		/** Open printable award certificates (e.g. places 1-8, individual and team members). */
 		certificates?: () => unknown;
@@ -284,6 +288,9 @@
 				</tbody>
 			</table>
 		</div>
+		{#if ageGroups.length && !warning && results.final}
+			<AgeGroups places={results.places} groups={ageGroups} year={eventYear} />
+		{/if}
 	</div>
 {/if}
 

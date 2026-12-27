@@ -6,15 +6,14 @@
 	import type { MatchMeta, RelayLegRecord, TeamLineup } from '@fency/rules/kept';
 	import {
 		type RelaySpec,
-		canReturn,
-		slotToStarterIndex,
-		starterHasFenced,
+		substitutionChoices,
 		legSlots,
 		legFencers,
 		relayLegErrors,
 		type EvaluatedRelayLeg,
 		type LegNumber,
-		type StarterIndex
+		type OlderRule,
+		type SubstitutionChoice
 	} from '@fency/rules/team';
 
 	const LEGS: readonly LegNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -22,6 +21,7 @@
 	let {
 		spec,
 		medical,
+		older = [],
 		meta,
 		pair,
 		rawLineups,
@@ -34,6 +34,7 @@
 	}: {
 		spec: RelaySpec;
 		medical: boolean;
+		older?: (OlderRule | undefined)[];
 		meta: MatchMeta;
 		pair: [{ id: string; name: string }, { id: string; name: string }];
 		rawLineups: [TeamLineup | null, TeamLineup | null];
@@ -47,18 +48,22 @@
 			score1: string,
 			override?: Partial<RelayLegRecord>
 		) => void;
-		onsub: (side: 0 | 1, legNum: LegNumber, replacedIndex: StarterIndex) => void;
+		onsub: (side: 0 | 1, choice: SubstitutionChoice) => void;
 	} = $props();
 
 	const errorsByLeg = $derived(relayLegErrors(errors));
 
-	function canSub(side: 0 | 1, leg: LegNumber, index: StarterIndex) {
-		const existing = side === 0 ? meta.sub0 : meta.sub1;
-		if (existing) return leg === legMap.size + 1 && canReturn(existing, meta.slots123, leg, spec);
-		return (
-			medical || starterHasFenced(meta.slots123, side, index, Math.min(leg - 1, legMap.size), spec)
-		);
-	}
+	const choices = (side: 0 | 1, leg: LegNumber) =>
+		substitutionChoices(meta, rawLineups[side], side, leg, legMap.size, spec, {
+			medical,
+			older: older[side]
+		});
+	/** Names the reserve when a team has two to choose from. */
+	const subLabel = ({ returning, member }: SubstitutionChoice) =>
+		returning
+			? t('team_return')
+			: t('team_sub_button') +
+				((spec.reserves ?? 1) > 1 ? ' · ' + (memberName.get(member) ?? member) : '');
 
 	const labelForMember = (memberId: string | null, fallbackSlot: number): string =>
 		memberId ? (memberName.get(memberId) ?? memberId) : `#${fallbackSlot}`;
@@ -120,16 +125,17 @@
 										>{t('team_reserve_short')}</Badge
 									>{/if}
 							</span>
-							{#if !complete && !rec && rawLineups[0]?.reserve && canSub(0, legNum, slotToStarterIndex(active.slots[0]))}
-								<button
-									type="button"
-									class="sub-btn"
-									aria-label="{t(meta.sub0 ? 'team_return' : 'team_sub_button')}: {pair[0]
-										.name}, {t('team_col_leg')} {legNum}"
-									onclick={() => onsub(0, legNum, slotToStarterIndex(active.slots[0]))}
-								>
-									{t(meta.sub0 ? 'team_return' : 'team_sub_button')}
-								</button>
+							{#if !complete && !rec}
+								{#each choices(0, legNum) as choice (choice.member)}
+									<button
+										type="button"
+										class="sub-btn"
+										aria-label="{subLabel(choice)}: {pair[0].name}, {t('team_col_leg')} {legNum}"
+										onclick={() => onsub(0, choice)}
+									>
+										{subLabel(choice)}
+									</button>
+								{/each}
 							{/if}
 						</div>
 					</td>
@@ -175,16 +181,17 @@
 										>{t('team_reserve_short')}</Badge
 									>{/if}
 							</span>
-							{#if !complete && !rec && rawLineups[1]?.reserve && canSub(1, legNum, slotToStarterIndex(active.slots[1]))}
-								<button
-									type="button"
-									class="sub-btn"
-									aria-label="{t(meta.sub1 ? 'team_return' : 'team_sub_button')}: {pair[1]
-										.name}, {t('team_col_leg')} {legNum}"
-									onclick={() => onsub(1, legNum, slotToStarterIndex(active.slots[1]))}
-								>
-									{t(meta.sub1 ? 'team_return' : 'team_sub_button')}
-								</button>
+							{#if !complete && !rec}
+								{#each choices(1, legNum) as choice (choice.member)}
+									<button
+										type="button"
+										class="sub-btn"
+										aria-label="{subLabel(choice)}: {pair[1].name}, {t('team_col_leg')} {legNum}"
+										onclick={() => onsub(1, choice)}
+									>
+										{subLabel(choice)}
+									</button>
+								{/each}
 							{/if}
 						</div>
 					</td>

@@ -2,14 +2,13 @@
 	import { Badge, ChoiceTable } from '@fency/design/ui';
 	import { formatClock, parseClock } from '@fency/rules/schedule';
 	import { useI18n } from '../i18n/index.ts';
-	import { splitPoolSizes } from './competition-helpers.ts';
 	const { t, locale } = useI18n();
 	const minutes = new Intl.NumberFormat(locale, { style: 'unit', unit: 'minute' });
 	let {
-		count,
 		round,
 		options,
 		sizes,
+		recommended,
 		pistesHref,
 		capacity,
 		pistesPerPool,
@@ -17,10 +16,11 @@
 		choose,
 		start = $bindable()
 	}: {
-		count: number;
 		round: number;
 		options: number[][];
 		sizes: number[];
+		/** The sizes the rules suggest, as `String(sizes)`. */
+		recommended: string;
 		pistesHref: string;
 		capacity: number;
 		pistesPerPool: number;
@@ -28,7 +28,6 @@
 		choose: (round: number, sizes: string) => unknown;
 		start: string | undefined;
 	} = $props();
-	const recommended = $derived(String(splitPoolSizes(count, round, {}).sizes));
 	const slots = $derived(Math.floor(capacity / pistesPerPool));
 	const clock = $derived(parseClock(start ?? ''));
 	const duration = $derived(

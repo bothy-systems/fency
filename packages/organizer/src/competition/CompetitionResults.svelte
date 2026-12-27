@@ -12,6 +12,7 @@
 		PoolStage,
 		standings
 	} from '@fency/rules/competition';
+	import { competitionRegulations } from '@fency/rules/competition';
 	import { slug, title as canonicalTitle } from '@fency/rules/events';
 	import type { UsfaResultsOutput } from '@fency/rules/export';
 	import type { State } from '@fency/rules/kept';
@@ -147,6 +148,7 @@
 	country={data.competition.country ?? ''}
 	starts={data.competition.starts}
 	category={data.event.category}
+	ageGroups={isTeam ? [] : competitionRegulations(log, data.event.id).ageGroups}
 	print={() => paper('results')}
 	certificates={isSparring ? undefined : () => (showCertificates = !showCertificates)}
 	csv={(text) => download('csv', 'text/csv', text)}

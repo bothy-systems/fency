@@ -48,6 +48,7 @@
 		onresult: (hits, winner) => onresult(hits, winner),
 		reserveShortLabel: () => t('team_reserve_short'),
 		subInvalidLabel: () => t('team_sub_invalid'),
+		olderLabel: (age) => t('team_older_needed', { age }),
 		onTimeUp: () => {
 			playBuzzer('end', sound);
 			haptic([80, 40, 80]);
@@ -225,24 +226,23 @@
 		{#if ctrl.maySub(0) || ctrl.maySub(1)}
 			<div class="sub-tray">
 				{#each [0, 1] as const as side (side)}
-					{#if ctrl.maySub(side)}
-						{@const returning = side === 0 ? ctrl.meta.sub0 : ctrl.meta.sub1}
+					{#each ctrl.choices(side) as choice (choice.member)}
+						{@const sure = ctrl.confirming(side, choice)}
 						<button
 							type="button"
 							class="sub-link"
-							class:confirming={ctrl.pendingSub === side}
-							onclick={() => ctrl.doSub(side)}
+							class:confirming={sure}
+							onclick={() => ctrl.doSub(side, choice)}
 						>
-							{#if returning}
-								{t(ctrl.pendingSub === side ? 'team_return_confirm' : 'team_return')} · {sides[side]
-									.name}
+							{#if choice.returning}
+								{t(sure ? 'team_return_confirm' : 'team_return')} · {sides[side].name}
 							{:else}
-								{ctrl.pendingSub === side
-									? t('team_sub_confirm_named', { value1: ctrl.reserveNames[side] })
-									: t('team_sub_reserve_named', { value1: ctrl.reserveNames[side] })}
+								{t(sure ? 'team_sub_confirm_named' : 'team_sub_reserve_named', {
+									value1: ctrl.nameOf(choice.member)
+								})}
 							{/if}
 						</button>
-					{/if}
+					{/each}
 				{/each}
 			</div>
 		{/if}

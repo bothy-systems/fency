@@ -10,6 +10,7 @@
 	import type { State } from '@fency/rules/kept';
 	import { useOrganizer } from '../organizer.ts';
 	import CaptainAccessModal from './CaptainAccessModal.svelte';
+	import TeamSeeding from './TeamSeeding.svelte';
 	import { createTeamEntriesController, type SiblingEvent } from './team-entries.svelte.ts';
 	import TeamImport from './TeamImport.svelte';
 	import TeamRoster from './TeamRoster.svelte';
@@ -353,38 +354,7 @@
 	{#if ctrl.teamList.length >= 2 && !drawnIn.size}
 		<details class="work-fold">
 			<summary>{t('sort_by_seeding')}</summary>
-			<div class="seed-event-group">
-				<button type="button" class="button quiet" onclick={ctrl.seedFromMembers}>
-					{t('team_seed_top3_button')}
-				</button>
-
-				{#if ctrl.individualSources.length > 0}
-					<div class="seed-event-group">
-						<select
-							aria-label={t('team_seed_from_event_placeholder')}
-							bind:value={ctrl.seedSourceEvent}
-						>
-							<option value="">{t('team_seed_from_event_placeholder')}</option>
-							{#each ctrl.individualSources as src (src.event.id)}
-								<option value={src.event.id}>{title(src.event)}</option>
-							{/each}
-						</select>
-						<button
-							type="button"
-							class="button quiet"
-							disabled={!ctrl.seedSourceEvent}
-							onclick={ctrl.seedFromIndividualEvent}
-						>
-							{t('team_seed_from_event_button')}
-						</button>
-						{#if ctrl.canFallback}<button
-								class="button quiet"
-								type="button"
-								onclick={() => ctrl.useFallback()}>{t('team_fallback')}</button
-							>{/if}
-					</div>
-				{/if}
-			</div>
+			<TeamSeeding {ctrl} />
 		</details>
 	{/if}{#if ctrl.teamList.length > 0}
 		<button type="button" class="button quiet" onclick={() => (ctrl.accessOpen = true)}>
@@ -406,7 +376,6 @@
 <style>
 	.team-head,
 	.head-actions,
-	.seed-event-group,
 	.admin {
 		display: flex;
 		flex-wrap: wrap;
@@ -437,21 +406,13 @@
 		color: var(--ink-soft);
 	}
 	.sorting select,
-	.seed-event-group select,
-	.head-actions .button,
-	.seed-event-group .button {
+	.head-actions .button {
 		height: var(--target);
 		min-height: var(--target);
 	}
-	.sorting select,
-	.seed-event-group select {
+	.sorting select {
 		padding-block: 0;
 		width: auto;
-		max-width: 100%;
-		min-width: 0;
-	}
-	.seed-event-group {
-		gap: var(--space-1);
 		max-width: 100%;
 		min-width: 0;
 	}

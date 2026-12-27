@@ -1,4 +1,4 @@
-import { boutRoundOrder, placingPairs, rateBout } from '@fency/rules/rating';
+import { boutRoundOrder, PLACING_WIN_SHARE, placingPairs, rateBout } from '@fency/rules/rating';
 import { classification } from '@fency/rules/reclassify';
 import { rank } from '@fency/rules/ranking';
 import { model } from './model.mjs';
@@ -54,7 +54,13 @@ for (let n = 2; n <= 130; n++)
 		for (const { a, b, aWins, weight } of pairs) {
 			const x = rows[Number(a)].place,
 				y = rows[Number(b)].place;
-			if (a === b || aWins !== (x === y ? weight / 2 : x < y ? weight : 0)) valid = false;
+			const expected =
+				x === y
+					? weight / 2
+					: x < y
+						? PLACING_WIN_SHARE * weight
+						: (1 - PLACING_WIN_SHARE) * weight;
+			if (a === b || Math.abs(aWins - expected) > 1e-12) valid = false;
 			distinct.add([a, b].toSorted().join('/'));
 			for (const id of [a, b]) sums.set(id, sums.get(id) + weight);
 		}

@@ -98,6 +98,8 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 	let expanded = $state<Record<string, boolean>>({});
 	let accessOpen = $state(false);
 	let seedSourceEvent = $state('');
+	/** The other age group's event, where a team draws on two (o.119.2). */
+	let seedOtherEvent = $state('');
 	const rules = $derived(competitionRegulations(options.log(), options.event()));
 	const fallbackSource = $derived(
 		individualSources.find((s) => s.event.id === rules.teamDraw?.source)
@@ -205,7 +207,16 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 	function seedFromIndividualEvent() {
 		const source = individualSources.find((one) => one.event.id === seedSourceEvent);
 		if (!source?.results?.places.length || !teamList.length) return;
-		applyRanks(seedTeamsFromIndividualPlaces(teamList, membersByTeam, source.results.places));
+		const count = rules.teamSeedPlaces;
+		if (!count)
+			return applyRanks(
+				seedTeamsFromIndividualPlaces(teamList, membersByTeam, source.results.places)
+			);
+		const other = individualSources.find(
+			(one) => one.event.id === seedOtherEvent && one !== source
+		);
+		const places = [...source.results.places, ...(other?.results?.places ?? [])];
+		applyRanks(seedTeamsFromIndividualPlaces(teamList, membersByTeam, places, 'sum', count));
 	}
 
 	function useFallback(clear = false) {
@@ -311,6 +322,16 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 		set seedSourceEvent(v: string) {
 			seedSourceEvent = v;
 		},
+		get seedOtherEvent() {
+			return seedOtherEvent;
+		},
+		set seedOtherEvent(v: string) {
+			seedOtherEvent = v;
+		},
+		/** Whether teams are placed on two individual events' results (o.119.2.b). */
+		get seedsFromTwo() {
+			return !!rules.teamSeedPlaces && individualSources.length > 1;
+		},
 		get fallbackSource() {
 			return fallbackSource?.event;
 		},
@@ -319,6 +340,7 @@ export function createTeamEntriesController(options: TeamEntriesControllerOption
 		},
 		get canFallback() {
 			return (
+				!rules.teamSeedPlaces &&
 				plan(options.log(), options.event())[0]?.kind === 'de' &&
 				individualSources.some((one) => one.event.id === seedSourceEvent && one.results?.final)
 			);

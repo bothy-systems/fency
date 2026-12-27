@@ -1492,6 +1492,8 @@
 	"pool_p_cards": "允许在小组赛中使用P牌",
 	"card_whole_team": "全队",
 	"offence_group": "犯规组别",
+	"offence_off_piste": "剑道外（t.168）",
+	"card_not_entered": "教练、观众或其他人",
 	"decision_details": "判罚详情",
 	"appeal": "申诉",
 	"appeal_pending": "审核中",
@@ -2196,5 +2198,14 @@
 	"team_tableau_swap_second": "第二支队伍",
 	"team_tableau_swap_apply": "交换队伍",
 	"team_cut_unit_label": "队伍数或比例",
-	"team_cut_barrage_note": "在晋级线并列的队伍将进行加赛。"
+	"team_cut_barrage_note": "在晋级线并列的队伍将进行加赛。",
+	"format_preset_fie_junior_world_cup": "FIE 青年或少年世界杯",
+	"format_preset_fie_junior_worlds": "FIE 青年或少年世界锦标赛",
+	"format_preset_fie_zonal": "FIE 洲际锦标赛",
+	"format_preset_fie_junior_zonal": "FIE 青年或少年洲际锦标赛",
+	"format_preset_fie_veteran_worlds": "FIE 老将世界锦标赛",
+	"seeding_order_rank_youngest": "先排名，再从最年轻开始",
+	"entry_age_in_year": "按比赛当年达到的年龄计算",
+	"team_older_needed": "队伍需要一名今年年满{age}岁或以上的选手",
+	"team_seed_other_event": "以及另一年龄组的项目…"
 }

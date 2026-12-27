@@ -1517,6 +1517,8 @@
 	"pool_p_cards": "Gruplarda P kartlarına izin ver",
 	"card_whole_team": "Tüm takım",
 	"offence_group": "İhlal grubu",
+	"offence_off_piste": "Pist dışında (t.168)",
+	"card_not_entered": "Antrenör, seyirci veya diğer",
 	"decision_details": "Karar ayrıntıları",
 	"appeal": "İtiraz",
 	"appeal_pending": "İnceleniyor",
@@ -2228,5 +2230,14 @@
 	"team_tableau_swap_second": "İkinci takım",
 	"team_tableau_swap_apply": "Takımları değiştir",
 	"team_cut_unit_label": "Takımlar veya bir yüzdesi",
-	"team_cut_barrage_note": "Eleme sınırında eşit kalan takımlar baraj maçı yapar."
+	"team_cut_barrage_note": "Eleme sınırında eşit kalan takımlar baraj maçı yapar.",
+	"format_preset_fie_junior_world_cup": "FIE Gençler veya Yıldızlar Dünya Kupası",
+	"format_preset_fie_junior_worlds": "FIE Gençler veya Yıldızlar Dünya Şampiyonası",
+	"format_preset_fie_zonal": "FIE Bölge Şampiyonası",
+	"format_preset_fie_junior_zonal": "FIE Gençler veya Yıldızlar Bölge Şampiyonası",
+	"format_preset_fie_veteran_worlds": "FIE Veteranlar Dünya Şampiyonası",
+	"seeding_order_rank_youngest": "Önce sıralama, sonra en gençten başlayarak",
+	"entry_age_in_year": "Yarışma yılında ulaşılan yaşı say",
+	"team_older_needed": "Takımda bu yıl {age} yaşında veya daha büyük bir eskrimci olmalı",
+	"team_seed_other_event": "Ve diğer yaş kategorisinin yarışmasından…"
 }

@@ -99,6 +99,8 @@ export type AuthAnswer = {
 	problem?: string;
 	token?: string;
 	account?: import('../organizer.ts').Account;
+	/** The proof's id from /sign-in, sent back with the code so it binds to that one proof. */
+	ticket?: string;
 };
 
 export type CreateCompetitionAnswer = {
@@ -406,8 +408,8 @@ export function createOrganizerApi(transport: OrganizerApiTransport) {
 		},
 		auth: {
 			sendCode: (email: string) => jsonRequest<AuthAnswer>(transport, '/sign-in', { email }),
-			verifyCode: (email: string, code: string) =>
-				jsonRequest<AuthAnswer>(transport, '/sign-in/code', { email, code }),
+			verifyCode: (email: string, code: string, ticket?: string) =>
+				jsonRequest<AuthAnswer>(transport, '/sign-in/code', { email, code, ticket }),
 			signInWithPassword: (email: string, password: string) =>
 				jsonRequest<AuthAnswer>(transport, '/sign-in/password', { email, password }),
 			setName: (token: string, name: string) =>
