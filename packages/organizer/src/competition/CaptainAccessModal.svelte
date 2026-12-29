@@ -485,6 +485,7 @@
 		padding-block: 0.45rem;
 	}
 	.email-row {
+		contain: inline-size;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

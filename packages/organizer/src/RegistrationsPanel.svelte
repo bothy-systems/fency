@@ -246,7 +246,17 @@
 												{/if}
 												{#if refundable > 0 && reg.orderId}
 													<details class="refund-box">
-														<summary>{t('org_reg_refund_toggle')}</summary>
+														<summary aria-controls={`refund-row-${reg.id}`}
+															>{t('org_reg_refund_toggle')}</summary
+														>
+													</details>
+												{/if}
+											</td>
+										</tr>
+										{#if refundable > 0 && reg.orderId}
+											<tr class="refund-row" id={`refund-row-${reg.id}`}>
+												<td colspan="4">
+													<div class="refund-panel">
 														<form
 															onsubmit={ctrl.submit('refund', { amountField: 'amountMajor' })}
 															class="refund-form"
@@ -276,10 +286,10 @@
 																{t('org_reg_issue_refund_button')}
 															</button>
 														</form>
-													</details>
-												{/if}
-											</td>
-										</tr>
+													</div>
+												</td>
+											</tr>
+										{/if}
 									{/each}
 								</tbody>
 							</table>
@@ -469,6 +479,19 @@
 	}
 	.refund-box {
 		margin-top: 4px;
+	}
+	.refund-row {
+		display: none;
+	}
+	tr:has(.refund-box[open]) + .refund-row {
+		display: table-row;
+	}
+	.refund-row td {
+		border-top: 0;
+		padding-top: 0;
+	}
+	.refund-panel {
+		contain: inline-size;
 	}
 	.refund-form {
 		display: grid;
