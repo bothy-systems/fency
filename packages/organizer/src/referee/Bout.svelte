@@ -304,10 +304,10 @@
 				{#each order as sideIndex, visualPos (sides[sideIndex].id)}
 					{@const side = sides[sideIndex]}
 					<div class="fencer" class:priority-side={ctrl.priority === sideIndex}>
-						<h2>
-							<span>{side.name}</span>
+						<div class="fencer-head">
+							<h2>{side.name}</h2>
 							{#if ctrl.pBlackAdvantage === sideIndex}<PBlackMark />{/if}
-						</h2>
+						</div>
 						<small class="side-meta">
 							{visualPos === 0 ? t('referee_on_your_left') : t('referee_on_your_right')}
 						</small>
@@ -500,13 +500,15 @@
 	.fencer.priority-side {
 		border-color: var(--warn);
 	}
-	.fencer h2 {
+	.fencer-head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
 		gap: 0.35rem;
 		min-height: 2.35em;
+	}
+	.fencer h2 {
 		margin: 0;
 		font-size: var(--text-md, 1rem);
 		line-height: 1.18;
