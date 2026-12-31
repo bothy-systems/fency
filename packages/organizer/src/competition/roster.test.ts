@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { entryMatches, rosterMatches } from './roster.ts';
+import { confirmReportedRatingWrites, effectiveReportedRating } from './entry-draft.ts';
 
 const fencer = {
 	id: '1',
@@ -49,4 +50,51 @@ it('uses linked credentials only while the selected licence is still present', (
 	expect(entryMatches([fencer], picked, picked)).toEqual([fencer]);
 	expect(entryMatches([fencer], { ...picked, licence: 'FIE98765' }, picked)).toEqual([]);
 	expect(entryMatches([fencer], { ...fencer, nation: 'CAN' })).toEqual([]);
+});
+
+it('confirms reported ratings observed on or before the event date without overwriting existing ratings', () => {
+	const eventId = '11111111-1111-4111-8111-111111111111';
+	const sameDay = {
+		weapon: 'epee' as const,
+		event: eventId,
+		observed: '2026-12-30',
+		asOf: '2026-12-30',
+		reported: 'B26',
+		effective: 'B26'
+	};
+	const lapsed = {
+		weapon: 'epee' as const,
+		event: eventId,
+		observed: '2022-03-10',
+		asOf: '2026-12-30',
+		reported: 'C21',
+		effective: 'D25'
+	};
+	const future = {
+		weapon: 'epee' as const,
+		event: eventId,
+		observed: '2027-01-05',
+		asOf: '2027-01-05',
+		reported: 'A26',
+		effective: 'A26'
+	};
+	expect(effectiveReportedRating(sameDay, '2026-12-30')).toBe('B26');
+	expect(effectiveReportedRating(lapsed, '2026-12-30')).toBe('D25');
+	expect(effectiveReportedRating(future, '2026-12-30')).toBe('');
+
+	const roster = [
+		{ ...fencer, id: 'f1', ratingReport: sameDay },
+		{ ...fencer, id: 'f2', ratingReport: lapsed },
+		{ ...fencer, id: 'f3', rating: 'A26', ratingReport: sameDay },
+		{ ...fencer, id: 'f4', ratingReport: future }
+	];
+	const confirmed = confirmReportedRatingWrites('ev1', roster, '2026-12-30');
+	expect(confirmed.map((one) => [one.fencer.id, one.effective])).toEqual([
+		['f1', 'B26'],
+		['f2', 'D25']
+	]);
+	expect(confirmed[0]?.write[0]).toBe('event/ev1/fencer/f1');
+	expect(confirmed[0]?.write[1]).toMatchObject({ rating: 'B26', ratingReport: sameDay });
+	expect(confirmed[0]?.write[1]).not.toHaveProperty('present');
+	expect(confirmed[0]?.write[1]).not.toHaveProperty('name');
 });

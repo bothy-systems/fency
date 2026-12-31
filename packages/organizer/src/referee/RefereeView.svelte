@@ -13,6 +13,7 @@
 	import { isTeamCompetition } from '@fency/rules/events';
 	import { cardBack, cardWrite } from './bout-cards.ts';
 	import { PhoneSessionStore } from '../stores/phone-session.svelte.ts';
+	import PBlackMark from '../competition/PBlackMark.svelte';
 	import BestOfNineBout from './BestOfNineBout.svelte';
 	import Bout from './Bout.svelte';
 	import Desk from './Desk.svelte';
@@ -345,16 +346,21 @@
 			<p class="panel">{t('you_havent_been_6603d8')}</p>
 		{/if}
 		{#snippet line(job: Job & { next?: Run; after?: Run }, bout: Run)}
+			{@const pBlack = bout.kept ? null : bout.pBlackAdvantage}
 			<li class:next={bout === job.next}>
 				{#if bout === job.next}
 					<small>{begun.has(bout.id) ? t('in_progress_c1f88e') : t('next_on_the_c26259')}</small>
 				{/if}
 				<span class="who">
-					<span class:won={bout.kept?.winner === 1}>{bout.sides[1].name}</span>
+					<span class="who-name" class:won={bout.kept?.winner === 1}>
+						<span>{bout.sides[1].name}</span>{#if pBlack === 1}<PBlackMark />{/if}
+					</span>
 					<span class="result" class:kept={!!bout.kept}
 						>{bout.kept ? `${bout.kept.hits[1]}–${bout.kept.hits[0]}` : t('v_4c9448')}</span
 					>
-					<span class:won={bout.kept?.winner === 0}>{bout.sides[0].name}</span>
+					<span class="who-name" class:won={bout.kept?.winner === 0}>
+						<span>{bout.sides[0].name}</span>{#if pBlack === 0}<PBlackMark />{/if}
+					</span>
 				</span>
 				{#if bout === job.after}<small class="stopped">{t('get_ready_9d54d3')}</small>{/if}
 				{#if bout.asked}
@@ -489,6 +495,13 @@
 	.who > span {
 		overflow-wrap: anywhere;
 		text-align: center;
+	}
+	.who-name {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.3rem;
 	}
 	.result {
 		min-width: 4.5ch;

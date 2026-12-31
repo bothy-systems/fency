@@ -235,17 +235,26 @@
 				})}
 			</summary>
 			<p>
-				{t(drawn.byNation ? 'moved_to_keep_nations' : 'moved_to_keep_434c37', {
-					value1: drawn.moves
-						.map((move) =>
-							t('value1_seed_value2_dcdb98', {
-								value1: move.fencer.name,
-								value2: move.fencer.seed,
-								value3: move.to + 1
-							})
-						)
-						.join(', ')
-				})}
+				{t(
+					beforeKind === 'pools'
+						? drawn.byNation
+							? 'moved_to_keep_nations_prior_pools'
+							: 'moved_to_keep_prior_pools'
+						: drawn.byNation
+							? 'moved_to_keep_nations'
+							: 'moved_to_keep_434c37',
+					{
+						value1: drawn.moves
+							.map((move) =>
+								t('value1_seed_value2_dcdb98', {
+									value1: move.fencer.name,
+									value2: move.fencer.seed,
+									value3: move.to + 1
+								})
+							)
+							.join(', ')
+					}
+				)}
 			</p>
 		</details>
 	{/if}

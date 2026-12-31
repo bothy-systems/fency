@@ -2239,5 +2239,14 @@
 	"seeding_order_rank_youngest": "Ranglijst, dan jongste eerst",
 	"entry_age_in_year": "Tel de leeftijd die in het wedstrijdjaar wordt bereikt",
 	"team_older_needed": "Het team heeft een schermer nodig die dit jaar {age} of ouder is",
-	"team_seed_other_event": "En uit het onderdeel van de andere leeftijdscategorie…"
+	"team_seed_other_event": "En uit het onderdeel van de andere leeftijdscategorie…",
+	"moved_to_keep_prior_pools": "Verplaatst om verenigingsgenoten en eerdere poulegenoten uit elkaar te houden: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Verplaatst om landen, clubgenoten en eerdere poulegenoten uit elkaar te houden: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "{count} gemelde classificatie bevestigen",
+		"other": "{count} gemelde classificaties bevestigen"
+	},
+	"classification_confirm_all_help": "Bevestig dat je deze gemelde classificaties bij USA Fencing hebt gecontroleerd voordat je ze gebruikt voor de plaatsing.",
+	"classification_confirm_all_action": "Ik heb alles bij USA Fencing gecontroleerd",
+	"classification_accept_one": "Gebruik {value1}"
 }

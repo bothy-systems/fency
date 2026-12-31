@@ -2240,5 +2240,14 @@
 	"seeding_order_rank_youngest": "Classement, puis du plus jeune au plus âgé",
 	"entry_age_in_year": "Compter l’âge atteint dans l’année de la compétition",
 	"team_older_needed": "L’équipe doit compter un tireur de {age} ans ou plus cette année",
-	"team_seed_other_event": "Et depuis l’épreuve de l’autre catégorie d’âge…"
+	"team_seed_other_event": "Et depuis l’épreuve de l’autre catégorie d’âge…",
+	"moved_to_keep_prior_pools": "Déplacés pour séparer les tireurs d’un même club et d’une même poule précédente : {value1}.",
+	"moved_to_keep_nations_prior_pools": "Déplacés pour séparer les nations, les clubs et les adversaires d’une poule précédente : {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Confirmer {count} classement déclaré",
+		"other": "Confirmer {count} classements déclarés"
+	},
+	"classification_confirm_all_help": "Confirmez avoir vérifié ces classements auprès de USA Fencing avant de les utiliser pour le classement initial.",
+	"classification_confirm_all_action": "J’ai tout vérifié auprès de USA Fencing",
+	"classification_accept_one": "Utiliser {value1}"
 }

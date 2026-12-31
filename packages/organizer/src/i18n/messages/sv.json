@@ -2240,5 +2240,14 @@
 	"seeding_order_rank_youngest": "Ranking, sedan yngst först",
 	"entry_age_in_year": "Räkna åldern som uppnås under tävlingsåret",
 	"team_older_needed": "Laget behöver en fäktare som är {age} eller äldre i år",
-	"team_seed_other_event": "Och från den andra åldersklassens tävling…"
+	"team_seed_other_event": "Och från den andra åldersklassens tävling…",
+	"moved_to_keep_prior_pools": "Flyttade för att skilja klubbkamrater och motståndare från tidigare pouler åt: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Flyttade för att skilja nationer, klubbkamrater och motståndare från tidigare pouler åt: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Bekräfta {count} rapporterad ranking",
+		"other": "Bekräfta {count} rapporterade rankingar"
+	},
+	"classification_confirm_all_help": "Bekräfta att du har kontrollerat dessa rapporterade värden hos USA Fencing innan de används för seedning.",
+	"classification_confirm_all_action": "Jag har kontrollerat alla hos USA Fencing",
+	"classification_accept_one": "Använd {value1}"
 }

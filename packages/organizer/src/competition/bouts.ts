@@ -629,7 +629,8 @@ export function poolDrawWrites(opts: {
 		sizes,
 		!!opts.stage.before,
 		opts.basis.byNation,
-		!!opts.stage.spec.banded
+		!!opts.stage.spec.banded,
+		opts.stage.before?.priorPools
 	);
 	// Draw o.68.3 sheet positions within each assigned pool, separately from o.68.1
 	// seeding. Persist the lot so every desk applies the same o.70 adjustments.

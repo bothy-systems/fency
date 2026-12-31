@@ -2239,5 +2239,14 @@
 	"seeding_order_rank_youngest": "Ranking, deretter yngste først",
 	"entry_age_in_year": "Tell alderen som nås i konkurranseåret",
 	"team_older_needed": "Laget må ha en fekter som er {age} eller eldre i år",
-	"team_seed_other_event": "Og fra klassen til den andre aldersgruppen…"
+	"team_seed_other_event": "Og fra klassen til den andre aldersgruppen…",
+	"moved_to_keep_prior_pools": "Flyttet for å skille klubbkamerater og motstandere fra tidligere puljer: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Flyttet for å skille nasjoner, klubbkamerater og motstandere fra tidligere puljer: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Bekreft {count} rapportert rating",
+		"other": "Bekreft {count} rapporterte ratinger"
+	},
+	"classification_confirm_all_help": "Bekreft at du har sjekket disse rapporterte ratingene hos USA Fencing før de brukes til seeding.",
+	"classification_confirm_all_action": "Jeg har sjekket alle hos USA Fencing",
+	"classification_accept_one": "Bruk {value1}"
 }

@@ -2206,5 +2206,13 @@
 	"seeding_order_rank_youngest": "랭킹 우선, 다음 어린 순",
 	"entry_age_in_year": "대회가 열리는 해에 도달하는 나이로 계산",
 	"team_older_needed": "팀에 올해 {age}세 이상인 선수가 필요합니다",
-	"team_seed_other_event": "다른 연령 구분의 종목에서도…"
+	"team_seed_other_event": "다른 연령 구분의 종목에서도…",
+	"moved_to_keep_prior_pools": "같은 클럽과 이전 라운드 풀 상대를 분리하기 위해 이동: {value1}.",
+	"moved_to_keep_nations_prior_pools": "같은 국가·클럽과 이전 라운드 풀 상대를 분리하기 위해 이동: {value1}.",
+	"classification_confirm_all_plural": {
+		"other": "신고된 등급 {count}건 확정"
+	},
+	"classification_confirm_all_help": "시드 배정에 사용하기 전에 USA Fencing에서 이 등급들을 확인했음을 승인해 주세요.",
+	"classification_confirm_all_action": "USA Fencing에서 모두 확인 완료",
+	"classification_accept_one": "{value1} 적용"
 }

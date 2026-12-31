@@ -2227,5 +2227,14 @@
 	"seeding_order_rank_youngest": "Ranglista, majd a legfiatalabbtól",
 	"entry_age_in_year": "A verseny évében betöltött életkor számít",
 	"team_older_needed": "A csapatban kell lennie egy vívónak, aki idén legalább {age} éves",
-	"team_seed_other_event": "És a másik korosztály versenyszámából…"
+	"team_seed_other_event": "És a másik korosztály versenyszámából…",
+	"moved_to_keep_prior_pools": "Áthelyezve a klubtársak és a korábbi csoporttársak szétválasztása miatt: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Áthelyezve a nemzetek, klubtársak és a korábbi csoporttársak szétválasztása miatt: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "{count} jelentett besorolás jóváhagyása",
+		"other": "{count} jelentett besorolás jóváhagyása"
+	},
+	"classification_confirm_all_help": "Igazold, hogy ellenőrizted ezeket a jelentett besorolásokat a USA Fencing nyilvántartásában a kiemelés előtt.",
+	"classification_confirm_all_action": "Mindet ellenőriztem a USA Fencingnél",
+	"classification_accept_one": "{value1} használata"
 }

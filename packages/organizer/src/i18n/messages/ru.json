@@ -2301,5 +2301,16 @@
 	"seeding_order_rank_youngest": "Рейтинг, затем от младших к старшим",
 	"entry_age_in_year": "Считать возраст, достигаемый в год соревнования",
 	"team_older_needed": "В команде нужен фехтовальщик, которому в этом году исполняется {age} или больше",
-	"team_seed_other_event": "И по соревнованию другой возрастной категории…"
+	"team_seed_other_event": "И по соревнованию другой возрастной категории…",
+	"moved_to_keep_prior_pools": "Перенесены для разведения одноклубников и соперников по предыдущим группам: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Перемещены для разведения стран, одноклубников и соперников по предыдущим группам: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Подтвердить {count} указанный рейтинг",
+		"few": "Подтвердить {count} указанных рейтинга",
+		"many": "Подтвердить {count} указанных рейтингов",
+		"other": "Подтвердить {count} указанных рейтингов"
+	},
+	"classification_confirm_all_help": "Подтвердите, что сверили эти указанные рейтинги с USA Fencing перед использованием для посева.",
+	"classification_confirm_all_action": "Я сверил(а) все с USA Fencing",
+	"classification_accept_one": "Применить {value1}"
 }

@@ -2213,5 +2213,13 @@
 	"seeding_order_rank_youngest": "ランキング順、次に若い順",
 	"entry_age_in_year": "大会の年に達する年齢で数える",
 	"team_older_needed": "チームには今年{age}歳以上の選手が必要です",
-	"team_seed_other_event": "もう一方の年齢区分の種目からも…"
+	"team_seed_other_event": "もう一方の年齢区分の種目からも…",
+	"moved_to_keep_prior_pools": "同じクラブおよび前回プールの対戦相手を分けるため移動：{value1}。",
+	"moved_to_keep_nations_prior_pools": "国籍・同じクラブ・前回プールの対戦相手を分けるため移動：{value1}。",
+	"classification_confirm_all_plural": {
+		"other": "報告値 {count} 件を確定"
+	},
+	"classification_confirm_all_help": "シードに使用する前に、これらの報告値を USA Fencing で確認したことを承認してください。",
+	"classification_confirm_all_action": "USA Fencing ですべて確認しました",
+	"classification_accept_one": "{value1} を使用"
 }

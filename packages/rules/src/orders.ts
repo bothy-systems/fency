@@ -162,89 +162,113 @@ function interleave([first, second]: [Bout[], Bout[]]): { bouts: Bout[]; pistes:
 }
 
 /**
- * Bounded backtracking o.70 constraint solver for arbitrary teammate patterns: ensures every
- * intra-team bout precedes every non-team bout for both fencers while searching for a zero
- * back-to-back schedule first, falling back to greedy longest-rest strict o.70 when unavoidable.
+ * Bounded backtracking o.70 constraint solver for arbitrary teammate patterns:
+ * 1. First searches for a strict o.70 schedule with zero back-to-back bouts.
+ * 2. When mathematically infeasible (strict-majority team > n/2 under FIE o.70.2), keeps strict
+ *    o.70 for non-majority teams while prioritizing early intra-team bouts with zero back-to-back.
+ * 3. Only allows back-to-back bouts when unavoidable (pools of 3 or 4), minimizing consecutive bouts.
  */
-function solveTeammateOrder(standard: Bout[], isMate: (a: number, b: number) => boolean): Bout[] {
+function solveTeammateOrder(
+	standard: Bout[],
+	isMate: (a: number, b: number) => boolean,
+	isStrictMate: (a: number, b: number) => boolean
+): Bout[] {
 	const total = standard.length;
-	const mateCount = new Map<number, number>();
-	for (const [a, b] of standard) {
-		if (isMate(a, b)) {
-			mateCount.set(a, (mateCount.get(a) ?? 0) + 1);
-			mateCount.set(b, (mateCount.get(b) ?? 0) + 1);
-		}
-	}
 
-	const used = new Uint8Array(total);
-	const lastSeen = new Map<number, number>();
-	const chosen: Bout[] = [];
-	let nodes = 0;
-	const MAX_NODES = 4000;
-
-	const dfs = (depth: number): boolean => {
-		if (depth === total) return true;
-		if (++nodes > MAX_NODES) return false;
-		const prev = depth > 0 ? chosen[depth - 1] : undefined;
-		const candidates: { idx: number; rest: number; mate: boolean }[] = [];
-		for (let i = 0; i < total; i++) {
-			if (used[i]) continue;
-			const [a, b] = at(standard, i);
-			const mate = isMate(a, b);
-			if (!mate && ((mateCount.get(a) ?? 0) > 0 || (mateCount.get(b) ?? 0) > 0)) continue;
-			if (prev && (prev[0] === a || prev[1] === a || prev[0] === b || prev[1] === b)) continue;
-			const rest = Math.min(depth - (lastSeen.get(a) ?? -99), depth - (lastSeen.get(b) ?? -99));
-			candidates.push({ idx: i, rest, mate });
-		}
-		candidates.sort((x, y) => Number(y.mate) - Number(x.mate) || y.rest - x.rest);
-		for (const cand of candidates) {
-			const bout = at(standard, cand.idx);
-			const [a, b] = bout;
-			const prevA = lastSeen.get(a);
-			const prevB = lastSeen.get(b);
-			used[cand.idx] = 1;
-			chosen.push(bout);
-			lastSeen.set(a, depth);
-			lastSeen.set(b, depth);
-			if (cand.mate) {
-				mateCount.set(a, (mateCount.get(a) ?? 1) - 1);
-				mateCount.set(b, (mateCount.get(b) ?? 1) - 1);
-			}
-			if (dfs(depth + 1)) return true;
-			if (cand.mate) {
+	const runDfs = (strictCheck: (a: number, b: number) => boolean, allowBackToBack: boolean) => {
+		const mateCount = new Map<number, number>();
+		const remDeg = new Map<number, number>();
+		for (const [a, b] of standard) {
+			remDeg.set(a, (remDeg.get(a) ?? 0) + 1);
+			remDeg.set(b, (remDeg.get(b) ?? 0) + 1);
+			if (strictCheck(a, b)) {
 				mateCount.set(a, (mateCount.get(a) ?? 0) + 1);
 				mateCount.set(b, (mateCount.get(b) ?? 0) + 1);
 			}
-			if (prevA === undefined) lastSeen.delete(a);
-			else lastSeen.set(a, prevA);
-			if (prevB === undefined) lastSeen.delete(b);
-			else lastSeen.set(b, prevB);
-			chosen.pop();
-			used[cand.idx] = 0;
 		}
-		return false;
+
+		const used = new Uint8Array(total);
+		const lastSeen = new Map<number, number>();
+		const chosen: Bout[] = [];
+		let nodes = 0;
+		const MAX_NODES = 4000;
+
+		const dfs = (depth: number): boolean => {
+			if (depth === total) return true;
+			if (++nodes > MAX_NODES) return false;
+			const prev = depth > 0 ? chosen[depth - 1] : undefined;
+			if (!allowBackToBack) {
+				const rem = total - depth;
+				for (const [v, d] of remDeg) {
+					const cap =
+						prev && (prev[0] === v || prev[1] === v) ? Math.floor(rem / 2) : Math.ceil(rem / 2);
+					if (d > cap) return false;
+				}
+			}
+			const candidates: {
+				idx: number;
+				rest: number;
+				strict: boolean;
+				mate: boolean;
+				b2b: boolean;
+			}[] = [];
+			for (let i = 0; i < total; i++) {
+				if (used[i]) continue;
+				const [a, b] = at(standard, i);
+				const strict = strictCheck(a, b);
+				if (!strict && ((mateCount.get(a) ?? 0) > 0 || (mateCount.get(b) ?? 0) > 0)) continue;
+				const b2b = prev ? prev[0] === a || prev[1] === a || prev[0] === b || prev[1] === b : false;
+				if (!allowBackToBack && b2b) continue;
+				const rest = Math.min(depth - (lastSeen.get(a) ?? -99), depth - (lastSeen.get(b) ?? -99));
+				candidates.push({ idx: i, rest, strict, mate: isMate(a, b), b2b });
+			}
+			candidates.sort(
+				(x, y) =>
+					Number(x.b2b) - Number(y.b2b) ||
+					Number(y.strict) - Number(x.strict) ||
+					Number(y.mate) - Number(x.mate) ||
+					y.rest - x.rest
+			);
+			for (const cand of candidates) {
+				const bout = at(standard, cand.idx);
+				const [a, b] = bout;
+				const prevA = lastSeen.get(a);
+				const prevB = lastSeen.get(b);
+				used[cand.idx] = 1;
+				chosen.push(bout);
+				lastSeen.set(a, depth);
+				lastSeen.set(b, depth);
+				remDeg.set(a, (remDeg.get(a) ?? 1) - 1);
+				remDeg.set(b, (remDeg.get(b) ?? 1) - 1);
+				if (cand.strict) {
+					mateCount.set(a, (mateCount.get(a) ?? 1) - 1);
+					mateCount.set(b, (mateCount.get(b) ?? 1) - 1);
+				}
+				if (dfs(depth + 1)) return true;
+				if (cand.strict) {
+					mateCount.set(a, (mateCount.get(a) ?? 0) + 1);
+					mateCount.set(b, (mateCount.get(b) ?? 0) + 1);
+				}
+				remDeg.set(a, (remDeg.get(a) ?? 0) + 1);
+				remDeg.set(b, (remDeg.get(b) ?? 0) + 1);
+				if (prevA === undefined) lastSeen.delete(a);
+				else lastSeen.set(a, prevA);
+				if (prevB === undefined) lastSeen.delete(b);
+				else lastSeen.set(b, prevB);
+				chosen.pop();
+				used[cand.idx] = 0;
+			}
+			return false;
+		};
+
+		return dfs(0) ? chosen : null;
 	};
 
-	if (dfs(0)) return chosen;
-
-	// Greedy longest-rest strict o.70 fallback when a zero-back-to-back schedule is infeasible.
-	const left = [...standard];
-	const bouts: Bout[] = [];
-	const last = new Map<number, number>();
-	while (left.length) {
-		const owes = (number: number) =>
-			left.some(([a, b]) => (a === number || b === number) && isMate(a, b));
-		const ready = left.filter(([a, b]) => isMate(a, b) || (!owes(a) && !owes(b)));
-		const rest = ([a, b]: Bout) =>
-			Math.min(bouts.length - (last.get(a) ?? -99), bouts.length - (last.get(b) ?? -99));
-		const next = (ready.length ? ready : left).reduce((best, bout) =>
-			rest(bout) > rest(best) ? bout : best
-		);
-		left.splice(left.indexOf(next), 1);
-		for (const number of next) last.set(number, bouts.length);
-		bouts.push(next);
-	}
-	return bouts;
+	return (
+		runDfs(isMate, false) ??
+		runDfs(isStrictMate, false) ??
+		runDfs(isStrictMate, true) ?? [...standard]
+	);
 }
 
 /**
@@ -353,5 +377,16 @@ export function sheet(
 	// Anything else (o.70.2 leaves a majority to the bout committee): bounded constraint solver.
 	const mates = (a: number, b: number) =>
 		teams.some((team) => team.includes(at(fencers, a - 1)) && team.includes(at(fencers, b - 1)));
-	return { order: ids(fencers), bouts: solveTeammateOrder(standard, mates), rule: 'fallback' };
+	const strictMates = (a: number, b: number) =>
+		teams.some(
+			(team) =>
+				team.length <= size / 2 &&
+				team.includes(at(fencers, a - 1)) &&
+				team.includes(at(fencers, b - 1))
+		);
+	return {
+		order: ids(fencers),
+		bouts: solveTeammateOrder(standard, mates, strictMates),
+		rule: 'fallback'
+	};
 }

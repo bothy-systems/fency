@@ -633,12 +633,14 @@ describe('referee controllers', () => {
 
 			// A missing initial order prevents a tie-break but does not prevent using a lead.
 			seeds.value = null;
+			expect(ctrl.pBlackAdvantage).toBeNull();
 			expect(ctrl.stalled.to).toEqual([]);
 			ctrl.tap({ hit: 1 });
 			expect(ctrl.stalled.to).toEqual([0]);
 			ctrl.undo();
 
 			seeds.value = [1, 8];
+			expect(ctrl.pBlackAdvantage).toBe(0);
 			// Level at 1-1: lower seed (seed 8, index 1) gets P-black.
 			expect(ctrl.stalled.colour).toBe('p-black');
 			expect(ctrl.stalled.to).toEqual([1]);
@@ -1289,6 +1291,46 @@ describe('best-of-9 scorer', () => {
 			expect(ctrl.meta.again0).toMatchObject({ fromLeg: ctrl.currentLeg });
 			expect(ctrl.maySub(0)).toBe(false);
 			expect(ctrl.evaluation.errors).toEqual([]);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('pBlackAdvantage prefers distinct pool ranks over drawn seeds and clears when poolPCards is false', () => {
+		const { organizer } = createStubOrganizer();
+		const ranks = createSignal<[number | null, number | null]>([40, 12]);
+		const pCards = createSignal(true);
+		const { value: ctrl, cleanup } = inRoot(() =>
+			createBoutController({
+				sides: () => [
+					{ id: 'a', name: 'A' },
+					{ id: 'b', name: 'B' }
+				],
+				target: () => 5,
+				seeds: () => [1, 2],
+				poolRanks: () => ranks.value,
+				pCards: () => pCards.value,
+				kept: () => null,
+				cards: () => [],
+				storage: 'pblack-advantage-test',
+				t: organizer.i18n.t,
+				onresult: vi.fn(),
+				oncard: vi.fn(),
+				onback: vi.fn(),
+				onclose: vi.fn()
+			})
+		);
+		try {
+			// Side 1 has better entry ranking (12 < 40) even though side 0 has drawn seed 1.
+			expect(ctrl.pBlackAdvantage).toBe(1);
+			// Equal or missing pool ranks fall back to drawn seeds (side 0 has seed 1 < 2).
+			ranks.value = [12, 12];
+			expect(ctrl.pBlackAdvantage).toBe(0);
+			ranks.value = [null, 12];
+			expect(ctrl.pBlackAdvantage).toBe(0);
+			// Disabling pool P-cards clears the P+ indicator.
+			pCards.value = false;
+			expect(ctrl.pBlackAdvantage).toBeNull();
 		} finally {
 			cleanup();
 		}

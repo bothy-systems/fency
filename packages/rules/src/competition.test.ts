@@ -2798,3 +2798,109 @@ test('a reopened pool retracts qualification and a restored result revalidates t
 	assert.deepEqual(phases(), ['complete', 'contested']);
 	assert.equal(stages(other.read(), event)[1]?.phase, 'contested');
 });
+
+test('second round of pools separates earlier-round poolmates (3 pools of 5)', () => {
+	const desk = new Log('director');
+	const ev = 'two-round-3x5';
+	desk.write(
+		...put('rounds', ev, [
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'pools', hits: 5 }
+		])
+	);
+	const clubs = [
+		'Leo',
+		'Leo',
+		'Leo',
+		'Leo',
+		'Leo',
+		'Leo',
+		'Alpha',
+		'Alpha',
+		'Beta',
+		'Beta',
+		'Gamma',
+		'Delta',
+		'Epsilon',
+		'Zeta',
+		'Eta'
+	];
+	const ids = clubs.map((_, i) => `f${String(i + 1).padStart(2, '0')}`);
+	ids.forEach((id, i) => {
+		desk.write(
+			...put('fencer', ev, id, {
+				given: `Fencer${i + 1}`,
+				family: `Test${i + 1}`,
+				club: clubs[i]!,
+				nation: 'USA',
+				licence: '',
+				rank: i + 1
+			})
+		);
+		desk.write(...put('present', ev, id, true));
+	});
+	const r1Seeded = ids.map((id, i) => ({ id, rank: i + 1, club: clubs[i]!, seed: i + 1 }));
+	const r1Made = arrange(r1Seeded, [5, 5, 5], false, false, false);
+	desk.write(
+		...put('pools', ev, 1, { id: 'r1', sizes: [5, 5, 5], order: ids, made: r1Made, exempt: [] })
+	);
+
+	// Score every Round 1 bout strictly in seed order (worst case for Round 2 rematches).
+	const r1Stage = stages(desk.read(), ev)[0]!;
+	assert.equal(r1Stage.kind, 'pools');
+	const r1Drawn = r1Stage.drawn!;
+	for (const pool of r1Drawn.pools) {
+		for (const bout of pool.bouts) {
+			const rightHigher = bout.right.seed < bout.left.seed;
+			desk.write(
+				...score(
+					ev,
+					r1Drawn.draw,
+					bout.right.id,
+					bout.left.id,
+					rightHigher ? [5, 2] : [2, 5],
+					rightHigher ? 'right' : 'left'
+				)
+			);
+		}
+	}
+
+	const r2Stage = stages(desk.read(), ev)[1]!;
+	assert.equal(r2Stage.kind, 'pools');
+	assert.ok(r2Stage.before?.priorPools, 'Round 1 handoff carries priorPools');
+	const r2Order = r2Stage.before.ranking.map((line) => line.id);
+	const byId = new Map(r2Stage.before.ranking.map((line) => [line.id, line.fencer]));
+	const r2Made = arrange(
+		r2Order.map((id, i) => ({ ...byId.get(id)!, seed: i + 1 })),
+		[5, 5, 5],
+		true,
+		false,
+		false,
+		r2Stage.before.priorPools
+	);
+	desk.write(
+		...put('pools', ev, 2, {
+			id: 'r2',
+			sizes: [5, 5, 5],
+			order: r2Order,
+			after: r1Drawn.draw,
+			made: r2Made,
+			exempt: []
+		})
+	);
+
+	const r2Drawn = pools(desk.read(), ev, 2)!;
+	const r1Pools = r1Drawn.pools.map((p) => p.fencers.map((f) => f.id));
+	const r2Pools = r2Drawn.pools.map((p) => p.fencers.map((f) => f.id));
+	const maxOverlap = Math.max(
+		...r2Pools.map((p2) =>
+			Math.max(...r1Pools.map((p1) => p2.filter((id) => p1.includes(id)).length))
+		)
+	);
+	assert.ok(maxOverlap <= 2, `expected max Round 1/2 pool overlap <= 2, got ${maxOverlap}`);
+	assert.equal(
+		r2Drawn.clashes.length,
+		0,
+		'internal priorPool criterion never surfaces as club clash'
+	);
+});

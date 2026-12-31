@@ -2268,5 +2268,15 @@
 	"seeding_order_rank_youngest": "Clasament, apoi de la cel mai tânăr",
 	"entry_age_in_year": "Folosește vârsta împlinită în anul competiției",
 	"team_older_needed": "Echipa are nevoie de un scrimer care are cel puțin {age} de ani în acest an",
-	"team_seed_other_event": "Și din proba celeilalte categorii de vârstă…"
+	"team_seed_other_event": "Și din proba celeilalte categorii de vârstă…",
+	"moved_to_keep_prior_pools": "Mutați pentru a separa colegii de club și adversarii din grupele anterioare: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Mutați pentru a separa națiunile, colegii de club și adversarii din grupele anterioare: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Confirmă {count} clasificare raportată",
+		"few": "Confirmă {count} clasificări raportate",
+		"other": "Confirmă {count} de clasificări raportate"
+	},
+	"classification_confirm_all_help": "Confirmă că ai verificat aceste clasificări la USA Fencing înainte de a le folosi la ordinea de start.",
+	"classification_confirm_all_action": "Am verificat toate la USA Fencing",
+	"classification_accept_one": "Folosește {value1}"
 }

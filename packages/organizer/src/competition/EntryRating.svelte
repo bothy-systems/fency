@@ -1,11 +1,8 @@
 <script lang="ts">
 	import { Autocomplete } from '@fency/design/ui';
 	import { usaRatings } from '@fency/rules/regions';
-	import {
-		entryClassification,
-		classificationAt,
-		type RatingReport
-	} from '@fency/rules/classification';
+	import { entryClassification, type RatingReport } from '@fency/rules/classification';
+	import { effectiveReportedRating } from './entry-draft.ts';
 	import { useI18n } from '../i18n/index.ts';
 	const { t } = useI18n();
 	let {
@@ -28,9 +25,7 @@
 	const options = $derived(
 		usaRatings(Number(eventDate.slice(0, 4)), Number(eventDate.slice(5, 7)))
 	);
-	const effective = $derived(
-		report && report.observed < eventDate ? classificationAt(report.reported, eventDate) : ''
-	);
+	const effective = $derived(effectiveReportedRating(report, eventDate));
 	const adjusted = $derived(entryClassification(value, eventDate));
 </script>
 

@@ -2239,5 +2239,14 @@
 	"seeding_order_rank_youngest": "Ensin ranking, sitten nuorimmasta alkaen",
 	"entry_age_in_year": "Laske kilpailuvuonna täytettävä ikä",
 	"team_older_needed": "Joukkueessa on oltava miekkailija, joka on tänä vuonna vähintään {age}",
-	"team_seed_other_event": "Ja toisen ikäluokan sarjasta…"
+	"team_seed_other_event": "Ja toisen ikäluokan sarjasta…",
+	"moved_to_keep_prior_pools": "Siirretty erottamaan seuratoverit ja aiemman kierroksen erätoverit: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Siirretty erottamaan maat, seuratoverit ja aiemman kierroksen erätoverit: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Vahvista {count} ilmoitettu luokitus",
+		"other": "Vahvista {count} ilmoitettua luokitusta"
+	},
+	"classification_confirm_all_help": "Vahvista, että olet tarkistanut nämä ilmoitetut luokitukset USA Fencingiltä ennen sijoittelua.",
+	"classification_confirm_all_action": "Tarkistin kaikki USA Fencingiltä",
+	"classification_accept_one": "Käytä {value1}"
 }

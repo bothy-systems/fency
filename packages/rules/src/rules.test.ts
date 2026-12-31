@@ -300,18 +300,13 @@ test('three or four of a team in a pool of six or seven take the FIE’s own ord
 	}
 });
 
-test('where no rulebook has an order, team-mates still fence each other before anyone else', () => {
-	for (const teams of [
-		'A A A - - - - -',
-		'A A A B B B -',
-		'A A A A - - -',
-		'A A A B B - - - -',
-		'A A A - -'
-	]) {
+test('where no rulebook has an order, non-majority team-mates fence each other first with zero back-to-back bouts', () => {
+	for (const teams of ['A A A - - - - -', 'A A A B B B -', 'A A A A - - -', 'A A A B B - - - -']) {
 		const fencers = pool(teams);
 		const made = sheet(fencers);
 		assert.equal(made.rule, 'fallback', teams);
 		everyPairOnce(made.bouts, fencers.length);
+		assert.equal(backToBack(made.bouts), 0, `${teams}: back-to-back bout`);
 		const team = (number: number) => fencers[number - 1]!.team;
 		const owed = new Map<number, number>();
 		for (const [a, b] of made.bouts)
@@ -322,6 +317,42 @@ test('where no rulebook has an order, team-mates still fence each other before a
 			else assert.ok(!owed.get(a) && !owed.get(b), `${teams}: ${a}-${b} before team-mates had met`);
 		}
 	}
+});
+
+test('majority clubs in pools of five or more avoid back-to-back bouts (o.70.2) while keeping minority pairs first', () => {
+	for (const teams of [
+		'A A A - -',
+		'A - A - A',
+		'A A A B B',
+		'A A A A -',
+		'A A A A A',
+		'A A A A A -',
+		'A A A A A A -'
+	]) {
+		const fencers = pool(teams);
+		const made = sheet(fencers);
+		everyPairOnce(made.bouts, fencers.length);
+		assert.equal(backToBack(made.bouts), 0, `${teams}: back-to-back bout`);
+		const team = (number: number) => fencers[number - 1]!.team;
+		const counts = new Map<string, number>();
+		for (const f of fencers) if (f.team) counts.set(f.team, (counts.get(f.team) ?? 0) + 1);
+		const owed = new Map<number, number>();
+		for (const [a, b] of made.bouts) {
+			const tA = team(a);
+			if (tA && tA === team(b) && (counts.get(tA) ?? 0) <= fencers.length / 2)
+				for (const n of [a, b]) owed.set(n, (owed.get(n) ?? 0) + 1);
+		}
+		for (const [a, b] of made.bouts) {
+			const tA = team(a);
+			if (tA && tA === team(b) && (counts.get(tA) ?? 0) <= fencers.length / 2)
+				for (const n of [a, b]) owed.set(n, owed.get(n)! - 1);
+			else assert.ok(!owed.get(a) && !owed.get(b), `${teams}: minority team-mates fenced late`);
+		}
+	}
+	// Pool of 4 with 3 clubmates cannot beat 2 back-to-back bouts, and never forces 3 in a row.
+	const fourThree = sheet(pool('A A A -'));
+	everyPairOnce(fourThree.bouts, 4);
+	assert.equal(backToBack(fourThree.bouts), 2);
 });
 
 test('wheelchair two-piste orders have every pair once, no parallel conflicts, and no side-swaps', () => {

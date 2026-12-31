@@ -246,6 +246,17 @@ export function createBoutController(options: BoutControllerOptions) {
 	const excluded = $derived(([0, 1] as const).find((side) => held(side, 'black')));
 	const lost = $derived(([0, 1] as const).find((side) => held(side, 'p-black')));
 
+	// FIE t.124.1.b (August/December 2026): higher initial seed (or distinct entry ranking in
+	// pools) holds the P-black tie-break advantage (`P+`).
+	const pBlackAdvantage = $derived.by<0 | 1 | null>(() => {
+		if (options.pCards && !options.pCards()) return null;
+		const [rank0, rank1] = options.poolRanks?.() ?? [null, null];
+		const ranked = rank0 !== null && rank1 !== null && rank0 !== rank1;
+		const by: [number, number] | null = ranked ? [rank0, rank1] : options.seeds();
+		if (!by || by[0] === by[1]) return null;
+		return pBlackSide(by);
+	});
+
 	// FIE t.124.1 and t.124.3.a,d (August 2026, pp. 40–41). The referee judges
 	// the minute, including resets for off-target and annulled hits.
 	const stalled = $derived.by(() => {
@@ -272,8 +283,8 @@ export function createBoutController(options: BoutControllerOptions) {
 		const ranked = rank0 !== null && rank1 !== null && rank0 !== rank1;
 		const by: [number, number] | null = ranked ? [rank0, rank1] : seeds;
 		// FIE t.124.1.b only needs the initial order to break a tie.
-		if (level && (!by || by[0] === by[1])) return { says: '', to: [] as (0 | 1)[] };
-		const behind = level ? (pBlackSide(by) === 0 ? 1 : 0) : score[0] < score[1] ? 0 : 1;
+		if (level && pBlackAdvantage === null) return { says: '', to: [] as (0 | 1)[] };
+		const behind = level ? (pBlackAdvantage === 0 ? 1 : 0) : score[0] < score[1] ? 0 : 1;
 		const against =
 			by && level
 				? options.t('value1_against_value2_46ddcc', {
@@ -578,6 +589,9 @@ export function createBoutController(options: BoutControllerOptions) {
 		},
 		get lost() {
 			return lost;
+		},
+		get pBlackAdvantage() {
+			return pBlackAdvantage;
 		},
 		get stalled() {
 			return stalled;

@@ -1,5 +1,5 @@
 // Pure helper that builds a referee's ordered pool and DE bout lists from the competition log.
-import { initialPair } from '../p-black.ts';
+import { initialPair, pBlackSide, poolPBlackSide } from '../p-black.ts';
 import type { useI18n } from '../i18n/index.ts';
 import {
 	cards,
@@ -13,7 +13,12 @@ import {
 	type Fencer,
 	type Where
 } from '@fency/rules/competition';
-import type { CompetitionFormat, Gender, Weapon } from '@fency/rules/events';
+import {
+	isTeamCompetition,
+	type CompetitionFormat,
+	type Gender,
+	type Weapon
+} from '@fency/rules/events';
 import type { State } from '@fency/rules/kept';
 import { sure } from '@fency/rules/sure';
 
@@ -41,6 +46,8 @@ export type Run = {
 	seeds: [number, number] | null;
 	poolPCards?: boolean;
 	poolRanks?: [number | null, number | null];
+	/** Which side (0 or 1 in `sides`) holds the FIE t.124 P-black tie-break advantage (`P+`). */
+	pBlackAdvantage: 0 | 1 | null;
 	kept: { hits: [number, number]; winner: 0 | 1 } | null;
 	given: ReturnType<typeof cards>;
 	asked: boolean;
@@ -160,6 +167,9 @@ export function refereeViewData(
 										seeds: [bout.left.seed, bout.right.seed] as [number, number],
 										poolPCards: bout.poolPCards,
 										poolRanks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
+										pBlackAdvantage: isTeamCompetition(event)
+											? null
+											: poolPBlackSide(bout.left, bout.right, bout.poolPCards),
 										kept:
 											bout.result &&
 											mirrored({
@@ -198,6 +208,11 @@ export function refereeViewData(
 			bouts.map(({ table, bout, target, ordinal, totalDe }) => {
 				const base = `${say(bout.name)}${bout.name === 'Final' || bout.key === '3/1' ? '' : text('bout_value1_49b6c0', { value1: bout.number })}`;
 				const at = totalDe > 1 ? `DE ${ordinal}, ${base}` : base;
+				const deSeeds = initialPair(
+					entrySeeds,
+					sure(bout.bottom).fencer.id,
+					sure(bout.top).fencer.id
+				);
 				return {
 					event,
 					id: bout.place,
@@ -222,7 +237,8 @@ export function refereeViewData(
 							teamSides: [sure(bout.top).fencer, sure(bout.bottom).fencer] as [Fencer, Fencer],
 							target,
 							isDe: true,
-							seeds: initialPair(entrySeeds, sure(bout.bottom).fencer.id, sure(bout.top).fencer.id),
+							seeds: deSeeds,
+							pBlackAdvantage: isTeamCompetition(event) ? null : pBlackSide(deSeeds),
 							kept:
 								bout.hits &&
 								bout.winner &&

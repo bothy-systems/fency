@@ -1607,6 +1607,8 @@ export type StageHandoff = {
 	unplaced: { fencer: Fencer; note: string }[];
 	/** Pool-level withdrawal details from earlier pool stages (for FIE XML & pool tables). */
 	poolOut: PoolOut[];
+	/** Earlier pool identifiers per fencer (`draw:poolIndex`), most recent first, to avoid rematches in subsequent pool rounds. */
+	priorPools?: Record<string, string[]>;
 };
 
 function eliminationPlaces(slots: StageHandoff['eliminated'], ahead: number) {
@@ -1669,7 +1671,8 @@ function staleDraw(before: StageHandoff, seeds: string[]) {
 
 /**
  * Seeded fencers put into pools of these sizes, keeping nations (for FIE-seeded events, FIE
- * o.68.2) and clubmates apart, or grouping contiguous seed bands when `banded` is set.
+ * o.68.2), clubmates, and prior-round poolmates apart, or grouping contiguous seed bands when
+ * `banded` is set.
  */
 export const arrange = (
 	seeded: (Pick<Fencer, 'id' | 'rank' | 'club'> & {
@@ -1680,22 +1683,32 @@ export const arrange = (
 	sizes: number[],
 	later: boolean,
 	byNation = false,
-	banded = false
+	banded = false,
+	priorPools?: Readonly<Record<string, string[]>>
 ) => {
 	const hasDivisions = seeded.some((fencer) => Boolean(fencer.division?.trim()));
+	const hasPriorPools = Boolean(
+		later && priorPools && seeded.some((fencer) => (priorPools[fencer.id]?.length ?? 0) > 0)
+	);
 	const criteria = byNation
-		? hasDivisions
-			? ['nation', 'club', 'division']
-			: ['nation', 'club']
-		: hasDivisions
-			? ['club', 'division', 'nation']
-			: ['club'];
+		? [
+				'nation',
+				'club',
+				...(hasPriorPools ? ['priorPool'] : []),
+				...(hasDivisions ? ['division'] : [])
+			]
+		: [
+				'club',
+				...(hasPriorPools ? ['priorPool'] : []),
+				...(hasDivisions ? ['division', 'nation'] : [])
+			];
 	return compose(
 		seeded.map((fencer) => {
 			const nation = fencer.nation ? nationKey(fencer.nation) : '';
 			const club = fencer.club ? clubKey(fencer.club) : '';
 			const division = fencer.division ? clubKey(fencer.division) : '';
 			const groups: Record<string, string[]> = { club: club ? [club] : [] };
+			if (hasPriorPools) groups.priorPool = priorPools?.[fencer.id] ?? [];
 			if (hasDivisions) groups.division = division ? [division] : [];
 			if (byNation || hasDivisions) groups.nation = nation ? [nation] : [];
 			return {
@@ -1892,7 +1905,7 @@ function drawnRound(
 		// Clubmates the draw couldn't part; and for a pool since changed by hand, those it now has.
 		clashes: [
 			...composed.clashes
-				.filter((clash) => !touched.has(clash.pool))
+				.filter((clash) => clash.criterion !== 'priorPool' && !touched.has(clash.pool))
 				.map((clash) => Object.assign(clash, { value: typed(clash.value), byHand: false })),
 			...crowded
 		],
@@ -3220,7 +3233,8 @@ function poolHandoff(
 	drawn: DrawnPools,
 	cut: Extract<Round, { kind: 'cut' }> | null,
 	barrage: BarrageState | null,
-	phase: StagePhase
+	phase: StagePhase,
+	earlierPools?: Readonly<Record<string, string[]>>
 ): StageHandoff {
 	// o.73.3 is decided on the original pool indices. A tie can span both the
 	// o.86.2 exemption and the ordinary cut. Reordering that group for the
@@ -3232,6 +3246,13 @@ function poolHandoff(
 					keep: promoted(drawn.ranking, cutKeep(cut, drawn.ranking.length)).length
 				}
 			: cut;
+	const priorPools: Record<string, string[]> = {};
+	drawn.pools.forEach((pool, poolIdx) => {
+		const token = `${drawn.draw}:${poolIdx}`;
+		for (const fencer of pool.fencers) {
+			priorPools[fencer.id] = [token, ...(earlierPools?.[fencer.id] ?? [])];
+		}
+	});
 	return {
 		draw: drawn.draw,
 		from: 'pools',
@@ -3245,7 +3266,8 @@ function poolHandoff(
 		bypassed: [],
 		eliminated: drawn.eliminated,
 		unplaced: drawn.unplaced,
-		poolOut: drawn.out
+		poolOut: drawn.out,
+		priorPools
 	};
 }
 
@@ -3353,7 +3375,7 @@ export function stages(state: State, event: string): CompetitionStage[] {
 				barrage,
 				before: upstream
 			});
-			carry.before = drawn ? poolHandoff(drawn, cut, barrage, phase) : null;
+			carry.before = drawn ? poolHandoff(drawn, cut, barrage, phase, upstream?.priorPools) : null;
 		} else {
 			deOrdinal++;
 			const table =

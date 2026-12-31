@@ -12,6 +12,7 @@
 	import BoutPrioritySheet from './BoutPrioritySheet.svelte';
 	import ClockControl from './ClockControl.svelte';
 	import SoundSettings from './SoundSettings.svelte';
+	import PBlackMark from '../competition/PBlackMark.svelte';
 	import {
 		BOUT_BREAK_MS,
 		BOUT_OVERTIME_MS,
@@ -222,6 +223,7 @@
 
 		<ClockControl
 			clock={ctrl.clock}
+			prominent
 			modeLabel={clockModeLabel}
 			tone={ctrl.overtime ? 'warn' : ctrl.onBreak ? 'accent' : 'normal'}
 			startLabel={ctrl.onBreak ? t('ref_clock_start') : undefined}
@@ -302,7 +304,10 @@
 				{#each order as sideIndex, visualPos (sides[sideIndex].id)}
 					{@const side = sides[sideIndex]}
 					<div class="fencer" class:priority-side={ctrl.priority === sideIndex}>
-						<h2>{side.name}</h2>
+						<h2>
+							<span>{side.name}</span>
+							{#if ctrl.pBlackAdvantage === sideIndex}<PBlackMark />{/if}
+						</h2>
 						<small class="side-meta">
 							{visualPos === 0 ? t('referee_on_your_left') : t('referee_on_your_right')}
 						</small>
@@ -497,8 +502,10 @@
 	}
 	.fencer h2 {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
+		gap: 0.35rem;
 		min-height: 2.35em;
 		margin: 0;
 		font-size: var(--text-md, 1rem);
@@ -535,13 +542,13 @@
 		letter-spacing: 0.03em;
 		text-transform: uppercase;
 	}
-	/* The one button pressed all bout, with eyes on the fencers: big target, no text wrap. */
+	/* Compact enough to leave room for the enlarged Allez/Halt button without scrolling. */
 	.hit {
-		min-height: clamp(4.6rem, 17dvh, 8.5rem);
-		padding: 0.5rem;
+		min-height: clamp(3.25rem, 10.5dvh, 4.9rem);
+		padding: 0.45rem;
 	}
 	.hit-plus {
-		font: 700 2.1rem / 1 var(--font-display);
+		font: 700 1.7rem / 1 var(--font-display);
 		font-variant-numeric: tabular-nums;
 	}
 	.tools {

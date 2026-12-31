@@ -1,4 +1,5 @@
-import type { Fencer } from '@fency/rules/competition';
+import { put, type Fencer } from '@fency/rules/competition';
+import { classificationAt, type RatingReport } from '@fency/rules/classification';
 
 import { lookupClubRegion, type FencerSuggestion } from '../autocomplete.ts';
 import { draftChannel } from './desk-drafts.svelte.ts';
@@ -53,9 +54,41 @@ export const fieldPlaceholder = (field: string, changing: boolean, country: stri
 			? country || 'GBR'
 			: field === 'rating'
 				? 'A26'
-				: undefined;
+				: field === 'rank'
+					? '1'
+					: undefined;
 export const fieldAutocomplete = (field: string) =>
 	field === 'family' ? 'family-name' : field === 'given' ? 'given-name' : undefined;
+
+/** Projects a reported classification to the event date when observed on or before that day. */
+export function effectiveReportedRating(
+	report: RatingReport | undefined,
+	eventDate: string
+): string {
+	return report && report.observed <= eventDate ? classificationAt(report.reported, eventDate) : '';
+}
+
+/** Builds atomic fencer writes confirming each unconfirmed reported rating at its event-date value. */
+export function confirmReportedRatingWrites(
+	event: string,
+	fencers: readonly Fencer[],
+	eventDate: string,
+	drawnIn?: ReadonlySet<string>
+): { fencer: Fencer; effective: string; write: [string, unknown] }[] {
+	return fencers.flatMap((fencer) => {
+		if (fencer.rating || !fencer.ratingReport || drawnIn?.has(fencer.id)) return [];
+		const effective = effectiveReportedRating(fencer.ratingReport, eventDate);
+		if (!effective) return [];
+		const { id, name: _name, present: _present, ...details } = fencer;
+		return [
+			{
+				fencer,
+				effective,
+				write: put('fencer', event, id, { ...details, rating: effective })
+			}
+		];
+	});
+}
 
 export function suggestionFields(
 	picked: FencerSuggestion,

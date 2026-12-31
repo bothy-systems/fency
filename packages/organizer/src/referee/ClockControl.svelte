@@ -20,6 +20,7 @@
 		modeLabel = '',
 		tone = 'normal',
 		presets = [180_000, 60_000],
+		prominent = false,
 		startLabel,
 		stopLabel,
 		oninteract
@@ -28,6 +29,8 @@
 		modeLabel?: string;
 		tone?: 'normal' | 'warn' | 'accent';
 		presets?: number[];
+		/** Enlarged Allez/Halt touch target for on-piste referee scoring. */
+		prominent?: boolean;
 		startLabel?: string;
 		stopLabel?: string;
 		oninteract?: () => void;
@@ -93,6 +96,7 @@
 		<button
 			type="button"
 			class="clock-btn"
+			class:prominent
 			class:running={clock.running}
 			class:warn={tone === 'warn' && !clock.running}
 			class:accent={tone === 'accent' && !clock.running}
@@ -215,10 +219,21 @@
 		cursor: pointer;
 	}
 
+	.clock-btn.prominent {
+		min-height: clamp(5rem, 15.5dvh, 7rem);
+		padding: 0.65rem 0.9rem;
+		gap: var(--space-3);
+	}
+
 	.clock-btn.running,
 	.clock-btn.accent {
 		border-color: var(--accent);
 		background: var(--accent-soft);
+	}
+
+	.clock-btn.prominent.running {
+		border-color: var(--bad-border);
+		background: var(--bad-soft);
 	}
 
 	.clock-btn.warn {
@@ -250,6 +265,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	.clock-btn.prominent .time {
+		font-size: clamp(2rem, 7.5vw, 2.75rem);
+	}
+
 	.time.up {
 		color: var(--bad);
 	}
@@ -265,10 +284,23 @@
 		white-space: nowrap;
 	}
 
+	.clock-btn.prominent .clock-pill {
+		min-width: 5.5rem;
+		padding: 0.7rem 1.25rem;
+		font-size: clamp(1.05rem, 4vw, 1.3rem);
+		text-align: center;
+	}
+
 	.clock-pill.halt {
 		background: var(--bad-soft);
 		color: var(--bad);
 		border: 1px solid var(--bad-border);
+	}
+
+	.clock-btn.prominent .clock-pill.halt {
+		background: var(--bad);
+		color: var(--card);
+		border-color: var(--bad);
 	}
 
 	.clock-pill.up {

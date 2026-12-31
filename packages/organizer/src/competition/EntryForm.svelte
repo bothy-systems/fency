@@ -344,7 +344,8 @@
 				<div
 					class="entry-field"
 					class:wide={field === 'dob' || (field === 'rating' && !!draft.ratingReport)}
-					class:extra={!['family', 'given', 'club', 'nation', 'licence'].includes(field)}
+					class:extra={!['family', 'given', 'club', 'nation', 'licence'].includes(field) &&
+						!(showRating && field === 'rating')}
 				>
 					<label class="work-label" for={field === 'dob' ? 'birth-date' : field}>{label}</label>
 					{#if field === 'family'}

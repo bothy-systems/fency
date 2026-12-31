@@ -2301,5 +2301,16 @@
 	"seeding_order_rank_youngest": "Ranking, potem od najmłodszych",
 	"entry_age_in_year": "Licz wiek osiągany w roku zawodów",
 	"team_older_needed": "Drużyna musi mieć zawodnika, który w tym roku ma co najmniej {age} lat",
-	"team_seed_other_event": "Oraz z konkurencji drugiej kategorii wiekowej…"
+	"team_seed_other_event": "Oraz z konkurencji drugiej kategorii wiekowej…",
+	"moved_to_keep_prior_pools": "Przeniesiono, aby rozdzielić zawodników z tego samego klubu i wcześniejszych grup: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Przeniesiono, aby rozdzielić kraje, kluby i zawodników z wcześniejszych grup: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Potwierdź {count} zgłoszoną klasę",
+		"few": "Potwierdź {count} zgłoszone klasy",
+		"many": "Potwierdź {count} zgłoszonych klas",
+		"other": "Potwierdź {count} zgłoszonych klas"
+	},
+	"classification_confirm_all_help": "Potwierdź sprawdzenie tych zgłoszonych klas w USA Fencing przed użyciem ich do rozstawienia.",
+	"classification_confirm_all_action": "Potwierdzam sprawdzenie wszystkich w USA Fencing",
+	"classification_accept_one": "Użyj {value1}"
 }

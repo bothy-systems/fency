@@ -2239,5 +2239,14 @@
 	"seeding_order_rank_youngest": "Ranking, poi dal più giovane",
 	"entry_age_in_year": "Conta l’età compiuta nell’anno della competizione",
 	"team_older_needed": "La squadra deve avere uno schermidore di almeno {age} anni quest’anno",
-	"team_seed_other_event": "E dalla gara dell’altra categoria d’età…"
+	"team_seed_other_event": "E dalla gara dell’altra categoria d’età…",
+	"moved_to_keep_prior_pools": "Spostati per separare compagni di sala e avversari dei gironi precedenti: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Spostati per separare nazioni, compagni di sala e avversari dei gironi precedenti: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Conferma {count} categoria segnalata",
+		"other": "Conferma {count} categorie segnalate"
+	},
+	"classification_confirm_all_help": "Conferma di aver verificato queste categorie segnalate con USA Fencing prima di usarle per la testa di serie.",
+	"classification_confirm_all_action": "Ho verificato tutte con USA Fencing",
+	"classification_accept_one": "Usa {value1}"
 }

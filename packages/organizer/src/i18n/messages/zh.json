@@ -2207,5 +2207,13 @@
 	"seeding_order_rank_youngest": "先排名，再从最年轻开始",
 	"entry_age_in_year": "按比赛当年达到的年龄计算",
 	"team_older_needed": "队伍需要一名今年年满{age}岁或以上的选手",
-	"team_seed_other_event": "以及另一年龄组的项目…"
+	"team_seed_other_event": "以及另一年龄组的项目…",
+	"moved_to_keep_prior_pools": "为规避同俱乐部及上一轮同小组选手而调整：{value1}。",
+	"moved_to_keep_nations_prior_pools": "为错开同国家、同俱乐部及上一轮同小组选手而调整：{value1}。",
+	"classification_confirm_all_plural": {
+		"other": "确认 {count} 项上报等级"
+	},
+	"classification_confirm_all_help": "在用于种子排位前，请确认已在 USA Fencing 核实这些上报等级。",
+	"classification_confirm_all_action": "我已通过 USA Fencing 全部核实",
+	"classification_accept_one": "采用 {value1}"
 }

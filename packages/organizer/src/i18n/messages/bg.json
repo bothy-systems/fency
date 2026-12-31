@@ -2239,5 +2239,14 @@
 	"seeding_order_rank_youngest": "Ранглиста, после от най-младия",
 	"entry_age_in_year": "Брои се възрастта, навършена в годината на състезанието",
 	"team_older_needed": "Отборът трябва да има състезател, който е на {age} или повече години тази година",
-	"team_seed_other_event": "И от дисциплината на другата възрастова категория…"
+	"team_seed_other_event": "И от дисциплината на другата възрастова категория…",
+	"moved_to_keep_prior_pools": "Преместени за разделяне на съотборници от един клуб и съперници от предишни групи: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Преместени за разделяне на държави, съотборници от един клуб и съперници от предишни групи: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Потвърди {count} отчетен рейтинг",
+		"other": "Потвърди {count} отчетени рейтинга"
+	},
+	"classification_confirm_all_help": "Потвърдете, че сте проверили тези отчетени рейтинги в USA Fencing, преди да ги използвате за поставяне.",
+	"classification_confirm_all_action": "Проверих всички в USA Fencing",
+	"classification_accept_one": "Използвай {value1}"
 }

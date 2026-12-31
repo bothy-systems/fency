@@ -2239,5 +2239,14 @@
 	"seeding_order_rank_youngest": "Κατάταξη και μετά από τον νεότερο",
 	"entry_age_in_year": "Να μετρά η ηλικία που συμπληρώνεται το έτος του αγώνα",
 	"team_older_needed": "Η ομάδα χρειάζεται έναν ξιφομάχο που είναι {age} ετών ή άνω φέτος",
-	"team_seed_other_event": "Και από το αγώνισμα της άλλης ηλικιακής κατηγορίας…"
+	"team_seed_other_event": "Και από το αγώνισμα της άλλης ηλικιακής κατηγορίας…",
+	"moved_to_keep_prior_pools": "Μετακινήσεις για διαχωρισμό συναθλητών και αντιπάλων από προηγούμενους ομίλους: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Μετακινήσεις για διαχωρισμό χωρών, συναθλητών και αντιπάλων από προηγούμενους ομίλους: {value1}.",
+	"classification_confirm_all_plural": {
+		"one": "Επιβεβαίωση {count} δηλωμένης κατηγορίας",
+		"other": "Επιβεβαίωση {count} δηλωμένων κατηγοριών"
+	},
+	"classification_confirm_all_help": "Επιβεβαιώστε ότι ελέγξατε αυτές τις δηλωμένες κατηγορίες στην USA Fencing πριν χρησιμοποιηθούν στην κατάταξη.",
+	"classification_confirm_all_action": "Επαλήθευσα όλες με την USA Fencing",
+	"classification_accept_one": "Χρήση {value1}"
 }

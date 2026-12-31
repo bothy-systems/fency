@@ -1044,6 +1044,8 @@
 		"other": "{value1} exempt fencers haven’t checked in yet and won’t join unless ticked in: {value2}."
 	},
 	"moved_to_keep_nations": "Moved to keep nations and clubmates apart: {value1}.",
+	"moved_to_keep_prior_pools": "Moved to keep clubmates and earlier-round poolmates apart: {value1}.",
+	"moved_to_keep_nations_prior_pools": "Moved to keep nations, clubmates and earlier-round poolmates apart: {value1}.",
 	"event_not_published_notice": "Results and TVs hidden",
 	"tableau_bout_in": "1 bout in",
 	"ranking_move_up": "Move ranking {value1} up",
@@ -1402,6 +1404,13 @@
 	"classification_report": "Reported {value1}",
 	"classification_authority": "USA Fencing ↗",
 	"classification_confirm": "I checked {value1} with USA Fencing",
+	"classification_confirm_all_plural": {
+		"one": "Confirm {count} reported rating",
+		"other": "Confirm {count} reported ratings"
+	},
+	"classification_confirm_all_help": "Confirm that you checked these reported ratings with USA Fencing before using them for seeding.",
+	"classification_confirm_all_action": "I checked all with USA Fencing",
+	"classification_accept_one": "Use {value1}",
 	"rating_field": "Rating",
 	"download_for_usfa": "Download USA Fencing ratings (CSV)",
 	"download_for_askfred": "Download for AskFRED (.frd)",

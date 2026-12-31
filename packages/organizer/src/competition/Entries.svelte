@@ -58,7 +58,7 @@
 		id: () => string;
 	} = $props();
 	import RosterPrivacy from './RosterPrivacy.svelte';
-	import { entryDraft } from './entry-draft.ts';
+	import { confirmReportedRatingWrites, entryDraft } from './entry-draft.ts';
 	const organizer = useOrganizer();
 	const saved = untrack(() => entryDraft(organizer, event));
 	const resumed = saved.read();
@@ -183,6 +183,12 @@
 	// Automatically check GBR licences against British Fencing for UK competitions only, max 4 at a time.
 	const checkBf = $derived(bf && isBfCompetition(country));
 	const bfRecords = rosterMembers(() => (checkBf && ready ? entered : []), ask);
+	import ConfirmReportedRatings from './ConfirmReportedRatings.svelte';
+	import EntryRowRating from './EntryRowRating.svelte';
+	const pendingRatings = $derived(
+		drawn || !ready ? [] : confirmReportedRatingWrites(event, entered, eventDate, drawnIn)
+	);
+	const pendingRatingById = $derived(new Map(pendingRatings.map((item) => [item.fencer.id, item])));
 </script>
 
 <div class="check-summary">
@@ -195,10 +201,15 @@
 			})}</small
 		>
 	</h2>
-	{#if !composing && absent}
-		<button class="link-button no-print" onclick={() => everyone(true)}
-			>{t('ux_check', { value1: absent })}</button
-		>
+	{#if !composing && (pendingRatings.length || absent)}
+		<div class="check-actions no-print">
+			<ConfirmReportedRatings pending={pendingRatings} disabled={drawn || !ready} {set} />
+			{#if absent}
+				<button type="button" class="link-button" onclick={() => everyone(true)}
+					>{t('ux_check', { value1: absent })}</button
+				>
+			{/if}
+		</div>
 	{/if}
 </div>
 <svelte:element
@@ -326,11 +337,7 @@
 											label={t('change_value1_a6091e', { value1: fencer.name })}
 											onclick={() => change(fencer.id)}
 										/>
-										{#if fencer.rating}<span class="bf-flag muted">{fencer.rating}</span
-											>{:else if fencer.ratingReport}<span class="bf-flag muted"
-												>{t('classification_report', { value1: fencer.ratingReport.reported })} · {fencer
-													.ratingReport.observed}</span
-											>{/if}
+										<EntryRowRating {fencer} pending={pendingRatingById.get(fencer.id)} {set} />
 										{#if flag}
 											<span class="bf-flag {flag.tone}" title={flag.detail}>{flag.label}</span>
 										{/if}
@@ -376,9 +383,6 @@
 </svelte:element>
 
 <style>
-	.family {
-		text-transform: uppercase;
-	}
 	h2,
 	.who-head {
 		display: flex;
@@ -449,6 +453,12 @@
 	.bf-flag.muted {
 		color: var(--ink-soft);
 		background: var(--surface);
+	}
+	.check-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-3);
 	}
 	.entries small {
 		display: block;
