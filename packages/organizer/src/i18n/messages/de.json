@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Bestätige, dass du diese gemeldeten Einstufungen bei USA Fencing geprüft hast, bevor sie für die Setzung verwendet werden.",
 	"classification_confirm_all_action": "Ich habe alle bei USA Fencing geprüft",
-	"classification_accept_one": "{value1} übernehmen"
+	"classification_accept_one": "{value1} übernehmen",
+	"moved_prior_pools_plural": {
+		"one": "{value1} Fechter wurde umgesetzt, um Vereinskollegen und frühere Rundengegner zu trennen",
+		"other": "{value1} Fechter wurden umgesetzt, um Vereinskollegen und frühere Rundengegner zu trennen"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} Mannschaft wurde umgesetzt, um Vereinskollegen und frühere Rundengegner zu trennen",
+		"other": "{value1} Mannschaften wurden umgesetzt, um Vereinskollegen und frühere Rundengegner zu trennen"
+	}
 }

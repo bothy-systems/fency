@@ -2904,3 +2904,174 @@ test('second round of pools separates earlier-round poolmates (3 pools of 5)', (
 		'internal priorPool criterion never surfaces as club clash'
 	);
 });
+
+test('arrange strips internal priorPool clashes even on tight club splits and prioritises the most recent round', () => {
+	// 2 pools of 6 with tight club counts (4A, 4B, 2C, 1D, 1E) and prior pools that force overlap.
+	const clubs = ['A', 'A', 'A', 'A', 'B', 'B', 'B', 'B', 'C', 'C', 'D', 'E'];
+	const seeded = clubs.map((club, i) => ({
+		id: `f${i + 1}`,
+		rank: i + 1,
+		club,
+		seed: i + 1
+	}));
+	const prior: Record<string, string[]> = Object.fromEntries(
+		seeded.map((f, i) => [f.id, [i < 6 ? 'r1:0' : 'r1:1']])
+	);
+	const made = arrange(seeded, [6, 6], true, false, false, prior);
+	assert.equal(
+		made.clashes.filter((c) => c.criterion.startsWith('priorPool')).length,
+		0,
+		'arrange() must never leak internal priorPool clashes into persisted draw.made.clashes'
+	);
+
+	// 3-round pools: verify recency ordering (Round 2 poolmates separated ahead of Round 1)
+	// and exempt fencers entering Round 2 cleanly without a Round 1 priorPools entry.
+	const desk = new Log('director');
+	const ev = 'three-round-exempt';
+	desk.write(
+		...put('rounds', ev, [
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'pools', hits: 5 }
+		])
+	);
+	const allIds = Array.from({ length: 12 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`);
+	allIds.forEach((id, i) => {
+		desk.write(
+			...put('fencer', ev, id, {
+				given: `F${i + 1}`,
+				family: `L${i + 1}`,
+				club: `Club${i + 1}`,
+				nation: 'USA',
+				licence: '',
+				rank: i + 1
+			})
+		);
+		desk.write(...put('present', ev, id, true));
+	});
+	// First 2 fencers are exempt from Round 1; remaining 10 fence in 2 pools of 5.
+	const exempt = allIds.slice(0, 2);
+	const r1Ids = allIds.slice(2);
+	const r1Made = arrange(
+		r1Ids.map((id, i) => ({ id, rank: i + 3, club: `Club${i + 3}`, seed: i + 1 })),
+		[5, 5],
+		false,
+		false,
+		false
+	);
+	desk.write(
+		...put('pools', ev, 1, { id: 'r1', sizes: [5, 5], order: r1Ids, made: r1Made, exempt })
+	);
+	const scoreAll = (round: number) => {
+		const drawn = pools(desk.read(), ev, round)!;
+		for (const pool of drawn.pools) {
+			for (const bout of pool.bouts) {
+				const rightHigher = bout.right.seed < bout.left.seed;
+				desk.write(
+					...score(
+						ev,
+						drawn.draw,
+						bout.right.id,
+						bout.left.id,
+						rightHigher ? [5, 1] : [1, 5],
+						rightHigher ? 'right' : 'left'
+					)
+				);
+			}
+		}
+		return drawn;
+	};
+	const r1Drawn = scoreAll(1);
+
+	const r2Stage = stages(desk.read(), ev)[1]!;
+	assert.equal(r2Stage.kind, 'pools');
+	assert.ok(r2Stage.before?.priorPools);
+	// Exempt fencers have no Round 1 prior pool entry, while Round 1 fencers have 1.
+	for (const id of exempt) assert.equal(r2Stage.before.priorPools[id], undefined);
+	for (const id of r1Ids) assert.equal(r2Stage.before.priorPools[id]?.length, 1);
+
+	const r2Order = [...exempt, ...r2Stage.before.ranking.map((line) => line.id)];
+	const r2Made = arrange(
+		r2Order.map((id, i) => ({ id, rank: i + 1, club: `Club${i + 1}`, seed: i + 1 })),
+		[6, 6],
+		true,
+		false,
+		false,
+		r2Stage.before.priorPools
+	);
+	assert.equal(r2Made.clashes.filter((c) => c.criterion.startsWith('priorPool')).length, 0);
+	desk.write(
+		...put('pools', ev, 2, {
+			id: 'r2',
+			sizes: [6, 6],
+			order: r2Order,
+			after: r1Drawn.draw,
+			made: r2Made,
+			exempt: []
+		})
+	);
+	const r2Drawn = scoreAll(2);
+
+	const r3Stage = stages(desk.read(), ev)[2]!;
+	assert.equal(r3Stage.kind, 'pools');
+	const r3Prior: Record<string, string[]> = r3Stage.before?.priorPools ?? {};
+	// Round 2 pool IDs come BEFORE Round 1 in priorPools (most recent first).
+	for (const id of r1Ids) {
+		const priorRounds = r3Prior[id] ?? [];
+		assert.equal(priorRounds.length, 2);
+		assert.ok(priorRounds[0]?.startsWith('r2:'));
+		assert.ok(priorRounds[1]?.startsWith('r1:'));
+	}
+	for (const id of exempt) {
+		const priorRounds = r3Prior[id] ?? [];
+		assert.equal(priorRounds.length, 1);
+		assert.ok(priorRounds[0]?.startsWith('r2:'));
+	}
+
+	assert.ok(r3Stage.before);
+	const r3Order = r3Stage.before.ranking.map((line) => line.id);
+	const r3Made = arrange(
+		r3Order.map((id, i) => ({ id, rank: i + 1, club: `Club${i + 1}`, seed: i + 1 })),
+		[6, 6],
+		true,
+		false,
+		false,
+		r3Stage.before.priorPools
+	);
+	assert.equal(r3Made.clashes.filter((c) => c.criterion.startsWith('priorPool')).length, 0);
+
+	// Direct recency priority check: 4 fencers in 2 pools of 2 where Round 2 pairs {a,b}/{c,d}
+	// conflict with Round 1 pairs {a,c}/{b,d}; Round 2 (index 0, most recent) must be separated.
+	const recencyPrior: Record<string, string[]> = {
+		a: ['r2:0', 'r1:0'],
+		b: ['r2:0', 'r1:1'],
+		c: ['r2:1', 'r1:0'],
+		d: ['r2:1', 'r1:1']
+	};
+	const recencyMade = arrange(
+		[
+			{ id: 'a', rank: 1, club: '', seed: 1 },
+			{ id: 'b', rank: 2, club: '', seed: 2 },
+			{ id: 'c', rank: 3, club: '', seed: 3 },
+			{ id: 'd', rank: 4, club: '', seed: 4 }
+		],
+		[2, 2],
+		true,
+		false,
+		false,
+		recencyPrior
+	);
+	for (const pool of recencyMade.pools) {
+		assert.equal(
+			pool.includes('a') && pool.includes('b'),
+			false,
+			'most recent round pair {a, b} must be separated ahead of older round pair'
+		);
+		assert.equal(
+			pool.includes('c') && pool.includes('d'),
+			false,
+			'most recent round pair {c, d} must be separated ahead of older round pair'
+		);
+	}
+	assert.equal(r2Drawn.pools.length, 2);
+});

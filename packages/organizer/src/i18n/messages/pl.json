@@ -2312,5 +2312,17 @@
 	},
 	"classification_confirm_all_help": "Potwierdź sprawdzenie tych zgłoszonych klas w USA Fencing przed użyciem ich do rozstawienia.",
 	"classification_confirm_all_action": "Potwierdzam sprawdzenie wszystkich w USA Fencing",
-	"classification_accept_one": "Użyj {value1}"
+	"classification_accept_one": "Użyj {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} zawodnik został przeniesiony, aby rozdzielić kluby i wcześniejszych rywali grupowych",
+		"few": "{value1} zawodników zostało przeniesionych, aby rozdzielić kluby i wcześniejszych rywali grupowych",
+		"many": "{value1} zawodników zostało przeniesionych, aby rozdzielić kluby i wcześniejszych rywali grupowych",
+		"other": "{value1} zawodników zostało przeniesionych, aby rozdzielić kluby i wcześniejszych rywali grupowych"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} drużyna została przeniesiona, aby rozdzielić kluby i wcześniejszych rywali grupowych",
+		"few": "{value1} drużyny zostały przeniesione, aby rozdzielić kluby i wcześniejszych rywali grupowych",
+		"many": "{value1} drużyn zostało przeniesionych, aby rozdzielić kluby i wcześniejszych rywali grupowych",
+		"other": "{value1} drużyn zostało przeniesionych, aby rozdzielić kluby i wcześniejszych rywali grupowych"
+	}
 }

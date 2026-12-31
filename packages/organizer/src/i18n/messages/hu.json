@@ -2236,5 +2236,13 @@
 	},
 	"classification_confirm_all_help": "Igazold, hogy ellenőrizted ezeket a jelentett besorolásokat a USA Fencing nyilvántartásában a kiemelés előtt.",
 	"classification_confirm_all_action": "Mindet ellenőriztem a USA Fencingnél",
-	"classification_accept_one": "{value1} használata"
+	"classification_accept_one": "{value1} használata",
+	"moved_prior_pools_plural": {
+		"one": "{value1} vívó át lett helyezve a klubtársak és a korábbi csoporttársak szétválasztása miatt",
+		"other": "{value1} vívó át lett helyezve a klubtársak és a korábbi csoporttársak szétválasztása miatt"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} csapat át lett helyezve a klubtársak és a korábbi csoporttársak szétválasztása miatt",
+		"other": "{value1} csapat át lett helyezve a klubtársak és a korábbi csoporttársak szétválasztása miatt"
+	}
 }

@@ -484,13 +484,15 @@
 	.piste {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-2);
+		grid-template-rows: auto auto auto auto 1fr auto;
+		column-gap: var(--space-2);
 	}
 	.fencer {
 		display: grid;
-		grid-template-rows: auto auto auto auto 1fr auto;
+		grid-row: 1 / -1;
+		grid-template-rows: subgrid;
 		min-width: 0;
-		gap: 0.3rem;
+		row-gap: 0.3rem;
 		padding: 0.65rem 0.55rem;
 		text-align: center;
 		background: var(--card);
@@ -506,7 +508,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.35rem;
-		min-height: 2.35em;
+		min-height: 2.35rem;
 	}
 	.fencer h2 {
 		margin: 0;

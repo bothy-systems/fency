@@ -418,6 +418,7 @@
 						aria-label={job.name}
 					></progress>
 				{/if}
+				{#if job.bouts.some((b) => !b.kept && b.pBlackAdvantage !== null)}<PBlackMark legend />{/if}
 				<ol>
 					{#each now as bout (bout.id)}{@render line({ ...job, next, after }, bout)}{/each}
 				</ol>

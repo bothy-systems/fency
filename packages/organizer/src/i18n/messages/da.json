@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Bekræft, at du har tjekket disse indberettede ratings hos USA Fencing, før de bruges til seedning.",
 	"classification_confirm_all_action": "Jeg har tjekket alle hos USA Fencing",
-	"classification_accept_one": "Brug {value1}"
+	"classification_accept_one": "Brug {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} fægter blev flyttet for at holde klubkammerater og tidligere puljemodstandere adskilt",
+		"other": "{value1} fægtere blev flyttet for at holde klubkammerater og tidligere puljemodstandere adskilt"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} hold blev flyttet for at holde klubkammerater og tidligere puljemodstandere adskilt",
+		"other": "{value1} hold blev flyttet for at holde klubkammerater og tidligere puljemodstandere adskilt"
+	}
 }

@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 import { entryMatches, rosterMatches } from './roster.ts';
-import { confirmReportedRatingWrites, effectiveReportedRating } from './entry-draft.ts';
+import {
+	confirmReportedRatingWrites,
+	effectiveReportedRating,
+	selectApprovedRatingWrites
+} from './entry-draft.ts';
 
 const fencer = {
 	id: '1',
@@ -97,4 +101,42 @@ it('confirms reported ratings observed on or before the event date without overw
 	expect(confirmed[0]?.write[1]).toMatchObject({ rating: 'B26', ratingReport: sameDay });
 	expect(confirmed[0]?.write[1]).not.toHaveProperty('present');
 	expect(confirmed[0]?.write[1]).not.toHaveProperty('name');
+});
+
+const ratingReport = (reported: string) => ({
+	weapon: 'epee' as const,
+	event: '11111111-1111-4111-8111-111111111111',
+	observed: '2026-12-30',
+	asOf: '2026-12-30',
+	reported,
+	effective: reported
+});
+
+it('selectApprovedRatingWrites preserves concurrent edits and skips confirmed, removed, or changed entries', () => {
+	const initial = [
+		{ ...fencer, id: 'f1', club: 'Old Club', rank: 10, ratingReport: ratingReport('B26') },
+		{ ...fencer, id: 'f2', ratingReport: ratingReport('C26') },
+		{ ...fencer, id: 'f3', ratingReport: ratingReport('D26') },
+		{ ...fencer, id: 'f4', ratingReport: ratingReport('E26') }
+	];
+	const before = confirmReportedRatingWrites('ev1', initial, '2026-12-30');
+	const approved = new Map(before.map((item) => [item.fencer.id, item.effective]));
+
+	// Concurrent mutations while the modal is open: f1 edited, f2 confirmed, f3 removed, f4 changed, f5 added.
+	const live = [
+		{ ...fencer, id: 'f1', club: 'Edited Club', rank: 3, ratingReport: ratingReport('B26') },
+		{ ...fencer, id: 'f2', rating: 'A26', ratingReport: ratingReport('C26') },
+		{ ...fencer, id: 'f4', ratingReport: ratingReport('A26') },
+		{ ...fencer, id: 'f5', ratingReport: ratingReport('B26') }
+	];
+	const livePending = confirmReportedRatingWrites('ev1', live, '2026-12-30');
+	const writes = selectApprovedRatingWrites(livePending, approved);
+
+	expect(writes).toHaveLength(1);
+	expect(writes[0]?.[0]).toBe('event/ev1/fencer/f1');
+	expect(writes[0]?.[1]).toMatchObject({
+		club: 'Edited Club',
+		rank: 3,
+		rating: 'B26'
+	});
 });

@@ -300,7 +300,7 @@ test('three or four of a team in a pool of six or seven take the FIE’s own ord
 	}
 });
 
-test('where no rulebook has an order, non-majority team-mates fence each other first with zero back-to-back bouts', () => {
+test('where no rulebook has an order, team-mates fence each other first with zero back-to-back bouts when feasible', () => {
 	for (const teams of ['A A A - - - - -', 'A A A B B B -', 'A A A A - - -', 'A A A B B - - - -']) {
 		const fencers = pool(teams);
 		const made = sheet(fencers);

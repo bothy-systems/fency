@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Confirma que has comprobado estas clasificaciones en USA Fencing antes de usarlas para el sembrado.",
 	"classification_confirm_all_action": "He comprobado todas en USA Fencing",
-	"classification_accept_one": "Usar {value1}"
+	"classification_accept_one": "Usar {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} tirador fue movido para separar compañeros de club y rivales de poules anteriores",
+		"other": "{value1} tiradores fueron movidos para separar compañeros de club y rivales de poules anteriores"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} equipo fue movido para separar compañeros de club y rivales de poules anteriores",
+		"other": "{value1} equipos fueron movidos para separar compañeros de club y rivales de poules anteriores"
+	}
 }

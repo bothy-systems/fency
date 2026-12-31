@@ -2221,5 +2221,11 @@
 	},
 	"classification_confirm_all_help": "シードに使用する前に、これらの報告値を USA Fencing で確認したことを承認してください。",
 	"classification_confirm_all_action": "USA Fencing ですべて確認しました",
-	"classification_accept_one": "{value1} を使用"
+	"classification_accept_one": "{value1} を使用",
+	"moved_prior_pools_plural": {
+		"other": "同じクラブと前回プールの対戦相手を分けるため {value1} 名を移動しました"
+	},
+	"team_moved_prior_pools_plural": {
+		"other": "同じクラブと前回プールの対戦相手を分けるため {value1} チームを移動しました"
+	}
 }

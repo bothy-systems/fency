@@ -221,8 +221,8 @@
 
 	.clock-btn.prominent {
 		min-height: clamp(5rem, 15.5dvh, 7rem);
-		padding: 0.65rem 0.9rem;
-		gap: var(--space-3);
+		padding: 0.55rem clamp(0.45rem, 2.5vw, 0.9rem);
+		gap: clamp(0.35rem, 2.5vw, 1rem);
 	}
 
 	.clock-btn.running,
@@ -266,7 +266,8 @@
 	}
 
 	.clock-btn.prominent .time {
-		font-size: clamp(2rem, 7.5vw, 2.75rem);
+		min-width: 0;
+		font-size: clamp(1.55rem, 6.8vw, 2.75rem);
 	}
 
 	.time.up {
@@ -285,9 +286,9 @@
 	}
 
 	.clock-btn.prominent .clock-pill {
-		min-width: 5.5rem;
-		padding: 0.7rem 1.25rem;
-		font-size: clamp(1.05rem, 4vw, 1.3rem);
+		min-width: clamp(4rem, 20vw, 5.5rem);
+		padding: 0.6rem clamp(0.55rem, 3vw, 1.25rem);
+		font-size: clamp(0.95rem, 3.8vw, 1.3rem);
 		text-align: center;
 	}
 

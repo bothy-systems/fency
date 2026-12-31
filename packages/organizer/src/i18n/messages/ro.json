@@ -2278,5 +2278,15 @@
 	},
 	"classification_confirm_all_help": "Confirmă că ai verificat aceste clasificări la USA Fencing înainte de a le folosi la ordinea de start.",
 	"classification_confirm_all_action": "Am verificat toate la USA Fencing",
-	"classification_accept_one": "Folosește {value1}"
+	"classification_accept_one": "Folosește {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} sportiv a fost mutat pentru a separa colegii de club și adversarii din grupele anterioare",
+		"few": "{value1} sportivi au fost mutați pentru a separa colegii de club și adversarii din grupele anterioare",
+		"other": "{value1} de sportivi au fost mutați pentru a separa colegii de club și adversarii din grupele anterioare"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} echipă a fost mutată pentru a separa colegii de club și adversarii din grupele anterioare",
+		"few": "{value1} echipe au fost mutate pentru a separa colegii de club și adversarii din grupele anterioare",
+		"other": "{value1} de echipe au fost mutate pentru a separa colegii de club și adversarii din grupele anterioare"
+	}
 }

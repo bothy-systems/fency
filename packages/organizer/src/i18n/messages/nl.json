@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Bevestig dat je deze gemelde classificaties bij USA Fencing hebt gecontroleerd voordat je ze gebruikt voor de plaatsing.",
 	"classification_confirm_all_action": "Ik heb alles bij USA Fencing gecontroleerd",
-	"classification_accept_one": "Gebruik {value1}"
+	"classification_accept_one": "Gebruik {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} schermer is verplaatst om clubgenoten en eerdere poulegenoten uit elkaar te houden",
+		"other": "{value1} schermers zijn verplaatst om clubgenoten en eerdere poulegenoten uit elkaar te houden"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} team is verplaatst om clubgenoten en eerdere poulegenoten uit elkaar te houden",
+		"other": "{value1} teams zijn verplaatst om clubgenoten en eerdere poulegenoten uit elkaar te houden"
+	}
 }

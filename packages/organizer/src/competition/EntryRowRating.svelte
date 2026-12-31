@@ -26,7 +26,7 @@
 		<button
 			type="button"
 			class="link-button accept-rating no-print"
-			aria-label="{t('classification_confirm', { value1: pending.effective })} · {fencer.name}"
+			aria-label="{t('classification_accept_one', { value1: pending.effective })} · {fencer.name}"
 			onclick={() => void set([pending.write])}
 		>
 			{t('classification_accept_one', { value1: pending.effective })}

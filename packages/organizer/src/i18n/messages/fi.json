@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Vahvista, että olet tarkistanut nämä ilmoitetut luokitukset USA Fencingiltä ennen sijoittelua.",
 	"classification_confirm_all_action": "Tarkistin kaikki USA Fencingiltä",
-	"classification_accept_one": "Käytä {value1}"
+	"classification_accept_one": "Käytä {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} miekkailija siirrettiin erottamaan seuratoverit ja aiemman kierroksen erätoverit",
+		"other": "{value1} miekkailijaa siirrettiin erottamaan seuratoverit ja aiemman kierroksen erätoverit"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} joukkue siirrettiin erottamaan seuratoverit ja aiemman kierroksen erätoverit",
+		"other": "{value1} joukkuetta siirrettiin erottamaan seuratoverit ja aiemman kierroksen erätoverit"
+	}
 }

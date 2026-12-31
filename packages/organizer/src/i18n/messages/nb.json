@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Bekreft at du har sjekket disse rapporterte ratingene hos USA Fencing før de brukes til seeding.",
 	"classification_confirm_all_action": "Jeg har sjekket alle hos USA Fencing",
-	"classification_accept_one": "Bruk {value1}"
+	"classification_accept_one": "Bruk {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} fekter ble flyttet for å skille klubbkamerater og motstandere fra tidligere puljer",
+		"other": "{value1} fektere ble flyttet for å skille klubbkamerater og motstandere fra tidligere puljer"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} lag ble flyttet for å skille klubbkamerater og motstandere fra tidligere puljer",
+		"other": "{value1} lag ble flyttet for å skille klubbkamerater og motstandere fra tidligere puljer"
+	}
 }

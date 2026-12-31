@@ -2249,5 +2249,13 @@
 	},
 	"classification_confirm_all_help": "Confirmez avoir vérifié ces classements auprès de USA Fencing avant de les utiliser pour le classement initial.",
 	"classification_confirm_all_action": "J’ai tout vérifié auprès de USA Fencing",
-	"classification_accept_one": "Utiliser {value1}"
+	"classification_accept_one": "Utiliser {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} tireur a été déplacé pour séparer les clubs et les adversaires d’une poule précédente",
+		"other": "{value1} tireurs ont été déplacés pour séparer les clubs et les adversaires d’une poule précédente"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} équipe a été déplacée pour séparer les clubs et les adversaires d’une poule précédente",
+		"other": "{value1} équipes ont été déplacées pour séparer les clubs et les adversaires d’une poule précédente"
+	}
 }

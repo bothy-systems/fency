@@ -1,12 +1,23 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatWrite, get, put, type Card } from '@fency/rules/competition';
+import {
+	drawBasis,
+	fencers,
+	formatWrite,
+	get,
+	keys,
+	LOCAL_RULES,
+	plan,
+	put,
+	type Card
+} from '@fency/rules/competition';
 import { Log } from '@fency/rules/log';
 import { BEST_OF_9_RULES, TEAM_FORMAT_PRESETS, type LegNumber } from '@fency/rules/team';
 import { createSignal, createStubOrganizer, inRoot } from '../testing/harness.svelte.ts';
 import { createBestOfNineBoutController } from './best-of-nine-bout.svelte.ts';
 import { createBoutController } from './bout-scorer.svelte.ts';
 import { createCountdownClock, formatClock } from './clock.svelte.ts';
+import { refereeViewData } from './jobs.ts';
 import { createTeamBoutController } from './team-bout.svelte.ts';
 
 function memoryStorage() {
@@ -1334,5 +1345,124 @@ describe('best-of-9 scorer', () => {
 		} finally {
 			cleanup();
 		}
+	});
+
+	it('refereeViewData computes pBlackAdvantage for pools, DE bouts, poolPCards=false, and team events', () => {
+		const { organizer } = createStubOrganizer();
+		const desk = new Log('desk');
+		const ev = 'ind-epee';
+		const teamEv = 'team-epee';
+		const entries: [string, number | null][] = [
+			['a', 40],
+			['b', 12],
+			['c', null],
+			['d', null]
+		];
+		for (const [id, rank] of entries) {
+			desk.write(
+				...put('fencer', ev, id, {
+					given: id.toUpperCase(),
+					family: 'Fencer',
+					club: '',
+					nation: 'USA',
+					licence: '',
+					rank
+				})
+			);
+			desk.write(...put('present', ev, id, true));
+		}
+		desk.write(...put('pools', ev, 1, { id: 'd1', sizes: [4], order: ['a', 'b', 'c', 'd'] }));
+		desk.write(...put('where', ev, 'pool/d1/1', { piste: '1', referee: 'Ref', official: 'ref1' }));
+		desk.write(...put('tableau', ev, 1, { id: 't1', pools: 'd1', seeds: ['d', 'c', 'b', 'a'] }));
+		desk.write(...put('where', ev, 'de/t1/4/1', { piste: '2', referee: 'Ref', official: 'ref1' }));
+		desk.write(...put('where', ev, 'de/t1/4/2', { piste: '3', referee: 'Ref', official: 'ref1' }));
+
+		// Team competition with same referee assigned to both pool and DE bout.
+		for (const [id, rank] of [
+			['t1', 1],
+			['t2', 2],
+			['t3', 3]
+		] as const) {
+			desk.write(
+				...put('team', teamEv, id, { name: id.toUpperCase(), club: '', nation: 'USA', rank })
+			);
+			desk.write(...put('present', teamEv, id, true));
+		}
+		desk.write(...put('pools', teamEv, 1, { id: 'td1', sizes: [3], order: ['t1', 't2', 't3'] }));
+		desk.write(
+			...put('where', teamEv, 'pool/td1/1', { piste: '4', referee: 'Ref', official: 'ref1' })
+		);
+		desk.write(...put('tableau', teamEv, 1, { id: 'tt1', pools: 'td1', seeds: ['t1', 't2'] }));
+		desk.write(
+			...put('where', teamEv, 'de/tt1/2/1', { piste: '5', referee: 'Ref', official: 'ref1' })
+		);
+
+		const indEvent = {
+			id: ev,
+			weapon: 'epee' as const,
+			gender: 'mixed' as const,
+			category: 'Open'
+		};
+		const teamEvent = {
+			id: teamEv,
+			weapon: 'epee' as const,
+			gender: 'mixed' as const,
+			category: 'Open',
+			format: 'relay' as const
+		};
+
+		const view = refereeViewData(
+			desk.read(),
+			[indEvent, teamEvent],
+			{ id: 'ref1', label: 'Ref' },
+			(v) => v,
+			organizer.i18n.t
+		);
+
+		const poolJob = view.jobs.find((j) => j.event.id === ev && j.id === 'pool/d1/1');
+		expect(poolJob).toBeDefined();
+		const abBout = poolJob!.bouts.find(
+			(b) => b.sides.some((s) => s.id === 'a') && b.sides.some((s) => s.id === 'b')
+		)!;
+		// Rank 12 (b) beats rank 40 (a) even though a has drawn seed 1 < 2.
+		expect(abBout.pBlackAdvantage).toBe(abBout.sides.findIndex((s) => s.id === 'b'));
+
+		const cdBout = poolJob!.bouts.find(
+			(b) => b.sides.some((s) => s.id === 'c') && b.sides.some((s) => s.id === 'd')
+		)!;
+		// Unranked pair falls back to drawn seeds (c has seed 3 < d seed 4).
+		expect(cdBout.pBlackAdvantage).toBe(cdBout.sides.findIndex((s) => s.id === 'c'));
+
+		const deJobs = view.jobs.filter((j) => j.event.id === ev && j.id.startsWith('de/t1/'));
+		expect(deJobs).toHaveLength(2);
+		for (const job of deJobs) {
+			const bout = job.bouts[0]!;
+			expect(bout.isDe).toBe(true);
+			expect(bout.seeds).not.toBeNull();
+			expect(bout.pBlackAdvantage).toBe(bout.seeds![0] < bout.seeds![1] ? 0 : 1);
+		}
+
+		// Team competitions never set individual pBlackAdvantage on pool or DE runs.
+		const teamJobs = view.jobs.filter((j) => j.event.id === teamEv);
+		expect(teamJobs).toHaveLength(2);
+		for (const job of teamJobs) {
+			for (const bout of job.bouts) expect(bout.pBlackAdvantage).toBeNull();
+		}
+
+		// Disabling poolPCards on the pool draw clears pBlackAdvantage on every pool bout.
+		const list = plan(desk.read(), ev);
+		desk.write(...formatWrite(ev, list, { ...LOCAL_RULES, poolPCards: false }));
+		const state = desk.read();
+		const basis = drawBasis(state, ev, 'Open', fencers(state, ev), [], []);
+		desk.write(keys.pools(ev), { ...get(state, 'pools', ev, 1), basis });
+		const noPCardView = refereeViewData(
+			desk.read(),
+			[indEvent],
+			{ id: 'ref1', label: 'Ref' },
+			(v) => v,
+			organizer.i18n.t
+		);
+		const noPCardPool = noPCardView.jobs.find((j) => j.id === 'pool/d1/1')!;
+		for (const bout of noPCardPool.bouts) expect(bout.pBlackAdvantage).toBeNull();
 	});
 });

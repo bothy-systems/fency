@@ -2252,5 +2252,13 @@
 	},
 	"classification_confirm_all_help": "أكّد أنك تحققت من هذه التصنيفات المُبلَغة لدى USA Fencing قبل استخدامها في التصنيف المبدئي.",
 	"classification_confirm_all_action": "تحققت من الجميع لدى USA Fencing",
-	"classification_accept_one": "استخدام {value1}"
+	"classification_accept_one": "استخدام {value1}",
+	"moved_prior_pools_plural": {
+		"one": "نُقل {value1} مبارز للفصل بين زملاء النادي ومنافسي الجولات السابقة",
+		"other": "نُقل {value1} مبارزين للفصل بين زملاء النادي ومنافسي الجولات السابقة"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "نُقل {value1} فريق للفصل بين زملاء النادي ومنافسي الجولات السابقة",
+		"other": "نُقل {value1} فرق للفصل بين زملاء النادي ومنافسي الجولات السابقة"
+	}
 }

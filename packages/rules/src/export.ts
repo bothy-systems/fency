@@ -2278,13 +2278,25 @@ export function dtAuditReport(options: DtAuditOptions): string {
 		for (const stage of poolStages) {
 			const drawn = stage.drawn;
 			if (!drawn) continue;
+			const hadPriorPools =
+				!stage.spec.banded &&
+				stage.before?.from === 'pools' &&
+				new Set(Object.values(stage.before.priorPools ?? {}).flat()).size > 1;
 			const sepLabel = de
 				? drawn.byNation
-					? 'Nation, Verein und Landesverband'
-					: 'Verein und Landesverband'
+					? hadPriorPools
+						? 'Nation, Verein, Vorrunde und Landesverband'
+						: 'Nation, Verein und Landesverband'
+					: hadPriorPools
+						? 'Verein, Vorrunde und Landesverband'
+						: 'Verein und Landesverband'
 				: drawn.byNation
-					? 'nation then club'
-					: 'club';
+					? hadPriorPools
+						? 'nation, club, then prior pools'
+						: 'nation then club'
+					: hadPriorPools
+						? 'club then prior pools'
+						: 'club';
 			lines.push(
 				de
 					? `  Vorrunde ${stage.ordinal}: ${drawn.pools.length} Runden (${drawn.pools.map((p) => p.fencers.length).join(', ')}), Trennung nach ${sepLabel}, ${drawn.moves.length} automatische Umsetzungen, ${drawn.byHand.length} manuelle Änderungen, ${drawn.clashes.length} Konflikte.`

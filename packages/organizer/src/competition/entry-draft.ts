@@ -68,13 +68,19 @@ export function effectiveReportedRating(
 	return report && report.observed <= eventDate ? classificationAt(report.reported, eventDate) : '';
 }
 
+export type PendingReportedRating = {
+	fencer: Fencer;
+	effective: string;
+	write: [string, unknown];
+};
+
 /** Builds atomic fencer writes confirming each unconfirmed reported rating at its event-date value. */
 export function confirmReportedRatingWrites(
 	event: string,
 	fencers: readonly Fencer[],
 	eventDate: string,
 	drawnIn?: ReadonlySet<string>
-): { fencer: Fencer; effective: string; write: [string, unknown] }[] {
+): PendingReportedRating[] {
 	return fencers.flatMap((fencer) => {
 		if (fencer.rating || !fencer.ratingReport || drawnIn?.has(fencer.id)) return [];
 		const effective = effectiveReportedRating(fencer.ratingReport, eventDate);
@@ -88,6 +94,19 @@ export function confirmReportedRatingWrites(
 			}
 		];
 	});
+}
+
+/**
+ * Re-matches approved `(fencerId -> effective)` pairs against live pending entries after a modal
+ * confirmation so concurrent edits, manual confirmations, or removals are never overwritten.
+ */
+export function selectApprovedRatingWrites(
+	livePending: readonly PendingReportedRating[],
+	approved: ReadonlyMap<string, string>
+): [string, unknown][] {
+	return livePending
+		.filter((item) => approved.get(item.fencer.id) === item.effective)
+		.map((item) => item.write);
 }
 
 export function suggestionFields(

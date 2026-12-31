@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Seribaşı belirlemede kullanmadan önce bu bildirilen dereceleri USA Fencing ile doğruladığınızı onaylayın.",
 	"classification_confirm_all_action": "Tümünü USA Fencing ile doğruladım",
-	"classification_accept_one": "{value1} kullan"
+	"classification_accept_one": "{value1} kullan",
+	"moved_prior_pools_plural": {
+		"one": "Kulüp arkadaşlarını ve önceki tur pul rakiplerini ayırmak için {value1} eskrimci taşındı",
+		"other": "Kulüp arkadaşlarını ve önceki tur pul rakiplerini ayırmak için {value1} eskrimci taşındı"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "Kulüp arkadaşlarını ve önceki tur pul rakiplerini ayırmak için {value1} takım taşındı",
+		"other": "Kulüp arkadaşlarını ve önceki tur pul rakiplerini ayırmak için {value1} takım taşındı"
+	}
 }

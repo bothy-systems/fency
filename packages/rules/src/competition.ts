@@ -1687,28 +1687,24 @@ export const arrange = (
 	priorPools?: Readonly<Record<string, string[]>>
 ) => {
 	const hasDivisions = seeded.some((fencer) => Boolean(fencer.division?.trim()));
-	const hasPriorPools = Boolean(
-		later && priorPools && seeded.some((fencer) => (priorPools[fencer.id]?.length ?? 0) > 0)
-	);
+	const priorDepth =
+		later && priorPools
+			? Math.max(0, ...seeded.map((fencer) => priorPools[fencer.id]?.length ?? 0))
+			: 0;
+	const priorCriteria = Array.from({ length: priorDepth }, (_, i) => `priorPool${i}`);
 	const criteria = byNation
-		? [
-				'nation',
-				'club',
-				...(hasPriorPools ? ['priorPool'] : []),
-				...(hasDivisions ? ['division'] : [])
-			]
-		: [
-				'club',
-				...(hasPriorPools ? ['priorPool'] : []),
-				...(hasDivisions ? ['division', 'nation'] : [])
-			];
-	return compose(
+		? ['nation', 'club', ...priorCriteria, ...(hasDivisions ? ['division'] : [])]
+		: ['club', ...priorCriteria, ...(hasDivisions ? ['division', 'nation'] : [])];
+	const composed = compose(
 		seeded.map((fencer) => {
 			const nation = fencer.nation ? nationKey(fencer.nation) : '';
 			const club = fencer.club ? clubKey(fencer.club) : '';
 			const division = fencer.division ? clubKey(fencer.division) : '';
 			const groups: Record<string, string[]> = { club: club ? [club] : [] };
-			if (hasPriorPools) groups.priorPool = priorPools?.[fencer.id] ?? [];
+			for (let i = 0; i < priorDepth; i++) {
+				const token = priorPools?.[fencer.id]?.[i];
+				groups[`priorPool${i}`] = token ? [token] : [];
+			}
 			if (hasDivisions) groups.division = division ? [division] : [];
 			if (byNation || hasDivisions) groups.nation = nation ? [nation] : [];
 			return {
@@ -1722,6 +1718,10 @@ export const arrange = (
 		criteria,
 		banded ? { banded: true } : undefined
 	);
+	return {
+		...composed,
+		clashes: composed.clashes.filter((clash) => !clash.criterion.startsWith('priorPool'))
+	};
 };
 
 function drawnRound(
@@ -1905,7 +1905,7 @@ function drawnRound(
 		// Clubmates the draw couldn't part; and for a pool since changed by hand, those it now has.
 		clashes: [
 			...composed.clashes
-				.filter((clash) => clash.criterion !== 'priorPool' && !touched.has(clash.pool))
+				.filter((clash) => !clash.criterion.startsWith('priorPool') && !touched.has(clash.pool))
 				.map((clash) => Object.assign(clash, { value: typed(clash.value), byHand: false })),
 			...crowded
 		],

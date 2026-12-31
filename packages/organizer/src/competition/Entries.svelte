@@ -337,7 +337,11 @@
 											label={t('change_value1_a6091e', { value1: fencer.name })}
 											onclick={() => change(fencer.id)}
 										/>
-										<EntryRowRating {fencer} pending={pendingRatingById.get(fencer.id)} {set} />
+										<EntryRowRating
+											{fencer}
+											pending={editing === fencer.id ? undefined : pendingRatingById.get(fencer.id)}
+											{set}
+										/>
 										{#if flag}
 											<span class="bf-flag {flag.tone}" title={flag.detail}>{flag.label}</span>
 										{/if}

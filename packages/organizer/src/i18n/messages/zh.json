@@ -2215,5 +2215,11 @@
 	},
 	"classification_confirm_all_help": "在用于种子排位前，请确认已在 USA Fencing 核实这些上报等级。",
 	"classification_confirm_all_action": "我已通过 USA Fencing 全部核实",
-	"classification_accept_one": "采用 {value1}"
+	"classification_accept_one": "采用 {value1}",
+	"moved_prior_pools_plural": {
+		"other": "为规避同俱乐部及上一轮同小组选手，已调整 {value1} 名选手"
+	},
+	"team_moved_prior_pools_plural": {
+		"other": "为规避同俱乐部及上一轮同小组对手，已调整 {value1} 支队伍"
+	}
 }

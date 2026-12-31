@@ -2214,5 +2214,11 @@
 	},
 	"classification_confirm_all_help": "시드 배정에 사용하기 전에 USA Fencing에서 이 등급들을 확인했음을 승인해 주세요.",
 	"classification_confirm_all_action": "USA Fencing에서 모두 확인 완료",
-	"classification_accept_one": "{value1} 적용"
+	"classification_accept_one": "{value1} 적용",
+	"moved_prior_pools_plural": {
+		"other": "같은 클럽과 이전 라운드 풀 상대를 분리하기 위해 선수 {value1}명을 이동했습니다"
+	},
+	"team_moved_prior_pools_plural": {
+		"other": "같은 클럽과 이전 라운드 풀 상대를 분리하기 위해 팀 {value1}개를 이동했습니다"
+	}
 }

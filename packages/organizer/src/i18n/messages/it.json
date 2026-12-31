@@ -2248,5 +2248,13 @@
 	},
 	"classification_confirm_all_help": "Conferma di aver verificato queste categorie segnalate con USA Fencing prima di usarle per la testa di serie.",
 	"classification_confirm_all_action": "Ho verificato tutte con USA Fencing",
-	"classification_accept_one": "Usa {value1}"
+	"classification_accept_one": "Usa {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} atleta è stato spostato per separare compagni di sala e avversari dei gironi precedenti",
+		"other": "{value1} atleti sono stati spostati per separare compagni di sala e avversari dei gironi precedenti"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} squadra è stata spostata per separare compagni di sala e avversari dei gironi precedenti",
+		"other": "{value1} squadre sono state spostate per separare compagni di sala e avversari dei gironi precedenti"
+	}
 }

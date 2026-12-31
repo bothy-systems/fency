@@ -24,6 +24,7 @@
 	import Pool from './Pool.svelte';
 	import type { PoolSheetHeader } from './PoolHeader.svelte';
 	import PoolMove from './PoolMove.svelte';
+	import PoolMoves from './PoolMoves.svelte';
 	let mover = $state<ReturnType<typeof PoolMove>>();
 	import PoolRanking from './PoolRanking.svelte';
 	type Sheet = DrawnPools['pools'][number];
@@ -226,50 +227,13 @@
 	{#if stage.stage === 1 && unassigned.length}
 		<PoolArrivals {drawn} {unassigned} {laterDrawn} {team} {late} {markAbsent} />
 	{/if}
-	{#if drawn.moves.length}
-		<details class="moves">
-			<summary>
-				{t(team ? 'team_moved_clubmates_plural' : 'value1_value2_moved_bcd21f_plural', {
-					value1: drawn.moves.length,
-					count: drawn.moves.length
-				})}
-			</summary>
-			<p>
-				{t(
-					beforeKind === 'pools'
-						? drawn.byNation
-							? 'moved_to_keep_nations_prior_pools'
-							: 'moved_to_keep_prior_pools'
-						: drawn.byNation
-							? 'moved_to_keep_nations'
-							: 'moved_to_keep_434c37',
-					{
-						value1: drawn.moves
-							.map((move) =>
-								t('value1_seed_value2_dcdb98', {
-									value1: move.fencer.name,
-									value2: move.fencer.seed,
-									value3: move.to + 1
-								})
-							)
-							.join(', ')
-					}
-				)}
-			</p>
-		</details>
-	{/if}
-	{#each drawn.clashes as clash (clash.pool + clash.value)}
-		<p class="error">
-			{t('pool_value1_has_a96020', {
-				value1: clash.pool + 1,
-				value2: clash.ids.length,
-				value3: clash.value,
-				value4: clash.byHand
-					? t(team ? 'team_because_moved_by_hand' : 'because_fencers_were_f40968')
-					: t('and_no_move_011b68')
-			})}
-		</p>
-	{/each}
+	<PoolMoves
+		{drawn}
+		{team}
+		prior={beforeKind === 'pools' &&
+			!stage.spec.banded &&
+			new Set(Object.values(before?.priorPools ?? {}).flat()).size > 1}
+	/>
 	{#snippet assignments(started: boolean)}{@render give(
 			drawn.pools.flatMap((pool) =>
 				(pool.second ? [pool, pool.second] : [pool]).filter(
@@ -562,15 +526,11 @@
 	}
 	.pool-pistes,
 	.pool-options-card,
-	.moves,
 	.error {
 		margin-bottom: var(--space-2);
 	}
 	.pool-pistes {
 		max-width: 24rem;
-	}
-	.moves {
-		font-size: var(--text-sm);
 	}
 	.pools {
 		margin-top: var(--space-2);

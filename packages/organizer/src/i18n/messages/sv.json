@@ -2249,5 +2249,13 @@
 	},
 	"classification_confirm_all_help": "Bekräfta att du har kontrollerat dessa rapporterade värden hos USA Fencing innan de används för seedning.",
 	"classification_confirm_all_action": "Jag har kontrollerat alla hos USA Fencing",
-	"classification_accept_one": "Använd {value1}"
+	"classification_accept_one": "Använd {value1}",
+	"moved_prior_pools_plural": {
+		"one": "{value1} fäktare flyttades för att skilja klubbkamrater och tidigare poulemotståndare åt",
+		"other": "{value1} fäktare flyttades för att skilja klubbkamrater och tidigare poulemotståndare åt"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} lag flyttades för att skilja klubbkamrater och tidigare poulemotståndare åt",
+		"other": "{value1} lag flyttades för att skilja klubbkamrater och tidigare poulemotståndare åt"
+	}
 }

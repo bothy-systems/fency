@@ -2251,5 +2251,13 @@
 	"seeding_order_rank_youngest": "Ranking, then youngest first",
 	"entry_age_in_year": "Count the age reached in the year of the competition",
 	"team_older_needed": "The team needs a fencer who is {age} or over this year",
-	"team_seed_other_event": "And from the other age group’s competition…"
+	"team_seed_other_event": "And from the other age group’s competition…",
+	"moved_prior_pools_plural": {
+		"one": "{value1} fencer was moved to keep clubmates and earlier-round poolmates apart",
+		"other": "{value1} fencers were moved to keep clubmates and earlier-round poolmates apart"
+	},
+	"team_moved_prior_pools_plural": {
+		"one": "{value1} team was moved to keep clubmates and earlier-round poolmates apart",
+		"other": "{value1} teams were moved to keep clubmates and earlier-round poolmates apart"
+	}
 }
