@@ -178,6 +178,9 @@ test('stripAssignments and publicRefereeRoster project active strips, up-next qu
 	assert.equal(strips[0]?.current?.kind, 'pool');
 	assert.equal(strips[0]?.current?.referee, 'Alice Smith');
 	assert.equal(strips[0]?.current?.sides?.[0]?.nation, 'GBR');
+	// Pool 1 first bout (1 vs 4): initial seed 1 holds P+ over initial seed 4.
+	assert.equal(strips[0]?.current?.sides?.[0]?.pBlack, true);
+	assert.equal(strips[0]?.current?.sides?.[1]?.pBlack, undefined);
 	assert.equal(strips[1]?.current?.live, true);
 	assert.equal(strips[1]?.current?.machine?.clock, '2:14');
 	assert.equal(strips[1]?.current?.machine?.rightNation, 'FRA');

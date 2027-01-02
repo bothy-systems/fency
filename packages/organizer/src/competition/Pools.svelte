@@ -41,6 +41,7 @@
 		missing,
 		list,
 		seeding,
+		entrySeeds,
 		exemptNow,
 		refused,
 		referees,
@@ -93,6 +94,7 @@
 		missing: string[];
 		list: Round[];
 		seeding?: SeedingConfig;
+		entrySeeds?: ReadonlyMap<string, number>;
 		exemptNow: string[];
 		refused: Record<string, string>;
 		referees: number;
@@ -305,6 +307,7 @@
 				{target}
 				{format}
 				{cards}
+				{entrySeeds}
 				{sheetHeader}
 				onscore={(bout, hits, winner) => score(drawn.draw, bout, hits, winner)}
 				onstatus={(fencer, to) => status(drawn.draw, fencer.id, to)}

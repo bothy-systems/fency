@@ -33,6 +33,32 @@ test('poolPBlackSide uses distinct entry rankings ahead of drawn seeds and respe
 	assert.equal(poolPBlackSide({ rank: null, seed: 3 }, { rank: 2, seed: 7 }), 0);
 	assert.equal(poolPBlackSide({ rank: null, seed: 5 }, { rank: null, seed: 5 }), null);
 	assert.equal(poolPBlackSide({ rank: 1, seed: 1 }, { rank: 2, seed: 2 }, false), null);
+	// In Round 2+ pools, initial event seeds (entrySeeds) override the later round's drawn order:
+	// e.g. ranked #2 (initSeed 2, R2 seed 7) still holds P+ over unranked (initSeed 25, R2 seed 3),
+	// and two unranked fencers still break ties by their frozen pre-pool lot order.
+	const initial = new Map([
+		['ranked', 2],
+		['unranked-a', 25],
+		['unranked-b', 31]
+	]);
+	assert.equal(
+		poolPBlackSide(
+			{ id: 'unranked-a', rank: null, seed: 3 },
+			{ id: 'ranked', rank: 2, seed: 7 },
+			true,
+			initial
+		),
+		1
+	);
+	assert.equal(
+		poolPBlackSide(
+			{ id: 'unranked-b', rank: null, seed: 4 },
+			{ id: 'unranked-a', rank: null, seed: 9 },
+			true,
+			initial
+		),
+		1
+	);
 });
 
 test('annotateBracketRounds groups main, 3rd place, 5-8th, and 9-16th placement branches with dividers and chains', () => {

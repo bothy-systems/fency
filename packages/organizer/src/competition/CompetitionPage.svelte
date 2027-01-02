@@ -517,6 +517,7 @@
 					missing={ctrl.missing}
 					list={ctrl.list}
 					seeding={ctrl.seeding}
+					entrySeeds={ctrl.entrySeeds}
 					exemptNow={ctrl.exemptNow}
 					refused={ctrl.refused}
 					referees={ctrl.working.length}

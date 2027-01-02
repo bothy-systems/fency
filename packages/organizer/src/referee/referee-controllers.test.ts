@@ -1465,4 +1465,71 @@ describe('best-of-9 scorer', () => {
 		const noPCardPool = noPCardView.jobs.find((j) => j.id === 'pool/d1/1')!;
 		for (const bout of noPCardPool.bouts) expect(bout.pBlackAdvantage).toBeNull();
 	});
+
+	it('refereeViewData uses initial pre-competition seeds for Round 2 pool P-black advantage', () => {
+		const { organizer } = createStubOrganizer();
+		const desk = new Log('desk');
+		const ev = 'r2-epee';
+		for (const [id, rank] of [
+			['ranked', 2],
+			['u1', null],
+			['u2', null],
+			['u3', null]
+		] as const) {
+			desk.write(
+				...put('fencer', ev, id, {
+					given: id.toUpperCase(),
+					family: 'Fencer',
+					club: '',
+					nation: 'GBR',
+					licence: '',
+					rank
+				})
+			);
+			desk.write(...put('present', ev, id, true));
+		}
+		desk.write(keys.rounds(ev), [
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'pools', hits: 5 },
+			{ kind: 'de', hits: 15, third: false }
+		]);
+		// Round 1 frozen initial order: ranked=1, u1=2, u2=3, u3=4.
+		desk.write(
+			...put('pools', ev, 1, { id: 'r1', sizes: [4], order: ['ranked', 'u1', 'u2', 'u3'] })
+		);
+		// Round 2 draw reverses the order (u3=1, u2=2, u1=3, ranked=4), as if unranked fencers won R1.
+		desk.write(
+			...put('pools', ev, 2, {
+				id: 'r2',
+				after: 'r1',
+				sizes: [4],
+				order: ['u3', 'u2', 'u1', 'ranked']
+			})
+		);
+		desk.write(...put('where', ev, 'pool/r2/1', { piste: '1', referee: 'Ref', official: 'ref1' }));
+
+		const view = refereeViewData(
+			desk.read(),
+			[{ id: ev, weapon: 'epee', gender: 'mixed', category: 'Open' }],
+			{ id: 'ref1', label: 'Ref' },
+			(v) => v,
+			organizer.i18n.t
+		);
+		const r2Pool = view.jobs.find((j) => j.id === 'pool/r2/1');
+		expect(r2Pool).toBeDefined();
+
+		// Ranked (#1 initial) still holds P+ over u3 (#4 initial), even though u3 is seed 1 in Round 2.
+		const rankedVsU3 = r2Pool!.bouts.find(
+			(b) => b.sides.some((s) => s.id === 'ranked') && b.sides.some((s) => s.id === 'u3')
+		)!;
+		expect(rankedVsU3.pBlackAdvantage).toBe(rankedVsU3.sides.findIndex((s) => s.id === 'ranked'));
+		expect(rankedVsU3.seeds).toEqual(rankedVsU3.sides.map((s) => (s.id === 'ranked' ? 1 : 4)));
+
+		// Two unranked fencers (u1 #2 initial vs u2 #3 initial) still break ties by initial lot order.
+		const u1VsU2 = r2Pool!.bouts.find(
+			(b) => b.sides.some((s) => s.id === 'u1') && b.sides.some((s) => s.id === 'u2')
+		)!;
+		expect(u1VsU2.pBlackAdvantage).toBe(u1VsU2.sides.findIndex((s) => s.id === 'u1'));
+		expect(u1VsU2.seeds).toEqual(u1VsU2.sides.map((s) => (s.id === 'u1' ? 2 : 3)));
+	});
 });

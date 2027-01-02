@@ -18,7 +18,7 @@ import {
 import { get, type State } from './kept.ts';
 import { pistesGiven } from './pistes.ts';
 import { parseClock, type TimetableEntry } from './schedule.ts';
-import { initialPair, pBlackSide } from './tableau.ts';
+import { initialPair, pBlackSide, poolPBlackSide } from './tableau.ts';
 import { evaluateUsfaStandings, evaluateUsfaEvent, normalizeClassification } from './usfa.ts';
 
 /** A live classification supersedes stored results, including when first place is vacant. */
@@ -341,10 +341,22 @@ export function stripAssignments(
 						const pairing = nextBout
 							? `${nameOf(nextBout.right)} vs ${nameOf(nextBout.left)}`
 							: `${pool.fencers.length} ${team ? 'teams' : 'fencers'}`;
-						const sides = nextBout
+						const pBlack =
+							!team && nextBout
+								? poolPBlackSide(nextBout.right, nextBout.left, nextBout.poolPCards, seeds)
+								: null;
+						const sides: StripQueueSide[] | undefined = nextBout
 							? [
-									{ name: nameOf(nextBout.right), nation: visibleNation(nextBout.right) },
-									{ name: nameOf(nextBout.left), nation: visibleNation(nextBout.left) }
+									{
+										name: nameOf(nextBout.right),
+										nation: visibleNation(nextBout.right),
+										...(pBlack === 0 ? { pBlack: true } : {})
+									},
+									{
+										name: nameOf(nextBout.left),
+										nation: visibleNation(nextBout.left),
+										...(pBlack === 1 ? { pBlack: true } : {})
+									}
 								]
 							: undefined;
 						strip.list.push({

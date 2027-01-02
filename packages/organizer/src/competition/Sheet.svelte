@@ -23,6 +23,7 @@
 		target,
 		team = false,
 		format,
+		entrySeeds,
 		onscore,
 		onlevel
 	}: {
@@ -31,6 +32,7 @@
 		target: number;
 		team?: boolean;
 		format?: CompetitionFormat;
+		entrySeeds?: ReadonlyMap<string, number>;
 		onscore: (bout: Pool['bouts'][number], hits: [number, number] | null, winner?: Side) => void;
 		/** A bout typed level, to ask who won it on priority; null clears the prompt. */
 		onlevel: (key: string, hits: [number, number] | null) => void;
@@ -230,6 +232,7 @@
 		<tbody>
 			{#each pool.fencers as fencer, row (fencer.id)}
 				{@const totals = pool.scored.length ? line(fencer.id) : undefined}
+				{@const initSeed = !team ? (entrySeeds?.get(fencer.id) ?? fencer.seed) : undefined}
 				<tr class:out={fencer.out}>
 					<td>{row + 1}</td>
 					<th class="name" scope="row">
@@ -239,7 +242,12 @@
 								? t('excluded_bef1fd')
 								: fencer.out
 									? t('withdrew_df87b5')
-									: [fencer.nation, fencer.division, fencer.club]
+									: [
+											initSeed ? t('slip_initial_seed', { value1: initSeed }) : '',
+											fencer.nation,
+											fencer.division,
+											fencer.club
+										]
 											.filter(Boolean)
 											.join(' · ')}</small
 						>

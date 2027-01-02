@@ -31,6 +31,7 @@
 		target = 5,
 		format,
 		cards = [],
+		entrySeeds,
 		sheetHeader,
 		onscore,
 		onstatus,
@@ -47,6 +48,7 @@
 		target?: number;
 		format?: CompetitionFormat;
 		cards?: (Card & { id: string; name: string })[];
+		entrySeeds?: ReadonlyMap<string, number>;
 		sheetHeader?: PoolSheetHeader;
 		onscore: (bout: Pool['bouts'][number], hits: [number, number] | null, winner?: Side) => void;
 		onstatus: (fencer: Pool['fencers'][number], status: Out | null) => void;
@@ -74,7 +76,7 @@
 	const active = $derived(pool.bouts.filter((bout) => !bout.annulled).length);
 	const isIndividual = $derived(!onopenmatch && (!format || format === 'standard'));
 	const pBlackOf = (b: Pool['bouts'][number]) =>
-		isIndividual && !b.annulled ? poolPBlackSide(b.right, b.left, b.poolPCards) : null;
+		isIndividual && !b.annulled ? poolPBlackSide(b.right, b.left, b.poolPCards, entrySeeds) : null;
 	const showPBlackLegend = $derived(pool.bouts.some((b) => pBlackOf(b) !== null));
 	const anyPBlack = $derived(pool.bouts.some((b) => !b.result && pBlackOf(b) !== null));
 	const slots = $derived(
@@ -230,6 +232,7 @@
 				{target}
 				{team}
 				{format}
+				{entrySeeds}
 				onscore={(bout, hits, winner) => {
 					delete problems[bout.key];
 					delete level[bout.key];

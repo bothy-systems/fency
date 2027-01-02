@@ -327,18 +327,22 @@ export function pBlackSide(pair: [number, number] | null): 0 | 1 | null {
 
 /**
  * FIE t.124.1.b (August/December 2026) pool bout P-black tie-break advantage.
- * Uses distinct entry rankings ahead of drawn seeds, matching the referee scorer.
+ * Uses distinct entry rankings ahead of initial event seeds (falling back to the round's drawn
+ * seeds when `entrySeeds` is omitted), matching the referee scorer and DE bracket.
  */
 export function poolPBlackSide(
-	first: { rank: number | null; seed: number },
-	second: { rank: number | null; seed: number },
-	poolPCards = true
+	first: { id?: string; rank: number | null; seed: number },
+	second: { id?: string; rank: number | null; seed: number },
+	poolPCards = true,
+	entrySeeds?: ReadonlyMap<string, number>
 ): 0 | 1 | null {
 	if (!poolPCards) return null;
-	const pair: [number, number] =
-		first.rank !== null && second.rank !== null && first.rank !== second.rank
-			? [first.rank, second.rank]
-			: [first.seed, second.seed];
+	if (first.rank !== null && second.rank !== null && first.rank !== second.rank) {
+		return pBlackSide([first.rank, second.rank]);
+	}
+	const seedPair =
+		entrySeeds && first.id && second.id ? initialPair(entrySeeds, first.id, second.id) : null;
+	const pair: [number, number] = seedPair ?? [first.seed, second.seed];
 	return pair[0] === pair[1] ? null : pBlackSide(pair);
 }
 

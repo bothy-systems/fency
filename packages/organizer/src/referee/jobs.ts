@@ -83,12 +83,14 @@ export function refereeViewData(
 				totalDe: deStages.length
 			}));
 		});
+		const hasPool = allPools.some(
+			(pool) => theirs(pool.where) || Boolean(pool.second && theirs(pool.second.where))
+		);
+		const hasDe = allBouts.some(({ bout }) => theirs(bout.where));
 		return {
 			event,
 			given: cards(log, event.id).filter((card) => card.appeal !== 'overturned'),
-			entrySeeds: allBouts.some(({ bout }) => theirs(bout.where))
-				? initialSeeds(log, event.id)
-				: new Map<string, number>(),
+			entrySeeds: hasPool || hasDe ? initialSeeds(log, event.id) : new Map<string, number>(),
 			every: [
 				...allPools.flatMap((pool) =>
 					pool.second
@@ -132,7 +134,7 @@ export function refereeViewData(
 	});
 
 	const jobs: Job[] = [
-		...mine.flatMap(({ event, given, pools: theirPools }) =>
+		...mine.flatMap(({ event, given, pools: theirPools, entrySeeds }) =>
 			theirPools.map(({ drawn, pool, slot, place, where, name, target }) => {
 				const pisteLabel = where.piste || (slot ? String(slot) : '');
 				const entries = pool.bouts
@@ -142,65 +144,69 @@ export function refereeViewData(
 					event,
 					id: place,
 					name: `${name}${pisteLabel ? text('piste_value1_1393f8', { value1: pisteLabel }) : ''}`,
-					bouts: entries.flatMap(({ bout, order }, index) =>
-						bout.annulled
-							? []
-							: [
-									{
-										event,
-										id: `${place}|${bout.key}`,
-										matchId: bout.key,
-										boutId: bout.key,
-										at: text('value1_bout_value2_860ae7', { value1: name, value2: order + 1 }),
-										title:
-											event.format === 'best_of_9'
-												? text('team_match_of', { value1: index + 1, value2: entries.length })
-												: text('bout_value1_of_8bc2fc', {
-														value1: index + 1,
-														value2: entries.length,
-														value3: target
-													}),
-										sides: [bout.left, bout.right] as [typeof bout.left, typeof bout.right],
-										teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
-										target,
-										isDe: false,
-										seeds: [bout.left.seed, bout.right.seed] as [number, number],
-										poolPCards: bout.poolPCards,
-										poolRanks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
-										pBlackAdvantage: isTeamCompetition(event)
-											? null
-											: poolPBlackSide(bout.left, bout.right, bout.poolPCards),
-										kept:
-											bout.result &&
-											mirrored({
-												hits: bout.result.hits,
-												winner: bout.result.winner === 'right' ? 0 : 1
+					bouts: entries.flatMap(({ bout, order }, index) => {
+						if (bout.annulled) return [];
+						const poolSeeds: [number, number] = initialPair(
+							entrySeeds,
+							bout.left.id,
+							bout.right.id
+						) ?? [bout.left.seed, bout.right.seed];
+						return [
+							{
+								event,
+								id: `${place}|${bout.key}`,
+								matchId: bout.key,
+								boutId: bout.key,
+								at: text('value1_bout_value2_860ae7', { value1: name, value2: order + 1 }),
+								title:
+									event.format === 'best_of_9'
+										? text('team_match_of', { value1: index + 1, value2: entries.length })
+										: text('bout_value1_of_8bc2fc', {
+												value1: index + 1,
+												value2: entries.length,
+												value3: target
 											}),
-										given,
-										asked: (log.get(bout.key)?.length ?? 0) > 1,
-										send: (hits: [number, number], winner: 0 | 1) => {
-											const named = mirrored({ hits, winner });
-											return score(
-												event.id,
-												drawn.draw,
-												bout.right.id,
-												bout.left.id,
-												named.hits,
-												named.winner === 0 ? 'right' : 'left'
-											);
-										},
-										sendTeam: (hits: [number, number], winner: 0 | 1) =>
-											score(
-												event.id,
-												drawn.draw,
-												bout.right.id,
-												bout.left.id,
-												hits,
-												winner === 0 ? 'right' : 'left'
-											)
-									}
-								]
-					)
+								sides: [bout.left, bout.right] as [typeof bout.left, typeof bout.right],
+								teamSides: [bout.right, bout.left] as [typeof bout.right, typeof bout.left],
+								target,
+								isDe: false,
+								seeds: poolSeeds,
+								poolPCards: bout.poolPCards,
+								poolRanks: [bout.left.rank, bout.right.rank] as [number | null, number | null],
+								pBlackAdvantage: isTeamCompetition(event)
+									? null
+									: poolPBlackSide(bout.left, bout.right, bout.poolPCards, entrySeeds),
+								kept:
+									bout.result &&
+									mirrored({
+										hits: bout.result.hits,
+										winner: bout.result.winner === 'right' ? 0 : 1
+									}),
+								given,
+								asked: (log.get(bout.key)?.length ?? 0) > 1,
+								send: (hits: [number, number], winner: 0 | 1) => {
+									const named = mirrored({ hits, winner });
+									return score(
+										event.id,
+										drawn.draw,
+										bout.right.id,
+										bout.left.id,
+										named.hits,
+										named.winner === 0 ? 'right' : 'left'
+									);
+								},
+								sendTeam: (hits: [number, number], winner: 0 | 1) =>
+									score(
+										event.id,
+										drawn.draw,
+										bout.right.id,
+										bout.left.id,
+										hits,
+										winner === 0 ? 'right' : 'left'
+									)
+							}
+						];
+					})
 				};
 			})
 		),
