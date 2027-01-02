@@ -32,7 +32,10 @@ export type WeaponCode = 'F' | 'E' | 'S';
 const WEAPON_CODE: Record<string, WeaponCode> = {
 	foil: 'F',
 	epee: 'E',
+	épée: 'E',
+	epée: 'E',
 	sabre: 'S',
+	saber: 'S',
 	florett: 'F',
 	degen: 'E',
 	säbel: 'S',
@@ -112,12 +115,19 @@ export function parseReferees(xml: string): ParsedXmlReferee[] {
 	);
 }
 
+const lookupWeaponCode = (raw: string): WeaponCode | undefined => {
+	const trimmed = raw.trim();
+	return (
+		WEAPON_CODE[trimmed] ?? WEAPON_CODE[trimmed.toUpperCase()] ?? WEAPON_CODE[trimmed.toLowerCase()]
+	);
+};
+
 /** Parses comma/space-separated weapon codes (e.g. "F, E" or "foil,sabre") into normalized codes. */
 export function parseWeapons(raw: string | undefined): WeaponCode[] {
 	if (!raw) return [];
 	const codes = raw
 		.split(/[\s,;/]+/)
-		.map((part) => WEAPON_CODE[part.trim()] ?? WEAPON_CODE[part.trim().toLowerCase()])
+		.map(lookupWeaponCode)
 		.filter((code): code is WeaponCode => !!code);
 	return [...new Set(codes)];
 }
@@ -126,7 +136,7 @@ export function parseWeapons(raw: string | undefined): WeaponCode[] {
 export function qualifiedForWeapon(ref: FieReferee, weapon?: 'foil' | 'epee' | 'sabre'): boolean {
 	if (!weapon || !ref.weapons?.length) return true;
 	const needed = WEAPON_CODE[weapon];
-	return ref.weapons.some((w) => (WEAPON_CODE[w] ?? WEAPON_CODE[w.toLowerCase()]) === needed);
+	return ref.weapons.some((w) => lookupWeaponCode(w) === needed);
 }
 
 /** Category priority for finals/semis/QF (lower is higher priority: A=0, B=1, P/C=2, other=3). */

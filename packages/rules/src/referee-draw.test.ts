@@ -205,6 +205,9 @@ test('drawTableReferees draws neutral-nationality referees across T256, T128, an
 	}
 
 	assert.deepEqual(parseWeapons('F, epee, S'), ['F', 'E', 'S']);
+	assert.deepEqual(parseWeapons('f, d, s'), ['F', 'E', 'S']);
+	assert.deepEqual(parseWeapons('Épée, Saber, Florett'), ['E', 'S', 'F']);
+	assert.deepEqual(parseWeapons('Florett, Degen, Säbel'), ['F', 'E', 'S']);
 });
 
 test('drawPoolReferees avoids compatriot/club conflicts and same-wave double-bookings, and refereeUsage sums hours', () => {
